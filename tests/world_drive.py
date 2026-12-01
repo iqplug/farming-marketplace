@@ -24,8 +24,11 @@ with sync_playwright() as p:
     # walk up to a parked car or danfo and press E
     got = pg.evaluate("""() => { const v = FW.life.parked.find(v => v.userData.drivable && ['car','danfo'].includes(v.userData.kind)) || FW.life.parked.find(v => v.userData.drivable);
         FW.S.me.x = v.position.x + 1.5; FW.S.me.z = v.position.z; return { kind: v.userData.kind, near: FW.drive.near() }; }""")
-    pg.wait_for_timeout(500)
-    check('drive button offered next to a parked vehicle', pg.evaluate("() => !document.getElementById('bDrive').hidden"), got)
+    try:   # the button is updated every 0.4 s; software rendering can stall timers for seconds
+        pg.wait_for_function("() => !document.getElementById('bDrive').hidden", timeout=5000); shown = True
+    except Exception:
+        shown = False
+    check('drive button offered next to a parked vehicle', shown, got)
     pg.keyboard.press('e'); pg.wait_for_timeout(300)
     st = pg.evaluate("() => ({ on: FW.drive.on, kind: FW.drive.kind, veh: FW.S.me.veh })")
     check('E starts driving', st['on'] and st['veh'] == st['kind'], st)
