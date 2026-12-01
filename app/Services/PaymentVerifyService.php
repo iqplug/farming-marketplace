@@ -98,10 +98,21 @@ final class PaymentVerifyService
             $pdo = \DB::conn();
             $pdo->beginTransaction();
             try {
-                $locked = \DB::fetch('SELECT payment_status FROM orders WHERE id=? FOR UPDATE', [$orderId]);
+                $locked = \DB::fetch('SELECT payment_status, status, expired_at FROM orders WHERE id=? FOR UPDATE', [$orderId]);
                 if (($locked['payment_status'] ?? '') === 'paid') {
                     $pdo->rollBack();
                     return ['ok' => true, 'already' => true, 'message' => 'Order already paid.'];
+                }
+                if (($locked['status'] ?? '') === 'cancelled' || !empty($locked['expired_at'])) {
+                    // Money arrived for an order that was cancelled or expired (its stock was already returned).
+                    // Do not mark it paid; record it so an admin refunds the buyer.
+                    if (dbTableExists('order_events')) {
+                        \DB::run('INSERT INTO order_events (order_id,actor_id,event_type,old_status,new_status,payload_json) VALUES (?,?,?,?,?,?)',
+                            [$orderId, $actorId ?: null, 'payment_after_expiry', $locked['payment_status'], $locked['payment_status'], json_encode(['gateway' => $gateway, 'reference' => $reference, 'amount' => $total])]);
+                    }
+                    $pdo->commit();
+                    if (function_exists('notifyAdmin')) { notifyAdmin('Refund needed', "Order #{$order['order_ref']} was paid via {$gateway} (ref: {$reference}) after it expired or was cancelled. Refund the buyer."); }
+                    return ['ok' => false, 'reason' => 'expired', 'code' => 409, 'message' => 'This order expired before the payment arrived. We will refund you; please place a new order.'];
                 }
                 $hasTx = dbTableExists('payment_transactions');
                 if ($isWallet) {
@@ -114,7 +125,7 @@ final class PaymentVerifyService
                     $pdo->rollBack();
                     return ['ok' => false, 'code' => 409, 'message' => 'This payment reference has already been used.'];
                 }
-                \DB::run('UPDATE orders SET payment_status="paid" WHERE id=?', [$orderId]);
+                \DB::run('UPDATE orders SET payment_status="paid", status=IF(status="pending","processing",status) WHERE id=?', [$orderId]);
                 if ($hasTx) {
                     \DB::run('INSERT INTO payment_transactions (order_id,user_id,gateway,reference,amount,currency,status) VALUES (?,?,?,?,?,"NGN","success")',
                         [$orderId, (int)$order['buyer_id'], $gw, $reference, $total]);

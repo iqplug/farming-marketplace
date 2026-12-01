@@ -2,12 +2,103 @@
 
 namespace IqpBox\Services;
 
-/** Order status changes that have side effects (cancel, refund). */
+/**
+ * Order changes with side effects: cancel and refund (stock comes back), expiry of unpaid orders, marking an order
+ * shipped (starts the escrow auto-release clock) and the auto-release itself. Runs from admin and the 10-minute cron.
+ */
 final class OrderLifecycleService
 {
-    /** Sets a cancelled or refunded status. Caller has already checked StateMachine and runs this in a transaction. */
+    private static function setting(string $k, string $def): string
+    {
+        $r = \DB::fetch('SELECT setting_value FROM app_settings WHERE setting_key=?', [$k]);
+        return (string)($r['setting_value'] ?? '') !== '' ? (string)$r['setting_value'] : $def;
+    }
+
+    private static function inTx(callable $fn)
+    {
+        $pdo = \DB::conn();
+        if ($pdo->inTransaction()) { return $fn(); }
+        $pdo->beginTransaction();
+        try { $r = $fn(); $pdo->commit(); return $r; } catch (\Throwable $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } throw $e; }
+    }
+
+    private static function event(int $orderId, ?int $actorId, string $type, ?string $old, ?string $new, array $payload = []): void
+    {
+        if (dbTableExists('order_events')) {
+            \DB::run('INSERT INTO order_events (order_id,actor_id,event_type,old_status,new_status,payload_json) VALUES (?,?,?,?,?,?)',
+                [$orderId, $actorId, $type, $old, $new, $payload ? json_encode($payload) : null]);
+        }
+    }
+
+    /** Cancel or refund. The caller has checked StateMachine. Stock comes back; held escrow is closed on refund. */
     public static function changeStatus(int $orderId, string $status, ?array $actor, string $reason): void
     {
-        \DB::run('UPDATE orders SET status=? WHERE id=?', [$status, $orderId]);
+        self::inTx(function () use ($orderId, $status, $actor, $reason) {
+            $o = \DB::fetch('SELECT id,status,payment_status FROM orders WHERE id=? FOR UPDATE', [$orderId]);
+            if (!$o) { throw new \DomainException('Order not found.'); }
+            \DB::run('UPDATE orders SET status=? WHERE id=?', [$status, $orderId]);
+            StockService::returnForOrder($orderId);
+            if ($status === 'refunded' && $o['payment_status'] === 'paid') {
+                \DB::run('UPDATE orders SET payment_status="refunded" WHERE id=?', [$orderId]);
+                \DB::run("UPDATE escrow_wallets SET status='refunded', amount_held=0, updated_at=NOW() WHERE order_id=? AND status IN ('holding','partial_release','disputed')", [$orderId]);
+            }
+            self::event($orderId, isset($actor['id']) ? (int)$actor['id'] : null, 'order_' . $status, $o['status'], $status, ['reason' => $reason]);
+        });
+    }
+
+    /** Cancels unpaid orders older than order_expiry_hours (default 24) and returns their stock. Returns how many. */
+    public static function expireUnpaid(?int $now = null): int
+    {
+        $hours = max(1, (int)self::setting('order_expiry_hours', '24'));
+        $cutoff = date('Y-m-d H:i:s', ($now ?? time()) - $hours * 3600);
+        $ids = array_map('intval', array_column(\DB::fetchAll(
+            "SELECT id FROM orders WHERE payment_status='unpaid' AND status IN ('pending','processing') AND expired_at IS NULL AND created_at < ? LIMIT 500", [$cutoff]), 'id'));
+        $n = 0;
+        foreach ($ids as $id) {
+            self::inTx(function () use ($id, &$n) {
+                $o = \DB::fetch("SELECT id,status,payment_status FROM orders WHERE id=? FOR UPDATE", [$id]);
+                if (!$o || $o['payment_status'] !== 'unpaid') { return; }
+                \DB::run("UPDATE orders SET status='cancelled', expired_at=NOW() WHERE id=?", [$id]);
+                StockService::returnForOrder($id);
+                self::event($id, null, 'order_expired', $o['status'], 'cancelled');
+                $n++;
+            });
+        }
+        return $n;
+    }
+
+    /** Marks a paid order shipped and starts each held escrow's auto-release clock (escrow_auto_release_days). */
+    public static function markShipped(int $orderId, ?array $actor, ?int $now = null): void
+    {
+        $days = max(1, (int)self::setting('escrow_auto_release_days', '7'));
+        $at = date('Y-m-d H:i:s', ($now ?? time()) + $days * 86400);
+        self::inTx(function () use ($orderId, $actor, $at) {
+            $o = \DB::fetch('SELECT id,status FROM orders WHERE id=? FOR UPDATE', [$orderId]);
+            if (!$o) { throw new \DomainException('Order not found.'); }
+            if ($o['status'] !== 'shipped') {
+                \DB::run("UPDATE orders SET status='shipped' WHERE id=?", [$orderId]);
+            }
+            \DB::run("UPDATE escrow_milestones m JOIN escrow_wallets w ON w.id=m.escrow_wallet_id SET m.auto_release_at=?
+                      WHERE w.order_id=? AND m.status IN ('pending','approved') AND w.status IN ('holding','partial_release')", [$at, $orderId]);
+            self::event($orderId, isset($actor['id']) ? (int)$actor['id'] : null, 'order_shipped', $o['status'], 'shipped', ['auto_release_at' => $at]);
+        });
+    }
+
+    /** Releases milestones whose auto-release time has passed, unless their escrow is disputed. Returns how many. */
+    public static function autoReleaseDue(?int $now = null): int
+    {
+        $rows = \DB::fetchAll("SELECT m.id FROM escrow_milestones m JOIN escrow_wallets w ON w.id=m.escrow_wallet_id
+            WHERE m.auto_release_at IS NOT NULL AND m.auto_release_at <= ? AND m.status IN ('pending','approved') AND w.status IN ('holding','partial_release') LIMIT 500",
+            [date('Y-m-d H:i:s', $now ?? time())]);
+        $n = 0;
+        foreach ($rows as $r) {
+            try {
+                self::inTx(function () use ($r) { EscrowService::releaseMilestone((int)$r['id'], 0); });
+                $n++;
+            } catch (\DomainException $e) {
+                error_log('auto-release skipped milestone ' . $r['id'] . ': ' . $e->getMessage());
+            }
+        }
+        return $n;
     }
 }

@@ -157,6 +157,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $inTx(function () use ($oid, $old, $status, $logAdminOrderEvent) {
             if (in_array($status, ['cancelled', 'refunded'], true)) {
                 \IqpBox\Services\OrderLifecycleService::changeStatus($oid, $status, auth(), 'Changed by admin');
+            } elseif ($status === 'shipped') {
+                \IqpBox\Services\OrderLifecycleService::markShipped($oid, auth());   // starts the escrow auto-release clock
             } else {
                 \DB::run('UPDATE orders SET status=? WHERE id=?', [$status, $oid]);
             }

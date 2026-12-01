@@ -1155,7 +1155,8 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
     const payFlag = (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("pay")) || "";
     const [payMsg, setPayMsg] = React.useState(payFlag === "paid" ? "✅ Payment confirmed. Funds are held in escrow until you confirm delivery." : payFlag === "failed" ? "The payment did not go through. You can try again below." : payFlag ? "We are confirming your payment. This page will show it as paid once the gateway confirms." : "");
     const [payBusy, setPayBusy] = React.useState(false);
-    const unpaid = !!order && String(order.payment_status || "").toLowerCase() !== "paid";
+    const cancelledOrder = !!order && ["cancelled","refunded"].includes(String(order.status || "").toLowerCase());
+    const unpaid = !!order && !cancelledOrder && String(order.payment_status || "").toLowerCase() === "unpaid";
     const payWith = async (g) => { setPayBusy(true); setPayMsg(""); try { const r = await startOrderPayment(order.order_ref, g); if (r.paid) { setPayMsg("✅ " + (r.message || "Paid.")); loadOrder(); } else if (r.error) setPayMsg(r.error); } catch (_) { setPayMsg("Payment could not start. Please try again."); } finally { setPayBusy(false); } };
 
     return React.createElement("div", {className:"afade", style:{maxWidth:820,margin:"0 auto"}},
@@ -1163,6 +1164,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
             sub:(display.order_ref || display.id)+" · "+(display.date || ""),
             action:React.createElement("button",{className:"btn btn-g btn-sm",onClick:()=>setNav("dashboard")},"← My Dashboard")}),
         payMsg && React.createElement("div",{className:"card",style:{padding:14,marginBottom:16,borderColor:"#22c55e",color:"#d1fae5"}},payMsg),
+        cancelledOrder && React.createElement("div",{className:"card",style:{padding:18,marginBottom:20}}, String(order.status).toLowerCase()==="refunded" ? "This order was refunded." : "This order was cancelled" + (order.payment_status==="unpaid" ? " because it was not paid within 24 hours. Your items went back on sale; place a new order to buy them." : ".")),
         unpaid && React.createElement("div",{className:"card",style:{padding:18,marginBottom:20,borderColor:"#facc15"}},
             React.createElement("div",{style:{fontWeight:800,color:"#fde68a",marginBottom:8}},"💳 Pay ₦"+Number(order.total||0).toLocaleString()+" to start processing"),
             React.createElement("div",{style:{fontSize:12,color:"#86efac",marginBottom:12}},"Card, bank transfer and USSD open Paystack or Flutterwave's secure page. Your money is held in escrow until delivery."),

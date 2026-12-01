@@ -42,7 +42,7 @@ final class OrderRepository
                     $subtotal,
                     $shippingCost,
                     $total,
-                    'processing',
+                    'pending',   // becomes 'processing' when PaymentVerifyService settles the payment
                     'unpaid', // SECURITY: an order is only ever marked paid by PaymentVerifyService after money is verified/debited
                     sanitize($shipping['name'] ?? ''),
                     sanitize($shipping['email'] ?? ''),

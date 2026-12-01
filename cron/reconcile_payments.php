@@ -6,3 +6,10 @@ if (php_sapi_name() !== 'cli') { http_response_code(403); exit('CLI only'); }
 require_once dirname(__DIR__) . '/config/helpers.php';
 $r = (new \IqpBox\Services\PaymentGatewayService())->reconcile();
 echo date('c') . ' ' . json_encode($r) . "\n";
+// Stage 1: cancel unpaid orders older than order_expiry_hours (stock comes back) and release escrow milestones whose
+// auto-release time (escrow_auto_release_days after shipping) has passed, unless disputed.
+try {
+    $exp = \IqpBox\Services\OrderLifecycleService::expireUnpaid();
+    $rel = \IqpBox\Services\OrderLifecycleService::autoReleaseDue();
+    echo date('c') . ' ' . json_encode(['orders_expired' => $exp, 'milestones_auto_released' => $rel]) . "\n";
+} catch (\Throwable $e) { error_log('order lifecycle cron: ' . $e->getMessage()); echo "lifecycle error (see log)\n"; }
