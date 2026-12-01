@@ -10,7 +10,7 @@ const buildOrderEvents = (o) => {
     ];
     return [
         { status: "Order Placed", icon: "📝", done: true, time: when, desc: "Your order was received and confirmed." },
-        { status: "Payment", icon: "💳", done: paid, time: "", desc: paid ? "Payment verified and held in escrow." : "Awaiting payment — complete checkout to proceed." },
+        { status: "Payment", icon: "💳", done: paid, time: "", desc: paid ? "Payment verified and held in escrow." : "Waiting for payment. Finish checkout to place the order." },
         { status: "Processing", icon: "⚙️", done: paid && rank >= 1, time: "", desc: (paid && rank >= 1) ? "Seller is preparing your order for dispatch." : "Starts after payment confirmation." },
         { status: "Shipped", icon: "🚚", done: rank >= 2, time: "", desc: rank >= 2 ? (o.tracking ? "Dispatched. Tracking: " + o.tracking : "Dispatched to your delivery address.") : "Awaiting dispatch." },
         { status: "Delivered", icon: "🏠", done: rank >= 3, time: "", desc: rank >= 3 ? "Delivered. Escrow released to seller." : "Delivery pending confirmation." },
@@ -43,7 +43,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
     }) : null;
     const display = norm || {
         id: effRef || "—",
-        product: effRef ? "Loading…" : "No order selected — complete a checkout or track a reference below.",
+        product: effRef ? "Loading…" : "No order selected. Finish a checkout, or enter an order reference below.",
         qty: "",
         total: 0,
         status: "processing",
@@ -141,7 +141,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                                     const r = await postJsonEndpoint("api/orders.php", { action: "confirm_delivery", ref: r0 });
                                     if (r && r.data && r.data.success) { window.__iqpToast("✅ " + r.data.message); if (typeof loadOrder === "function") loadOrder(); }
                                     else window.__iqpToast((r && r.data && r.data.message) || "Could not confirm","warn");
-                                } catch (_) { window.__iqpToast("Network error — try again","warn"); }
+                                } catch (_) { window.__iqpToast("Network error. Try again.","warn"); }
                             } }, "✅ Confirm Delivery"),
                             React.createElement("button", { className:"btn btn-danger btn-sm", onClick: () => window.__iqpToast("⚖️ Dispute filing is available on live orders from your Orders tab","info") }, "⚖️ Open Dispute")
                         )

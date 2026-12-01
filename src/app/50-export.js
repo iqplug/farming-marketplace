@@ -18,7 +18,7 @@ const GlobalExportPage = () => {
   const freight = [
     {name:"Maersk Line",type:"Sea Freight",route:"Lagos → Rotterdam / Hamburg",icon:"🚢",color:"#1e40af"},
     {name:"DHL Express",type:"Air Freight",route:"Lagos → Worldwide",icon:"✈️",color:"var(--plantain-ink)"},
-    {name:"Momentum Logistics Services",type:"Air & Sea Freight",route:"Lagos – Europe – Worldwide",icon:"🌍",color:"var(--green)",url:"https://momentumlogservices.com"},
+    {name:"Momentum Logistics Services",type:"Air & Sea Freight",route:"From Lagos to Europe and beyond",icon:"🌍",color:"var(--green)",url:"https://momentumlogservices.com"},
   ];
   const docs = [
     "Commercial Invoice Template","Certificate of Origin","Packing List Template","Letter of Credit Guide","Phytosanitary Application Form"
@@ -36,7 +36,7 @@ const GlobalExportPage = () => {
     {id:"community",icon:"💬",name:"AgriCommunity™",tag:"Community",color:"var(--line)",desc:"Multilingual farming knowledge network"},
   ].filter(m => m.id === "export" || ((window.__iqpSettings || {}).features || []).includes(m.id));  // unbuilt modules stay hidden
   return React.createElement("div", {className:"afade"},
-    React.createElement(SH, {title:"🌍 GlobalExport™", sub:"Export intelligence hub — EU, USA, Gulf compliance toolkit"}),
+    React.createElement(SH, {title:"🌍 GlobalExport™", sub:"Export rules and documents for the EU, USA and the Gulf"}),
     // Platform Modules
     React.createElement("div", {style:{marginBottom:36}},
       React.createElement("h3",{style:{fontSize:18,fontWeight:800,color:"var(--ink)",marginBottom:6}},"Platform modules"),
@@ -77,7 +77,7 @@ const GlobalExportPage = () => {
         ),
         React.createElement("div",{className:"card",style:{padding:22}},
           React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"📦 Incoterms wizard"),
-          [["FOB","Free on Board — seller delivers to port"],["CIF","Cost, Insurance, Freight — seller covers to destination"],["DAP","Delivered at Place — seller covers door to door"],["EXW","Ex Works — buyer collects from farm gate"]].map(([t,d])=>
+          [["FOB","Free on Board: the seller delivers to the port"],["CIF","Cost, Insurance, Freight: the seller pays up to the destination port"],["DAP","Delivered at Place: the seller delivers to the buyer's address"],["EXW","Ex Works: the buyer collects at the farm gate"]].map(([t,d])=>
             React.createElement("div",{key:t,style:{display:"flex",gap:12,padding:"9px 0",borderBottom:"1px solid rgba(27,29,26,.12)"}},
               React.createElement("div",{style:{background:"rgba(18,99,58,.1)",border:"1px solid var(--line)",borderRadius:6,padding:"4px 10px",fontWeight:800,fontSize: 15,color:"var(--green)",flexShrink:0}},t),
               React.createElement("div",{style:{fontSize: 14,color:"var(--muted)"}},d)
@@ -104,7 +104,7 @@ const GlobalExportPage = () => {
           React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"📄 Document templates"),
           docs.map(d=>React.createElement("div",{key:d,style:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",borderBottom:"1px solid rgba(27,29,26,.12)"}},
             React.createElement("span",{style:{fontSize: 15,color:"var(--ink)"}},"📄 "+d),
-            React.createElement("button",{style:{background:"linear-gradient(135deg,var(--green),var(--green-dark))",border:"none",borderRadius:8,color:"#fff",padding:"5px 12px",fontSize: 14,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}, onClick:()=>window.__iqpToast("📄 \""+d+"\" template — download coming soon","info")},"⬇ Download")
+            null
           ))
         )
       )

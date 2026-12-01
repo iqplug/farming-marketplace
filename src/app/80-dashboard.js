@@ -130,14 +130,14 @@ const DashboardPage = ({ user, setNav }) => {
                     React.createElement("div",{style:{fontSize:28,fontWeight:900,color:"var(--green)"}},(user&&user.wallet_ngn!=null)?("₦"+Number(user.wallet_ngn).toLocaleString()):"₦0"),
                     React.createElement("div",{style:{color:"var(--muted)",fontSize: 14,marginBottom:16}},"NGN Balance"),
                     React.createElement("div",{style:{display:"flex",gap:8,justifyContent:"center"}},
-                        React.createElement("button", { className:"btn btn-p btn-sm", onClick: () => window.__iqpToast("💳 Wallet top-up launches next month — you'll be notified","info") }, "+ Top Up"),
+                        React.createElement("button", { className:"btn btn-p btn-sm", onClick: () => window.__iqpToast("Wallet top-up is not available yet.","info") }, "+ Top Up"),
                         React.createElement("button", { className:"btn btn-g btn-sm", onClick: () => window.__iqpToast("↓ Withdrawals open once your KYC tier is verified","info") }, "↓ Withdraw")
                     )
                 )
             ),
             React.createElement("div",{className:"card",style:{padding:22}},
                 React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"💳 Recent wallet transactions"),
-                walletTx.length === 0 ? React.createElement("div",{style:{padding:"18px 0",textAlign:"center",color:"var(--muted)",fontSize: 15}},"No wallet activity yet — transactions appear here after your first payment.") :
+                walletTx.length === 0 ? React.createElement("div",{style:{padding:"18px 0",textAlign:"center",color:"var(--muted)",fontSize: 15}},"No wallet activity yet. Payments appear here after your first one.") :
                 walletTx.map((t,i)=>React.createElement("div",{key:i,style:{display:"flex",justifyContent:"space-between",padding:"10px 0",borderBottom:"1px solid rgba(27,29,26,.12)"}},
                     React.createElement("div",null,
                         React.createElement("div",{style:{fontSize: 15,color:"var(--ink)",fontWeight:600}},t.desc),
@@ -176,7 +176,7 @@ const DashboardPage = ({ user, setNav }) => {
                 React.createElement("div",{style:{width:60,height:60,borderRadius:14,background:"var(--field)",border:"2px solid var(--green)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:26}},"👨‍🌾"),
                 React.createElement("div",{style:{flex:1}},
                     React.createElement("div",{style:{fontWeight:800,fontSize:17,color:"var(--ink)"}},user.name||"IQP Farms"),
-                    React.createElement("div",{style:{fontSize: 14,color:"var(--muted)",marginBottom:6}},"Farm Passport — complete verification to activate"),
+                    React.createElement("div",{style:{fontSize: 14,color:"var(--muted)",marginBottom:6}},"Farm Passport: finish verification to turn it on"),
                     React.createElement("div",{style:{display:"flex",gap:6}},React.createElement(Pill,{label:"⏳ Verification pending"}))
                 )
             ),
@@ -189,7 +189,7 @@ const DashboardPage = ({ user, setNav }) => {
                 )
             ),
             React.createElement("h4",{style:{color:"var(--ink)",marginBottom:10,fontSize: 15,fontWeight:700}},"🌾 Active Crops"),
-            (passportCrops.length === 0 ? [React.createElement("div",{key:"none",style:{padding:"14px 0",color:"var(--muted)",fontSize: 14,textAlign:"center"}},"No crops registered yet — add your farm details to complete your Farm Passport.")] : passportCrops.map(c=>React.createElement("div",{key:c.crop,style:{display:"flex",alignItems:"center",gap:12,padding:"9px 0",borderBottom:"1px solid rgba(27,29,26,.12)"}},
+            (passportCrops.length === 0 ? [React.createElement("div",{key:"none",style:{padding:"14px 0",color:"var(--muted)",fontSize: 14,textAlign:"center"}},"No crops added yet. Add your farm details to finish your Farm Passport.")] : passportCrops.map(c=>React.createElement("div",{key:c.crop,style:{display:"flex",alignItems:"center",gap:12,padding:"9px 0",borderBottom:"1px solid rgba(27,29,26,.12)"}},
                 React.createElement("span",{style:{fontSize:20}},c.e),
                 React.createElement("div",{style:{flex:1}},
                     React.createElement("div",{style:{fontSize: 15,fontWeight:600,color:"var(--ink)"}},c.crop+" — "+c.season),
@@ -252,7 +252,7 @@ const TrackingPage = ({ setNav }) => {
                 setResult(null);
                 window.__iqpToast("No order found for \"" + r + "\" — check the reference", "warn");
             }
-        } catch (_) { window.__iqpToast("Could not look up order — try again", "warn"); }
+        } catch (_) { window.__iqpToast("Could not find that order. Check the reference and try again.", "warn"); }
     };
     return React.createElement("div", { className: "afade", style: { maxWidth: 580, margin: "0 auto" } },
         React.createElement(SH, { title: "🔍 Track your order", sub: "Enter your order reference or tracking number" }),
