@@ -185,8 +185,8 @@ function roadStrip(W, axis, c, from, to, width, side = 2.6, gaps = [], cutRoad =
   const g = new THREE.Group(), gut = std({ color: 0x2a2620, roughness: 1 }), kerb = std({ map: T.concrete(), color: 0xcfc8b8 });
   const pv = T.paving('#bfb194').clone(); pv.needsUpdate = true; pv.repeat.set((to - from) / 3, side / 3); B.texs.push(pv); const swm = std({ map: pv });
   const strip = (s0, s1, w, mat, y, off) => { const m = new THREE.Mesh(geo(new THREE.PlaneGeometry(s1 - s0, w)), mat); m.rotation.x = -Math.PI / 2; m.position.set((s0 + s1) / 2, y, off); m.receiveShadow = true; g.add(m); return m; };
-  const rt = T.road().clone(); rt.needsUpdate = true; B.texs.push(rt); const rm = std({ map: rt, roughness: 0.9 });
-  if (cutRoad) { for (const [s0, s1] of segs) { const t2 = rt.clone(); t2.needsUpdate = true; t2.repeat.set((s1 - s0) / 48, 1); B.texs.push(t2); strip(s0, s1, width, std({ map: t2, roughness: 0.9 }), 0, 0); } const at = T.road().clone(); }
+  const rt = T.road().clone(); rt.needsUpdate = true; B.texs.push(rt); const rm = std({ map: rt, roughness: 0.9 }); rm.userData.road = true;
+  if (cutRoad) { for (const [s0, s1] of segs) { const t2 = rt.clone(); t2.needsUpdate = true; t2.repeat.set((s1 - s0) / 48, 1); B.texs.push(t2); const m2 = std({ map: t2, roughness: 0.9 }); m2.userData.road = true; strip(s0, s1, width, m2, 0, 0); } const at = T.road().clone(); }
   else { rt.repeat.set((to - from) / 48, 1); strip(from, to, width, rm, 0, 0); }
   for (const [s0, s1] of segs) for (const sgn of [-1, 1]) { strip(s0, s1, 0.5, gut, 0.005, sgn * (width / 2 + 0.25));
     const kb = box(s1 - s0, 0.16, 0.22, kerb, (s0 + s1) / 2, 0, sgn * (width / 2 + 0.61)); kb.castShadow = false; g.add(kb);

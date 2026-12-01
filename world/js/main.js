@@ -5,6 +5,7 @@ const FW = window.FW, S = FW.S, $ = FW.$, h = FW.h, api = FW.api, toast = FW.toa
 if (typeof THREE === 'undefined') { $('nogl').style.display = 'grid'; return; }
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('nogl').style.display = 'grid'; return; }
+FW.renderer = renderer;
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = (FW.scene = new THREE.Scene()), camera = (FW.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 900));
@@ -78,7 +79,7 @@ async function loadCity(slug, keepPos, openStallId) {
     const [r, tile] = await Promise.all([api(FW.API + '?action=city&slug=' + encodeURIComponent(slug)), fetch(FW.BASE + 'world/tiles/' + encodeURIComponent(slug) + '.json', { cache: 'force-cache' }).then((x) => (x.ok ? x.json() : null)).catch(() => null)]);
     const c = r.city, old = S.city, px = S.me.x, pz = S.me.z; c.tile = tile;
     S.city = c; S.hourBase = c.local_hour; S.hourAt = performance.now(); S.since = 0; S.market = null; S.goto = S.goto && old && old.slug === c.slug ? S.goto : null; $('log').textContent = ''; $('feed').textContent = '';
-    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); $('where').dataset.ok = '';
+    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); if (FW.look) FW.look.city(); $('where').dataset.ok = '';
     if (keepPos && old && old.slug === c.slug) { S.me.x = px; S.me.z = pz; }
     FW.closeSide(); UI.updateWhere(true); gotoChanged(); $('attrib').hidden = !tile; $('attrib').textContent = tile ? 'Streets © OpenStreetMap contributors' : '';
     FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) FW.sky.setWeather(w.weather); }).catch(() => {});
@@ -230,7 +231,7 @@ function frame(now) {
     let ft = 1, hx = S.me.x, hy = 1.8, hz = S.me.z; for (; ft > 0.12; ft -= 0.08) { const px = hx + (tx - hx) * ft, py = hy + (ty - hy) * ft, pz = hz + (tz - hz) * ft; if (camFree(px, py, pz)) break; }
     const cx2 = hx + (tx - hx) * ft, cy2 = hy + (ty - hy) * ft, cz2 = hz + (tz - hz) * ft;
     if (frames < 3) cam.pos.set(cx2, cy2, cz2); else { const kk = ft < 1 ? Math.min(1, k2 * 2.5) : k2; cam.pos.x += (cx2 - cam.pos.x) * kk; cam.pos.y += (cy2 - cam.pos.y) * kk; cam.pos.z += (cz2 - cam.pos.z) * kk; } cam.pos.y = Math.max(cam.pos.y, 0.8); camera.position.copy(cam.pos); camera.lookAt(S.me.x, fy, S.me.z); }
-  rtSend(now); FW.sky.update(dt, S.me);
+  rtSend(now); FW.sky.update(dt, S.me); if (FW.look) FW.look.update(dt);
   for (const fn of FW.build.anim) fn(t, dt);
   if (S.goto) { beacon.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.2); const d = Math.hypot(S.goto.x - S.me.x, S.goto.z - S.me.z); if (d < 3.5 && !S.goto.auto) { S.goto = null; gotoChanged(); toast('You have arrived.'); } else { $('gotoTxt').textContent = (S.goto.label || 'Destination') + ' · ' + Math.round(d) + ' m'; const ang = Math.atan2(S.goto.x - S.me.x, S.goto.z - S.me.z) - cam.yaw + Math.PI; $('gotoArrow').style.transform = 'rotate(' + (-ang * 180 / Math.PI + 180) + 'deg)'; } }
   if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? 'F · ' + (pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
@@ -239,7 +240,7 @@ function frame(now) {
   camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
   for (const b of S.boards) { if (!b.id || b.sent) continue; if (Math.hypot(b.x - S.me.x, b.z - S.me.z) < 60 && frustum.containsPoint(b.g.userData.panel.getWorldPosition(new THREE.Vector3()))) { b.seen += dt; if (b.seen > 1.2) { b.sent = true; api(FW.API, { action: 'ad_event', kind: 'view', id: b.id }).catch(() => {}); } } }
   if (S.paused3d) { requestAnimationFrame(frame); return; }
-  if (FW.life) FW.life.update(t, dt); if (post.on) { post.grade.uniforms.uTime.value = t % 10; post.composer.render(dt); } else renderer.render(scene, camera); requestAnimationFrame(frame);
+  if (FW.life) FW.life.update(t, dt); if (post.on) { post.grade.uniforms.uTime.value = t % 10; post.composer.render(dt); if (FW.look) FW.look.afterRender(); } else renderer.render(scene, camera); if (FW.look) FW.look.afterRender(); requestAnimationFrame(frame);
 }
 
 
