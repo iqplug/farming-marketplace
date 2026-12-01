@@ -39,6 +39,7 @@ if (!$path) {
 }
 
 \DB::run('UPDATE products SET image_path = ? WHERE id = ?', [$path, $pid]);
+\IqpBox\Services\ImageVariants::make(dirname(__DIR__) . '/' . ltrim($path, '/'));   // WebP 400/800/1200 for srcset
 if (function_exists('audit')) { audit('product.image', 'products', $pid, null, ['path' => $path]); }
 
 echo json_encode(['success' => true, 'url' => '/' . ltrim($path, '/'), 'message' => 'Photo uploaded.']);

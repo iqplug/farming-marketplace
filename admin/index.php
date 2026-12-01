@@ -576,7 +576,7 @@ $adminNav = [
   <meta name="robots" content="noindex, nofollow"/>
   <title>Admin — IQP Farms Admin</title>
   <meta name="site-url" content="<?= SITE_URL ?>" />
-  <link rel="icon" type="image/png" href="../assets/images/favicon.png" />
+  <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml"/><link rel="icon" href="../assets/images/favicon-32.png" sizes="32x32"/>
   <style>
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
     body{font-family:'Segoe UI',system-ui,sans-serif;background:#0a0f0a;color:#f0fdf0;min-height:100vh;display:flex;flex-direction:column}
@@ -726,7 +726,7 @@ $adminNav = [
 <!-- Topbar -->
 <div class="topbar">
   <div style="display:flex;align-items:center;gap:12px">
-    <img src="../assets/images/logo.png" alt="IQP Admin" style="height:28px;object-fit:contain;margin-right:8px"/>
+    <img src="../assets/images/logo.svg" alt="IQP Admin" style="height:28px;object-fit:contain;margin-right:8px"/>
     <span style="color:#22c55e;font-weight:900;font-size:16px">IQP Admin</span>
     <span style="color:#166534;font-size:13px">|</span>
     <span style="color:#6b7280;font-size:13px"><?= date('D, d M Y H:i') ?></span>

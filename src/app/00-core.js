@@ -14,7 +14,7 @@ window.__iqpSettings = { site_name:"IQP Farms Limited", whatsapp_number:"2348148
 // IQP FARMS MARKETPLACE — Complete Platform
 // Brand: IQP Farms Limited · Innovative Quality Production
 // Location: Ibadan, Oyo State, Nigeria
-// Logo: assets/images/logo.png | Favicon: assets/images/favicon.png
+// Logo: assets/images/logo.svg | Favicons: assets/images/favicon.svg, favicon-32.png, apple-touch-icon.png
 // ============================================================
 const { useState, useEffect, useRef, useCallback } = React;
 // ── Constants ──────────────────────────────────────────────

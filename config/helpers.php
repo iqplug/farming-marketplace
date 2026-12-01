@@ -842,16 +842,16 @@ function uploadMedia(array $file, string $subDir = 'chat'): ?array {
     return null;
 }
 
-// ---- Product images: WebP sizes made by scripts/images/convert_products.php (name-400.webp, -800, -1200) ----
+// ---- Product images: WebP sizes made by IqpBox\Services\ImageVariants (name-400.webp, -800, -1200) ----
 function productImageSrcset(?string $imagePath): ?string {
-    if (!is_string($imagePath) || $imagePath === '' || str_starts_with($imagePath, 'http')) return null;
+    if (!is_string($imagePath) || $imagePath === '' || str_starts_with($imagePath, 'http') || str_contains($imagePath, '..')) return null;
     $rel = ltrim($imagePath, '/');
     $base = preg_replace('/\.[A-Za-z0-9]+$/', '', $rel);
     $root = dirname(__DIR__);
     $parts = [];
-    foreach ([400, 800, 1200] as $w) {
-        $f = $base . '-' . $w . '.webp';
-        if (is_file($root . '/' . $f)) $parts[] = '/' . $f . ' ' . $w . 'w';
+    foreach (glob($root . '/' . $base . '-[0-9]*.webp') ?: [] as $f) {
+        if (preg_match('/-(\d+)\.webp$/', $f, $m)) $parts[(int)$m[1]] = '/' . $base . '-' . $m[1] . '.webp ' . $m[1] . 'w';
     }
+    ksort($parts);
     return $parts ? implode(', ', $parts) : null;
 }

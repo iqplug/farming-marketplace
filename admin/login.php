@@ -62,7 +62,7 @@ $flashes = getFlash();
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
   <meta name="robots" content="noindex,nofollow"/>
   <title>Admin Login — IQP Farms Limited</title>
-  <link rel="icon" type="image/png" href="/assets/images/favicon.png"/>
+  <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml"/><link rel="icon" href="/assets/images/favicon-32.png" sizes="32x32"/>
   <style>
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
     body{min-height:100vh;display:flex;align-items:center;justify-content:center;
@@ -114,7 +114,7 @@ $flashes = getFlash();
 <body>
 <div class="shell">
   <div class="top">
-    <img src="/assets/images/logo.png" alt="IQP Farms"
+    <img src="/assets/images/logo.svg" alt="IQP Farms"
          onerror="this.style.display='none'"/>
     <h1>IQP Farms Admin</h1>
     <p>Innovative Quality Production · Back Office</p>
