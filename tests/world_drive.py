@@ -17,7 +17,7 @@ def drive(pg, secs):
 
 with sync_playwright() as p:
     b = p.chromium.launch(args=ARGS)
-    ctx = b.new_context(viewport={'width': 1280, 'height': 800}); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 1280, 'height': 800}); ctx.route('**/world/tiles/index.json', lambda rt: rt.fulfill(status=200, content_type='application/json', body='{"tiles": []}')); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(B + '/world/?hour=10#ibadan'); pg.wait_for_function(READY, timeout=150000); pg.wait_for_timeout(2500)
     pg.evaluate("() => { const t = document.querySelector('.tour, #tour'); if (t) t.remove(); }")
@@ -61,7 +61,7 @@ with sync_playwright() as p:
     near = pg.evaluate("() => FW.drive.speed")
     check('15 km/h near markets', near <= 4.17 + 0.01, near)
     # a second visitor sees the vehicle (polling sync carries veh)
-    ctx2 = b.new_context(viewport={'width': 1000, 'height': 700}); pg2 = ctx2.new_page()
+    ctx2 = b.new_context(viewport={'width': 1000, 'height': 700}); ctx2.route('**/world/tiles/index.json', lambda rt: rt.fulfill(status=200, content_type='application/json', body='{"tiles": []}')); pg2 = ctx2.new_page()
     pg2.goto(B + '/world/?hour=10#ibadan'); pg2.wait_for_function(READY, timeout=150000)
     seen = None
     for _ in range(25):

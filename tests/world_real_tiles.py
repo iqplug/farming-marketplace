@@ -43,6 +43,17 @@ with sync_playwright() as p:
         check('OpenStreetMap credit shown for ' + tag, not st['attrib']['hidden'] and 'OpenStreetMap' in st['attrib']['text'], st['attrib'])
         if sizes[slug][0] > 3000:
             check('built chunks bounded for ' + tag, st['s'] and 0 < st['s']['built'] <= 90, st['s'])
+        if slug == 'lagos':   # drive along real streets: start on a straight OSM road between 120 and 300 m out and head along it
+            dr = pg.evaluate("""() => { const v = FW.life.parked.find(v => v.userData.drivable); FW.S.me.x = v.position.x + 1.5; FW.S.me.z = v.position.z;
+                FW.drive.enter && FW.drive.enter(v); if (!FW.drive.on) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE' }));
+                const out = []; const keep = FW.build.core; FW.build.core = { x0: 9e3, x1: 9e3, z0: 9e3, z1: 9e3 };
+                for (const r of FW.build.realRoads) { if (out.length >= 6) break; for (let i = 0; i < r.p.length - 1; i++) {
+                  const [x0, z0] = r.p[i], [x1, z1] = r.p[i + 1], dx = x1 - x0, dz = z1 - z0;
+                  if (Math.abs(dx) < 30 || Math.abs(dz) * 5 > Math.abs(dx) || Math.hypot(x0, z0) < 120 || Math.hypot(x0, z0) > 300) continue;
+                  const c = FW.drive.car; if (!c) return { err: 'no car', on: FW.drive.on }; c.position.set(x0, 0, z0); FW.drive.h = dx > 0 ? 0 : Math.PI; c.rotation.y = FW.drive.h; FW.drive.speed = 0;
+                  FW.drive.sim(3, 0, -1); out.push({ from: [x0, z0], moved: Math.round(Math.hypot(c.position.x - x0, c.position.z - z0)), why: FW.drive.why }); break; } }
+                FW.build.core = keep; return { on: FW.drive.on, runs: out }; }""")
+            check('a vehicle drives along real Lagos streets', dr.get('runs') and max(r['moved'] for r in dr['runs']) >= 10, dr)
         check('no script errors in ' + tag, not errs, errs[:3])
         ctx.close()
     ctx = b.new_context(); pg = ctx.new_page(); m = []; errs = []

@@ -14,7 +14,7 @@ ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshade
 with sync_playwright() as p:
     b = p.chromium.launch(args=ARGS)
     for tier in ('low', 'medium', 'high'):
-        ctx = b.new_context(viewport={'width': 1100, 'height': 700}, accept_downloads=True)
+        ctx = b.new_context(viewport={'width': 1100, 'height': 700}, accept_downloads=True); ctx.route('**/world/tiles/index.json', lambda rt: rt.fulfill(status=200, content_type='application/json', body='{"tiles": []}'))
         ctx.add_init_script("try { localStorage.setItem('fw.q', '%s') } catch (e) {}" % tier)
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
