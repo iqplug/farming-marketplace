@@ -11,6 +11,8 @@ $upd = 0; $add = 0;
 foreach ($j['matched'] ?? [] as $m) {
     // a name match against OpenStreetMap at the same place confirms the market exists there, so the "name to confirm" note goes
     $upd += \DB::run('UPDATE world_markets SET osm_id=?, lat=?, lng=?, verified=1 WHERE slug=?', [(int)$m['osm_id'], (float)$m['lat'], (float)$m['lng'], (string)$m['slug']]);
+    // a placeholder name ("<Town> Main Market") that matched the town's real market takes the OpenStreetMap name
+    if (!empty($m['name'])) \DB::run('UPDATE world_markets SET name=? WHERE slug=?', [mb_substr((string)$m['name'], 0, 120), (string)$m['slug']]);
 }
 foreach ($j['state_markets'] ?? [] as $code => $list) {
     $cities = \DB::fetchAll('SELECT id,slug,lat,lng FROM world_cities WHERE region_code=? AND active=1', [$code]);

@@ -57,9 +57,11 @@ with sync_playwright() as p:
         check('no script errors in ' + tag, not errs, errs[:3])
         ctx.close()
     ctx = b.new_context(); pg = ctx.new_page(); m = []; errs = []
+    # every active town ships a tile since v11, so take one out of the index to check the generated fallback
+    ctx.route('**/world/tiles/index.json', lambda rt: rt.fulfill(status=200, content_type='application/json', body=json.dumps({'tiles': [t for t in ix['tiles'] if t != 'accra'], 'source': ix['source']})))
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('response', lambda r: r.status == 404 and '/world/tiles/' in r.url and m.append(r.url))
-    pg.goto(B + '/world/?hour=11#accra' if 'accra' not in sizes else B + '/world/?hour=11#marrakech'); pg.wait_for_function(READY, timeout=300000)
+    pg.goto(B + '/world/?hour=11#accra'); pg.wait_for_function(READY, timeout=300000)
     hidden = pg.evaluate("() => document.getElementById('attrib').hidden")
     check('a town without a tile opens with no credit and no 404', hidden and not m and not errs, (hidden, m, errs[:2]))
     b.close()

@@ -137,8 +137,8 @@ In a browser: home page and product images; **register a test buyer**, add to ca
 
 ## Upgrading to v11 (real street maps)
 1. Back up `public_html`.
-2. Extract the zip over the site. The new files are `world/tiles/*.json` (about 35 MB in all) and migration 023.
-3. Run `cd ~/public_html && php scripts/install_db.php`. It applies migration 023, which moves 15 markets to their real OpenStreetMap positions. It is safe to run twice.
+2. Extract the zip over the site. The new files are `world/tiles/*.json` (102 towns, about 83 MB in all, so check your disk quota) and migration 023.
+3. Run `cd ~/public_html && php scripts/install_db.php`. It applies migration 023, which moves 37 markets to their real OpenStreetMap positions and gives six of them their real names. It is safe to run twice.
 4. Open `/world/#lagos` and `/world/#nairobi`. You should see real streets and "Streets © OpenStreetMap contributors" in the corner.
 
 If you are coming from v9, do the v10 steps below first.
@@ -153,7 +153,7 @@ If you are coming from v9, do the stage 1 steps above first (they need `APP_KEY`
 5. Check that `.htaccess` was replaced. The new one sends every page address (`/shop`, `/product/...`, `/blog/...`) to `page.php`, serves `sitemap.xml`, and allows WebAssembly for the 3D models. If your host uses LiteSpeed, open `/shop` and a product page to confirm they load.
 6. Open these on the live domain: `/`, `/shop`, a product page, `/b2b`, `/blog`, `/farm-world`, `/world/`, `/sitemap.xml`, and an old link such as `/?tab=shop` (it should land on `/shop`).
 7. In Search Console, submit `https://iqpbox.com/sitemap.xml` again.
-8. Real streets for 44 towns ship from v11 on. To refresh them or add towns, run `python3 scripts/world/fetch_osm.py https://iqpbox.com <town-slug>` on any computer with internet, upload `world/tiles/` and `database/osm_markets.json`, then run `php scripts/world/import_osm.php` on the server.
+8. Real streets for all 102 towns ship from v11 on. To refresh them or add towns, run `python3 scripts/world/fetch_osm.py https://iqpbox.com <town-slug>` on any computer with internet, upload `world/tiles/` and `database/osm_markets.json`, then run `php scripts/world/import_osm.php` on the server.
 9. Optional: if you run the realtime server (docs/REALTIME.md), restart it with the new `realtime/server.js` so other visitors see vehicles in real time.
 
 Rotate every credential that appeared in the original zips if you have not done it yet. This package contains no `.env` and no keys.
