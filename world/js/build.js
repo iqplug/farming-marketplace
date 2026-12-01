@@ -236,9 +236,12 @@ function realLayer(W, tile, ox, oz, core) {
   // buildings: walls tiled with one window bay per 3.2 m × one storey per 3.3 m, flat roofs; all merged
   const wp = [], wuv = [], wc = [], fp = [], fc = [], r = rng(tile.buildings.length + 7);
   let n = 0;
+  const farList = [];   // v4: buildings beyond the near town go to the streaming layer (stream.js)
   for (const b of tile.buildings) {
-    const pts = b.p.map(([x, z]) => [x + ox, z + oz]); if (pts.length < 3 || pts.some(([x, z]) => inCore(x, z, 1) || far(x, z))) continue;
-    if (++n > 2600) break;
+    const pts = b.p.map(([x, z]) => [x + ox, z + oz]); if (pts.length < 3 || pts.some(([x, z]) => inCore(x, z, 1))) continue;
+    if (pts.some(([x, z]) => far(x, z)) || n >= 2600) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      if (x1 - x0 < 120 && z1 - z0 < 120) farList.push({ x0, x1, z0, z1, h: (b.l || (b.h ? Math.max(1, Math.round(b.h / 3.3)) : 1 + (farList.length % 3))) * 3.3, c: farList.length }); continue; }
+    ++n;
     const fl = b.l || (b.h ? Math.max(1, Math.round(b.h / 3.3)) : 1 + Math.floor(Math.pow(r(), 2) * 3)), H = fl * 3.3, col = COL.set(PAINT[Math.floor(r() * PAINT.length)]).clone();
     // orientation: make the ring counter-clockwise (seen from above) so walls face outwards
     let area = 0; for (let i = 0; i < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[(i + 1) % pts.length]; area += x0 * z1 - x1 * z0; } if (area > 0) pts.reverse();
@@ -254,6 +257,7 @@ function realLayer(W, tile, ox, oz, core) {
     const mesh = new THREE.Mesh(g2, m); mesh.castShadow = mesh.receiveShadow = true; W.add(mesh); }
   if (fp.length) { const g2 = geo(new THREE.BufferGeometry()); g2.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); g2.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3)); g2.computeVertexNormals();
     const mesh = new THREE.Mesh(g2, std({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }, true)); mesh.receiveShadow = true; W.add(mesh); }
+  if (FW.stream) FW.stream.load(W, farList, tile.radius || 700);
   return n;
 }
 
@@ -291,6 +295,7 @@ B.setLive = (id, on) => { const g = S.stallObjs && S.stallObjs[id]; if (!g) retu
 B.dispose = () => { if (B.world) { FW.scene.remove(B.world); B.world.traverse((o) => { if (o.material && o.material.dispose && !o.material.userData.keep) o.material.dispose(); }); }
   B.geos.forEach((g) => g.dispose()); B.texs.forEach((t) => t.dispose()); B.mats.forEach((m) => m.dispose()); B.geos = []; B.texs = []; B.mats = []; B.anim = []; B.matCache = new Map(); FW.sky.emissive = []; FW.sky.lamps = []; };
 B.buildCity = (c) => {
+  if (FW.stream) FW.stream.reset();
   B.dispose(); const scene = FW.scene, W = (B.world = new THREE.Group()); scene.add(W);
   S.solids = []; S.pickables = []; S.markets = []; S.boards = []; S.landmarks = []; S.featured = []; S.stallObjs = {}; S.liveStalls && S.liveStalls.clear();
   const biome = T.biome(c), m = c.markets.length, ZM = 20;

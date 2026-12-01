@@ -4,10 +4,13 @@ Run this ONCE on any computer with internet and Python 3 (no extra packages). It
 
   python3 scripts/world/fetch_osm.py https://iqpbox.com            # every city
   python3 scripts/world/fetch_osm.py https://iqpbox.com ibadan kano  # only these city slugs
+  python3 scripts/world/fetch_osm.py https://iqpbox.com --priority    # the 37 state capitals + 10 largest African cities (v4)
+  OSM_RADIUS=700 python3 scripts/world/fetch_osm.py ...              # smaller tiles (default 2000 m)
   python3 scripts/world/fetch_osm.py https://iqpbox.com --markets NG # also list every named market in each Nigerian state
 
 Writes
-  world/tiles/<city-slug>.json        roads, building footprints, water and parks within ~700 m of the city's main market
+  world/tiles/<city-slug>.json        roads, building footprints, water and parks within 2 km (OSM_RADIUS) of the city's main market
+  world/tiles/index.json              the list of towns that have a tile (Farm World only asks for these)
   database/osm_markets.json           OSM market names + positions matched to Farm World markets (and, with --markets, all named
                                       markets per state). Import with:  php scripts/world/import_osm.php
 Upload world/tiles/ and database/osm_markets.json to the same folders on the server, then run the import.
@@ -19,7 +22,7 @@ import json, math, os, sys, time, urllib.parse, urllib.request, difflib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OVERPASS = os.environ.get('OVERPASS_URL', 'https://overpass-api.de/api/interpreter')
-RADIUS = 700
+RADIUS = int(os.environ.get('OSM_RADIUS', '2000'))   # metres around the main market (v4: 2 km; Farm World streams it in 200 m chunks)
 UA = 'IQP-FarmWorld-tilebuilder/1.0 (+https://iqpbox.com)'
 
 def get_json(url, data=None):
@@ -77,11 +80,27 @@ def tile(slug, lat, lng):
         else: out['parks'].append(pts)
     return out
 
+# v4 priority set: the 36 state capitals + Abuja, and the 10 largest African cities (matched by city name)
+PRIORITY = ['Umuahia', 'Yola', 'Uyo', 'Awka', 'Bauchi', 'Yenagoa', 'Makurdi', 'Maiduguri', 'Calabar', 'Asaba', 'Abakaliki', 'Benin City',
+            'Ado Ekiti', 'Enugu', 'Gombe', 'Owerri', 'Dutse', 'Kaduna', 'Kano', 'Katsina', 'Birnin Kebbi', 'Lokoja', 'Ilorin', 'Ikeja', 'Lafia',
+            'Minna', 'Abeokuta', 'Akure', 'Osogbo', 'Ibadan', 'Jos', 'Port Harcourt', 'Sokoto', 'Jalingo', 'Damaturu', 'Gusau', 'Abuja',
+            'Lagos', 'Kinshasa', 'Cairo', 'Luanda', 'Dar es Salaam', 'Johannesburg', 'Khartoum', 'Abidjan', 'Addis Ababa', 'Nairobi']
+
+def write_index():
+    d = os.path.join(ROOT, 'world', 'tiles')
+    slugs = sorted(f[:-5] for f in os.listdir(d) if f.endswith('.json') and f != 'index.json')
+    with open(os.path.join(d, 'index.json'), 'w') as fh: json.dump({'tiles': slugs, 'source': '© OpenStreetMap contributors, ODbL'}, fh)
+    print('world/tiles/index.json lists %d towns' % len(slugs))
+
 def main():
     if len(sys.argv) < 2: print(__doc__); sys.exit(1)
     site = sys.argv[1].rstrip('/'); args = sys.argv[2:]; states_cc = None
     if '--markets' in args: i = args.index('--markets'); states_cc = args[i + 1] if i + 1 < len(args) else 'NG'; args = args[:i] + args[i + 2:]
     cities = get_json(site + '/api/world.php?action=cities')['cities']
+    if '--priority' in args:
+        want = {n.lower() for n in PRIORITY}; args = [a for a in args if a != '--priority']
+        cities = [c for c in cities if c['name'].lower() in want or c['slug'].replace('-', ' ') in want]
+        print('Priority set: %d of %d towns found in this site' % (len(cities), len(PRIORITY)))
     if args: cities = [c for c in cities if c['slug'] in args]
     os.makedirs(os.path.join(ROOT, 'world', 'tiles'), exist_ok=True)
     report = {'source': '© OpenStreetMap contributors, ODbL', 'matched': [], 'state_markets': {}}
@@ -107,6 +126,7 @@ def main():
             report['state_markets'][st['code']] = [{'osm_id': e['id'], 'name': e['tags']['name'], 'lat': (e.get('center') or e)['lat'], 'lng': (e.get('center') or e)['lon']} for e in els if 'lat' in (e.get('center') or e)]
             print('   %d named markets' % len(report['state_markets'][st['code']])); time.sleep(8)
     with open(os.path.join(ROOT, 'database', 'osm_markets.json'), 'w') as fh: json.dump(report, fh, indent=1, ensure_ascii=False)
+    write_index()
     print('Done. Upload world/tiles/ and database/osm_markets.json, then run: php scripts/world/import_osm.php')
 
 if __name__ == '__main__': main()
