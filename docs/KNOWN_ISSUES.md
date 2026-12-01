@@ -24,3 +24,11 @@
 - Not tested on real GPUs, phones, Safari/Firefox or a live cPanel host (headless Chromium with software WebGL only).
 - Inside-city street layouts and landmark models are stylised; only the Africa outlines, city coordinates and sun position are geographically accurate.
 - Without the optional WebSocket server, realtime is polling (about 1 request/second per visitor), fine for hundreds at once.
+
+## v10 stage 1
+**Tested** (local Apache + MariaDB, headless Chromium): 62 PHP unit checks (rate limits, Cloudflare IP, permissions, two-step sign-in incl. RFC 6238 vectors, state machines, escrow split/rounding, open-once, delivery release, expiry, auto-release, stock return, stats, NAFDAC, prices); admin end-to-end (uniform failure message, two-step set-up and sign-in, suspension sign-out, role limits, POST sign-out, money status refusals, audit, all admin sections render); payments end-to-end incl. a two-seller order settled by return page + webhook; homepage content check; Farm World counts; HUD overlap; fresh install from the package.
+
+**Not tested:** LiteSpeed; MySQL 8 (migrations use MariaDB-compatible syntax); real Paystack/Flutterwave; a real Cloudflare proxy in front of the site; delivery of two-step codes by email (needs working mail); phones.
+
+**Known gaps (by design for this stage):** sellers cannot list products or request payouts themselves (admins do it); there is no buyer "report a problem" button yet (admins mark escrow disputed); refunds to the buyer's card are done in the gateway dashboard, not automatically.
+

@@ -122,6 +122,15 @@ In a browser: home page and product images; **register a test buyer**, add to ca
 7. Optional: real streets (docs/WORLD.md step 5) and the WebSocket server (docs/REALTIME.md).
 
 ## Upgrading to stage 1 (v10-stage1 package)
+1. Back up the database (cPanel → phpMyAdmin → Export) and `public_html`.
+2. Upload the zip and extract it over the site (see "Upgrading to Farm World v3" for the `cp -a` steps).
+3. Add `APP_KEY=` to your `.env` (generate: `php -r 'echo bin2hex(random_bytes(32));'`). Never change it later.
+4. `cd ~/public_html && php scripts/install_db.php` (applies migrations 016–019; safe to re-run).
+5. Sign in at `/admin/login.php`: you will be asked to set up two-step sign-in. Save the 10 backup codes.
+6. Cron: keep `*/10 * * * * php …/cron/reconcile_payments.php` (it now also expires unpaid orders and auto-releases escrow). Optional monthly: `php …/scripts/refresh_cloudflare_ips.php`.
+7. Cloudflare: if the orange cloud (proxy) is on, set SSL/TLS to **Full (strict)**. The site now reads the visitor's real address from Cloudflare.
+8. Admin → Settings: check the homepage number floor (10), unpaid-order expiry (24 h) and escrow auto-release (7 days). Admin → Escrow: review any order listed under "Needs manual review".
+9. Read the updated Terms (Payment & Escrow, Intellectual Property) and Privacy (payment details) sections in the site and have them reviewed.
 - **Anthropic key:** v9 and earlier shipped `api/claude.php`, which let anyone use your Anthropic key. It is deleted in this package; also delete it from the server if an old copy remains. If `ANTHROPIC_API_KEY` or `CLAUDE_API` was set in your `.env`, open console.anthropic.com → Usage, look for spending you do not recognise, and create a new key.
 - The AI advisor now needs a signed-in account (20 questions per person per hour).
 - **Two-step sign-in for admins:** add `APP_KEY=` to your `.env` with a long random value (`php -r 'echo bin2hex(random_bytes(32));'`). At the next admin sign-in each admin scans a QR code with an authenticator app and saves 10 backup codes. Lost phone and codes: `php scripts/reset_2fa.php their@email`. Without `APP_KEY` the dashboard shows a red warning and two-step sign-in stays off.

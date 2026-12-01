@@ -18,6 +18,16 @@ script runs on our pages, so the strict Content-Security-Policy is unchanged. Th
 4. The intent is claimed with an atomic update, so return + webhook + cron can never settle twice. Orders are also protected by the unique `(gateway, reference)` check and a row lock.
 5. If money arrives but cannot be applied (for example an ad hold expired and the slot was taken), the amount is **credited to the user's wallet** and admins are notified. No payment is ever lost.
 
+## Orders and escrow (v10 stage 1)
+- **One escrow per seller.** A buyer pays once per order. Each seller on the order gets their own escrow: their items plus a share of shipping in proportion to their items (worked in kobo; the shares add up to the order total exactly). Each escrow has a 40% "dispatch" and a 60% "delivery" milestone.
+- **Created once.** Escrow is created inside the same database transaction that marks the order paid. A second webhook, the return page and an admin can never reset it.
+- **Release.** An admin can release a milestone; the buyer's "Confirm delivery" releases each seller's remaining milestones. Every release is one `RELEASE` entry in `wallet_ledger` for that seller. A disputed escrow is never released automatically.
+- **Auto-release.** When an admin marks an order shipped, the clock starts: if the buyer neither confirms nor reports a problem within `escrow_auto_release_days` (default 7), the 10-minute cron releases the milestones.
+- **Unpaid orders.** New orders are `pending` until paid. After `order_expiry_hours` (default 24) an unpaid order is cancelled and its stock goes back on sale. If money still arrives for it, the order is not marked paid; an `order_events` row `payment_after_expiry` is written and the admin is emailed to refund.
+- **Manual mark-paid.** Only the superadmin, with a reason (10+ characters) and the bank or gateway reference. Use it only when you can see the money.
+- **Allowed status changes** are listed in `app/Support/StateMachine.php`. Anything else is refused with a message naming the allowed next steps.
+- **Existing orders.** Paid orders that already had items from two or more sellers are listed in Admin → Escrow as "Needs manual review".
+
 ## Set up (cPanel)
 1. In `.env` (above the webroot): `PAYSTACK_SECRET_KEY`, `FLW_SECRET_KEY`, `FLW_SECRET_HASH`, and `SITE_URL=https://iqpbox.com`.
 2. Paystack dashboard → Settings → API Keys & Webhooks → Webhook URL: `https://iqpbox.com/api/webhooks/paystack.php`. Callback URL can stay empty (we send it per payment).
