@@ -6,12 +6,6 @@ h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em;line-h
 #root{min-height:100vh}
 :focus-visible{outline:3px solid var(--plantain);outline-offset:2px}
 .skip{position:absolute;left:-9999px;top:8px;background:var(--ink);color:#fff;padding:10px 14px;border-radius:var(--r-ctl);z-index:10000}.skip:focus{left:8px}
-#splash{position:fixed;inset:0;background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9999;transition:opacity .4s ease}
-#splash.hide{opacity:0;pointer-events:none}
-.sp-bar{width:200px;height:4px;background:var(--field);border-radius:2px;overflow:hidden}
-.sp-fill{height:100%;background:var(--green);border-radius:2px;animation:sfill 2s ease-in-out forwards}
-@keyframes sfill{0%{width:0}100%{width:100%}}
-.sp-logo-wrap{}
 .pc-wrap{overflow:hidden;position:relative;margin:24px 0}
 .pc-track{display:flex;gap:16px;transition:transform .6s cubic-bezier(.4,0,.2,1)}
 .pc-card{flex:0 0 230px}
@@ -47,3 +41,14 @@ h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em;line-h
 @media(max-width:600px){.pgrid{grid-template-columns:1fr 1fr!important;gap:12px!important}}
 @media(max-width:900px){.foot-grid{grid-template-columns:1fr 1fr!important}.foot-grid>div:first-child{grid-column:1/-1}}
 @media(max-width:600px){.home-only-4 > :nth-child(n+5){display:none}}
+/* Server-rendered page content (shown before the app starts, and to search engines) */
+.ssr{max-width:1100px;margin:0 auto;padding:24px 16px;font-family:var(--body);color:var(--ink);line-height:1.6}
+.ssr h1{font-family:var(--display);font-weight:400;font-size:34px;line-height:1.1;margin-bottom:12px}
+.ssr h2{font-size:22px;margin:20px 0 8px}
+.ssr a{color:var(--green)}
+.ssr ul{padding-left:20px}.ssr li{margin:6px 0}
+.ssr dl{display:grid;grid-template-columns:auto 1fr;column-gap:16px;row-gap:6px;margin:12px 0}.ssr dt{color:var(--muted)}.ssr dd{margin:0;font-weight:600}
+.ssr-product{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.ssr-product img{width:100%;height:auto;border-radius:14px;background:var(--field)}
+.pp-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:860px){.ssr-product,.pp-grid{grid-template-columns:1fr}}

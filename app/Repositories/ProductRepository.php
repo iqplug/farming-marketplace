@@ -72,6 +72,16 @@ final class ProductRepository
         }
     }
 
+    public function findIdBySlug(string $slug): ?int
+    {
+        try {
+            $row = \DB::fetch('SELECT id FROM products WHERE slug = ? AND status = "active"', [$slug]);
+            return $row ? (int)$row['id'] : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     public function findActive(int $productId): ?array
     {
         try {

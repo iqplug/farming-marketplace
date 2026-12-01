@@ -61,7 +61,7 @@ const postJsonEndpoint = async (endpoint, data) => {
     return { res, text, data: parsed };
 };
 const startOrderPayment = async (orderRef, gateway) => {
-    const { data } = await postJsonEndpoint("api/pay.php", { action: "start", purpose: "order", order_ref: orderRef, gateway: gateway, return_to: "/?tab=order-detail&ref=" + encodeURIComponent(orderRef) });
+    const { data } = await postJsonEndpoint("api/pay.php", { action: "start", purpose: "order", order_ref: orderRef, gateway: gateway, return_to: "/orders/" + encodeURIComponent(orderRef) });
     if (data && data.redirect) { window.location.href = data.redirect; return { redirected: true }; }
     if (data && data.success && data.paid) return { paid: true, message: data.message };
     return { error: (data && data.message) || "Payment could not start. Please try again." };

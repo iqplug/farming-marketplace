@@ -3,7 +3,9 @@
 <!-- IQP-BUILD-v5.8-20260715 -->
 <head>
   <meta charset="UTF-8"/>
+  <base href="/">
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <!--meta:start-->
   <title>IQP Farms Marketplace — Ibadan, Nigeria 🇳🇬| Innovative Quality Production</title>
   <meta name="description" content="Buy and sell Nigerian farm produce: cassava, yam, pepper, plantain, cocoa and more, direct from farms in Ibadan and across Nigeria, with escrow-protected payments."/>
   <meta property="og:title" content="IQP Farms Marketplace — Ibadan, Nigeria 🇳🇬"/>
@@ -24,6 +26,7 @@
   <meta name="twitter:image" content="https://iqpbox.com/assets/images/og-card.jpg"/>
   <meta name="twitter:site" content="@iqpFarmsLtd"/>
   <meta name="twitter:creator" content="@iqpFarmsLtd"/>
+  <!--meta:end-->
   <link rel="icon" type="image/png" href="assets/images/favicon.png"/>
   <link rel="shortcut icon" href="assets/images/favicon.png"/>
   <link rel="apple-touch-icon" href="assets/images/favicon.png"/>
@@ -45,7 +48,7 @@
     },
     "potentialAction": {
       "@type": "SearchAction",
-      "target": "https://iqpbox.com/?q={search_term_string}",
+      "target": "https://iqpbox.com/shop?q={search_term_string}",
       "query-input": "required name=search_term_string"
     }
   }
@@ -54,30 +57,9 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div id="splash">
-  <div class="sp-logo-wrap">
-    <img src="assets/images/logo.png" alt="IQP Farms Logo" width="72" height="72"
-      style="object-fit:contain;border-radius:12px;display:block"
-      onerror="this.onerror=null;this.style.display='none';document.getElementById('ssvg').style.display='block'"/>
-    <svg id="ssvg" style="display:none" width="72" height="72" viewBox="0 0 40 40" fill="none">
-      <rect width="40" height="40" rx="10" fill="#052e16"/>
-      <path d="M7 28V12l6 8 6-8v16" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M25 12h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round"/>
-      <path d="M25 20h5" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round"/>
-      <circle cx="7" cy="32" r="2.2" fill="#f59e0b"/>
-    </svg>
-  </div>
-  <div style="font-size:20px;font-weight:900;color:#22c55e;letter-spacing:-.5px">IQP Farms Marketplace</div>
-  <div style="font-size:9px;color:#4b5563;text-transform:uppercase;letter-spacing:2px;margin-top:-8px">Innovative Quality Production · Ibadan, Nigeria</div>
-  <div class="sp-bar"><div class="sp-fill"></div></div>
-  <div style="font-size:12px;color:#4b5563" id="sp-status">Loading platform…</div>
-</div>
-<div id="root"></div>
+<div id="root"><!--ssr--></div>
 <script src="assets/vendor/react/react.production.min.js"></script>
 <script src="assets/vendor/react/react-dom.production.min.js"></script>
-<script>
-(function(){var m=["Connecting AI…","Loading marketplace…","Almost ready…"],i=0,el;function t(){el=el||document.getElementById("sp-status");if(el&&i<m.length)el.innerText=m[i++];}setTimeout(t,300);setTimeout(t,700);setTimeout(t,1100);})();
-</script>
 <script>
 window.onerror = function(msg, src, line, col, err) {
   // Opaque "Script error." (line 0, no source) = a cross-origin third-party script (e.g. Instagram embed, an extension,
@@ -86,8 +68,6 @@ window.onerror = function(msg, src, line, col, err) {
     try { console.warn('Ignored third-party script error:', msg, src || '(cross-origin)'); } catch (_) {}
     return true;
   }
-  var s = document.getElementById('splash');
-  if(s) s.style.display = 'none';
   var d = document.getElementById('iqp-err');
   if(!d){ d = document.createElement('div'); d.id='iqp-err';
     d.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#0a0f0a;color:#f0fdf0;padding:24px;z-index:99999;font-family:monospace;font-size:12px;overflow:auto;';
@@ -106,23 +86,5 @@ window.addEventListener('unhandledrejection', function(e){
 });
 </script>
 <script src="assets/app/__APP__" defer></script>
-<script>
-setTimeout(function(){
-  var s = document.getElementById('splash');
-  if (s && !s.classList.contains('hide')) {
-    var root = document.getElementById('root');
-    var hasContent = root && root.children && root.children.length > 0;
-    if (!hasContent) {
-      s.innerHTML = '<div style="text-align:center;padding:20px;max-width:420px">' +
-        '<div style="font-size:40px;margin-bottom:16px">⚠️</div>' +
-        '<div style="color:#22c55e;font-size:18px;font-weight:900;margin-bottom:10px">Taking longer than expected</div>' +
-        '<div style="color:#86efac;font-size:13px;line-height:1.7;margin-bottom:20px">The app is having trouble loading. This is usually a temporary network issue.</div>' +
-        '<button onclick="window.location.reload()" style="background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:none;padding:12px 28px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer">🔄 Reload Page</button>' +
-        '<div style="color:#4b5563;font-size:11px;margin-top:16px">If this persists, contact admin@iqpbox.com</div>' +
-        '</div>';
-    }
-  }
-}, 6000);
-</script>
 </body>
 </html>

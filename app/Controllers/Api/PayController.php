@@ -53,7 +53,7 @@ final class PayController
         $ref = (string)($_GET['reference'] ?? $_GET['trxref'] ?? $_GET['tx_ref'] ?? '');
         $ref = preg_match('/^[A-Z]{3}-[0-9A-F]{12}$/', $ref) ? $ref : '';
         $res = $ref !== '' ? $this->pay->confirm($ref, preg_replace('/\D/', '', (string)($_GET['transaction_id'] ?? '')), 'return') : ['ok' => false, 'status' => 'unknown', 'message' => 'Missing payment reference.'];
-        $to = PaymentGatewayService::safeReturn((string)($res['intent']['return_to'] ?? '')) ?: '/?tab=order-detail';
+        $to = PaymentGatewayService::safeReturn((string)($res['intent']['return_to'] ?? '')) ?: '/orders';
         $sep = str_contains($to, '?') ? '&' : '?';
         $hash = ''; if (($p = strpos($to, '#')) !== false) { $hash = substr($to, $p); $to = substr($to, 0, $p); $sep = str_contains($to, '?') ? '&' : '?'; }
         header('Cache-Control: no-store');

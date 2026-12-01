@@ -30,6 +30,12 @@ final class MarketplaceService
         return $row ? $this->formatProduct($row, true) : null;
     }
 
+    public function getProductBySlug(string $slug): ?array
+    {
+        $id = $this->products->findIdBySlug($slug);
+        return $id ? $this->getProduct($id) : null;
+    }
+
     /** @return array{items:list<array>,subtotal:float,fee:float,total:float,count:int} */
     public function getCart(int $userId): array
     {
@@ -193,6 +199,8 @@ final class MarketplaceService
         $out = [
             'id' => (int)$row['id'],
             'name' => $row['name'],
+            'slug' => (string)($row['slug'] ?? ''),
+            'image_srcset' => productImageSrcset($row['image_path'] ?? null),
             'seller' => $row['seller_name'] ?? 'Seller',
             'price' => (float)$row['price'],
             'unit' => $row['unit'] ?? 'MT',

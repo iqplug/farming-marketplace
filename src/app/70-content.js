@@ -42,58 +42,46 @@ const TermsPage = () => React.createElement("div",{className:"afade",style:{maxW
 );
 
 // ── BLOG PAGE ──────────────────────────────────────────────
-const BLOG_POSTS = [
-    {id:1,title:"How to Prepare Export-Ready Cassava for EU Markets in 2026",cat:"Export",date:"Jun 15, 2026",read:"5 min",emoji:"🍠",excerpt:"With EUDR regulations now in full effect, Nigerian cassava exporters must meet strict traceability requirements. Here's your complete checklist for EU-ready cassava exports from Nigeria."},
-    {id:2,title:"IQPScore™ Explained: How Your Farm Trust Score is Calculated",cat:"Finance",date:"Jun 10, 2026",read:"4 min",emoji:"⭐",excerpt:"Your IQPScore™ determines your loan eligibility, insurance rates, and buyer trust. Learn exactly how the 300–850 score is computed and how to improve it."},
-    {id:3,title:"Moringa Export Boom: Nigeria Positioned to Capture 40% Global Market",cat:"Market",date:"Jun 5, 2026",read:"6 min",emoji:"🌱",excerpt:"Global demand for moringa powder grew 28% in 2025. Nigerian farms—particularly from Oyo and Osun states—are perfectly positioned to dominate. Here's how."},
-    {id:5,title:"Parametric Crop Insurance: How FarmInsure™ Auto-Pays on Weather Triggers",cat:"Insurance",date:"May 20, 2026",read:"3 min",emoji:"🛡️",excerpt:"Traditional crop insurance requires assessors and claim forms. FarmInsure™ pays automatically when weather data confirms a drought or flood trigger—no paperwork needed."},
-    {id:6,title:"Cassava Stem Rot Prevention: A Practical Guide for Oyo State Farmers",cat:"Advisory",date:"May 12, 2026",read:"5 min",emoji:"🔬",excerpt:"Stem rot is the #1 cause of cassava yield loss in southwest Nigeria. Our AI Farm Advisor and field agronomists share the most effective prevention and treatment protocols."},
-];
-
-const BlogPage = ({ setNav }) => {
-    const [cat, setCat] = React.useState("all");
-    const cats = ["all","Export","Finance","Market","Payments","Insurance","Advisory"];
-    const filtered = cat==="all"?BLOG_POSTS:BLOG_POSTS.filter(p=>p.cat===cat);
-    return React.createElement("div",{className:"afade"},
-        React.createElement(SH,{title:"📰 Blog & Farm Insights",sub:"IQP Farms Limited · Expert guides for Nigerian agricultural exporters"}),
-        React.createElement("div",{style:{display:"flex",gap:8,flexWrap:"wrap",marginBottom:22}},
-            cats.map(c=>React.createElement("button",{key:c,onClick:()=>setCat(c),style:{padding:"6px 14px",borderRadius:999,fontSize: 14,fontWeight:600,border:`1px solid ${c===cat?"var(--green)":"var(--line)"}`,background:c===cat?"rgba(18,99,58,.12)":"transparent",color:c===cat?"var(--green)":"var(--green-dark)",cursor:"pointer",fontFamily:"inherit"}},c))
-        ),
-        React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(300px,1fr))",gap:20}},
-            filtered.map(p=>React.createElement("div",{key:p.id,className:"card card-h",style:{padding:0,cursor:"pointer"}},
-                React.createElement("div",{style:{height:120,background:"linear-gradient(135deg,var(--field),var(--card))",display:"flex",alignItems:"center",justifyContent:"center",fontSize:56,position:"relative"}},
-                    p.emoji,
-                    React.createElement("span",{style:{position:"absolute",top:10,left:12,background:"rgba(18,99,58,.12)",border:"1px solid var(--line)",color:"var(--green)",padding:"3px 10px",borderRadius:999,fontSize: 13,fontWeight:700}},p.cat)
-                ),
-                React.createElement("div",{style:{padding:18}},
-                    React.createElement("div",{style:{display:"flex",gap:10,marginBottom:8,fontSize: 14,color:"var(--muted)"}},
-                        React.createElement("span",null,p.date),
-                        React.createElement("span",null,"·"),
-                        React.createElement("span",null,"📖 "+p.read+" read")
-                    ),
-                    React.createElement("h3",{style:{fontSize:14,fontWeight:700,color:"var(--ink)",marginBottom:8,lineHeight:1.5}},p.title),
-                    React.createElement("p",{style:{fontSize: 14,color:"var(--muted)",lineHeight:1.7,marginBottom:14}},p.excerpt),
-                    React.createElement("button",{className:"btn btn-o btn-sm",onClick:()=>setNav("ai")},"Ask AI about this →")
-                )
-            ))
-        ),
-        React.createElement("div",{className:"card",style:{padding:24,marginTop:28,background:"rgba(18,99,58,.04)"}},
-            React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:16}},
-                React.createElement("div",null,
-                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:6}},"📧 Get Weekly Farm Intelligence"),
-                    React.createElement("p",{style:{color:"var(--muted)",fontSize: 15}},"Market prices, export tips, weather alerts — every Monday morning.")
-                ),
-                React.createElement("div",{style:{display:"flex",gap:10}},
-                    React.createElement("input",{id:"iqp-news-email",className:"fi",placeholder:"your@email.com",style:{width:220}}),
-                    React.createElement("button", { className:"btn btn-p", onClick: async () => {
-  var el=document.getElementById("iqp-news-email"); var em=el?el.value.trim():"";
-  if(!em || em.indexOf("@")<0){ window.__iqpToast("Enter a valid email","warn"); return; }
-  try{ await postJsonEndpoint("api/auth.php",{action:"contact",name:"Newsletter",email:em,subject:"Newsletter Signup",message:"Subscribe request from blog page"}); window.__iqpToast("📧 Subscribed! Farm intel every Monday.","info"); if(el) el.value=""; }
-  catch(_){ window.__iqpToast("Could not subscribe, try again","warn"); }
-} }, "Subscribe")
-                )
-            )
-        )
-    );
+const BlogPage = ({ setNav, slug }) => {
+    const [posts, setPosts] = React.useState(null);
+    const [post, setPost] = React.useState(null);
+    const [failed, setFailed] = React.useState(false);
+    React.useEffect(() => {
+        let gone = false; setFailed(false);
+        (async () => {
+            try {
+                if (slug) {
+                    setPost(null);
+                    const { data } = await getJsonEndpoint("api/blog.php", { action: "get", slug });
+                    if (!gone) { if (data && data.success) { setPost(data.post); document.title = data.post.title + " | IQP Farms"; } else setPost(false); }
+                } else if (!posts) {
+                    const { data } = await getJsonEndpoint("api/blog.php", { action: "list" });
+                    if (!gone) setPosts(data && data.success ? data.posts : []);
+                }
+            } catch (_) { if (!gone) setFailed(true); }
+        })();
+        return () => { gone = true; };
+    }, [slug]);
+    const h1 = { fontFamily: "var(--display)", fontWeight: 400, fontSize: 34, lineHeight: 1.1, marginBottom: 10 };
+    if (failed) return React.createElement("p", { role: "alert" }, "Could not load the blog. Check your connection and reload.");
+    if (slug) {
+        if (post === false) return React.createElement(NotFoundPage, { setNav });
+        if (!post) return React.createElement("p", { role: "status", style: { color: "var(--muted)" } }, "Loading…");
+        return React.createElement("article", { className: "afade", style: { maxWidth: 720 } },
+            React.createElement("p", { style: { marginBottom: 14 } }, React.createElement("a", { href: "/blog", style: { color: "var(--green)" } }, "← All posts")),
+            React.createElement("h1", { style: h1 }, post.title),
+            React.createElement("p", { style: { color: "var(--muted)", marginBottom: 20 } }, [post.date, post.category].filter(Boolean).join(" · ")),
+            String(post.body || "").split(/\n\s*\n/).map((t, i) => React.createElement("p", { key: i, style: { lineHeight: 1.75, marginBottom: 14, fontSize: 17 } }, t)));
+    }
+    return React.createElement("section", { className: "afade" },
+        React.createElement("h1", { style: h1 }, "Blog"),
+        React.createElement("p", { style: { color: "var(--muted)", marginBottom: 22 } }, "Guides from IQP Farms on buying, selling and how this marketplace works."),
+        posts === null ? React.createElement("p", { role: "status", style: { color: "var(--muted)" } }, "Loading…")
+            : !posts.length ? React.createElement("p", null, "No posts yet.")
+            : React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: 16 } },
+                posts.map(p => React.createElement("article", { key: p.slug, className: "card", style: { padding: 18 } },
+                    React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", marginBottom: 6 } }, [p.date, p.category].filter(Boolean).join(" · ")),
+                    React.createElement("h2", { style: { fontSize: 19, lineHeight: 1.3, marginBottom: 8 } }, React.createElement("a", { href: "/blog/" + encodeURIComponent(p.slug), style: { color: "var(--ink)", textDecoration: "none" } }, p.title)),
+                    p.excerpt ? React.createElement("p", { style: { color: "var(--muted)", lineHeight: 1.6 } }, p.excerpt) : null))));
 };
 

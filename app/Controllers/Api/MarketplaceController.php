@@ -56,11 +56,15 @@ final class MarketplaceController
 
     private function product(): void
     {
-        if ($error = MarketplaceValidator::productId($_GET + $_POST)) {
-            JsonResponse::validationFailure($error);
+        $slug = trim((string)($_GET['slug'] ?? $_POST['slug'] ?? ''));
+        if ($slug !== '') {
+            $product = preg_match('/^[a-z0-9-]{1,160}$/', $slug) ? $this->market->getProductBySlug($slug) : null;
+        } else {
+            if ($error = MarketplaceValidator::productId($_GET + $_POST)) {
+                JsonResponse::validationFailure($error);
+            }
+            $product = $this->market->getProduct((int)($_GET['id'] ?? $_POST['id'] ?? 0));
         }
-        $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
-        $product = $this->market->getProduct($id);
         if (!$product) {
             JsonResponse::failure('Product not found.', 404, [], ApiErrorCode::NOT_FOUND);
         }

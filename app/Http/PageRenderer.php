@@ -1,0 +1,327 @@
+<?php
+
+namespace IqpBox\Http;
+
+use IqpBox\Repositories\BlogRepository;
+use IqpBox\Services\MarketplaceService;
+
+/**
+ * Real page addresses (/shop, /product/<slug>, /blog/<slug> ...). Prints the title, description, canonical and
+ * Open Graph tags plus readable page content into the built index.html, then the app takes over in the browser.
+ * resolve() decides what a path is; render() fills the shell. Everything shown comes from the database.
+ */
+final class PageRenderer
+{
+    /** SPA tab => address. Tabs not listed use "/<tab>". */
+    public const TAB_PATHS = ['home' => '/', 'marketplace' => '/b2b', 'order-detail' => '/orders', 'world3d' => '/farm-world'];
+
+    /** App screens with no server content of their own (the app draws them). Value: [title, noindex]. */
+    private const SHELL = [
+        'ai' => ['AI farm advisor', false], 'journey' => ['Our story', false], 'export' => ['Export hub', false],
+        'login' => ['Sign in', false], 'forgot' => ['Reset your password', true], 'reset' => ['Choose a new password', true],
+        'register' => ['Create an account', false], 'dashboard' => ['Your account', true], 'contact' => ['Contact us', false],
+        'cart' => ['Your cart', true], 'privacy' => ['Privacy policy', false], 'terms' => ['Terms of use', false],
+        'tracking' => ['Track an order', false], 'notifications' => ['Notifications', true], 'messages' => ['Messages', true],
+        'farmpass' => ['FarmPass', false], 'iqpscore' => ['IQPScore', false], 'cropchain' => ['CropChain', false],
+        'weather' => ['Weather', false], 'insurance' => ['Insurance', false], 'lend' => ['Farm loans', false],
+        'farmstore' => ['Farm store', false], 'farmwork' => ['Farm work', false], 'community' => ['Community', false],
+    ];
+
+    public function __construct(
+        private string $siteUrl,
+        private MarketplaceService $market = new MarketplaceService(),
+        private BlogRepository $blog = new BlogRepository(),
+    ) {
+        $this->siteUrl = rtrim($siteUrl, '/');
+    }
+
+    public static function pathForTab(string $tab, ?string $arg = null): string
+    {
+        if ($tab === 'order-detail' && $arg) return '/orders/' . rawurlencode($arg);
+        return self::TAB_PATHS[$tab] ?? ('/' . $tab);
+    }
+
+    /**
+     * @param array<string,string> $query
+     * @return array{status:int,location?:string,title?:string,description?:string,canonical?:string,noindex?:bool,image?:?string,html?:string,jsonld?:array,route?:array}
+     */
+    public function resolve(string $path, array $query): array
+    {
+        $path = '/' . trim(rawurldecode($path), '/');
+
+        // Old links: /?tab=shop, /index.html?tab=..., /products.php?slug=...
+        if (isset($query['legacy'])) return $this->legacy((string)$query['legacy'], $query);
+        if ($path === '/index.html' || ($path === '/' && isset($query['tab']))) {
+            $tab = (string)($query['tab'] ?? 'home');
+            $known = $tab === 'home' || isset(self::SHELL[$tab]) || in_array($tab, ['shop', 'marketplace', 'blog', 'order-detail', 'world3d'], true);
+            $to = $known ? self::pathForTab($tab, isset($query['ref']) ? (string)$query['ref'] : null) : '/';
+            return ['status' => 301, 'location' => $to];
+        }
+
+        $seg = $path === '/' ? [] : explode('/', ltrim($path, '/'));
+        $n = count($seg);
+        $first = $seg[0] ?? '';
+
+        if ($n === 0) return $this->home();
+        if ($n === 1 && $first === 'shop') return $this->shop((string)($query['q'] ?? ''));
+        if ($n === 2 && $first === 'product') return $this->product($seg[1]);
+        if ($n === 1 && $first === 'b2b') return $this->b2b();
+        if ($n === 2 && $first === 'rfq') return $this->rfq($seg[1]);
+        if ($n === 1 && $first === 'blog') return $this->blogList();
+        if ($n === 2 && $first === 'blog') return $this->blogPost($seg[1]);
+        if ($n === 1 && $first === 'farm-world') return $this->farmWorld();
+        if ($first === 'orders' && $n <= 2) {
+            // Private: nothing about the order is printed; the app loads it for its owner.
+            return $this->shell('Your order', true, ['tab' => 'order-detail', 'arg' => $seg[1] ?? null], '/orders');
+        }
+        if ($n === 1 && isset(self::SHELL[$first])) {
+            [$t, $noindex] = self::SHELL[$first];
+            return $this->shell($t, $noindex, ['tab' => $first], '/' . $first);
+        }
+        return $this->notFound();
+    }
+
+    private function legacy(string $page, array $query): array
+    {
+        if ($page === 'products' && !empty($query['slug']) && preg_match('/^[a-z0-9-]{1,160}$/', (string)$query['slug'])) {
+            return ['status' => 301, 'location' => '/product/' . $query['slug']];
+        }
+        if ($page === 'blog') return ['status' => 301, 'location' => '/blog'];
+        if ($page === 'marketplace') return ['status' => 301, 'location' => '/b2b'];
+        return ['status' => 301, 'location' => '/shop'];
+    }
+
+    // ── Pages ──────────────────────────────────────────────
+
+    private function home(): array
+    {
+        $items = array_slice($this->market->listProducts(null, null, 8, 'company'), 0, 8);
+        $html = '<section class="ssr"><h1>Fresh from the farm. Paid through escrow.</h1>'
+            . '<p>Buy Nigerian farm produce from IQP Farms and other sellers. Your money is held in escrow until you confirm delivery.</p>'
+            . '<h2>Fresh from our sellers</h2>' . $this->productList($items)
+            . '<p><a href="/shop">See everything in the shop</a> · <a href="/b2b">Buy in bulk</a> · <a href="/farm-world">Visit Farm World</a></p></section>';
+        return $this->page('IQP Farms Marketplace: farm produce from Nigeria, paid through escrow',
+            'Buy cassava, yam, pepper, plantain, cocoa and more from IQP Farms in Ibadan and other Nigerian sellers. Payment is held in escrow until you confirm delivery.',
+            '/', $html, ['tab' => 'home']);
+    }
+
+    private function shop(string $q): array
+    {
+        $q = mb_substr(trim($q), 0, 80);
+        $items = $this->market->listProducts($q !== '' ? $q : null, null, 60);
+        $h1 = $q !== '' ? 'Shop: results for “' . $this->e($q) . '”' : 'Shop farm produce';
+        $html = '<section class="ssr"><h1>' . $h1 . '</h1>'
+            . '<p>' . count($items) . ' products listed. Prices are per unit; each listing shows its minimum order.</p>'
+            . ($items ? $this->productList($items) : '<p>No products match yet.</p>') . '</section>';
+        $r = $this->page('Shop farm produce | IQP Farms', 'Farm produce from Nigerian sellers with prices per unit, minimum order and origin. Pay through escrow on IQP Farms.', '/shop', $html, ['tab' => 'shop']);
+        if ($q !== '') $r['noindex'] = true;
+        return $r;
+    }
+
+    private function product(string $slug): array
+    {
+        $p = preg_match('/^[a-z0-9-]{1,160}$/', $slug) ? $this->market->getProductBySlug($slug) : null;
+        if (!$p) return $this->notFound();
+        $img = $p['image_path'] ? '/' . ltrim($p['image_path'], '/') : null;
+        $price = '₦' . number_format((float)$p['price']) . ' per ' . $this->e($p['unit']);
+        $facts = [
+            'Price' => $price,
+            'Minimum order' => $this->num($p['moq']) . ' ' . $this->e($p['unit']),
+            'Seller' => $this->e($p['seller']),
+            'Origin' => $this->e($p['origin']),
+            'Category' => $this->e($p['cat']),
+            'In stock' => $p['stock'] > 0 ? $this->num($p['stock']) . ' ' . $this->e($p['unit']) : 'Out of stock',
+        ];
+        if ($p['nafdac_badge'] && $p['nafdac_no']) $facts['NAFDAC number'] = $this->e($p['nafdac_no']) . ' (checked by IQP staff)';
+        if ($p['reviews'] > 0 && $p['rating'] !== null) $facts['Rating'] = number_format((float)$p['rating'], 1) . ' from ' . (int)$p['reviews'] . ' reviews';
+        $dl = '';
+        foreach ($facts as $k => $v) $dl .= '<dt>' . $k . '</dt><dd>' . $v . '</dd>';
+        $html = '<article class="ssr ssr-product">'
+            . ($img ? '<img src="' . $this->e($img) . '" alt="' . $this->e($p['name']) . '" width="800" height="600">' : '')
+            . '<div><h1>' . $this->e($p['name']) . '</h1><dl>' . $dl . '</dl>'
+            . ($p['description'] !== '' ? '<p>' . nl2br($this->e($p['description'])) . '</p>' : '')
+            . '<p><a href="/shop">Back to the shop</a></p></div></article>';
+        $desc = $p['name'] . ' from ' . $p['seller'] . ', ' . $p['origin'] . '. ₦' . number_format((float)$p['price']) . ' per ' . $p['unit'] . ', minimum order ' . $this->num($p['moq']) . ' ' . $p['unit'] . '. Pay through escrow on IQP Farms.';
+        $ld = ['@context' => 'https://schema.org', '@type' => 'Product', 'name' => $p['name'],
+            'description' => $p['description'] ?: $desc, 'category' => $p['cat'],
+            'offers' => ['@type' => 'Offer', 'priceCurrency' => 'NGN', 'price' => (string)$p['price'],
+                'availability' => $p['stock'] > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+                'url' => $this->siteUrl . '/product/' . $p['slug'], 'seller' => ['@type' => 'Organization', 'name' => $p['seller']]]];
+        if ($img) $ld['image'] = $this->siteUrl . $img;
+        if ($p['reviews'] > 0 && $p['rating'] !== null) $ld['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => (string)$p['rating'], 'reviewCount' => (string)$p['reviews']];
+        $r = $this->page($p['name'] . ' | IQP Farms', $desc, '/product/' . $p['slug'], $html, ['tab' => 'product', 'arg' => $p['slug']], $img);
+        $r['jsonld'] = $ld;
+        return $r;
+    }
+
+    private function b2b(): array
+    {
+        $rows = $this->openRfqs(30);
+        $list = '';
+        foreach ($rows as $r) {
+            $list .= '<li><a href="/rfq/' . (int)$r['id'] . '">' . $this->e($r['title']) . '</a> · '
+                . $this->num($r['quantity']) . ' ' . $this->e($r['unit'] ?: 'MT')
+                . ($r['delivery_state'] ? ' · delivery to ' . $this->e($r['delivery_state']) : '')
+                . ' · ' . (int)$r['quotes'] . ' ' . ((int)$r['quotes'] === 1 ? 'quote' : 'quotes') . '</li>';
+        }
+        $html = '<section class="ssr"><h1>Bulk buying</h1>'
+            . '<p>Post what you need and the quantity. Sellers send quotes, you pick one, and you pay through escrow like any other order.</p>'
+            . '<h2>Open requests</h2>' . ($list ? '<ul>' . $list . '</ul>' : '<p>No open requests right now. Sign in to post the first one.</p>') . '</section>';
+        return $this->page('Bulk buying and requests for quotes | IQP Farms', 'Post a request for farm produce in bulk, get quotes from Nigerian sellers, and pay the one you choose through escrow.', '/b2b', $html, ['tab' => 'marketplace']);
+    }
+
+    private function rfq(string $id): array
+    {
+        if (!ctype_digit($id)) return $this->notFound();
+        $rows = $this->openRfqs(1, (int)$id);
+        $r = $rows[0] ?? null;
+        if (!$r) return $this->notFound();
+        $facts = ['Quantity' => $this->num($r['quantity']) . ' ' . $this->e($r['unit'] ?: 'MT')];
+        if ($r['target_price'] !== null) $facts['Target price'] = '₦' . number_format((float)$r['target_price']);
+        if ($r['delivery_state']) $facts['Deliver to'] = $this->e($r['delivery_state']);
+        if ($r['expires_at']) $facts['Open until'] = date('j M Y', strtotime($r['expires_at']));
+        $facts['Quotes so far'] = (string)(int)$r['quotes'];
+        $dl = '';
+        foreach ($facts as $k => $v) $dl .= '<dt>' . $k . '</dt><dd>' . $v . '</dd>';
+        $html = '<article class="ssr"><h1>' . $this->e($r['title']) . '</h1><dl>' . $dl . '</dl>'
+            . ($r['description'] ? '<p>' . nl2br($this->e($r['description'])) . '</p>' : '')
+            . '<p>Sellers: sign in to send a quote. <a href="/b2b">All open requests</a></p></article>';
+        return $this->page($r['title'] . ' (request for quotes) | IQP Farms',
+            'Request for quotes: ' . $r['title'] . ', ' . $this->num($r['quantity']) . ' ' . ($r['unit'] ?: 'MT') . '. Sellers can quote on IQP Farms.',
+            '/rfq/' . (int)$r['id'], $html, ['tab' => 'marketplace', 'arg' => (string)(int)$r['id']]);
+    }
+
+    private function blogList(): array
+    {
+        $posts = $this->blog->listPublished();
+        $list = '';
+        foreach ($posts as $p) {
+            $list .= '<li><a href="/blog/' . $this->e($p['slug']) . '">' . $this->e($p['title']) . '</a>'
+                . ($p['published_at'] ? ' <small>' . date('j M Y', strtotime($p['published_at'])) . '</small>' : '')
+                . ($p['excerpt'] ? '<br>' . $this->e($p['excerpt']) : '') . '</li>';
+        }
+        $html = '<section class="ssr"><h1>Blog</h1><p>Guides from IQP Farms on buying, selling and how this marketplace works.</p>'
+            . ($list ? '<ul>' . $list . '</ul>' : '<p>No posts yet.</p>') . '</section>';
+        return $this->page('Blog | IQP Farms', 'Guides from IQP Farms on buying and selling farm produce, escrow payments and market prices in Nigeria.', '/blog', $html, ['tab' => 'blog']);
+    }
+
+    private function blogPost(string $slug): array
+    {
+        $p = preg_match('/^[a-z0-9-]{1,160}$/', $slug) ? $this->blog->findPublished($slug) : null;
+        if (!$p) return $this->notFound();
+        $paras = '';
+        foreach (preg_split("/\n\s*\n/", trim((string)$p['body'])) ?: [] as $para) $paras .= '<p>' . nl2br($this->e(trim($para))) . '</p>';
+        $date = $p['published_at'] ? date('j M Y', strtotime($p['published_at'])) : '';
+        $html = '<article class="ssr"><h1>' . $this->e($p['title']) . '</h1>'
+            . ($date ? '<p><small>' . $date . ' · ' . $this->e($p['category']) . '</small></p>' : '') . $paras
+            . '<p><a href="/blog">All posts</a></p></article>';
+        $r = $this->page($p['title'] . ' | IQP Farms', $p['excerpt'] ?: mb_substr(strip_tags((string)$p['body']), 0, 155), '/blog/' . $p['slug'], $html, ['tab' => 'blog', 'arg' => $p['slug']]);
+        $r['jsonld'] = ['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $p['title'],
+            'datePublished' => $p['published_at'] ? date('c', strtotime($p['published_at'])) : null,
+            'dateModified' => $p['updated_at'] ? date('c', strtotime($p['updated_at'])) : null,
+            'publisher' => ['@type' => 'Organization', 'name' => 'IQP Farms Limited']];
+        return $r;
+    }
+
+    private function farmWorld(): array
+    {
+        $html = '<section class="ssr"><h1>Farm World</h1>'
+            . '<p>Farm World is a 3D market town you can walk around in your browser. Where map data is available, streets and buildings come from OpenStreetMap. '
+            . 'Stalls with a name belong to real sellers on IQP Farms; empty stalls say so. People with name tags are other visitors who are online now.</p>'
+            . '<p>You can open a stall, see the seller’s products, message them, and buy through escrow without leaving the world.</p>'
+            . '<p><a href="/world/">Enter Farm World</a></p></section>';
+        return $this->page('Farm World: a 3D market of real sellers | IQP Farms', 'Walk or drive through a 3D market in your browser, visit real sellers’ stalls, and buy through escrow on IQP Farms.', '/farm-world', $html, ['tab' => 'world3d']);
+    }
+
+    private function shell(string $title, bool $noindex, array $route, string $path): array
+    {
+        $r = $this->page($title . ' | IQP Farms', $title . ' on IQP Farms Marketplace, the Nigerian farm produce marketplace with escrow payments.', $path,
+            '<section class="ssr"><h1>' . $this->e($title) . '</h1><p>Loading…</p></section>', $route);
+        $r['noindex'] = $noindex;
+        return $r;
+    }
+
+    private function notFound(): array
+    {
+        $r = $this->page('Page not found | IQP Farms', 'This page does not exist on IQP Farms Marketplace. It may have been removed or the link may be wrong.', '/',
+            '<section class="ssr"><h1>Page not found</h1><p>This page does not exist or is no longer listed. <a href="/shop">Go to the shop</a> or <a href="/">the home page</a>.</p></section>',
+            ['tab' => 'notfound']);
+        $r['status'] = 404;
+        $r['noindex'] = true;
+        $r['canonical'] = null;
+        return $r;
+    }
+
+    // ── Shell ──────────────────────────────────────────────
+
+    public function render(array $page, string $shell): string
+    {
+        $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $image = $page['image'] ? $this->siteUrl . $page['image'] : $this->siteUrl . '/assets/images/og-card.jpg';
+        $head = '<title>' . $e($page['title']) . "</title>\n"
+            . '  <meta name="description" content="' . $e($page['description']) . "\"/>\n"
+            . (!empty($page['canonical']) ? '  <link rel="canonical" href="' . $e($this->siteUrl . ($page['canonical'] === '/' ? '/' : $page['canonical'])) . "\"/>\n" : '')
+            . (!empty($page['noindex']) ? "  <meta name=\"robots\" content=\"noindex\"/>\n" : '')
+            . '  <meta property="og:site_name" content="IQP Farms Marketplace"/>' . "\n"
+            . '  <meta property="og:type" content="' . (($page['route']['tab'] ?? '') === 'product' ? 'product' : 'website') . "\"/>\n"
+            . '  <meta property="og:title" content="' . $e($page['title']) . "\"/>\n"
+            . '  <meta property="og:description" content="' . $e($page['description']) . "\"/>\n"
+            . (!empty($page['canonical']) ? '  <meta property="og:url" content="' . $e($this->siteUrl . $page['canonical']) . "\"/>\n" : '')
+            . '  <meta property="og:image" content="' . $e($image) . "\"/>\n"
+            . "  <meta name=\"twitter:card\" content=\"summary_large_image\"/>\n";
+        if (!empty($page['jsonld'])) {
+            $head .= '  <script type="application/ld+json">' . json_encode(array_filter($page['jsonld'], fn($v) => $v !== null), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . "</script>\n";
+        }
+        $head .= '  <script>window.__iqpRoute=' . json_encode($page['route'] ?? ['tab' => 'home'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ";</script>\n";
+
+        $out = preg_replace('/<!--meta:start-->.*?<!--meta:end-->/s', $head, $shell, 1) ?? $shell;
+        return str_replace('<!--ssr-->', (string)($page['html'] ?? ''), $out);
+    }
+
+    // ── Helpers ────────────────────────────────────────────
+
+    private function page(string $title, string $desc, string $canonical, string $html, array $route, ?string $image = null): array
+    {
+        return ['status' => 200, 'title' => $title, 'description' => mb_substr($desc, 0, 300), 'canonical' => $canonical,
+            'noindex' => false, 'image' => $image, 'html' => $html, 'route' => $route];
+    }
+
+    /** @param list<array> $items */
+    private function productList(array $items): string
+    {
+        if (!$items) return '<p>No products listed yet.</p>';
+        $li = '';
+        foreach ($items as $p) {
+            $li .= '<li><a href="/product/' . $this->e($p['slug']) . '">' . $this->e($p['name']) . '</a> · ₦'
+                . number_format((float)$p['price']) . ' per ' . $this->e($p['unit']) . ' · ' . $this->e($p['seller']) . ', ' . $this->e($p['origin']) . '</li>';
+        }
+        return '<ul class="ssr-list">' . $li . '</ul>';
+    }
+
+    /** @return list<array> public fields of open requests only (no buyer identity) */
+    private function openRfqs(int $limit, ?int $id = null): array
+    {
+        try {
+            return \DB::fetchAll(
+                'SELECT r.id, r.title, r.description, r.quantity, r.unit, r.target_price, r.delivery_state, r.expires_at,
+                        (SELECT COUNT(*) FROM rfq_quotes q WHERE q.rfq_id = r.id) AS quotes
+                 FROM rfqs r WHERE r.status = "open" AND (r.expires_at IS NULL OR r.expires_at > NOW())'
+                . ($id !== null ? ' AND r.id = ' . (int)$id : '') . ' ORDER BY r.created_at DESC LIMIT ' . max(1, $limit)
+            );
+        } catch (\Throwable $e) {
+            error_log('page rfq: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    private function e(mixed $s): string
+    {
+        return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    private function num(mixed $n): string
+    {
+        $f = (float)$n;
+        return floor($f) == $f ? number_format($f) : rtrim(rtrim(number_format($f, 2), '0'), '.');
+    }
+}
