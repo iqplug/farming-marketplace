@@ -1,5 +1,22 @@
 # Known issues
 
+## v10 stages 2 and 3
+Tested here on PHP 8.3, MariaDB 10.11, Apache 2.4 and headless Chromium: every new address and redirect, guest cart, crash screen, page weight, accessibility on 12 pages at 390 and 1280 px, admin on 36 pages at 390 px, the whole Trade Desk flow with the simulated payment gateway, and Farm World with models on and blocked, driving, looks per tier and weather, 2 km streaming with a synthetic tile, sound, and budgets.
+
+Not tested:
+- A real phone. Farm World frame rate was only measured with software rendering (a few frames per second, which says nothing about a phone). Please try Low on a mid-range Android before you announce driving.
+- Safari, Firefox and LiteSpeed. The `.htaccess` rules were checked on Apache only.
+- Real OpenStreetMap tiles. The build machine could not reach OpenStreetMap, so no tiles ship; the streaming code was tested with a generated 2 km tile.
+- The realtime server under load with vehicles (polling was tested; the WebSocket relay change was only checked for syntax).
+- Live Paystack/Flutterwave for Trade Desk orders (they use the same checkout as other orders, which stage 1 tested with the simulated gateway only).
+
+Limits to know about:
+- Only four vehicles per motor park can be driven; the rest are scenery merged for speed. Two visitors' cars can pass through each other.
+- There are no CC0 keke or okada models, so those stay the simpler built-in shapes.
+- Far buildings from a big tile are simple boxes.
+- The header logo is a new simple shield mark; the painted crest (`assets/images/logo.png`) is kept for search results only. Swap it back in `src/app/10-components.js` if you prefer it.
+- The blog starts with two posts. Write more in Admin → Blog.
+
 **Fixed in this package:** mock products and fake price ticker removed from the SPA; CSRF enforced on orders/messages/notifications/rfq APIs; wrong-method requests return 405; free "paid" orders; payment verification bypass; missing amount/currency/replay checks; oversell race; env loader ignoring above-webroot `.env`; cron missing helpers; hard-coded credentials; `[object Object]` and fake 5-star ratings on product cards.
 
 **Remaining**

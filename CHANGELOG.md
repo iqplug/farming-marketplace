@@ -1,5 +1,37 @@
 # Changelog
 
+## v10 · Stage 3 (Farm World v4 and the Trade Desk)
+People in Farm World are now animated 3D characters (Quaternius, CC0). Each visitor keeps their chosen skin and outfit colours. Extras near you use the same characters without name tags, and one extra leaves the street for each real visitor who arrives. Farther away they stay simple, so phones keep up.
+
+You can drive. Walk up to a parked car, danfo, keke or okada in a motor park and press E (or the Drive button on a phone). Streets allow 40 km/h and the area around markets 15 km/h. Market cores are walk-only. The vehicle stops at walls and for anyone in front of it, and traffic slows down for you. Other visitors see your vehicle. There are still no missions, points, damage, fuel, police or races.
+
+The towns look better on Medium and High. Light comes from a small CC0 light map that changes with the time of day, roads turn wet and reflective when it is really raining in that city, and there are CC0 street lights, trees and bushes that move in the wind. Press P for photo mode: it hides the interface, lets you pick the time of day and saves or shares the picture.
+
+Big OpenStreetMap tiles (up to 2 km around the market) are streamed in 200 m pieces at three levels of detail, and a big tile opens the town up to 1.2 km for walking and driving. `scripts/world/fetch_osm.py` now defaults to 2 km and has `--priority` for the 37 state capitals and the 10 largest African cities. No tiles ship in this zip, because OpenStreetMap could not be reached from the build machine; run the script once from any computer.
+
+Sound now includes traffic, generator hum near markets and an engine note while you drive, with a volume slider. Sound on/off and volume are remembered, nothing plays before your first tap, and Data saver keeps it off.
+
+The Trade Desk brings bulk buying into the world. Every market forecourt has one. It shows real open requests (this town first), lets buyers post a request and compare quotes, and lets sellers quote on requests that match their products. Accepting a quote creates an order at the quoted price, paid into escrow. The seller marks it dispatched with a waybill number or photo; the buyer then confirms delivery (the seller is paid) or reports a problem (a dispute opens and the escrow is held, so the 7-day auto-release skips it). Wholesalers' stalls get a warehouse marker with directions.
+
+Fixed along the way: sellers could never send a quote (the sample-photo variable was never set), accepting a quote always failed (it wrote to database columns that do not exist), the security policy blocked the realtime WebSocket so Farm World always fell back to polling, and the admin Business page crashed when the operations tables existed.
+
+Migrations 021 (vehicle and speed in presence) and 022 (requests remember their town). New tests: `world_assets`, `world_models`, `world_drive`, `world_look`, `world_stream`, `world_sound`, `world_trade`, `world_budget`, `trade_e2e`.
+
+## v10 · Stage 2 (front end)
+The shop has real page addresses: `/shop`, `/product/<name>`, `/b2b`, `/rfq/<id>`, `/blog/<post>`, `/orders/<ref>` and `/farm-world`. Each page gets its own title, description, canonical link and Open Graph tags, with the page content in the HTML before any JavaScript runs, so search engines and link previews can read it. Old `?tab=` links and old `.php` addresses redirect to the new ones. The sitemap lists products, blog posts and open requests.
+
+The whole site uses one design: white paper, green and pepper red, a plantain-yellow sign for the home page, and the Archivo typeface, which is now hosted with the site instead of loaded from Google. The header is one row on phones, with a bottom bar for Home, Shop, Farm World, Orders and Account, and one help button replaces three floating ones. The home page fits in about five phone screens.
+
+The app is built from `src/app/` into one hashed file with esbuild, and React is hosted with the site. The home page went from 835 KB to 245 KB on a phone, mostly by replacing the 370 KB logo picture with a small vector mark. Product photos get WebP copies at 400, 800 and 1200 px (`php scripts/images/convert_products.php` once, then automatically on upload).
+
+Guests can fill a cart without signing in; signing in moves it into their account. First visits no longer produce 401 errors, and market prices are fetched once per page. If the page breaks, a plain "Something went wrong" screen with a Reload button appears and the error is logged to `logs/client_errors.log`.
+
+Every form field has a label, every page has one main heading, buttons are at least 44 px and text at least 14 px. Admin uses the same design, fits a phone, has empty states instead of blank charts, and has a new Blog section for writing posts. `admin/index.php` is split into `admin/sections/`.
+
+Removed because they were not true: five blog posts with made-up market figures, a newsletter promising Monday emails, freight "partners" with $0.00 rates, a "Verified Buyer" label, a template download button that downloaded nothing, a "wallet top-up next month" promise and an "AI Online" badge.
+
+Migration 020 (blog posts). New tests: `seo_urls`, `guest_errors`, `page_weight`, `a11y_scan`, `admin_look`.
+
 ## v10 · Stage 1 (security, money, real data)
 - **Security:** removed `api/claude.php` (it let anyone use the Anthropic key); AI advisor needs sign-in (20 questions/hour) with a fixed system prompt. Rate limits are stored in the database (they no longer reset when a client drops cookies): 5 failed sign-ins per email and 20 per IP per 15 minutes. Real visitor IP behind Cloudflare (`ClientIp`, trusted ranges in `config/cloudflare_ips.php`). Admin hierarchy: only superadmin manages admins; the last superadmin cannot be demoted. Suspensions and role changes apply on the next click. Same message for every failed admin sign-in. Two-step sign-in for admins (authenticator app, 10 backup codes, email code; needs `APP_KEY`). Sign-out is POST only. Superadmin can open CRM.
 - **Money:** one escrow per seller per order (shipping shared by subtotal, adds up exactly); escrow is created once inside the payment transaction and never reset; milestones release once and each release is a ledger entry; buyer "Confirm delivery" releases each seller's own share once (it used to pay the whole order to the first seller, again on every press). Allowed status changes only, for orders, payments, payouts, escrow, milestones and disputes; admin money actions run in one transaction and are audited. Manual mark-paid: superadmin, reason and reference. New orders start pending; unpaid orders expire after 24 h and give their stock back; cancelled/refunded orders give stock back once; money for an expired order is not marked paid and the admin is told to refund. Escrow auto-releases 7 days after shipping unless disputed.
