@@ -175,63 +175,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'payment_status') {
-        $oid = (int)$_POST['oid'];
-        $ps  = $_POST['ps']==='paid' ? 'paid' : 'unpaid';
-        $order = \DB::fetch('SELECT id,buyer_id,total,payment_status,status FROM orders WHERE id=?', [$oid]);
-        \DB::run('UPDATE orders SET payment_status=? WHERE id=?', [$ps, $oid]);
-        if ($order) {
-            $logAdminOrderEvent($oid, 'payment_status_changed', $order['payment_status'], $ps, ['source' => 'admin']);
-            if ($ps === 'paid') {
-                $seller = \DB::fetch('SELECT seller_id FROM order_items WHERE order_id=? ORDER BY id ASC LIMIT 1', [$oid]);
-                if ($seller) {
-                    \DB::run(
-                        'INSERT INTO escrow_wallets (order_id,buyer_id,seller_id,amount_total,amount_released,amount_held,status)
-                         VALUES (?,?,?,?,0,?,"holding")
-                         ON DUPLICATE KEY UPDATE amount_total=VALUES(amount_total),amount_held=VALUES(amount_total),status="holding",updated_at=NOW()',
-                        [$oid, $order['buyer_id'], $seller['seller_id'], $order['total'], $order['total']]
-                    );
-                    $escrow = \DB::fetch('SELECT id FROM escrow_wallets WHERE order_id=?', [$oid]);
-                    if ($escrow) {
-                        $exists = \DB::fetch('SELECT id FROM escrow_milestones WHERE escrow_wallet_id=? LIMIT 1', [$escrow['id']]);
-                        if (!$exists) {
-                            \DB::run(
-                                'INSERT INTO escrow_milestones (escrow_wallet_id,title,amount,status) VALUES
-                                 (?, "Dispatch Confirmed", ROUND(? * 0.40,2), "pending"),
-                                 (?, "Delivery Confirmed", ROUND(? * 0.60,2), "pending")',
-                                [$escrow['id'], $order['total'], $escrow['id'], $order['total']]
-                            );
-                        }
-                    }
-                    $logAdminOrderEvent($oid, 'escrow_wallet_initialized', null, 'holding', ['amount' => $order['total']]);
-                }
-            }
+        // Manual mark-paid: superadmin only, with a reason and the bank/gateway reference (EscrowService::markPaidManually)
+        $oid = (int)($_POST['oid'] ?? 0);
+        try {
+            \IqpBox\Services\EscrowService::markPaidManually($oid, auth() ?? [], (string)($_POST['reason'] ?? ''), (string)($_POST['reference'] ?? ''));
+        } catch (\Throwable $e) {
+            flash('error', $e instanceof \PDOException ? 'Could not mark the order paid. Nothing was changed.' : $e->getMessage());
+            redirect('/admin/?section=orders');
         }
-        if ($ps === 'paid' && $order && ($order['payment_status'] ?? '') !== 'paid') {
-            $full = \DB::fetch('SELECT order_ref, shipping_email, total FROM orders WHERE id=?', [$oid]);
-            if ($full) {
-                $sellerRow = \DB::fetch('SELECT seller_id FROM order_items WHERE order_id=? AND seller_id IS NOT NULL LIMIT 1', [$oid]);
+        $full = \DB::fetch('SELECT order_ref, shipping_email, total, buyer_id FROM orders WHERE id=?', [$oid]);
+        if ($full) {
+            $logAdminOrderEvent($oid, 'payment_status_changed', 'unpaid', 'paid', ['source' => 'admin_manual']);
+            foreach (\IqpBox\Services\EscrowService::split($oid) as $part) {
                 if (function_exists('ledgerEntry')) {
-                    ledgerEntry('HOLD', $oid, (int)$order['buyer_id'], $sellerRow ? (int)$sellerRow['seller_id'] : null, (float)$full['total'], 'Payment confirmed (manual/admin) ' . $full['order_ref']);
+                    ledgerEntry('HOLD', $oid, (int)$full['buyer_id'], $part['seller_id'], (float)$part['amount'], 'Payment confirmed (manual, admin)');
                 }
                 if (function_exists('createNotification')) {
-                    createNotification((int)$order['buyer_id'], 'payment', 'Payment confirmed',
-                        'Your payment for order ' . $full['order_ref'] . ' (₦' . number_format((float)$full['total'], 2) . ') is confirmed. Funds held in escrow.',
-                        '/?tab=order-detail&ref=' . rawurlencode((string)$full['order_ref']));
-                    if ($sellerRow) {
-                        createNotification((int)$sellerRow['seller_id'], 'order', 'New paid order 💰',
-                            'Order ' . $full['order_ref'] . ' (₦' . number_format((float)$full['total'], 2) . ') is PAID — funds in escrow. Start processing now.', '/?tab=dashboard');
-                    }
-                }
-                if (!empty($full['shipping_email']) && function_exists('sendEmail')) {
-                    sendEmail((string)$full['shipping_email'], 'Payment confirmed — order ' . $full['order_ref'],
-                        '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#0f1f0f;color:#d1fae5;padding:24px;border-radius:12px">'
-                        . '<h2 style="color:#22c55e;margin:0 0 12px">💳 Payment Confirmed</h2>'
-                        . '<p>Your payment for order <b>' . htmlspecialchars((string)$full['order_ref']) . '</b> (₦' . number_format((float)$full['total'], 2) . ') has been confirmed. Processing begins now.</p>'
-                        . '<p style="color:#6b7280;font-size:12px;margin-top:18px">iQP Farms Limited · iqpbox.com · WhatsApp +234 814 855 9017</p></div>', true);
+                    createNotification($part['seller_id'], 'order', 'New paid order',
+                        'Order ' . $full['order_ref'] . ' is paid. Your share (₦' . number_format((float)$part['amount'], 2) . ') is held in escrow. Start processing now.', '/?tab=dashboard');
                 }
             }
+            if (function_exists('createNotification')) {
+                createNotification((int)$full['buyer_id'], 'payment', 'Payment confirmed',
+                    'Your payment for order ' . $full['order_ref'] . ' (₦' . number_format((float)$full['total'], 2) . ') is confirmed. Funds are held in escrow.',
+                    '/?tab=order-detail&ref=' . rawurlencode((string)$full['order_ref']));
+            }
+            if (!empty($full['shipping_email']) && function_exists('sendEmail')) {
+                sendEmail((string)$full['shipping_email'], 'Payment confirmed — order ' . $full['order_ref'],
+                    'Your payment for order ' . $full['order_ref'] . ' (₦' . number_format((float)$full['total'], 2) . ') is confirmed. The money is held in escrow and goes to the seller after you confirm delivery.');
+            }
         }
-        flash('success', 'Payment status updated.');
+        flash('success', 'Order marked paid. The gateway did not confirm this payment; your reason and reference are recorded.');
         redirect('/admin/?section=orders');
     }
 
@@ -1239,8 +1213,13 @@ $adminNav = [
                 </select>
                 <button class="btn btn-blue btn-sm">✓</button>
               </form>
-              <?php if($o['payment_status']!=='paid'): ?>
-              <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="payment_status"/><input type="hidden" name="oid" value="<?=$o['id']?>"/><input type="hidden" name="ps" value="paid"/><button class="btn btn-green btn-sm">Mark Paid 💳</button></form>
+              <?php if($o['payment_status']!=='paid' && \IqpBox\Security\Permission::can('payment.mark_paid')): ?>
+              <details style="margin-top:4px"><summary class="btn btn-gray btn-sm" style="cursor:pointer">Mark paid by hand</summary>
+              <form method="POST" style="margin:6px 0 0;display:grid;gap:4px;min-width:220px"><?=csrfField()?><input type="hidden" name="act" value="payment_status"/><input type="hidden" name="oid" value="<?=$o['id']?>"/>
+                <span style="color:#fde68a;font-size:11px">The gateway did not confirm this payment. Only do this if you can see the money.</span>
+                <input name="reason" class="form-input" minlength="10" required placeholder="Reason, e.g. bank transfer on statement" aria-label="Reason" style="margin:0;font-size:12px"/>
+                <input name="reference" class="form-input" required placeholder="Bank or gateway reference" aria-label="Reference" style="margin:0;font-size:12px"/>
+                <button class="btn btn-green btn-sm">Mark paid</button></form></details>
               <?php endif; ?>
             </div>
           </td>
@@ -1571,6 +1550,13 @@ $adminNav = [
       $milestones = \DB::fetchAll('SELECT em.*,ew.order_id,o.order_ref FROM escrow_milestones em JOIN escrow_wallets ew ON ew.id=em.escrow_wallet_id JOIN orders o ON o.id=ew.order_id ORDER BY em.created_at DESC LIMIT 200');
     ?>
     <div class="page-title">🔐 Escrow Control Center</div>
+    <?php
+      $reviewIds = array_filter(array_map('intval', explode(',', (string)(\DB::fetch("SELECT setting_value FROM app_settings WHERE setting_key='escrow_review_orders'")['setting_value'] ?? ''))));
+      $reviewRefs = $reviewIds ? \DB::fetchAll('SELECT order_ref FROM orders WHERE id IN (' . implode(',', $reviewIds) . ')') : [];
+    ?>
+    <?php if ($reviewRefs): ?>
+    <div class="card" role="alert" style="border-color:#b45309;margin-bottom:16px"><strong>Needs manual review:</strong> these paid orders hold items from more than one seller, and their escrow was created before the upgrade (all of it to the first seller). Check each seller's share by hand: <?= h(implode(', ', array_column($reviewRefs, 'order_ref'))) ?>.</div>
+    <?php endif; ?>
     <div class="card" style="overflow-x:auto;margin-bottom:20px">
       <table>
         <thead><tr><th>Order</th><th>Buyer</th><th>Seller</th><th>Total</th><th>Released</th><th>Held</th><th>Status</th><th>Action</th></tr></thead>

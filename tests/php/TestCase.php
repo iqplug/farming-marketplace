@@ -33,5 +33,14 @@ function t_db_reset_fixture(): array {
             $ids['products'][$who][] = $pid;
         }
     }
+    // seller A has a stall in the first market (for world and paid-ad tests)
+    if (!\DB::fetch('SELECT id FROM world_stalls WHERE seller_id=?', [$ids['sellerA']])) {
+        $m = \DB::fetch('SELECT id, slots FROM world_markets WHERE active=1 ORDER BY id LIMIT 1');
+        if ($m) {
+            $used = array_map('intval', array_column(\DB::fetchAll('SELECT slot FROM world_stalls WHERE market_id=?', [$m['id']]), 'slot'));
+            $free = array_values(array_diff(range(0, max(0, (int)$m['slots'] - 1)), $used));
+            if ($free) { \DB::run('INSERT INTO world_stalls (market_id,slot,seller_id,title) VALUES (?,?,?,?)', [$m['id'], $free[0], $ids['sellerA'], 'Amaka Test Produce']); }
+        }
+    }
     return $ids;
 }

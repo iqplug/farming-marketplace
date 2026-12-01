@@ -34,26 +34,20 @@ try {
     }
     if ($action === 'confirm_delivery') {
         $ref = trim(sanitize($in['ref'] ?? ''));
-        $o = $ref !== '' ? \DB::fetch('SELECT id, order_ref, buyer_id, total, status, payment_status FROM orders WHERE order_ref = ?', [$ref]) : null;
+        $o = $ref !== '' ? \DB::fetch('SELECT id, order_ref, buyer_id FROM orders WHERE order_ref = ?', [$ref]) : null;
         if (!$o || (int)$o['buyer_id'] !== $uid) { echo json_encode(['success'=>false,'message'=>'Order not found.']); exit; }
-        if ($o['payment_status'] !== 'paid')     { echo json_encode(['success'=>false,'message'=>'Delivery confirmation unlocks after payment.']); exit; }
-        if (!in_array($o['status'], ['shipped','delivered'], true)) { echo json_encode(['success'=>false,'message'=>'Confirm after the order has shipped.']); exit; }
-        if ($o['status'] !== 'delivered') {
-            \DB::run("UPDATE orders SET status='delivered' WHERE id=?", [(int)$o['id']]);
-            \DB::run("INSERT INTO order_events (order_id, event_type, old_value, new_value, created_at) VALUES (?,?,?,?,NOW())", [(int)$o['id'], 'status_changed', $o['status'], 'delivered']);
+        try {
+            $released = \IqpBox\Services\EscrowService::confirmDelivery((int)$o['id'], $uid);
+        } catch (\DomainException $e) {
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]); exit;
         }
-        $seller = \DB::fetch('SELECT seller_id FROM order_items WHERE order_id=? AND seller_id IS NOT NULL ORDER BY id ASC LIMIT 1', [(int)$o['id']]);
-        $sellerId = $seller ? (int)$seller['seller_id'] : null;
-        ledgerEntry('RELEASE', (int)$o['id'], $uid, $sellerId, (float)$o['total'], 'Buyer confirmed delivery ' . $o['order_ref']);
-        \DB::run("UPDATE escrow_wallets SET amount_released = amount_total, amount_held = 0, status='released', updated_at=NOW() WHERE order_id = ?", [(int)$o['id']]);
-        if ($sellerId && function_exists('createNotification')) {
-            createNotification($sellerId, 'escrow', 'Escrow released', 'Buyer confirmed delivery of ' . $o['order_ref'] . ' — ₦' . number_format((float)$o['total'], 2) . ' released to your balance.', '/?tab=dashboard');
+        if ($released > 0) {
+            if (function_exists('createNotification')) {
+                createNotification($uid, 'order', 'Delivery confirmed', 'Thanks! Order ' . $o['order_ref'] . ' is complete. Escrow released to the seller.', '/?tab=order-detail&ref=' . rawurlencode($o['order_ref']));
+            }
+            if (function_exists('notifyAdmin')) { notifyAdmin('Delivery confirmed', $o['order_ref'] . ' — escrow released (₦' . number_format($released, 2) . ')'); }
         }
-        if (function_exists('createNotification')) {
-            createNotification($uid, 'order', 'Delivery confirmed', 'Thanks! Order ' . $o['order_ref'] . ' is complete. Escrow released to the seller.', '/?tab=order-detail&ref=' . rawurlencode($o['order_ref']));
-        }
-        if (function_exists('notifyAdmin')) { notifyAdmin('Delivery confirmed', $o['order_ref'] . ' — escrow released (₦' . number_format((float)$o['total'], 2) . ')'); }
-        echo json_encode(['success' => true, 'message' => 'Delivery confirmed — escrow released to the seller. Thank you!']); exit;
+        echo json_encode(['success' => true, 'message' => $released > 0 ? 'Delivery confirmed. Escrow released to the seller. Thank you!' : 'Delivery was already confirmed.']); exit;
     }
     if ($action === 'wallet') {
         $rows = dbTableExists('wallet_ledger') ? \DB::fetchAll(

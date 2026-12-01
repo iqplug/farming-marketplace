@@ -119,6 +119,10 @@ final class PaymentVerifyService
                     \DB::run('INSERT INTO payment_transactions (order_id,user_id,gateway,reference,amount,currency,status) VALUES (?,?,?,?,?,"NGN","success")',
                         [$orderId, (int)$order['buyer_id'], $gw, $reference, $total]);
                 }
+                // One escrow per seller, created in the same transaction as the payment; never reset if it exists.
+                if (hasAdvancedMarketplace()) {
+                    \IqpBox\Services\EscrowService::openForOrder($orderId, $actorId);
+                }
                 $pdo->commit();
             } catch (\PDOException $e) {
                 if ($pdo->inTransaction()) { $pdo->rollBack(); }
@@ -138,23 +142,10 @@ final class PaymentVerifyService
                 );
             }
 
-            if (hasAdvancedMarketplace()) {
-                $seller = \DB::fetch('SELECT seller_id FROM order_items WHERE order_id=? ORDER BY id ASC LIMIT 1', [$orderId]);
-                if ($seller) {
-                    \DB::run(
-                        'INSERT INTO escrow_wallets (order_id,buyer_id,seller_id,amount_total,amount_released,amount_held,status)
-                         VALUES (?,?,?,?,0,?,"holding")
-                         ON DUPLICATE KEY UPDATE amount_total=VALUES(amount_total),amount_held=VALUES(amount_total),status="holding",updated_at=NOW()',
-                        [$orderId, $order['buyer_id'], $seller['seller_id'], $order['total'], $order['total']]
-                    );
-                }
-            }
-
-            // ── V5: recompute seller IQPScore on paid order ──
+            // ── V5: recompute every seller's IQPScore on a paid order ──
             try {
                 require_once dirname(__DIR__, 2) . '/app/Services/IqpScoreService.php';
-                $si = \DB::fetch('SELECT seller_id FROM order_items WHERE order_id=? ORDER BY id ASC LIMIT 1', [$orderId]);
-                if ($si && !empty($si['seller_id'])) { \IqpBox\Services\IqpScoreService::computeFor((int)$si['seller_id']); }
+                foreach (\IqpBox\Services\EscrowService::sellerIds($orderId) as $sid) { \IqpBox\Services\IqpScoreService::computeFor($sid); }
             } catch (\Throwable $e) { error_log('iqpscore on payment: ' . $e->getMessage()); }
 
             notifyAdmin('Payment verified', "Order #{$order['order_ref']} paid via {$gateway} (ref: {$reference})");
@@ -177,15 +168,16 @@ final class PaymentVerifyService
                 }
             } catch (\Throwable $e) { error_log('payment email: ' . $e->getMessage()); }
 
-            // Escrow ledger HOLD + seller notification
+            // Escrow ledger HOLD + notification, one per seller with that seller's share
             try {
-                $sellerRow = \DB::fetch('SELECT seller_id FROM order_items WHERE order_id = ? AND seller_id IS NOT NULL LIMIT 1', [(int)$order['id']]);
-                if (function_exists('ledgerEntry')) {
-                    ledgerEntry('HOLD', (int)$order['id'], (int)$order['buyer_id'], $sellerRow ? (int)$sellerRow['seller_id'] : null, (float)$order['total'], 'Payment confirmed via ' . $gateway . ' ' . $order['order_ref']);
-                }
-                if ($sellerRow && function_exists('createNotification')) {
-                    createNotification((int)$sellerRow['seller_id'], 'order', 'New paid order 💰',
-                        'Order ' . $order['order_ref'] . ' (₦' . number_format((float)$order['total'], 2) . ') is PAID — funds in escrow. Start processing now.', '/?tab=dashboard');
+                foreach (\IqpBox\Services\EscrowService::split((int)$order['id']) as $part) {
+                    if (function_exists('ledgerEntry')) {
+                        ledgerEntry('HOLD', (int)$order['id'], (int)$order['buyer_id'], $part['seller_id'], (float)$part['amount'], 'Payment confirmed via ' . $gateway . ' ' . $order['order_ref']);
+                    }
+                    if (function_exists('createNotification')) {
+                        createNotification($part['seller_id'], 'order', 'New paid order',
+                            'Order ' . $order['order_ref'] . ' is paid. Your share (₦' . number_format((float)$part['amount'], 2) . ') is held in escrow. Start processing now.', '/?tab=dashboard');
+                    }
                 }
             } catch (\Throwable $e) { error_log('paid seller notify: ' . $e->getMessage()); }
 

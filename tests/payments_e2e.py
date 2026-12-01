@@ -28,10 +28,27 @@ class Client:
         s.req('/api/world.php?action=bootstrap'); c, j, _ = s.req('/api/auth.php', {'action': 'login', 'email': email, 'password': pw}); s.req('/api/world.php?action=bootstrap'); return c
 def env(k): v = os.environ.get(k); (v or print('missing env ' + k)); return v or ''
 
+import subprocess, base64, struct, time, re as _re
+HERE = os.path.dirname(os.path.abspath(__file__))
+def totp(secret):
+    key = base64.b32decode(secret + '=' * (-len(secret) % 8)); h = hmac.new(key, struct.pack('>Q', int(time.time() // 30)), hashlib.sha1).digest(); o = h[19] & 15
+    return '%06d' % ((struct.unpack('>I', h[o:o + 4])[0] & 0x7fffffff) % 1000000)
+def finish_2fa(cl, email):
+    # stage 1: admins finish two-step sign-in before admin actions work
+    c, _, _ = cl.req('/admin/2fa.php')
+    r = urllib.request.Request(BASE + '/admin/2fa.php')
+    try: page = cl.op.open(r, timeout=30).read().decode('utf8', 'replace')
+    except urllib.error.HTTPError as e: page = e.read().decode('utf8', 'replace')
+    if 'name="code"' not in page: return
+    m = _re.search(r'<code id="secret">([A-Z2-7]+)</code>', page)
+    code = totp(m.group(1)) if m else subprocess.run(['php', os.path.join(HERE, 'totp_code.php'), email], capture_output=True, text=True).stdout.strip()
+    tok = _re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+    cl.op.open(urllib.request.Request(BASE + '/admin/2fa.php', urllib.parse.urlencode({'csrf_token': tok, 'code': code}).encode()), timeout=30)
+
 seller, buyer, admin = Client(), Client(), Client()
 check('seller login', seller.login(env('SELLER_EMAIL'), env('SELLER_PASSWORD')) == 200)
 check('buyer login', buyer.login(env('BUYER_EMAIL'), env('BUYER_PASSWORD')) == 200)
-check('admin login', admin.login(env('ADMIN_EMAIL'), env('ADMIN_PASSWORD')) == 200)
+check('admin login', admin.login(env('ADMIN_EMAIL'), env('ADMIN_PASSWORD')) == 200); finish_2fa(admin, env('ADMIN_EMAIL')); admin.req('/api/world.php?action=bootstrap')
 c, shop, _ = seller.req('/api/world.php?action=my_shop'); st = shop['stalls'][0]; mid = st['market_id']
 for b in shop.get('boards', []): seller.req('/api/world.php', {'action': 'board_cancel', 'id': b['id']})
 for pr in shop.get('promos', []):
@@ -112,4 +129,25 @@ if p:
     c, od, _ = buyer.req('/api/marketplace.php?action=order&ref=' + order.get('order_ref', ''))
     check('order is paid', str(od.get('order', {}).get('payment_status', '')).lower() == 'paid', od.get('order', {}).get('payment_status'))
 else: check('a priced product exists for the order test', False)
+
+# 6) one order with items from two sellers: return page + webhook settle once, one escrow per seller
+def sqlq(q):
+    db = [l.split('=', 1)[1].strip() for l in open('/home/claude/.env') if l.startswith('DB_NAME=')][0]
+    return subprocess.run(['mysql', '-N', db, '-e', q], capture_output=True, text=True).stdout.strip()
+pa = sqlq("SELECT id FROM products WHERE slug='t-sellera-0'"); pb_ = sqlq("SELECT id FROM products WHERE slug='t-sellerb-0'")
+if pa and pb_:
+    buyer.req('/api/marketplace.php', {'action': 'cart_add', 'product_id': pa, 'qty': 2}); buyer.req('/api/marketplace.php', {'action': 'cart_add', 'product_id': pb_, 'qty': 1})
+    c, co, _ = buyer.req('/api/marketplace.php', {'action': 'checkout', 'gateway': 'paystack', 'name': 'Bisi Buyer', 'email': env('BUYER_EMAIL'), 'phone': '08000000000', 'address': '1 Test Road, Ibadan'})
+    o2 = co.get('order', {}); check('two-seller checkout creates one order', c == 200 and o2.get('order_ref'), co)
+    c, ps2, _ = buyer.req('/api/pay.php', {'action': 'start', 'purpose': 'order', 'order_ref': o2.get('order_ref', ''), 'gateway': 'paystack', 'return_to': '/?tab=order-detail'})
+    ref2 = ps2.get('reference', ''); buyer.req('/api/pay.php?action=fake_pay&ref=' + ref2)
+    tot = sqlq("SELECT total FROM orders WHERE order_ref='%s'" % o2.get('order_ref', ''))
+    b2 = json.dumps({'event': 'charge.success', 'data': {'id': RID + 9, 'reference': ref2, 'status': 'success', 'amount': int(float(tot or 0) * 100), 'currency': 'NGN'}}).encode()
+    anon.req('/api/webhooks/paystack.php', raw=b2, headers={'x-paystack-signature': hmac.new(key, b2, hashlib.sha512).hexdigest(), 'Content-Type': 'application/json'})
+    oid2 = sqlq("SELECT id FROM orders WHERE order_ref='%s'" % o2.get('order_ref', ''))
+    rows = sqlq("SELECT seller_id, amount_total FROM escrow_wallets WHERE order_id=%s ORDER BY seller_id" % (oid2 or 0)).splitlines()
+    check('one escrow per seller', len(rows) == 2, rows)
+    check('escrow shares add up to the order total', abs(sum(float(r.split()[1]) for r in rows) - float(tot or 0)) < 0.005, (rows, tot))
+    check('each seller holds at least their items', all(float(r.split()[1]) >= float(sqlq("SELECT SUM(subtotal) FROM order_items WHERE order_id=%s AND seller_id=%s" % (oid2, r.split()[0])) or 0) - 0.005 for r in rows), rows)
+else: check('fixture products exist (php tests/setup_local.php)', False)
 print('\n%d failed' % len(fails) if fails else '\nall passed'); sys.exit(1 if fails else 0)

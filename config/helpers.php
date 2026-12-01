@@ -800,13 +800,16 @@ function dispatchRoute(string $name): void {
 /** Append-only escrow ledger (KOBO). Types: HOLD, RELEASE, REFUND. One of each per order (idempotent). */
 function ledgerEntry(string $type, int $orderId, int $buyerId, ?int $sellerId, float $amountNaira, string $note = ''): bool {
     try {
-        \DB::run('CREATE TABLE IF NOT EXISTS wallet_ledger (
+        // CREATE TABLE would silently end an open transaction, so only run it when the table is really missing.
+        if (!dbTableExists('wallet_ledger')) \DB::run('CREATE TABLE IF NOT EXISTS wallet_ledger (
             id INT AUTO_INCREMENT PRIMARY KEY, entry_type VARCHAR(12) NOT NULL, order_id INT NOT NULL,
             buyer_id INT NOT NULL, seller_id INT NULL, amount_kobo BIGINT NOT NULL, note VARCHAR(255) NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             INDEX(order_id), INDEX(buyer_id), INDEX(seller_id), INDEX(created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-        if (\DB::fetch('SELECT id FROM wallet_ledger WHERE order_id = ? AND entry_type = ?', [$orderId, $type])) { return true; }
+        // One entry per order, type, seller and note (a seller gets one entry per released milestone).
+        $noteKey = $note !== '' ? mb_substr($note, 0, 255) : null;
+        if (\DB::fetch('SELECT id FROM wallet_ledger WHERE order_id = ? AND entry_type = ? AND seller_id <=> ? AND note <=> ?', [$orderId, $type, $sellerId, $noteKey])) { return true; }
         \DB::run('INSERT INTO wallet_ledger (entry_type, order_id, buyer_id, seller_id, amount_kobo, note) VALUES (?,?,?,?,?,?)',
             [$type, $orderId, $buyerId, $sellerId, (int)round($amountNaira * 100), $note !== '' ? mb_substr($note, 0, 255) : null]);
         return true;
