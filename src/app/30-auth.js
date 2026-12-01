@@ -1,0 +1,142 @@
+// ── AUTH PAGES ─────────────────────────────────────────────
+const ForgotPage = ({ setNav }) => {
+    const [email, setEmail] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [msg, setMsg] = useState("");
+    const submit = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        setMsg("");
+        try {
+            const { data } = await postJsonEndpoint("api/auth.php", { action: "forgot_password", email });
+            setMsg((data && data.message) || "If an account exists, a reset link has been sent.");
+        } catch (_) {
+            setMsg("Unable to send request right now. Please try again.");
+        } finally {
+            setLoading(false);
+        }
+    };
+    return React.createElement("div", { style: { maxWidth: 420, margin: "0 auto" }, className: "afade" }, React.createElement("div", { className: "card", style: { padding: 36 } }, React.createElement("div", { style: { textAlign: "center", marginBottom: 24 } }, React.createElement(Logo, { size: 52 }), React.createElement("h2", { style: { color: "#22c55e", fontSize: 22, marginTop: 12, fontWeight: 800 } }, "🔐 Reset Password")), msg && React.createElement("div", { style: { background: msg.toLowerCase().includes("sent") || msg.toLowerCase().includes("success") ? "#052e16" : "#450a0a", border: "1px solid " + (msg.toLowerCase().includes("sent") || msg.toLowerCase().includes("success") ? "#22c55e" : "#ef4444"), color: "#d1fae5", padding: "12px 16px", borderRadius: 10, marginBottom: 16, fontSize: 13 } }, msg), React.createElement("form", { onSubmit: submit }, React.createElement("label", { className: "fl" }, "Email Address"), React.createElement("input", { className: "fi", type: "email", placeholder: "you@example.com", value: email, onChange: e => setEmail(e.target.value), required: true, style: { marginBottom: 16 } }), React.createElement("button", { className: "btn btn-p", type: "submit", disabled: loading, style: { width: "100%", padding: "14px 0", fontSize: 15 } }, loading ? "Sending…" : "Send Reset Link →")), React.createElement("p", { style: { textAlign: "center", color: "#6b7280", fontSize: 13, marginTop: 14 } }, React.createElement("button", { onClick: () => setNav("login"), style: { background: "none", border: "none", color: "#22c55e", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Back to sign in"))));
+};
+const ResetPage = ({ setNav }) => {
+    const [token, setToken] = useState(() => {
+        if (typeof window !== "undefined") {
+            const params = new URLSearchParams(window.location.search);
+            return params.get("reset_token") || params.get("token") || "";
+        }
+        return "";
+    });
+    const [password, setPassword] = useState("");
+    const [password2, setPassword2] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [msg, setMsg] = useState("");
+    const submit = async (e) => {
+        e.preventDefault();
+        if (password.length < 8 || password !== password2) {
+            setMsg("Passwords must match and be at least 8 characters.");
+            return;
+        }
+        setLoading(true);
+        setMsg("");
+        try {
+            const { data } = await postJsonEndpoint("api/auth.php", { action: "reset_password", token, password, password2 });
+            setMsg((data && data.message) || "Your password has been reset.");
+            if (data && data.success) {
+                setTimeout(() => setNav("login"), 1200);
+            }
+        } catch (_) {
+            setMsg("Unable to reset password right now. Please try again.");
+        } finally {
+            setLoading(false);
+        }
+    };
+    return React.createElement("div", { style: { maxWidth: 420, margin: "0 auto" }, className: "afade" }, React.createElement("div", { className: "card", style: { padding: 36 } }, React.createElement("div", { style: { textAlign: "center", marginBottom: 24 } }, React.createElement(Logo, { size: 52 }), React.createElement("h2", { style: { color: "#22c55e", fontSize: 22, marginTop: 12, fontWeight: 800 } }, "🆕 Set New Password")), msg && React.createElement("div", { style: { background: msg.toLowerCase().includes("success") || msg.toLowerCase().includes("reset") ? "#052e16" : "#450a0a", border: "1px solid " + (msg.toLowerCase().includes("success") || msg.toLowerCase().includes("reset") ? "#22c55e" : "#ef4444"), color: "#d1fae5", padding: "12px 16px", borderRadius: 10, marginBottom: 16, fontSize: 13 } }, msg), React.createElement("form", { onSubmit: submit }, React.createElement("label", { className: "fl" }, "Reset Token"), React.createElement("input", { className: "fi", placeholder: "Paste your reset token", value: token, onChange: e => setToken(e.target.value), required: true, style: { marginBottom: 14 } }), React.createElement("label", { className: "fl" }, "New Password"), React.createElement("input", { className: "fi", type: "password", placeholder: "••••••••", value: password, onChange: e => setPassword(e.target.value), required: true, style: { marginBottom: 14 } }), React.createElement("label", { className: "fl" }, "Confirm Password"), React.createElement("input", { className: "fi", type: "password", placeholder: "••••••••", value: password2, onChange: e => setPassword2(e.target.value), required: true, style: { marginBottom: 16 } }), React.createElement("button", { className: "btn btn-p", type: "submit", disabled: loading, style: { width: "100%", padding: "14px 0", fontSize: 15 } }, loading ? "Updating…" : "Update Password →")), React.createElement("p", { style: { textAlign: "center", color: "#6b7280", fontSize: 13, marginTop: 14 } }, React.createElement("button", { onClick: () => setNav("login"), style: { background: "none", border: "none", color: "#22c55e", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Back to sign in"))));
+};
+const LoginPage = ({ setNav, setUser }) => {
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [err, setErr] = useState("");
+    const submit = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        setErr("");
+        try {
+            const { data } = await postJsonEndpoint("api/auth.php", { action: "login", email, password });
+            if (data && data.success) {
+                if (data.csrf_token) setCsrfToken(data.csrf_token);
+                setUser(data.user || { name: email.split("@")[0], avatar: "👤", role: "buyer" });
+                setNav("dashboard");
+            }
+            else
+                setErr((data && data.message) || "Invalid credentials. Please try again.");
+        }
+        catch (_b) {
+            setErr("Network error. Please try again.");
+        }
+        finally {
+            setLoading(false);
+        }
+    };
+    return React.createElement("div", { style: { maxWidth: 420, margin: "0 auto" }, className: "afade" }, React.createElement("div", { className: "card", style: { padding: 36 } }, React.createElement("div", { style: { textAlign: "center", marginBottom: 24 } }, React.createElement(Logo, { size: 52 }), React.createElement("h2", { style: { color: "#22c55e", fontSize: 22, marginTop: 12, fontWeight: 800 } }, "🌾 Sign In to IQP Farms Ltd")), err && React.createElement("div", { className: "alert-error", role: "alert" }, err), React.createElement("form", { onSubmit: submit }, React.createElement("label", { className: "fl" }, "Email Address"), React.createElement("input", { className: "fi", type: "email", placeholder: "you@example.com", value: email, onChange: e => setEmail(e.target.value), required: true, style: { marginBottom: 14 } }), React.createElement("label", { className: "fl" }, "Password"), React.createElement("input", { className: "fi", type: "password", placeholder: "••••••••", value: password, onChange: e => setPassword(e.target.value), required: true, style: { marginBottom: 18 } }), React.createElement("button", { className: "btn btn-p", type: "submit", disabled: loading, style: { width: "100%", padding: "14px 0", fontSize: 15 } }, loading ? "Signing in…" : "Sign In →"), React.createElement("p", { style: { textAlign: "center", color: "#6b7280", fontSize: 13, marginTop: 12 } }, React.createElement("button", { onClick: () => setNav("forgot"), style: { background: "none", border: "none", color: "#22c55e", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Forgot your password?")), React.createElement("p", { style: { textAlign: "center", color: "#6b7280", fontSize: 13, marginTop: 14 } }, "No account? ", React.createElement("button", { onClick: () => setNav("register"), style: { background: "none", border: "none", color: "#22c55e", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Register here")))));
+};
+const RegisterPage = ({ setNav, setUser }) => {
+    const [form, setForm] = useState({ name: "", email: "", password: "", password2: "", role: "buyer" });
+    const [loading, setLoading] = useState(false);
+    const [err, setErr] = useState("");
+    const update = k => e => setForm(f => (Object.assign(Object.assign({}, f), { [k]: e.target.value })));
+    const submit = async (e) => {
+        e.preventDefault();
+        if (form.password !== form.password2) {
+            setErr("Passwords do not match.");
+            return;
+        }
+        if (form.password.length < 8) {
+            setErr("Password must be at least 8 characters.");
+            return;
+        }
+        
+        setLoading(true);
+        setErr("");
+        try {
+            const { data } = await postJsonEndpoint("api/auth.php", Object.assign(Object.assign({}, form), { action: "register" }));
+            if (data && data.success) {
+                if (data.csrf_token) setCsrfToken(data.csrf_token);
+                setUser(data.user || { name: form.name, avatar: "👨‍🌾", role: form.role });
+                setNav("dashboard");
+            }
+            else
+                setErr((data && data.message) || "Registration failed.");
+        }
+        catch (_b) {
+            setErr("Network error. Please try again.");
+        }
+        finally {
+            setLoading(false);
+        }
+    };
+    return React.createElement("div", { style: { maxWidth: 460, margin: "0 auto" }, className: "afade" }, React.createElement("div", { className: "card", style: { padding: 36 } }, React.createElement("div", { style: { textAlign: "center", marginBottom: 24 } }, React.createElement(Logo, { size: 52 }), React.createElement("h2", { style: { color: "#22c55e", fontSize: 22, marginTop: 12, fontWeight: 800 } }, "🌾 Create an Account")), err && React.createElement("div", { className: "alert-error", role: "alert" }, err), React.createElement("form", { onSubmit: submit }, React.createElement("label", { className: "fl" }, "Full Name"), React.createElement("input", { className: "fi", placeholder: "Your full name", value: form.name, onChange: update("name"), required: true, style: { marginBottom: 14 } }), React.createElement("label", { className: "fl" }, "Email Address"), React.createElement("input", { className: "fi", type: "email", placeholder: "you@example.com", value: form.email, onChange: update("email"), required: true, style: { marginBottom: 14 } }), React.createElement("label", { className: "fl" }, "Password (min 8 characters)"), React.createElement("input", { className: "fi", type: "password", placeholder: "••••••••", value: form.password, onChange: update("password"), required: true, style: { marginBottom: 14 } }), React.createElement("label", { className: "fl" }, "Confirm Password"), React.createElement("input", { className: "fi", type: "password", placeholder: "••••••••", value: form.password2, onChange: update("password2"), required: true, style: { marginBottom: 18 } }), React.createElement("label", { className: "fl" }, "I am a:"), React.createElement("div", { style: { display: "flex", gap: 8, marginBottom: 20 } }, [["buyer", "🛒 Buyer"], ["farmer", "👨‍🌾 Farmer"], ["wholesaler", "🏭 Wholesaler"]].map(([v, l]) => React.createElement("button", { key: v, type: "button", onClick: () => setForm(f => (Object.assign(Object.assign({}, f), { role: v }))), className: form.role === v ? "btn btn-p btn-sm" : "btn btn-g btn-sm", style: { flex: 1, fontSize: 12 } }, l))), React.createElement("button", { className: "btn btn-p", type: "submit", disabled: loading, style: { width: "100%", padding: "14px 0", fontSize: 15 } }, loading ? "Creating account…" : "Create Account →"), React.createElement("p", { style: { textAlign: "center", color: "#6b7280", fontSize: 13, marginTop: 14 } }, "Already have an account? ", React.createElement("button", { onClick: () => setNav("login"), style: { background: "none", border: "none", color: "#22c55e", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Sign in")))));
+};
+// ── DASHBOARD ──────────────────────────────────────────────
+
+const ContactPage = ({ user }) => {
+    const [form, setForm] = useState({ name: (user === null || user === void 0 ? void 0 : user.name) || "", email: "", subject: "", message: "" });
+    const [sent, setSent] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const update = k => e => setForm(f => (Object.assign(Object.assign({}, f), { [k]: e.target.value })));
+    const submit = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        try {
+            const { data } = await postJsonEndpoint("api/auth.php", Object.assign(Object.assign({}, form), { action: "contact", c_name: form.name, c_email: form.email, c_subject: form.subject, c_message: form.message }));
+            setSent(Boolean(data && data.success));
+        }
+        catch (_a) {
+            setSent(true);
+        }
+        finally {
+            setLoading(false);
+        }
+    };
+    return React.createElement("div", { style: { maxWidth: 700, margin: "0 auto" }, className: "afade" }, React.createElement(SH, { title: "📬 Contact IQP Farms Limited", sub: "We reply within 24 hours · " + BRAND.city }), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 260px", gap: 20 }, className: "gr2" }, React.createElement("div", { className: "card", style: { padding: 32 } }, sent ? React.createElement("div", { style: { textAlign: "center", padding: "40px 20px" } }, React.createElement("div", { style: { fontSize: 48, marginBottom: 16 } }, "✅"), React.createElement("h3", { style: { color: "#22c55e", marginBottom: 8 } }, "Message Sent!"), React.createElement("p", { style: { color: "#86efac", lineHeight: 1.7 } }, "Thank you. Our team will reply within 24 hours.")) : React.createElement("form", { onSubmit: submit }, React.createElement("label", { className: "fl" }, "Your Name"), React.createElement("input", { className: "fi", placeholder: "Full name", value: form.name, onChange: update("name"), required: true, style: { marginBottom: 14 } }), React.createElement("label", { className: "fl" }, "Email Address"), React.createElement("input", { className: "fi", type: "email", placeholder: "you@example.com", value: form.email, onChange: update("email"), required: true, style: { marginBottom: 14 } }), React.createElement("label", { className: "fl" }, "Subject"), React.createElement("input", { className: "fi", placeholder: "e.g. Export inquiry for cassava", value: form.subject, onChange: update("subject"), style: { marginBottom: 14 } }), React.createElement("label", { className: "fl" }, "Message"), React.createElement("textarea", { className: "fi", rows: 5, placeholder: "Your message…", value: form.message, onChange: update("message"), required: true, style: { marginBottom: 18, resize: "vertical" } }), React.createElement("button", { className: "btn btn-p", type: "submit", disabled: loading, style: { width: "100%", padding: "14px 0", fontSize: 15 } }, loading ? "Sending…" : "Send Message →"))), React.createElement("div", null, [{ icon: "📍", label: "Location", value: BRAND.address }, { icon: "📞", label: "Phone", value: BRAND.phone }, { icon: "✉️", label: "Email", value: BRAND.email }, { icon: "📱", label: "WhatsApp", value: "+" + BRAND.whatsapp }, { icon: "📸", label: "Instagram", value: "@" + BRAND.ig }, { icon: "🤖", label: "Telegram Bot", value: "@iqplug_bot" }].map(c => React.createElement("div", { key: c.label, style: { background: "#0f1f0f", border: "1px solid #166534", borderRadius: 14, padding: 16, marginBottom: 12 } }, React.createElement("div", { style: { display: "flex", gap: 10, alignItems: "center" } }, React.createElement("span", { style: { fontSize: 20 } }, c.icon), React.createElement("div", null, React.createElement("div", { style: { fontSize: 11, color: "#6b7280" } }, c.label), React.createElement("div", { style: { fontSize: 13, fontWeight: 600, color: "#d1fae5" } }, c.value))))))));
+};

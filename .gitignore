@@ -11,3 +11,4 @@ uploads/world/*
 realtime/node_modules/
 .superpowers/
 __pycache__/
+tools/build/node_modules/

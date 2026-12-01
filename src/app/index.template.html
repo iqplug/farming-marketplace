@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- IQP-BUILD-v5.8-20260715 -->
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>IQP Farms Marketplace — Ibadan, Nigeria 🇳🇬| Innovative Quality Production</title>
+  <meta name="description" content="Buy and sell Nigerian farm produce: cassava, yam, pepper, plantain, cocoa and more, direct from farms in Ibadan and across Nigeria, with escrow-protected payments."/>
+  <meta property="og:title" content="IQP Farms Marketplace — Ibadan, Nigeria 🇳🇬"/>
+  <meta property="og:description" content="Buy and sell Nigerian farm produce: cassava, yam, pepper, plantain, cocoa and more, direct from farms in Ibadan and across Nigeria, with escrow-protected payments."/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:url" content="https://iqpbox.com"/>
+  <meta property="og:image" content="https://iqpbox.com/assets/images/og-card.jpg"/>
+  <meta property="og:image:secure_url" content="https://iqpbox.com/assets/images/og-card.jpg"/>
+  <meta property="og:image:alt" content="IQP Farms Marketplace logo and tropical agricultural marketplace preview"/>
+  <meta property="og:image:type" content="image/jpeg"/>
+  <meta property="og:image:width" content="1200"/>
+  <meta property="og:image:height" content="630"/>
+  <meta property="og:locale" content="en_US"/>
+  <meta property="og:site_name" content="IQP Farms Marketplace"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="IQP Farms Marketplace — Ibadan, Nigeria 🇳🇬"/>
+  <meta name="twitter:description" content="Buy and sell Nigerian farm produce: cassava, yam, pepper, plantain, cocoa and more, direct from farms in Ibadan and across Nigeria, with escrow-protected payments."/>
+  <meta name="twitter:image" content="https://iqpbox.com/assets/images/og-card.jpg"/>
+  <meta name="twitter:site" content="@iqpFarmsLtd"/>
+  <meta name="twitter:creator" content="@iqpFarmsLtd"/>
+  <link rel="icon" type="image/png" href="assets/images/favicon.png"/>
+  <link rel="shortcut icon" href="assets/images/favicon.png"/>
+  <link rel="apple-touch-icon" href="assets/images/favicon.png"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+      <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "IQP Farms Marketplace",
+    "url": "https://iqpbox.com",
+    "description": "IQP Farms Limited offers verified farm products from Nigeria for global buyers, with AI-powered marketplace and export-ready sourcing.",
+    "publisher": {
+      "@type": "Organization",
+      "name": "IQP Farms Limited",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://iqpbox.com/assets/images/logo.png"
+      }
+    },
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": "https://iqpbox.com/?q={search_term_string}",
+      "query-input": "required name=search_term_string"
+    }
+  }
+  </script>
+  <link rel="stylesheet" href="assets/app/__CSS__"/>
+</head>
+<body>
+<div id="splash">
+  <div class="sp-logo-wrap">
+    <img src="assets/images/logo.png" alt="IQP Farms Logo" width="72" height="72"
+      style="object-fit:contain;border-radius:12px;display:block"
+      onerror="this.onerror=null;this.style.display='none';document.getElementById('ssvg').style.display='block'"/>
+    <svg id="ssvg" style="display:none" width="72" height="72" viewBox="0 0 40 40" fill="none">
+      <rect width="40" height="40" rx="10" fill="#052e16"/>
+      <path d="M7 28V12l6 8 6-8v16" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M25 12h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M25 20h5" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="7" cy="32" r="2.2" fill="#f59e0b"/>
+    </svg>
+  </div>
+  <div style="font-size:20px;font-weight:900;color:#22c55e;letter-spacing:-.5px">IQP Farms Marketplace</div>
+  <div style="font-size:9px;color:#4b5563;text-transform:uppercase;letter-spacing:2px;margin-top:-8px">Innovative Quality Production · Ibadan, Nigeria</div>
+  <div class="sp-bar"><div class="sp-fill"></div></div>
+  <div style="font-size:12px;color:#4b5563" id="sp-status">Loading platform…</div>
+</div>
+<div id="root"></div>
+<script src="assets/vendor/react/react.production.min.js"></script>
+<script src="assets/vendor/react/react-dom.production.min.js"></script>
+<script>
+(function(){var m=["Connecting AI…","Loading marketplace…","Almost ready…"],i=0,el;function t(){el=el||document.getElementById("sp-status");if(el&&i<m.length)el.innerText=m[i++];}setTimeout(t,300);setTimeout(t,700);setTimeout(t,1100);})();
+</script>
+<script>
+window.onerror = function(msg, src, line, col, err) {
+  // Opaque "Script error." (line 0, no source) = a cross-origin third-party script (e.g. Instagram embed, an extension,
+  // an ad blocker) failed. It is not an app failure, so log it and keep the page running.
+  if (!line && !col && !err && (!src || src.indexOf(location.origin) !== 0)) {
+    try { console.warn('Ignored third-party script error:', msg, src || '(cross-origin)'); } catch (_) {}
+    return true;
+  }
+  var s = document.getElementById('splash');
+  if(s) s.style.display = 'none';
+  var d = document.getElementById('iqp-err');
+  if(!d){ d = document.createElement('div'); d.id='iqp-err';
+    d.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#0a0f0a;color:#f0fdf0;padding:24px;z-index:99999;font-family:monospace;font-size:12px;overflow:auto;';
+    document.body.appendChild(d);
+  }
+  d.innerHTML = '<div style="color:#22c55e;font-size:18px;font-weight:900;margin-bottom:16px">IQPBox JS Error</div>' +
+    '<div style="color:#ef4444;margin-bottom:8px"><strong>Error:</strong> ' + msg + '</div>' +
+    '<div style="color:#6b7280"><strong>Line:</strong> ' + line + ' Col: ' + col + '</div>' +
+    '<div style="color:#6b7280;margin-top:8px"><strong>File:</strong> ' + src + '</div>' +
+    (err ? '<pre style="color:#fde68a;margin-top:12px;white-space:pre-wrap">' + err.stack + '</pre>' : '') +
+    '<div style="margin-top:16px;color:#86efac">Fix: Check browser Console (F12) for details. Contact admin@iqpbox.com</div>';
+  return false;
+};
+window.addEventListener('unhandledrejection', function(e){
+  window.onerror('Unhandled Promise: ' + e.reason, '', 0, 0, e.reason instanceof Error ? e.reason : null);
+});
+</script>
+<script src="assets/app/__APP__" defer></script>
+<script async defer crossorigin="anonymous" src="https://www.instagram.com/embed.js"></script>
+<script>
+setTimeout(function(){
+  var s = document.getElementById('splash');
+  if (s && !s.classList.contains('hide')) {
+    var root = document.getElementById('root');
+    var hasContent = root && root.children && root.children.length > 0;
+    if (!hasContent) {
+      s.innerHTML = '<div style="text-align:center;padding:20px;max-width:420px">' +
+        '<div style="font-size:40px;margin-bottom:16px">⚠️</div>' +
+        '<div style="color:#22c55e;font-size:18px;font-weight:900;margin-bottom:10px">Taking longer than expected</div>' +
+        '<div style="color:#86efac;font-size:13px;line-height:1.7;margin-bottom:20px">The app is having trouble loading. This is usually a temporary network issue.</div>' +
+        '<button onclick="window.location.reload()" style="background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:none;padding:12px 28px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer">🔄 Reload Page</button>' +
+        '<div style="color:#4b5563;font-size:11px;margin-top:16px">If this persists, contact admin@iqpbox.com</div>' +
+        '</div>';
+    }
+  }
+}, 6000);
+</script>
+</body>
+</html>
