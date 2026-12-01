@@ -258,7 +258,7 @@ const TrackingPage = ({ setNav }) => {
         React.createElement(SH, { title: "🔍 Track Your Order", sub: "Enter your order reference or tracking number" }),
         React.createElement("div", { className: "card", style: { padding: 32 } },
             React.createElement("div", { style: { display: "flex", gap: 10, marginBottom: 20 } },
-                React.createElement("input", { className: "fi", placeholder: "IQP-2026-XXXX or MLS-XXXX", value: ref, onChange: e => setRef(e.target.value), onKeyDown: e => e.key === "Enter" && track(), style: { flex: 1 } }),
+                React.createElement("input", { "aria-label": "IQP-2026-XXXX or MLS-XXXX", className: "fi", placeholder: "IQP-2026-XXXX or MLS-XXXX", value: ref, onChange: e => setRef(e.target.value), onKeyDown: e => e.key === "Enter" && track(), style: { flex: 1 } }),
                 React.createElement("button", { className: "btn btn-p", onClick: track }, "Track →")
             ),
             result && React.createElement("div", { style: { background: "rgba(18,99,58,.06)", border: "1px solid var(--line)", borderRadius: 14, padding: 20 } },

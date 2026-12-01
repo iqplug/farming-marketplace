@@ -118,7 +118,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                     React.createElement("h3",{style:{color:"var(--ink)",marginBottom:6,fontSize:14,fontWeight:700}},"🔍 Track Any Order"),
                     React.createElement("p",{style:{fontSize: 14,color:"var(--muted)",marginBottom:14}},"Enter your order reference or tracking number"),
                     React.createElement("div",{style:{display:"flex",gap:10}},
-                        React.createElement("input",{className:"fi",placeholder:"IQP-2026-XXXX or MLS-XXXX",value:trackRef,onChange:e=>setTrackRef(e.target.value),style:{flex:1}}),
+                        React.createElement("input",{ "aria-label": "IQP-2026-XXXX or MLS-XXXX",className:"fi",placeholder:"IQP-2026-XXXX or MLS-XXXX",value:trackRef,onChange:e=>setTrackRef(e.target.value),style:{flex:1}}),
                         React.createElement("button",{className:"btn btn-p btn-sm",onClick:async()=>{setTracked(true);setTrackData(null);try{const r=await postJsonEndpoint("api/marketplace.php",{action:"order",ref:trackRef.trim()});if(r&&r.data&&r.data.success&&r.data.order){const o=r.data.order;setTrackData({ref:o.order_ref||trackRef,status:o.status||"pending",payment:o.payment_status||"unpaid",total:o.total||0});}}catch(_){}}},"Track")
                     ),
                     tracked&&React.createElement("div",{style:{marginTop:14,background:"rgba(18,99,58,.06)",border:"1px solid var(--line)",borderRadius:10,padding:12,fontSize: 14,color:"var(--green-dark)",lineHeight:1.7}},
@@ -235,7 +235,7 @@ const MessagesPage = ({ user, setNav }) => {
                 React.createElement("div", { style: { display: "flex", gap: 8, padding: 12, borderTop: "1px solid var(--line)", alignItems: "center" } },
                     React.createElement("label", { className: "btn btn-g btn-sm", style: { cursor: "pointer", padding: "6px 10px" }, title: "Photo or video" }, "📎",
                         React.createElement("input", { type: "file", accept: "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime", style: { display: "none" }, onChange: e => { const fl = e.target.files[0]; if (fl && fl.size > 25 * 1024 * 1024) { window.__iqpToast("Max 25MB (video) / 8MB (photo)", "warn"); return; } setFile(fl); } })),
-                    React.createElement("input", { className: "fi", value: text, onChange: e => setText(e.target.value), onKeyDown: e => { if (e.key === "Enter") send(); }, placeholder: "Type a message…", style: { flex: 1 } }),
+                    React.createElement("input", { "aria-label": "Type a message", className: "fi", value: text, onChange: e => setText(e.target.value), onKeyDown: e => { if (e.key === "Enter") send(); }, placeholder: "Type a message…", style: { flex: 1 } }),
                     React.createElement("button", { className: "btn btn-p btn-sm", onClick: send, disabled: sending }, sending ? "…" : "Send")))));
 };
 

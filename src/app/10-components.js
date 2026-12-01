@@ -3,7 +3,7 @@ const Logo = ({ size = 36 }) => React.createElement("img", { src: "/assets/image
 const Toggle = ({ on, onChange }) => React.createElement("button", { className: `tgl${on ? " on" : ""}`, onClick: () => onChange(!on) });
 const Pill = ({ label, cls = "bg", size = 11 }) => React.createElement("span", { className: `badge ${cls}`, style: { fontSize: size } }, label);
 const Stat = ({ icon, value, label, change, dir, color }) => React.createElement("div", { className: "sc" }, React.createElement("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 10 } }, React.createElement("span", { style: { fontSize: 20 } }, icon), change && React.createElement("span", { style: { fontSize: 14, fontWeight: 700, color: dir === "up" ? "var(--green)" : "var(--pepper)" } }, (dir === "up" ? "↑" : "↓") + " " + change)), React.createElement("div", { className: "sv", style: { color: color || "var(--green)" } }, value), React.createElement("div", { className: "sl" }, label));
-const SH = ({ title, sub, action }) => React.createElement("div", { style: { display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 12 } }, React.createElement("div", null, React.createElement("h2", { style: { fontSize: 21, fontWeight: 800, color: "var(--ink)", marginBottom: 3, letterSpacing: "-.4px" } }, title), sub && React.createElement("p", { style: { fontSize: 15, color: "var(--muted)" } }, sub)), action);
+const SH = ({ title, sub, action }) => React.createElement("div", { style: { display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 12 } }, React.createElement("div", null, React.createElement("h1", { style: { fontSize: 26, fontWeight: 800, color: "var(--ink)", marginBottom: 3, lineHeight: 1.2 } }, title), sub && React.createElement("p", { style: { fontSize: 15, color: "var(--muted)" } }, sub)), action);
 const PBar = ({ pct, color = "var(--green)" }) => React.createElement("div", { className: "pb" }, React.createElement("div", { className: "pf", style: { width: `${pct}%`, background: color } }));
 const InfoRow = ({ l, v }) => React.createElement("div", { style: { display: "flex", justifyContent: "space-between", padding: "9px 0", borderBottom: "1px solid rgba(27,29,26,.12)" } }, React.createElement("span", { style: { fontSize: 14, color: "var(--muted)" } }, l), React.createElement("span", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)" } }, v));
 
@@ -25,7 +25,7 @@ const Header = ({ nav, setNav, cart, user, setUser, notifCount, globalSearch, se
         React.createElement("div", { className: "wrapx", style: { display: "flex", alignItems: "center", gap: 18, minHeight: 64 } },
             React.createElement("button", { onClick: () => go("home"), "aria-label": "IQP Farms home", style: { display: "flex", alignItems: "center", gap: 10, background: "none", border: 0, cursor: "pointer", padding: 0, flexShrink: 0 } },
                 React.createElement(Logo, { size: 36 }),
-                React.createElement("span", { style: { textAlign: "left", lineHeight: 1.1 } }, React.createElement("span", { style: { display: "block", fontFamily: "var(--display)", fontSize: 19, color: "var(--green)" } }, "IQP Farms"), React.createElement("span", { style: { display: "block", fontSize: 12, color: "var(--muted)" } }, "Ibadan, Nigeria"))),
+                React.createElement("span", { style: { textAlign: "left", lineHeight: 1.1 } }, React.createElement("span", { style: { display: "block", fontFamily: "var(--display)", fontSize: 19, color: "var(--green)" } }, "IQP Farms"), React.createElement("span", { style: { display: "block", fontSize: 14, color: "var(--muted)" } }, "Ibadan, Nigeria"))),
             React.createElement("nav", { className: "hm", "aria-label": "Main", style: { display: "flex", gap: 20, alignItems: "center" } },
                 main.map(n => React.createElement("button", { key: n.id, onClick: () => go(n.id), "aria-current": nav === n.id ? "page" : undefined, style: linkStyle(nav === n.id) }, n.l)),
                 React.createElement("div", { style: { position: "relative" } },
@@ -215,9 +215,9 @@ const HomePage = ({ setNav, onAddCart, products }) => {
         React.createElement(HomeStats, { setNav }),
         React.createElement("h2", { style: { fontSize: 28, margin: "8px 0 4px" } }, "How buying works"),
         React.createElement("p", { style: { color: "var(--muted)", marginBottom: 14 } }, "Three steps, the same for one bag or a truckload."),
-        React.createElement("div", { className: "gr3", style: { display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 16, marginBottom: 32 } },
+        React.createElement("div", { className: "gr3 steps", style: { display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 16, marginBottom: 32 } },
             step("1. Order or request a quote", "Pick a product, or post what you need and let sellers quote."),
-            step("2. Pay into escrow", "Pay with Paystack or Flutterwave. Each seller's share is held safely."),
+            step("2. Pay into escrow", "Pay online. Each seller's share is held in escrow until you confirm."),
             step("3. Confirm delivery", "Check the goods, confirm, and the seller is paid.")),
         React.createElement("div", { className: "gr2", style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 24 } },
             React.createElement("section", { style: { background: "var(--green)", color: "#fff", borderRadius: "var(--r-card)", padding: 28 } },

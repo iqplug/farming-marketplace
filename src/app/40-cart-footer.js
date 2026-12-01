@@ -105,8 +105,8 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                             React.createElement("div", { key: k, style: { gridColumn: k === "address" ? "1/-1" : "auto" } },
                                 React.createElement("label", { className: "fl" }, l),
                                 k === "address"
-                                    ? React.createElement("textarea", { className: "fi", rows: 2, value: shipping[k], onChange: e => setShipping(Object.assign({}, shipping, { [k]: e.target.value })) })
-                                    : React.createElement("input", { className: "fi", value: shipping[k], onChange: e => setShipping(Object.assign({}, shipping, { [k]: e.target.value })) })
+                                    ? React.createElement("textarea", { "aria-label": l, className: "fi", rows: 2, value: shipping[k], onChange: e => setShipping(Object.assign({}, shipping, { [k]: e.target.value })) })
+                                    : React.createElement("input", { "aria-label": l, className: "fi", value: shipping[k], onChange: e => setShipping(Object.assign({}, shipping, { [k]: e.target.value })) })
                             )
                         )
                     )
