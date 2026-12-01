@@ -13,8 +13,8 @@ const PrivacyPage = () => React.createElement("div",{className:"afade",style:{ma
             ["8. Nigerian Law Compliance","We comply with the Nigeria Data Protection Regulation (NDPR) 2019, the Consumer Protection Council Act, and NAFDAC regulations for food export documentation."],
             ["9. Contact","IQP Farms Limited · Olofa Village Area, Badeku Ona-Ara LCDA, Ibadan, Oyo State, Nigeria · admin@iqpbox.com · +234 814 855 9017"],
         ].map(([h,b])=>React.createElement("div",{key:h,style:{marginBottom:24}},
-            React.createElement("h3",{style:{color:"#22c55e",marginBottom:8,fontSize:15,fontWeight:700}},h),
-            React.createElement("p",{style:{color:"#86efac",lineHeight:1.8,fontSize:13}},b)
+            React.createElement("h3",{style:{color:"var(--green)",marginBottom:8,fontSize:15,fontWeight:700}},h),
+            React.createElement("p",{style:{color:"var(--green-dark)",lineHeight:1.8,fontSize: 15}},b)
         ))
     )
 );
@@ -35,8 +35,8 @@ const TermsPage = () => React.createElement("div",{className:"afade",style:{maxW
             ["9. Governing Law","These Terms are governed by Nigerian law. Disputes shall be resolved in Oyo State courts or via the Lagos Court of Arbitration, at IQP Farms' discretion."],
             ["10. Contact","IQP Farms Limited · RC No. 1234567 · Ibadan, Oyo State, Nigeria · legal@iqpbox.com"],
         ].map(([h,b])=>React.createElement("div",{key:h,style:{marginBottom:24}},
-            React.createElement("h3",{style:{color:"#22c55e",marginBottom:8,fontSize:15,fontWeight:700}},h),
-            React.createElement("p",{style:{color:"#86efac",lineHeight:1.8,fontSize:13}},b)
+            React.createElement("h3",{style:{color:"var(--green)",marginBottom:8,fontSize:15,fontWeight:700}},h),
+            React.createElement("p",{style:{color:"var(--green-dark)",lineHeight:1.8,fontSize: 15}},b)
         ))
     )
 );
@@ -57,31 +57,31 @@ const BlogPage = ({ setNav }) => {
     return React.createElement("div",{className:"afade"},
         React.createElement(SH,{title:"📰 Blog & Farm Insights",sub:"IQP Farms Limited · Expert guides for Nigerian agricultural exporters"}),
         React.createElement("div",{style:{display:"flex",gap:8,flexWrap:"wrap",marginBottom:22}},
-            cats.map(c=>React.createElement("button",{key:c,onClick:()=>setCat(c),style:{padding:"6px 14px",borderRadius:999,fontSize:12,fontWeight:600,border:`1px solid ${c===cat?"#22c55e":"#166534"}`,background:c===cat?"rgba(34,197,94,.12)":"transparent",color:c===cat?"#22c55e":"#86efac",cursor:"pointer",fontFamily:"inherit"}},c))
+            cats.map(c=>React.createElement("button",{key:c,onClick:()=>setCat(c),style:{padding:"6px 14px",borderRadius:999,fontSize: 14,fontWeight:600,border:`1px solid ${c===cat?"var(--green)":"var(--line)"}`,background:c===cat?"rgba(18,99,58,.12)":"transparent",color:c===cat?"var(--green)":"var(--green-dark)",cursor:"pointer",fontFamily:"inherit"}},c))
         ),
         React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(300px,1fr))",gap:20}},
             filtered.map(p=>React.createElement("div",{key:p.id,className:"card card-h",style:{padding:0,cursor:"pointer"}},
-                React.createElement("div",{style:{height:120,background:"linear-gradient(135deg,#052e16,#0f1f0f)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:56,position:"relative"}},
+                React.createElement("div",{style:{height:120,background:"linear-gradient(135deg,var(--field),var(--card))",display:"flex",alignItems:"center",justifyContent:"center",fontSize:56,position:"relative"}},
                     p.emoji,
-                    React.createElement("span",{style:{position:"absolute",top:10,left:12,background:"rgba(34,197,94,.12)",border:"1px solid #166534",color:"#22c55e",padding:"3px 10px",borderRadius:999,fontSize:10,fontWeight:700}},p.cat)
+                    React.createElement("span",{style:{position:"absolute",top:10,left:12,background:"rgba(18,99,58,.12)",border:"1px solid var(--line)",color:"var(--green)",padding:"3px 10px",borderRadius:999,fontSize: 13,fontWeight:700}},p.cat)
                 ),
                 React.createElement("div",{style:{padding:18}},
-                    React.createElement("div",{style:{display:"flex",gap:10,marginBottom:8,fontSize:11,color:"#6b7280"}},
+                    React.createElement("div",{style:{display:"flex",gap:10,marginBottom:8,fontSize: 14,color:"var(--muted)"}},
                         React.createElement("span",null,p.date),
                         React.createElement("span",null,"·"),
                         React.createElement("span",null,"📖 "+p.read+" read")
                     ),
-                    React.createElement("h3",{style:{fontSize:14,fontWeight:700,color:"#d1fae5",marginBottom:8,lineHeight:1.5}},p.title),
-                    React.createElement("p",{style:{fontSize:12,color:"#6b7280",lineHeight:1.7,marginBottom:14}},p.excerpt),
+                    React.createElement("h3",{style:{fontSize:14,fontWeight:700,color:"var(--ink)",marginBottom:8,lineHeight:1.5}},p.title),
+                    React.createElement("p",{style:{fontSize: 14,color:"var(--muted)",lineHeight:1.7,marginBottom:14}},p.excerpt),
                     React.createElement("button",{className:"btn btn-o btn-sm",onClick:()=>setNav("ai")},"Ask AI about this →")
                 )
             ))
         ),
-        React.createElement("div",{className:"card",style:{padding:24,marginTop:28,background:"rgba(34,197,94,.04)"}},
+        React.createElement("div",{className:"card",style:{padding:24,marginTop:28,background:"rgba(18,99,58,.04)"}},
             React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:16}},
                 React.createElement("div",null,
-                    React.createElement("h3",{style:{color:"#d1fae5",marginBottom:6}},"📧 Get Weekly Farm Intelligence"),
-                    React.createElement("p",{style:{color:"#6b7280",fontSize:13}},"Market prices, export tips, weather alerts — every Monday morning.")
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:6}},"📧 Get Weekly Farm Intelligence"),
+                    React.createElement("p",{style:{color:"var(--muted)",fontSize: 15}},"Market prices, export tips, weather alerts — every Monday morning.")
                 ),
                 React.createElement("div",{style:{display:"flex",gap:10}},
                     React.createElement("input",{id:"iqp-news-email",className:"fi",placeholder:"your@email.com",style:{width:220}}),

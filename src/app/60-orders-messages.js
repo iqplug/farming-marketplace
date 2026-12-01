@@ -63,37 +63,37 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
         React.createElement(SH, {title:"📦 Order Details & Tracking",
             sub:(display.order_ref || display.id)+" · "+(display.date || ""),
             action:React.createElement("button",{className:"btn btn-g btn-sm",onClick:()=>setNav("dashboard")},"← My Dashboard")}),
-        payMsg && React.createElement("div",{className:"card",style:{padding:14,marginBottom:16,borderColor:"#22c55e",color:"#d1fae5"}},payMsg),
+        payMsg && React.createElement("div",{className:"card",style:{padding:14,marginBottom:16,borderColor:"var(--green)",color:"var(--ink)"}},payMsg),
         cancelledOrder && React.createElement("div",{className:"card",style:{padding:18,marginBottom:20}}, String(order.status).toLowerCase()==="refunded" ? "This order was refunded." : "This order was cancelled" + (order.payment_status==="unpaid" ? " because it was not paid within 24 hours. Your items went back on sale; place a new order to buy them." : ".")),
-        unpaid && React.createElement("div",{className:"card",style:{padding:18,marginBottom:20,borderColor:"#facc15"}},
-            React.createElement("div",{style:{fontWeight:800,color:"#fde68a",marginBottom:8}},"💳 Pay ₦"+Number(order.total||0).toLocaleString()+" to start processing"),
-            React.createElement("div",{style:{fontSize:12,color:"#86efac",marginBottom:12}},"Card, bank transfer and USSD open Paystack or Flutterwave's secure page. Your money is held in escrow until delivery."),
+        unpaid && React.createElement("div",{className:"card",style:{padding:18,marginBottom:20,borderColor:"var(--plantain)"}},
+            React.createElement("div",{style:{fontWeight:800,color:"var(--plantain-ink)",marginBottom:8}},"💳 Pay ₦"+Number(order.total||0).toLocaleString()+" to start processing"),
+            React.createElement("div",{style:{fontSize: 14,color:"var(--green-dark)",marginBottom:12}},"Card, bank transfer and USSD open Paystack or Flutterwave's secure page. Your money is held in escrow until delivery."),
             React.createElement("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},
                 [["paystack","💳 Paystack"],["flutterwave","🦋 Flutterwave"],["wallet","👛 IQP Wallet"]].map(([g,l])=>React.createElement("button",{key:g,className:"btn "+(g==="paystack"?"btn-p":"btn-g"),disabled:payBusy,onClick:()=>payWith(g)},l)))),
 
         // Progress bar
         React.createElement("div",{className:"card",style:{padding:22,marginBottom:20}},
             React.createElement("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:12,alignItems:"center"}},
-                React.createElement("span",{style:{fontSize:14,fontWeight:700,color:"#d1fae5"}},"Shipment Progress"),
-                React.createElement("span",{style:{fontSize:14,fontWeight:800,color:"#22c55e"}},pct+"%")
+                React.createElement("span",{style:{fontSize:14,fontWeight:700,color:"var(--ink)"}},"Shipment Progress"),
+                React.createElement("span",{style:{fontSize:14,fontWeight:800,color:"var(--green)"}},pct+"%")
             ),
-            React.createElement("div",{style:{background:"#052e16",borderRadius:8,height:12,overflow:"hidden",border:"1px solid #166534",marginBottom:20}},
-                React.createElement("div",{style:{background:"linear-gradient(90deg,#22c55e,#16a34a)",height:"100%",width:pct+"%",borderRadius:8,transition:"width 1s ease"}})
+            React.createElement("div",{style:{background:"var(--field)",borderRadius:8,height:12,overflow:"hidden",border:"1px solid var(--line)",marginBottom:20}},
+                React.createElement("div",{style:{background:"linear-gradient(90deg,var(--green),var(--green))",height:"100%",width:pct+"%",borderRadius:8,transition:"width 1s ease"}})
             ),
             React.createElement("div",{style:{position:"relative",paddingLeft:28}},
-                React.createElement("div",{style:{position:"absolute",left:9,top:0,bottom:0,width:2,background:"#166534",zIndex:0}}),
+                React.createElement("div",{style:{position:"absolute",left:9,top:0,bottom:0,width:2,background:"var(--line)",zIndex:0}}),
                 events.map((ev,i)=>React.createElement("div",{key:i,style:{display:"flex",alignItems:"flex-start",gap:14,marginBottom:i<events.length-1?20:0,position:"relative",zIndex:1}},
-                    React.createElement("div",{style:{width:20,height:20,borderRadius:"50%",background:ev.done?"#22c55e":"#052e16",border:`2px solid ${ev.done?"#22c55e":"#166534"}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,flexShrink:0,marginLeft:-9}},
+                    React.createElement("div",{style:{width:20,height:20,borderRadius:"50%",background:ev.done?"var(--green)":"var(--field)",border:`2px solid ${ev.done?"var(--green)":"var(--line)"}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize: 13,flexShrink:0,marginLeft:-9}},
                         ev.done?"✓":""
                     ),
                     React.createElement("div",{style:{flex:1,paddingTop:1}},
                         React.createElement("div",{style:{display:"flex",alignItems:"center",gap:8,marginBottom:3}},
                             React.createElement("span",{style:{fontSize:14}},ev.icon),
-                            React.createElement("span",{style:{fontSize:13,fontWeight:700,color:ev.done?"#d1fae5":"#6b7280"}},ev.status),
+                            React.createElement("span",{style:{fontSize: 15,fontWeight:700,color:ev.done?"var(--ink)":"var(--muted)"}},ev.status),
                             ev.done&&React.createElement(Pill,{label:"Done",cls:"bg",size:10})
                         ),
-                        React.createElement("div",{style:{fontSize:12,color:"#6b7280",marginBottom:2}},ev.time),
-                        React.createElement("div",{style:{fontSize:12,color:ev.done?"#86efac":"#6b7280",lineHeight:1.5}},ev.desc)
+                        React.createElement("div",{style:{fontSize: 14,color:"var(--muted)",marginBottom:2}},ev.time),
+                        React.createElement("div",{style:{fontSize: 14,color:ev.done?"var(--green-dark)":"var(--muted)",lineHeight:1.5}},ev.desc)
                     )
                 ))
             )
@@ -103,11 +103,11 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
         React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:18},className:"gr2"},
             React.createElement("div",null,
                 React.createElement("div",{className:"card",style:{padding:20,marginBottom:16}},
-                    React.createElement("h3",{style:{color:"#d1fae5",marginBottom:14,fontSize:14,fontWeight:700}},"🧾 Order Summary"),
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"🧾 Order Summary"),
                     [["Product",display.product],["Quantity",display.qty],["Total","₦"+(display.total||0).toLocaleString()],["Payment",display.payment_status||"pending"],["Status",display.status||"processing"],["Order Date",display.date||""]].map(([l,v])=>React.createElement(InfoRow,{key:l,l,v}))
                 ),
                 React.createElement("div",{className:"card",style:{padding:20}},
-                    React.createElement("h3",{style:{color:"#d1fae5",marginBottom:14,fontSize:14,fontWeight:700}},"🚚 Shipping Details"),
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"🚚 Shipping Details"),
                     [["Buyer",display.buyer_name||user?.name||""],["Reference",display.order_ref||display.id||""]].map(([l,v])=>React.createElement(InfoRow,{key:l,l,v})),
                     
                 )
@@ -115,23 +115,23 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
             React.createElement("div",null,
                 // Guest tracking
                 React.createElement("div",{className:"card",style:{padding:20,marginBottom:16}},
-                    React.createElement("h3",{style:{color:"#d1fae5",marginBottom:6,fontSize:14,fontWeight:700}},"🔍 Track Any Order"),
-                    React.createElement("p",{style:{fontSize:12,color:"#6b7280",marginBottom:14}},"Enter your order reference or tracking number"),
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:6,fontSize:14,fontWeight:700}},"🔍 Track Any Order"),
+                    React.createElement("p",{style:{fontSize: 14,color:"var(--muted)",marginBottom:14}},"Enter your order reference or tracking number"),
                     React.createElement("div",{style:{display:"flex",gap:10}},
                         React.createElement("input",{className:"fi",placeholder:"IQP-2026-XXXX or MLS-XXXX",value:trackRef,onChange:e=>setTrackRef(e.target.value),style:{flex:1}}),
                         React.createElement("button",{className:"btn btn-p btn-sm",onClick:async()=>{setTracked(true);setTrackData(null);try{const r=await postJsonEndpoint("api/marketplace.php",{action:"order",ref:trackRef.trim()});if(r&&r.data&&r.data.success&&r.data.order){const o=r.data.order;setTrackData({ref:o.order_ref||trackRef,status:o.status||"pending",payment:o.payment_status||"unpaid",total:o.total||0});}}catch(_){}}},"Track")
                     ),
-                    tracked&&React.createElement("div",{style:{marginTop:14,background:"rgba(34,197,94,.06)",border:"1px solid #166534",borderRadius:10,padding:12,fontSize:12,color:"#86efac",lineHeight:1.7}},
+                    tracked&&React.createElement("div",{style:{marginTop:14,background:"rgba(18,99,58,.06)",border:"1px solid var(--line)",borderRadius:10,padding:12,fontSize: 14,color:"var(--green-dark)",lineHeight:1.7}},
                         (trackData ? ("✅ Found: " + trackData.ref + " · Status: " + trackData.status + " · Payment: " + trackData.payment + " · Total: ₦" + Number(trackData.total || 0).toLocaleString()) : "❌ No order found for \"" + trackRef + "\" — check the reference.")
                     )
                 ),
                 // Escrow status
                 React.createElement("div",{className:"card",style:{padding:20,marginBottom:16}},
-                    React.createElement("h3",{style:{color:"#d1fae5",marginBottom:14,fontSize:14,fontWeight:700}},"🔒 Escrow Status"),
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"🔒 Escrow Status"),
                     React.createElement("div",{style:{textAlign:"center",padding:"20px 0"}},
                         React.createElement("div",{style:{fontSize:48,marginBottom:8}},"🔒"),
-                        React.createElement("div",{style:{fontSize:20,fontWeight:900,color:"#f59e0b"}},"₦"+Number(display.total||0).toLocaleString()),
-                        React.createElement("div",{style:{color:"#6b7280",fontSize:12,marginBottom:12}},"Held in escrow · Releases on delivery confirmation"),
+                        React.createElement("div",{style:{fontSize:20,fontWeight:900,color:"var(--plantain-ink)"}},"₦"+Number(display.total||0).toLocaleString()),
+                        React.createElement("div",{style:{color:"var(--muted)",fontSize: 14,marginBottom:12}},"Held in escrow · Releases on delivery confirmation"),
                         React.createElement("div",{style:{display:"flex",gap:8,justifyContent:"center"}},
                             React.createElement("button", { className:"btn btn-p btn-sm", onClick: async () => {
                                 const r0 = effRef || (display && display.order_ref);
@@ -149,8 +149,8 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                 ),
                 // WhatsApp update
                 React.createElement("div",{className:"card",style:{padding:20}},
-                    React.createElement("h3",{style:{color:"#d1fae5",marginBottom:10,fontSize:14,fontWeight:700}},"📱 Get Updates"),
-                    React.createElement("p",{style:{fontSize:12,color:"#6b7280",marginBottom:14}},"Receive shipment updates via WhatsApp or Telegram"),
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:10,fontSize:14,fontWeight:700}},"📱 Get Updates"),
+                    React.createElement("p",{style:{fontSize: 14,color:"var(--muted)",marginBottom:14}},"Receive shipment updates via WhatsApp or Telegram"),
                     React.createElement("div",{style:{display:"flex",gap:8}},
                         React.createElement("a",{href:"https://wa.me/2348148559017?text=Track+order+"+display.id,target:"_blank",rel:"noopener noreferrer",className:"btn btn-sm",style:{background:"#25D366",color:"#fff",flex:1}},"📱 WhatsApp"),
                         React.createElement("a",{href:"https://t.me/iqplug_bot",target:"_blank",rel:"noopener noreferrer",className:"btn btn-sm",style:{background:"#229ED9",color:"#fff",flex:1}},"✈️ Telegram")
@@ -207,32 +207,32 @@ const MessagesPage = ({ user, setNav }) => {
     };
     if (!user) return React.createElement("div", { className: "card", style: { padding: 40, textAlign: "center", maxWidth: 480, margin: "40px auto" } },
         React.createElement("div", { style: { fontSize: 40, marginBottom: 12 } }, "💬"),
-        React.createElement("div", { style: { color: "#d1fae5", fontWeight: 700, marginBottom: 8 } }, "Sign in to message sellers"),
+        React.createElement("div", { style: { color: "var(--ink)", fontWeight: 700, marginBottom: 8 } }, "Sign in to message sellers"),
         React.createElement("button", { className: "btn btn-p", onClick: () => setNav("login") }, "Sign In"));
-    return React.createElement("div", { style: { display: "grid", gridTemplateColumns: "300px 1fr", gap: 0, height: "70vh", maxHeight: 640, border: "1px solid #166534", borderRadius: 14, overflow: "hidden" }, className: "msg-grid" },
-        React.createElement("div", { style: { borderRight: "1px solid #166534", overflowY: "auto", background: "#0a1a0a" } },
-            React.createElement("div", { style: { padding: 14, fontWeight: 800, color: "#d1fae5", borderBottom: "1px solid #166534" } }, "💬 Messages"),
-            threads.length === 0 ? React.createElement("div", { style: { padding: 20, color: "#6b7280", fontSize: 13, textAlign: "center" } }, "No conversations yet. Message a seller from a product or RFQ.") :
+    return React.createElement("div", { style: { display: "grid", gridTemplateColumns: "300px 1fr", gap: 0, height: "70vh", maxHeight: 640, border: "1px solid var(--line)", borderRadius: 14, overflow: "hidden" }, className: "msg-grid" },
+        React.createElement("div", { style: { borderRight: "1px solid var(--line)", overflowY: "auto", background: "var(--field)" } },
+            React.createElement("div", { style: { padding: 14, fontWeight: 800, color: "var(--ink)", borderBottom: "1px solid var(--line)" } }, "💬 Messages"),
+            threads.length === 0 ? React.createElement("div", { style: { padding: 20, color: "var(--muted)", fontSize: 15, textAlign: "center" } }, "No conversations yet. Message a seller from a product or RFQ.") :
             threads.map(t => React.createElement("div", { key: t.id, onClick: () => setActive(t.id),
-                style: { padding: "12px 14px", cursor: "pointer", borderBottom: "1px solid rgba(22,67,52,.4)", background: active === t.id ? "rgba(34,197,94,.08)" : "transparent" } },
+                style: { padding: "12px 14px", cursor: "pointer", borderBottom: "1px solid rgba(27,29,26,.12)", background: active === t.id ? "rgba(18,99,58,.08)" : "transparent" } },
                 React.createElement("div", { style: { display: "flex", justifyContent: "space-between" } },
-                    React.createElement("span", { style: { fontWeight: 700, color: "#d1fae5", fontSize: 13 } }, t.with),
-                    t.unread > 0 && React.createElement("span", { style: { background: "#22c55e", color: "#000", borderRadius: 999, fontSize: 10, padding: "1px 7px", fontWeight: 700 } }, t.unread)),
-                React.createElement("div", { style: { fontSize: 11, color: "#6b7280", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, t.preview),
-                React.createElement("div", { style: { fontSize: 10, color: "#4b5563", marginTop: 2 } }, t.time)))),
-        React.createElement("div", { style: { display: "flex", flexDirection: "column", background: "#031808" } },
-            !active ? React.createElement("div", { style: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "#6b7280", flexDirection: "column", gap: 10 } },
+                    React.createElement("span", { style: { fontWeight: 700, color: "var(--ink)", fontSize: 15 } }, t.with),
+                    t.unread > 0 && React.createElement("span", { style: { background: "var(--green)", color: "#000", borderRadius: 999, fontSize: 13, padding: "1px 7px", fontWeight: 700 } }, t.unread)),
+                React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, t.preview),
+                React.createElement("div", { style: { fontSize: 13, color: "var(--muted)", marginTop: 2 } }, t.time)))),
+        React.createElement("div", { style: { display: "flex", flexDirection: "column", background: "var(--board)" } },
+            !active ? React.createElement("div", { style: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)", flexDirection: "column", gap: 10 } },
                 React.createElement("div", { style: { fontSize: 44 } }, "💬"), React.createElement("div", null, "Select a conversation")) :
             React.createElement(React.Fragment, null,
                 React.createElement("div", { style: { flex: 1, overflowY: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 8 } },
                     msgs.map(m => React.createElement("div", { key: m.id, style: { alignSelf: m.mine ? "flex-end" : "flex-start", maxWidth: "72%" } },
-                        React.createElement("div", { style: { background: m.mine ? "#166534" : "#0f2a17", color: "#eafff2", padding: "8px 12px", borderRadius: 12, fontSize: 13, wordBreak: "break-word" } },
+                        React.createElement("div", { style: { background: m.mine ? "var(--line)" : "#0f2a17", color: "#eafff2", padding: "8px 12px", borderRadius: 12, fontSize: 15, wordBreak: "break-word" } },
                             m.media && m.media_type === "image" && React.createElement("img", { src: m.media, style: { maxWidth: "100%", borderRadius: 8, marginBottom: m.body ? 6 : 0, display: "block" } }),
                             m.media && m.media_type === "video" && React.createElement("video", { src: m.media, controls: true, style: { maxWidth: "100%", borderRadius: 8, marginBottom: m.body ? 6 : 0, display: "block" } }),
                             m.body && React.createElement("span", null, m.body)),
-                        React.createElement("div", { style: { fontSize: 9, color: "#6b7280", textAlign: m.mine ? "right" : "left", marginTop: 2 } }, m.time)))),
-                file && React.createElement("div", { style: { padding: "6px 14px", fontSize: 11, color: "#86efac", background: "#0a1a0a" } }, "📎 " + file.name + " ", React.createElement("button", { onClick: () => setFile(null), style: { background: "none", border: "none", color: "#f87171", cursor: "pointer" } }, "✕")),
-                React.createElement("div", { style: { display: "flex", gap: 8, padding: 12, borderTop: "1px solid #166534", alignItems: "center" } },
+                        React.createElement("div", { style: { fontSize: 12, color: "var(--muted)", textAlign: m.mine ? "right" : "left", marginTop: 2 } }, m.time)))),
+                file && React.createElement("div", { style: { padding: "6px 14px", fontSize: 14, color: "var(--green-dark)", background: "var(--field)" } }, "📎 " + file.name + " ", React.createElement("button", { onClick: () => setFile(null), style: { background: "none", border: "none", color: "var(--pepper)", cursor: "pointer" } }, "✕")),
+                React.createElement("div", { style: { display: "flex", gap: 8, padding: 12, borderTop: "1px solid var(--line)", alignItems: "center" } },
                     React.createElement("label", { className: "btn btn-g btn-sm", style: { cursor: "pointer", padding: "6px 10px" }, title: "Photo or video" }, "📎",
                         React.createElement("input", { type: "file", accept: "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime", style: { display: "none" }, onChange: e => { const fl = e.target.files[0]; if (fl && fl.size > 25 * 1024 * 1024) { window.__iqpToast("Max 25MB (video) / 8MB (photo)", "warn"); return; } setFile(fl); } })),
                     React.createElement("input", { className: "fi", value: text, onChange: e => setText(e.target.value), onKeyDown: e => { if (e.key === "Enter") send(); }, placeholder: "Type a message…", style: { flex: 1 } }),
@@ -260,7 +260,7 @@ const NotificationsPage = ({ user, setNav }) => {
     const markAll = () => setReadSet(new Set(notifs.map(n=>n.id)));
     const filtered = filter==="all"?notifs:filter==="unread"?notifs.filter(n=>!readSet.has(n.id)):notifs.filter(n=>n.type===filter);
     const unread = notifs.filter(n=>!readSet.has(n.id)).length;
-    const colorMap = {order:"#22c55e",payment:"#26a17b",ai:"#7c3aed",info:"#3b82f6",alert:"#f59e0b"};
+    const colorMap = {order:"var(--green)",payment:"var(--green)",ai:"#5B2C91",info:"var(--info)",alert:"var(--plantain-ink)"};
 
     return React.createElement("div",{className:"afade",style:{maxWidth:720,margin:"0 auto"}},
         React.createElement(SH,{title:"🔔 Notifications",
@@ -269,7 +269,7 @@ const NotificationsPage = ({ user, setNav }) => {
 
         React.createElement("div",{style:{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap"}},
             [["all","All"],["unread","Unread"],["order","Orders"],["payment","Payments"],["alert","Alerts"],["info","Info"]].map(([v,l])=>
-                React.createElement("button",{key:v,onClick:()=>setFilter(v),style:{padding:"7px 14px",borderRadius:999,fontSize:12,fontWeight:600,border:`1px solid ${filter===v?"#22c55e":"#166534"}`,background:filter===v?"rgba(34,197,94,.12)":"transparent",color:filter===v?"#22c55e":"#86efac",cursor:"pointer",fontFamily:"inherit"}},
+                React.createElement("button",{key:v,onClick:()=>setFilter(v),style:{padding:"7px 14px",borderRadius:999,fontSize: 14,fontWeight:600,border:`1px solid ${filter===v?"var(--green)":"var(--line)"}`,background:filter===v?"rgba(18,99,58,.12)":"transparent",color:filter===v?"var(--green)":"var(--green-dark)",cursor:"pointer",fontFamily:"inherit"}},
                     l+(v==="unread"?` (${unread})`:"")
                 )
             )
@@ -278,24 +278,24 @@ const NotificationsPage = ({ user, setNav }) => {
         React.createElement("div",{style:{display:"flex",flexDirection:"column",gap:10}},
             filtered.map(n=>React.createElement("div",{key:n.id,
                 className:"card card-h",
-                style:{padding:18,cursor:"pointer",borderLeft:`3px solid ${colorMap[n.type]||"#166534"}`,background:readSet.has(n.id)?"#0f1f0f":"rgba(34,197,94,.04)"},
+                style:{padding:18,cursor:"pointer",borderLeft:`3px solid ${colorMap[n.type]||"var(--line)"}`,background:readSet.has(n.id)?"var(--card)":"rgba(18,99,58,.04)"},
                 onClick:()=>{setReadSet(s=>{const ns=new Set(s);ns.add(n.id);return ns;});setNav(n.action);}},
                 React.createElement("div",{style:{display:"flex",gap:12,alignItems:"flex-start"}},
-                    React.createElement("div",{style:{width:40,height:40,borderRadius:10,background:`${colorMap[n.type]||"#166534"}22`,border:`1px solid ${colorMap[n.type]||"#166534"}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}},n.icon),
+                    React.createElement("div",{style:{width:40,height:40,borderRadius:10,background:`${colorMap[n.type]||"var(--line)"}22`,border:`1px solid ${colorMap[n.type]||"var(--line)"}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}},n.icon),
                     React.createElement("div",{style:{flex:1}},
                         React.createElement("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:4,gap:10}},
-                            React.createElement("div",{style:{fontSize:13,fontWeight:readSet.has(n.id)?600:800,color:readSet.has(n.id)?"#86efac":"#d1fae5"}},n.title),
-                            React.createElement("span",{style:{fontSize:11,color:"#6b7280",flexShrink:0}},n.time)
+                            React.createElement("div",{style:{fontSize: 15,fontWeight:readSet.has(n.id)?600:800,color:readSet.has(n.id)?"var(--green-dark)":"var(--ink)"}},n.title),
+                            React.createElement("span",{style:{fontSize: 14,color:"var(--muted)",flexShrink:0}},n.time)
                         ),
-                        React.createElement("div",{style:{fontSize:12,color:"#6b7280",lineHeight:1.6}},n.desc)
+                        React.createElement("div",{style:{fontSize: 14,color:"var(--muted)",lineHeight:1.6}},n.desc)
                     ),
-                    !readSet.has(n.id)&&React.createElement("div",{style:{width:8,height:8,borderRadius:"50%",background:"#22c55e",flexShrink:0,marginTop:6}})
+                    !readSet.has(n.id)&&React.createElement("div",{style:{width:8,height:8,borderRadius:"50%",background:"var(--green)",flexShrink:0,marginTop:6}})
                 )
             ))
         ),
         filtered.length===0&&React.createElement("div",{className:"card",style:{padding:32,textAlign:"center"}},
             React.createElement("div",{style:{fontSize:40,marginBottom:12}},"🔔"),
-            React.createElement("div",{style:{color:"#6b7280"}},filter==="unread"?"All caught up! No unread notifications.":"No notifications in this category.")
+            React.createElement("div",{style:{color:"var(--muted)"}},filter==="unread"?"All caught up! No unread notifications.":"No notifications in this category.")
         )
     );
 };

@@ -62,7 +62,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
     };
     if (!user) return React.createElement("div", { style: { maxWidth: 420, margin: "60px auto", textAlign: "center" }, className: "afade" },
         React.createElement("div", { style: { fontSize: 48, marginBottom: 16 } }, "🔒"),
-        React.createElement("h2", { style: { color: "#d1fae5", marginBottom: 12 } }, "Sign in to checkout"),
+        React.createElement("h2", { style: { color: "var(--ink)", marginBottom: 12 } }, "Sign in to checkout"),
         React.createElement("button", { className: "btn btn-p btn-lg", onClick: () => setNav("login") }, "Sign In →")
     );
     return React.createElement("div", { className: "afade", style: { maxWidth: 860, margin: "0 auto" } },
@@ -71,13 +71,13 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
         loading ? React.createElement("div", { className: "empty-hint" }, "Loading cart…") :
         !cart.items.length ? React.createElement("div", { className: "card", style: { padding: 32, textAlign: "center" } },
             React.createElement("div", { style: { fontSize: 40, marginBottom: 12 } }, "🛒"),
-            React.createElement("p", { style: { color: "#6b7280", marginBottom: 16 } }, "Your cart is empty."),
+            React.createElement("p", { style: { color: "var(--muted)", marginBottom: 16 } }, "Your cart is empty."),
             React.createElement("button", { className: "btn btn-p", onClick: () => setNav("shop") }, "Browse Products →")
         ) :
         React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 330px", gap: 22 }, className: "gr2" },
             React.createElement("div", null,
                 React.createElement("div", { className: "card", style: { padding: 22, marginBottom: 16 } },
-                    React.createElement("h3", { style: { color: "#d1fae5", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "📦 Shipping Details"),
+                    React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "📦 Shipping Details"),
                     React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 } },
                         [["name","Full Name"],["email","Email"],["phone","Phone"],["address","Delivery Address"]].map(([k,l]) =>
                             React.createElement("div", { key: k, style: { gridColumn: k === "address" ? "1/-1" : "auto" } },
@@ -90,22 +90,22 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                     )
                 ),
                 React.createElement("div", { className: "card", style: { padding: 22 } },
-                    React.createElement("h3", { style: { color: "#d1fae5", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "Choose Payment Method"),
-                    enabled.length === 0 && React.createElement("div", { style: { padding: 20, textAlign: "center", background: "rgba(245,158,11,.08)", border: "1px solid #f59e0b", borderRadius: 12, color: "#fde68a", fontSize: 13 } },
+                    React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "Choose Payment Method"),
+                    enabled.length === 0 && React.createElement("div", { style: { padding: 20, textAlign: "center", background: "rgba(245,158,11,.08)", border: "1px solid var(--plantain-ink)", borderRadius: 12, color: "var(--plantain-ink)", fontSize: 15 } },
                         "⚠️ Checkout is temporarily unavailable. Please contact us on ",
-                        React.createElement("a", { href: "https://wa.me/2348148559017", target: "_blank", rel: "noopener noreferrer", style: { color: "#22c55e", fontWeight: 700 } }, "WhatsApp"),
+                        React.createElement("a", { href: "https://wa.me/2348148559017", target: "_blank", rel: "noopener noreferrer", style: { color: "var(--green)", fontWeight: 700 } }, "WhatsApp"),
                         " to complete your order."),
                     ["fiat","crypto","wallet"].map(type => {
                         const ms = enabled.filter(g => g.type === type);
                         if (!ms.length) return null;
                         return React.createElement("div", { key: type, style: { marginBottom: 20 } },
-                            React.createElement("div", { style: { fontSize: 11, color: "#6b7280", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 } }, type === "fiat" ? "💳 Card, bank or transfer" : "👛 IQPBox Wallet"),
+                            React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", fontWeight: 700, marginBottom: 10 } }, type === "fiat" ? "💳 Card, bank or transfer" : "👛 IQPBox Wallet"),
                             React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(160px,1fr))", gap: 10 } },
-                                ms.map(g => React.createElement("div", { key: g.id, onClick: () => { setMethod(g.id); if (g.type === "crypto") setShowCrypto(true); }, style: { background: "#0f1f0f", border: `2px solid ${method === g.id ? "#22c55e" : "#166534"}`, borderRadius: 14, padding: 14, cursor: "pointer", position: "relative" } },
-                                    method === g.id && React.createElement("span", { style: { position: "absolute", top: 10, right: 12, color: "#22c55e", fontWeight: 900 } }, "✓"),
+                                ms.map(g => React.createElement("div", { key: g.id, onClick: () => { setMethod(g.id); if (g.type === "crypto") setShowCrypto(true); }, style: { background: "var(--card)", border: `2px solid ${method === g.id ? "var(--green)" : "var(--line)"}`, borderRadius: 14, padding: 14, cursor: "pointer", position: "relative" } },
+                                    method === g.id && React.createElement("span", { style: { position: "absolute", top: 10, right: 12, color: "var(--green)", fontWeight: 900 } }, "✓"),
                                     React.createElement("div", { style: { fontSize: 22, marginBottom: 5 } }, g.icon),
-                                    React.createElement("div", { style: { fontWeight: 700, fontSize: 13, color: "#d1fae5", marginBottom: 2 } }, g.name),
-                                    React.createElement("div", { style: { fontSize: 11, color: "#6b7280" } }, g.desc)
+                                    React.createElement("div", { style: { fontWeight: 700, fontSize: 15, color: "var(--ink)", marginBottom: 2 } }, g.name),
+                                    React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, g.desc)
                                 ))
                             )
                         );
@@ -114,22 +114,22 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
             ),
             React.createElement("div", null,
                 React.createElement("div", { className: "card", style: { padding: 22 } },
-                    React.createElement("h3", { style: { color: "#d1fae5", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "🧾 Order Summary"),
+                    React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "🧾 Order Summary"),
                     cart.items.map(item => React.createElement("div", { key: item.id, style: { display: "flex", gap: 12, marginBottom: 14 } },
-                        React.createElement("div", { style: { width: 42, height: 42, background: "#052e16", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 } }, item.emoji || "🌿"),
+                        React.createElement("div", { style: { width: 42, height: 42, background: "var(--field)", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 } }, item.emoji || "🌿"),
                         React.createElement("div", { style: { flex: 1 } },
-                            React.createElement("div", { style: { fontSize: 12, fontWeight: 600, color: "#d1fae5" } }, item.name),
-                            React.createElement("div", { style: { fontSize: 11, color: "#6b7280" } }, item.qty + " " + item.unit)
+                            React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "var(--ink)" } }, item.name),
+                            React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, item.qty + " " + item.unit)
                         ),
-                        React.createElement("div", { style: { fontWeight: 700, fontSize: 13, color: "#22c55e" } }, "₦" + (item.line_total || 0).toLocaleString())
+                        React.createElement("div", { style: { fontWeight: 700, fontSize: 15, color: "var(--green)" } }, "₦" + (item.line_total || 0).toLocaleString())
                     )),
-                    React.createElement("div", { style: { borderTop: "1px solid #166534", marginTop: 8, paddingTop: 14 } },
+                    React.createElement("div", { style: { borderTop: "1px solid var(--line)", marginTop: 8, paddingTop: 14 } },
                         [["Subtotal","₦" + (cart.subtotal || 0).toLocaleString()],["Platform Fee (1%)","₦" + (cart.fee || 0).toLocaleString()],["Shipping","₦0 (Free)"]].map(([l,v]) =>
-                            React.createElement("div", { key: l, style: { display: "flex", justifyContent: "space-between", marginBottom: 8, fontSize: 13, color: "#6b7280" } },
+                            React.createElement("div", { key: l, style: { display: "flex", justifyContent: "space-between", marginBottom: 8, fontSize: 15, color: "var(--muted)" } },
                                 React.createElement("span", null, l), React.createElement("span", null, v)
                             )
                         ),
-                        React.createElement("div", { style: { display: "flex", justifyContent: "space-between", fontWeight: 900, fontSize: 17, color: "#22c55e", borderTop: "1px solid #166534", paddingTop: 12, marginTop: 4 } },
+                        React.createElement("div", { style: { display: "flex", justifyContent: "space-between", fontWeight: 900, fontSize: 17, color: "var(--green)", borderTop: "1px solid var(--line)", paddingTop: 12, marginTop: 4 } },
                             React.createElement("span", null, "Total"), React.createElement("span", null, "₦" + (cart.total || 0).toLocaleString())
                         )
                     ),
@@ -159,16 +159,16 @@ const HomeMarketPrices = () => {
     } catch (_) {} })(); }, []);
     if (!rows.length) return null;
     return React.createElement("div", { className: "card", style: { padding: 24, marginBottom: 32 } },
-        React.createElement("h2", { style: { fontSize: 18, fontWeight: 800, color: "#d1fae5", marginBottom: 20 } }, "📊 Market Prices"),
+        React.createElement("h2", { style: { fontSize: 18, fontWeight: 800, color: "var(--ink)", marginBottom: 20 } }, "📊 Market Prices"),
         React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(165px,1fr))", gap: 12 } }, rows.map(m => {
             const up = m.trend === "up", change = Number(m.change || m.change_amt || 0);
             const day = m.recorded_at ? new Date(String(m.recorded_at).replace(" ", "T")).toLocaleDateString("en-NG", { day: "numeric", month: "short" }) : "";
-            return React.createElement("div", { key: m.crop, className: m.stale ? "stale" : "", style: { background: "#052e16", borderRadius: 14, padding: 14, opacity: m.stale ? 0.6 : 1, border: `1px solid ${up ? "#166534" : "#7f1d1d"}` } },
-                React.createElement("div", { style: { fontWeight: 700, color: "#d1fae5", marginBottom: 4 } }, m.crop),
-                React.createElement("div", { style: { fontSize: 20, fontWeight: 800, color: "#fff" } }, "₦" + Number(m.price).toLocaleString()),
-                change ? React.createElement("span", { style: { color: up ? "#22c55e" : "#ef4444", fontWeight: 700 } }, (up ? "▲ " : "▼ ") + "₦" + Math.abs(change).toLocaleString()) : null,
-                m.volume ? React.createElement("div", { style: { color: "#6b7280", fontSize: 11, marginTop: 4 } }, "Vol: " + m.volume) : null,
-                React.createElement("div", { style: { color: "#9ca3af", fontSize: 11, marginTop: 4 } }, (m.stale ? "last updated " : "") + day + (m.source ? " · " + m.source : "")));
+            return React.createElement("div", { key: m.crop, className: m.stale ? "stale" : "", style: { background: "var(--field)", borderRadius: 14, padding: 14, opacity: m.stale ? 0.6 : 1, border: `1px solid ${up ? "var(--line)" : "var(--pepper-tint)"}` } },
+                React.createElement("div", { style: { fontWeight: 700, color: "var(--ink)", marginBottom: 4 } }, m.crop),
+                React.createElement("div", { style: { fontSize: 20, fontWeight: 800, color: "var(--ink)" } }, "₦" + Number(m.price).toLocaleString()),
+                change ? React.createElement("span", { style: { color: up ? "var(--green)" : "var(--pepper)", fontWeight: 700 } }, (up ? "▲ " : "▼ ") + "₦" + Math.abs(change).toLocaleString()) : null,
+                m.volume ? React.createElement("div", { style: { color: "var(--muted)", fontSize: 14, marginTop: 4 } }, "Vol: " + m.volume) : null,
+                React.createElement("div", { style: { color: "var(--muted)", fontSize: 14, marginTop: 4 } }, (m.stale ? "last updated " : "") + day + (m.source ? " · " + m.source : "")));
         })));
 };
 const LiveMarketTicker = () => {
@@ -188,34 +188,41 @@ const LiveMarketTicker = () => {
     const label = meta.fresh ? "LIVE" : (meta.stale ? "DELAYED" : "RECENT");
     const when = meta.newest_at ? new Date(meta.newest_at).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
     return React.createElement("div", null,
-        React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, padding: "6px 20px 0", fontSize: 11, color: "#6b7280" } },
+        React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, padding: "6px 20px 0", fontSize: 14, color: "var(--muted)" } },
             React.createElement("span", { className: "mkt-dot " + dotClass }),
-            React.createElement("span", { style: { fontWeight: 700, color: meta.fresh ? "#22c55e" : "#f59e0b" } }, label),
+            React.createElement("span", { style: { fontWeight: 700, color: meta.fresh ? "var(--green)" : "var(--plantain-ink)" } }, label),
             React.createElement("span", null, "Farm-gate prices · admin-verified" + (when ? " · updated " + when : "")),
-            meta.stale && React.createElement("span", { style: { color: "#f59e0b" } }, "· prices may be outdated")),
+            meta.stale && React.createElement("span", { style: { color: "var(--plantain-ink)" } }, "· prices may be outdated")),
         React.createElement("div", { className: "mkt-ticker" },
             React.createElement("div", { className: "mkt-track" },
                 doubled.map((r, i) => {
                     const cls = r.trend === "up" ? "mkt-up" : r.trend === "down" ? "mkt-down" : "mkt-flat";
                     const arrow = r.trend === "up" ? "▲" : r.trend === "down" ? "▼" : "―";
                     return React.createElement("span", { key: i, className: "mkt-item" },
-                        React.createElement("strong", { style: { color: "#f0fdf0" } }, r.crop),
+                        React.createElement("strong", { style: { color: "var(--ink)" } }, r.crop),
                         React.createElement("span", null, fmt(r.price)),
                         React.createElement("span", { className: cls }, arrow + " " + (r.change ? fmt(Math.abs(r.change)) : "0")),
-                        r.volume ? React.createElement("span", { style: { color: "#6b7280", fontSize: 11 } }, "· " + r.volume) : null);
+                        r.volume ? React.createElement("span", { style: { color: "var(--muted)", fontSize: 14 } }, "· " + r.volume) : null);
                 }))));
 };
 
-const Footer = ({ setNav }) => React.createElement("footer", { style: { borderTop: "1px solid #166534", padding: "40px 20px", marginTop: 80, background: "#050d05" } }, React.createElement("div", { style: { maxWidth: 1400, margin: "0 auto" } }, React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 28, marginBottom: 28 } }, React.createElement("div", null, React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 14 } }, React.createElement(Logo, { size: 36 }), React.createElement("div", null, React.createElement("div", { style: { fontWeight: 900, color: "#22c55e", fontSize: 14 } }, BRAND.name), React.createElement("div", { style: { fontSize: 9, color: "#6b7280", textTransform: "uppercase", letterSpacing: 1.5 } }, "Innovative Quality Production"))), React.createElement("p", { style: { fontSize: 12, color: "#6b7280", lineHeight: 1.75 } }, "Nigeria's premier tropical farm product marketplace. Ibadan, Oyo State 🇳🇬. Connecting farmers with buyers in Nigeria and abroad."), React.createElement("div", { style: { display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" } }, [
-      { n: "Instagram", h: BRAND.igUrl, bg: "linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045)", svg: "instagram" },
-      { n: "WhatsApp", h: `https://wa.me/${BRAND.whatsapp}`, bg: "#25D366", svg: "whatsapp" },
-      { n: "Telegram", h: BRAND.telegram, bg: "#229ED9", svg: "telegram" },
-      { n: "TikTok", h: BRAND.tiktok, bg: "#010101", svg: "tiktok" },
-      { n: "YouTube", h: BRAND.youtube, bg: "#ff0000", svg: "youtube" },
-    ].map(s => React.createElement("a", { key: s.n, href: s.h, target: "_blank", rel: "noopener noreferrer", "aria-label": s.n, title: s.n, style: { width: 38, height: 38, background: s.bg, borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center" } }, React.createElement(SocialIcon, { name: s.svg })))), React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 12 } }, ["🇳🇬", "🇬🇧", "🇺🇸", "🇦🇪", "🇩🇪", "🇨🇳"].map(f => React.createElement("span", { key: f, style: { fontSize: 18 } }, f)))), ...[
-    { title: "Marketplace", links: [["shop", "🌿 Browse Products"], ["marketplace", "📝 B2B Marketplace"], ["ai", "🤖 AI Advisor"], ["export", "🌍 Export Hub"], ["cart", "💳 Checkout"]] },
-    { title: "Company", links: [["journey", "🎬 Our Farm Journey"], ["contact", "📬 Contact Us"], ["ai", "🤖 AI Farm Agent"], ["journey", "📸 Instagram Feed"], ["blog", "📰 Blog & Insights"]] },
-    { title: "Support", links: [["contact", "❓ Help Center"], ["export", "📦 Export Services"], ["contact", "📥 Import Services"], ["cart", "🛡️ Buyer Protection"], ["marketplace", "⚖️ Dispute Center"], ["tracking", "🔍 Track Order"], ["notifications", "🔔 Notifications"]] },
-    { title: "Legal", links: [["privacy", "🔒 Privacy Policy"], ["terms", "📄 Terms & Conditions"], ["register", "👨‍🌾 Seller Registration"], ["register", "🛒 Buyer Registration"], ["contact", "⚖️ Dispute Policy"]] },
-].map(s => React.createElement("div", { key: s.title }, React.createElement("div", { style: { color: "#d1fae5", fontWeight: 700, marginBottom: 14, fontSize: 13 } }, s.title), s.links.map(([n, l]) => React.createElement("button", { key: l, onClick: () => setNav(n), style: { background: "none", border: "none", color: "#6b7280", fontSize: 12, display: "block", marginBottom: 9, cursor: "pointer", textAlign: "left", fontFamily: "inherit" } }, l))))), React.createElement("div", { style: { borderTop: "1px solid #166534", paddingTop: 16, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 } }, React.createElement("span", { style: { fontSize: 11, color: "#6b7280" } }, "© 2014–2026 IQP Farms Limited. All rights reserved."), React.createElement("div", { style: { display: "flex", gap: 14, flexWrap: "wrap" } }, ["🔒 SSL Secure", "✓ Buyer Protected", "📦 Export Ready", "🤖 AI Online"].map(t => React.createElement("span", { key: t, style: { color: "#22c55e", fontSize: 11, fontWeight: 600 } }, t))))));
+const Footer = ({ setNav }) => {
+    const cols = [
+        { title: "Buy", links: [["shop", "Browse produce"], ["marketplace", "Bulk buying (RFQ)"], ["tracking", "Track an order"], ["cart", "Cart and checkout"]] },
+        { title: "Sell", links: [["register", "Create a seller account"], ["dashboard", "Seller dashboard"], ["export", "Export hub"]] },
+        { title: "Company", links: [["journey", "Our story"], ["blog", "Blog"], ["contact", "Contact and help"], ["ai", "AI advisor"]] },
+        { title: "Legal", links: [["terms", "Terms and conditions"], ["privacy", "Privacy policy"]] },
+    ];
+    const socials = [{ n: "Instagram", h: BRAND.igUrl, bg: "#C13584", svg: "instagram" }, { n: "WhatsApp", h: `https://wa.me/${BRAND.whatsapp}`, bg: "#25D366", svg: "whatsapp" }, { n: "Telegram", h: BRAND.telegram, bg: "#229ED9", svg: "telegram" }, { n: "TikTok", h: BRAND.tiktok, bg: "#010101", svg: "tiktok" }, { n: "YouTube", h: BRAND.youtube, bg: "#ff0000", svg: "youtube" }];
+    return React.createElement("footer", { style: { borderTop: "1px solid var(--line)", padding: "36px 0 28px", marginTop: 48, background: "var(--field)" } },
+        React.createElement("div", { className: "wrapx" },
+            React.createElement("div", { className: "foot-grid", style: { display: "grid", gridTemplateColumns: "1.4fr repeat(4,1fr)", gap: 24, marginBottom: 24 } },
+                React.createElement("div", null,
+                    React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 10 } }, React.createElement(Logo, { size: 32 }), React.createElement("span", { style: { fontFamily: "var(--display)", color: "var(--green)", fontSize: 17 } }, "IQP Farms")),
+                    React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", maxWidth: "34ch" } }, "Farm produce marketplace from Ibadan, Oyo State, with escrow-protected payments."),
+                    React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" } }, socials.map(x => React.createElement("a", { key: x.n, href: x.h, target: "_blank", rel: "noopener noreferrer", "aria-label": x.n, style: { width: 40, height: 40, background: x.bg, borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center" } }, React.createElement(SocialIcon, { name: x.svg }))))),
+                cols.map(c => React.createElement("nav", { key: c.title, "aria-label": c.title }, React.createElement("h2", { style: { fontFamily: "var(--body)", fontWeight: 800, fontSize: 15, marginBottom: 8 } }, c.title),
+                    c.links.map(([n, l]) => React.createElement("button", { key: l, onClick: () => { setNav(n); window.scrollTo(0, 0); }, style: { background: "none", border: 0, color: "var(--muted)", fontSize: 15, display: "block", minHeight: 36, cursor: "pointer", textAlign: "left", fontFamily: "inherit", padding: 0 } }, l))))),
+            React.createElement("p", { style: { borderTop: "1px solid var(--line)", paddingTop: 14, fontSize: 14, color: "var(--muted)" } }, "© " + new Date().getFullYear() + " IQP Farms Limited · Ibadan, Nigeria")));
+};
 

@@ -10,7 +10,7 @@ fails = []
 def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + ('' if ok else '  ' + str(detail)[:200])); ok or fails.append(name)
 BANNED = ['12,400', '2.8B', '98.7%', 'NAFDAC Verified', 'USDT', 'AgriLend', 'CropChain', 'FarmPass', 'since 2014', '💯', 'Forgelayer',
-          'Africa\'s Most Advanced', 'Damilola, Export Farmer', 'Chinedu, Wholesale Supplier', 'Aisha, International Buyer']
+          'Africa\'s Most Advanced', 'Damilola, Export Farmer', 'Chinedu, Wholesale Supplier', 'Aisha, International Buyer', '19,500', '120+ countries', 'thousands of smallholder', '18.2K', '2.4K']
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1280, 'height': 900})
     if os.path.exists(LIB):

@@ -1,5 +1,5 @@
 "use strict";
-console.log("%cIQP-BUILD-v5.8-20260715","color:#22c55e;font-weight:bold");
+console.log("%cIQP-BUILD-v5.8-20260715","color:var(--green);font-weight:bold");
 // ── Global toast (no dead buttons) ──
 window.__iqpToast = function(msg, kind){
   var wrap = document.getElementById("iqp-toast-wrap");
@@ -34,10 +34,10 @@ const BRAND = {
     address: "Olofa Village Area, Badeku Ona-Ara LCDA. Ibadan, Oyo States, Nigeria 🇳🇬 ",
 };
 const COLORS = {
-    bg: "#0a0f0a", surface: "#052e16", card: "#0f1f0f", border: "#166534",
-    primary: "#22c55e", dark: "#16a34a", text: "#f0fdf0", muted: "#86efac",
-    dim: "#6b7280", gold: "#f59e0b", danger: "#ef4444", info: "#3b82f6",
-    usdt: "#26a17b", usdc: "#2775ca",
+    bg: "var(--paper)", surface: "var(--field)", card: "var(--card)", border: "var(--line)",
+    primary: "var(--green)", dark: "var(--green)", text: "var(--ink)", muted: "var(--green-dark)",
+    dim: "var(--muted)", gold: "var(--plantain-ink)", danger: "var(--pepper)", info: "var(--info)",
+    usdt: "var(--green)", usdc: "#2775ca",
 };
 const getCsrfToken = () => {
     const meta = document.querySelector('meta[name="csrf-token"]');
@@ -77,23 +77,23 @@ const getJsonEndpoint = async (endpoint, params = {}) => {
 };
 const PRODUCTS_FALLBACK = []; // no mock products: the catalog comes only from the API
 const IG_POSTS = [
-    { emoji: "🌿", caption: "Cassava harvest 🌿 Ibadan farms", likes: "1.2K", time: "2d", type: "reel", bg: "#033a15" },
-    { emoji: "🌱", caption: "Moringa powder processing ✨", likes: "2.8K", time: "4d", type: "reel", bg: "#043d22" },
-    { emoji: "🌶️", caption: "Scotch bonnet ready for export", likes: "987", time: "6d", type: "post", bg: "#4a0a0a" },
-    { emoji: "🥔", caption: "Yam mound technique 🥔", likes: "3.4K", time: "1w", type: "reel", bg: "#3d1800" },
-    { emoji: "🫙", caption: "Gari frying", likes: "5.1K", time: "1w", type: "reel", bg: "#2d1400" },
-    { emoji: "🌅", caption: "6AM sunrise at IQP Farms Ibadan", likes: "7.9K", time: "2w", type: "post", bg: "#1a0d00" },
-    { emoji: "🍫", caption: "Cocoa beans for EU export 🍫", likes: "2.1K", time: "2w", type: "reel", bg: "#1e0a00" },
-    { emoji: "👨‍🌾", caption: "Our incredible farm team 🇳🇬", likes: "9.3K", time: "3w", type: "post", bg: "#031428" },
-    { emoji: "🫙", caption: "Virgin red palm oil extraction", likes: "4.6K", time: "3w", type: "reel", bg: "#3d1500" },
+    { emoji: "🌿", caption: "Cassava harvest 🌿 Ibadan farms", time: "2d", type: "reel", bg: "#033a15" },
+    { emoji: "🌱", caption: "Moringa powder processing ✨", time: "4d", type: "reel", bg: "#043d22" },
+    { emoji: "🌶️", caption: "Scotch bonnet ready for export", time: "6d", type: "post", bg: "#4a0a0a" },
+    { emoji: "🥔", caption: "Yam mound technique 🥔", time: "1w", type: "reel", bg: "#3d1800" },
+    { emoji: "🫙", caption: "Gari frying", time: "1w", type: "reel", bg: "#2d1400" },
+    { emoji: "🌅", caption: "6AM sunrise at IQP Farms Ibadan", time: "2w", type: "post", bg: "#1a0d00" },
+    { emoji: "🍫", caption: "Cocoa beans for EU export 🍫", time: "2w", type: "reel", bg: "#1e0a00" },
+    { emoji: "👨‍🌾", caption: "Our incredible farm team 🇳🇬", time: "3w", type: "post", bg: "#031428" },
+    { emoji: "🫙", caption: "Virgin red palm oil extraction", time: "3w", type: "reel", bg: "#3d1500" },
 ];
 const FARM_VIDEOS = [
-    { emoji: "🌿", title: "Cassava Harvest Day at IQP Farms", caption: "Watch our team harvest fresh cassava roots on our Ibadan farm. From soil to shelf in 48 hours! #IQPFarms", tag: "Harvest", tagColor: "#22c55e", likes: "2.4K", views: "18.2K", duration: "0:45", date: "2 days ago", bg: "linear-gradient(135deg,#052e16,#14532d)" },
-    { emoji: "🌱", title: "Moringa Processing — Farm to Powder", caption: "See how we dry and grind fresh moringa leaves into premium powder. 100% natural. #Moringa", tag: "Processing", tagColor: "#a3e635", likes: "5.1K", views: "41.7K", duration: "1:12", date: "5 days ago", bg: "linear-gradient(135deg,#052e16,#166534)" },
-    { emoji: "🌶️", title: "Scotch Bonnet Pepper Farm Walk", caption: "A walk through our pepper plots in Ibadan. Export-ready scotch bonnets! #OyoState", tag: "Farm Walk", tagColor: "#ef4444", likes: "3.8K", views: "29.4K", duration: "0:58", date: "1 week ago", bg: "linear-gradient(135deg,#450a0a,#7f1d1d)" },
-    { emoji: "🥔", title: "Yam Mound Planting — Traditional Method", caption: "Traditional Nigerian yam mound techniques passed down through generations. #YamFarming", tag: "Planting", tagColor: "#f59e0b", likes: "6.2K", views: "53.9K", duration: "1:30", date: "2 weeks ago", bg: "linear-gradient(135deg,#451a03,#92400e)" },
-    { emoji: "🫙", title: "Gari Production — Traditional Frying", caption: "The satisfying process of frying fresh-pressed cassava into premium gari. Made fresh on the farm.", tag: "Production", tagColor: "#f59e0b", likes: "9.7K", views: "87.3K", duration: "2:05", date: "3 weeks ago", bg: "linear-gradient(135deg,#1c1400,#713f12)" },
-    { emoji: "🌅", title: "Sunrise at IQP Farms — A Day Begins", caption: "6AM at our Ibadan farm. We love what we do! #FarmLife #IbadanNigeria #IQPFarms", tag: "Farm Life", tagColor: "#f97316", likes: "12.1K", views: "102K", duration: "0:32", date: "1 month ago", bg: "linear-gradient(135deg,#1c0e00,#78350f)" },
+    { emoji: "🌿", title: "Cassava Harvest Day at IQP Farms", caption: "Watch our team harvest fresh cassava roots on our Ibadan farm. From soil to shelf in 48 hours! #IQPFarms", tag: "Harvest", tagColor: "var(--green)", duration: "0:45", date: "2 days ago", bg: "linear-gradient(135deg,var(--field),var(--line))" },
+    { emoji: "🌱", title: "Moringa Processing — Farm to Powder", caption: "See how we dry and grind fresh moringa leaves into premium powder. 100% natural. #Moringa", tag: "Processing", tagColor: "#a3e635", duration: "1:12", date: "5 days ago", bg: "linear-gradient(135deg,var(--field),var(--line))" },
+    { emoji: "🌶️", title: "Scotch Bonnet Pepper Farm Walk", caption: "A walk through our pepper plots in Ibadan. Export-ready scotch bonnets! #OyoState", tag: "Farm Walk", tagColor: "var(--pepper)", duration: "0:58", date: "1 week ago", bg: "linear-gradient(135deg,var(--pepper-tint),var(--pepper-tint))" },
+    { emoji: "🥔", title: "Yam Mound Planting — Traditional Method", caption: "Traditional Nigerian yam mound techniques passed down through generations. #YamFarming", tag: "Planting", tagColor: "var(--plantain-ink)", duration: "1:30", date: "2 weeks ago", bg: "linear-gradient(135deg,#451a03,#92400e)" },
+    { emoji: "🫙", title: "Gari Production — Traditional Frying", caption: "The satisfying process of frying fresh-pressed cassava into premium gari. Made fresh on the farm.", tag: "Production", tagColor: "var(--plantain-ink)", duration: "2:05", date: "3 weeks ago", bg: "linear-gradient(135deg,#1c1400,#713f12)" },
+    { emoji: "🌅", title: "Sunrise at IQP Farms — A Day Begins", caption: "6AM at our Ibadan farm. We love what we do! #FarmLife #IbadanNigeria #IQPFarms", tag: "Farm Life", tagColor: "#f97316", duration: "0:32", date: "1 month ago", bg: "linear-gradient(135deg,#1c0e00,#78350f)" },
 ];
 const GATEWAYS = [
     { id: "paystack", name: "Paystack", type: "fiat", desc: "Cards, Bank Transfer, USSD", icon: "💳", cur: ["NGN"], enabled: true, fee: "1.5%+₦100", test: false },
@@ -102,75 +102,66 @@ const GATEWAYS = [
 ];
 // ── Helpers ────────────────────────────────────────────────
 const css = `
-@keyframes ticker{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-@keyframes igGlow{0%,100%{box-shadow:0 0 0 0 rgba(131,58,180,0)}50%{box-shadow:0 0 20px 4px rgba(131,58,180,.3)}}
-.afade{animation:fadeIn .3s ease}
-.aslide{animation:slideUp .3s ease}
-.afloat{animation:float 3s ease-in-out infinite}
+@keyframes slideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.afade{animation:fadeIn .25s ease}
+.aslide{animation:slideUp .25s ease}
+.afloat{}
 .apulse{animation:pulse 2s infinite}
 .aspin{animation:spin 1s linear infinite}
-.ticker-wrap{background:#052e16;border-bottom:1px solid #166534;overflow:hidden;white-space:nowrap;padding:6px 0}
-.ticker-inner{display:inline-flex;animation:ticker 40s linear infinite}
-.ticker-item{display:inline-flex;align-items:center;gap:6px;margin-right:56px;font-size:11px;color:#86efac}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 18px;border-radius:12px;font-weight:600;font-size:13px;border:none;transition:all .2s;cursor:pointer;line-height:1;font-family:inherit}
-.btn-p{background:linear-gradient(135deg,#16a34a,#15803d);color:#fff}.btn-p:hover{background:linear-gradient(135deg,#22c55e,#16a34a);transform:translateY(-1px);box-shadow:0 8px 20px rgba(34,197,94,.3)}
-.btn-o{background:transparent;border:2px solid #22c55e;color:#22c55e}.btn-o:hover{background:rgba(34,197,94,.08)}
-.btn-g{background:rgba(255,255,255,.04);color:#d1fae5;border:1px solid #166534}.btn-g:hover{background:rgba(34,197,94,.07);border-color:#22c55e}
-.btn-cr{background:linear-gradient(135deg,#26a17b,#1a8c6a);color:#fff}
-.btn-gold{background:linear-gradient(135deg,#d97706,#b45309);color:#fff}
-.btn-ig{background:linear-gradient(135deg,#833ab4,#fd1d1d,#f56040,#fcb045);color:#fff}
-.btn-danger{background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444}
-.btn-sm{padding:7px 14px;font-size:12px;border-radius:9px}
-.btn-lg{padding:14px 26px;font-size:15px;border-radius:14px}
-.btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important}
-.btn:focus-visible,.fi:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
-.alert-error{background:#450a0a;border:1px solid #ef4444;color:#fca5a5;padding:12px 16px;border-radius:10px;margin-bottom:16px;font-size:13px}
-.alert-success{background:#052e16;border:1px solid #22c55e;color:#86efac;padding:12px 16px;border-radius:10px;margin-bottom:16px;font-size:13px}
-.empty-hint{text-align:center;padding:24px;color:#6b7280;font-size:14px}
-.card{background:#0f1f0f;border:1px solid #166534;border-radius:18px;overflow:hidden;transition:all .2s}
-.card-h:hover{transform:translateY(-3px);box-shadow:0 16px 40px rgba(34,197,94,.1);border-color:#22c55e}
-.fi{display:block;width:100%;padding:11px 14px;background:#052e16;border:1.5px solid #166534;border-radius:12px;color:#f0fdf0;font-size:13px;outline:none;transition:border-color .2s;font-family:inherit}
-.fi:focus{border-color:#22c55e}.fi::placeholder{color:#4b5563}
-select.fi option{background:#0f1f0f}
-.fl{display:block;color:#86efac;font-size:12px;font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px}
-.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700}
-.bg{background:#133e2a;color:#d1fae5;border:1px solid #166534}
-.bo{background:#3d1f00;color:#fde68a;border:1px solid #d97706}
-.bb{background:#0c2444;color:#93c5fd;border:1px solid #3b82f6}
-.br{background:#450a0a;color:#fca5a5;border:1px solid #ef4444}
-.bp{background:#2e1065;color:#d8b4fe;border:1px solid #7c3aed}
-.bc{background:#052e16;color:#26a17b;border:1px solid #26a17b}
-.st{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700}
-.st::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0}
-.st-a{color:#22c55e;background:rgba(34,197,94,.1)}.st-p{color:#f59e0b;background:rgba(245,158,11,.1)}
-.st-f{color:#ef4444;background:rgba(239,68,68,.1)}.st-i{color:#60a5fa;background:rgba(96,165,250,.1)}
-.st-s{color:#c084fc;background:rgba(192,132,252,.1)}
-.sc{background:#0f1f0f;border:1px solid #166534;border-radius:16px;padding:20px;position:relative;overflow:hidden}
-.sc::before{content:'';position:absolute;top:0;right:0;width:60px;height:60px;border-radius:0 16px 0 60px;background:rgba(34,197,94,.05)}
-.sv{font-size:28px;font-weight:900;color:#22c55e;line-height:1}
-.sl{font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:1px;margin-top:6px}
-.tgl{position:relative;width:44px;height:24px;background:#1f3d2e;border-radius:12px;cursor:pointer;transition:background .25s;border:1px solid #166534;flex-shrink:0}
-.tgl.on{background:#16a34a;border-color:#22c55e}
-.tgl::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;background:#fff;border-radius:50%;transition:transform .25s}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:var(--r-ctl);font-weight:700;font-size:15px;border:0;transition:background .15s,border-color .15s;cursor:pointer;line-height:1.1;font-family:inherit;text-decoration:none}
+.btn-p{background:var(--green);color:#fff}.btn-p:hover{background:var(--green-dark)}
+.btn-o{background:#fff;border:2px solid var(--ink);color:var(--ink)}.btn-o:hover{background:var(--field)}
+.btn-g{background:var(--field);color:var(--ink);border:1px solid var(--line)}.btn-g:hover{border-color:var(--edge)}
+.btn-cr{background:var(--green);color:#fff}
+.btn-gold{background:var(--plantain);color:var(--ink)}
+.btn-ig{background:#C13584;color:#fff}
+.btn-danger{background:var(--pepper-tint);color:var(--pepper);border:1px solid var(--pepper)}
+.btn-sm{min-height:40px;padding:8px 14px;font-size:14px}
+.btn-lg{min-height:52px;padding:14px 26px;font-size:17px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,.fi:focus-visible{outline:3px solid var(--plantain);outline-offset:2px}
+.alert-error{background:var(--pepper-tint);border:1px solid var(--pepper);color:#8A220F;padding:12px 16px;border-radius:var(--r-ctl);margin-bottom:16px;font-size:15px}
+.alert-success{background:var(--green-tint);border:1px solid var(--green);color:var(--green-dark);padding:12px 16px;border-radius:var(--r-ctl);margin-bottom:16px;font-size:15px}
+.empty-hint{text-align:center;padding:24px;color:var(--muted);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+.card-h:hover{border-color:var(--edge);box-shadow:0 4px 14px rgba(27,29,26,.08)}
+.fi{display:block;width:100%;min-height:44px;padding:10px 14px;background:#fff;border:1.5px solid var(--edge);border-radius:var(--r-ctl);color:var(--ink);font-size:16px;outline:none;transition:border-color .15s;font-family:inherit}
+.fi:focus{border-color:var(--green)}.fi::placeholder{color:#7C8379}
+.fl{display:block;color:var(--ink);font-size:14px;font-weight:700;margin-bottom:6px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.bg{background:var(--green-tint);color:var(--green-dark);border:1px solid rgba(18,99,58,.25)}
+.bo{background:var(--plantain-tint);color:var(--plantain-ink);border:1px solid #E5C66A}
+.bb{background:var(--info-tint);color:var(--info);border:1px solid #B5CDEA}
+.br{background:var(--pepper-tint);color:#8A220F;border:1px solid #EBB3A6}
+.bp{background:#F1EAFB;color:#5B2C91;border:1px solid #D3C0EE}
+.bc{background:var(--green-tint);color:var(--green-dark);border:1px solid rgba(18,99,58,.25)}
+.st{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.st::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+.st-a{color:var(--green-dark);background:var(--green-tint)}.st-p{color:var(--plantain-ink);background:var(--plantain-tint)}
+.st-f{color:#8A220F;background:var(--pepper-tint)}.st-i{color:var(--info);background:var(--info-tint)}
+.st-s{color:#5B2C91;background:#F1EAFB}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:20px;position:relative;overflow:hidden}
+.sv{font-family:var(--display);font-size:30px;color:var(--ink);line-height:1}
+.sl{font-size:14px;color:var(--muted);margin-top:6px}
+.tgl{position:relative;width:48px;height:28px;background:var(--edge);border-radius:14px;cursor:pointer;transition:background .2s;border:0;flex-shrink:0}
+.tgl.on{background:var(--green)}
+.tgl::after{content:'';position:absolute;top:4px;left:4px;width:20px;height:20px;background:#fff;border-radius:50%;transition:transform .2s}
 .tgl.on::after{transform:translateX(20px)}
-.si{display:flex;align-items:center;gap:10px;padding:9px 13px;border-radius:10px;cursor:pointer;font-size:12px;color:#86efac;transition:all .15s;border:1px solid transparent;margin-bottom:2px}
-.si:hover{background:rgba(34,197,94,.06);border-color:rgba(34,197,94,.15)}
-.si.act{background:rgba(34,197,94,.12);border-color:#22c55e;color:#22c55e;font-weight:700}
-.ss{font-size:9px;color:#2d4a38;text-transform:uppercase;letter-spacing:2px;font-weight:700;padding:13px 13px 4px}
+.si{display:flex;align-items:center;gap:10px;min-height:44px;padding:9px 13px;border-radius:var(--r-ctl);cursor:pointer;font-size:15px;color:var(--ink);border:1px solid transparent;margin-bottom:2px}
+.si:hover{background:var(--field)}
+.si.act{background:var(--green-tint);border-color:rgba(18,99,58,.3);color:var(--green-dark);font-weight:700}
+.ss{font-size:13px;color:var(--muted);font-weight:700;padding:13px 13px 4px}
 .dt{width:100%;border-collapse:collapse}
-.dt th{text-align:left;color:#6b7280;font-size:11px;text-transform:uppercase;letter-spacing:1px;padding:11px 10px;border-bottom:1px solid #166534;font-weight:600}
-.dt td{padding:11px 10px;border-bottom:1px solid rgba(22,67,52,.4);font-size:13px;color:#d1fae5;vertical-align:middle}
-.dt tr:hover td{background:rgba(34,197,94,.03)}
-.pb{background:#052e16;border-radius:4px;height:7px;overflow:hidden;border:1px solid #166534}
-.pf{height:100%;border-radius:4px;transition:width .8s ease}
-.tab-bar{display:flex;gap:4px;background:#052e16;border:1px solid #166534;border-radius:12px;padding:4px;display:inline-flex}
-.tab{padding:7px 14px;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;border:none;background:transparent;color:#6b7280;transition:all .2s;font-family:inherit}
-.tab.act{background:#0f1f0f;color:#22c55e;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.dt th{text-align:left;color:var(--muted);font-size:14px;padding:11px 10px;border-bottom:1px solid var(--line);font-weight:700}
+.dt td{padding:11px 10px;border-bottom:1px solid var(--line);font-size:15px;color:var(--ink);vertical-align:middle}
+.pb{background:var(--field);border-radius:4px;height:8px;overflow:hidden}
+.pf{height:100%;border-radius:4px;transition:width .6s ease}
+.tab-bar{display:inline-flex;gap:4px;background:var(--field);border:1px solid var(--line);border-radius:var(--r-ctl);padding:4px;flex-wrap:wrap}
+.tab{min-height:40px;padding:8px 14px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;border:none;background:transparent;color:var(--muted);font-family:inherit}
+.tab.act{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .ig-thumb{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:36px;position:relative;overflow:hidden;border-radius:4px;cursor:pointer;text-decoration:none}
 @media(max-width:768px){.hm{display:none!important}.mobile-toggle{display:inline-flex!important}.gr2{grid-template-columns:1fr!important}.gr3{grid-template-columns:1fr!important}}
 `;
