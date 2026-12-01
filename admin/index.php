@@ -697,6 +697,7 @@ $adminNav = [
   <meta name="csrf" content="<?= csrfToken() ?>"/>
 </head>
 <body>
+<?php if (!\IqpBox\Security\TwoFactor::available()): ?><div role="alert" style="background:#7f1d1d;color:#fee2e2;padding:10px 16px;font-size:14px">Two-step sign-in is off because <code>APP_KEY</code> is missing from your .env. Add it (see docs/GO_LIVE_IQPBOX.md) so admin accounts are protected.</div><?php endif; ?>
 <button id="admBurger" aria-label="Menu" onclick="document.body.classList.toggle('adm-drawer-open')" style="display:none;position:fixed;top:12px;left:12px;z-index:9600;width:44px;height:44px;border-radius:10px;background:#0f1f0f;border:1px solid #22c55e;color:#22c55e;font-size:20px;cursor:pointer">☰</button>
 <div id="admOverlay" onclick="document.body.classList.remove('adm-drawer-open')" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9400"></div>
 

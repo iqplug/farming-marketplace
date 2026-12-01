@@ -124,3 +124,4 @@ In a browser: home page and product images; **register a test buyer**, add to ca
 ## Upgrading to stage 1 (v10-stage1 package)
 - **Anthropic key:** v9 and earlier shipped `api/claude.php`, which let anyone use your Anthropic key. It is deleted in this package; also delete it from the server if an old copy remains. If `ANTHROPIC_API_KEY` or `CLAUDE_API` was set in your `.env`, open console.anthropic.com → Usage, look for spending you do not recognise, and create a new key.
 - The AI advisor now needs a signed-in account (20 questions per person per hour).
+- **Two-step sign-in for admins:** add `APP_KEY=` to your `.env` with a long random value (`php -r 'echo bin2hex(random_bytes(32));'`). At the next admin sign-in each admin scans a QR code with an authenticator app and saves 10 backup codes. Lost phone and codes: `php scripts/reset_2fa.php their@email`. Without `APP_KEY` the dashboard shows a red warning and two-step sign-in stays off.

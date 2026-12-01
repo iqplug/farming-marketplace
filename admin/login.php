@@ -34,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 \IqpBox\Security\LoginThrottle::clearFailures($email);
                 session_regenerate_id(true);
+                unset($_SESSION['2fa_ok']);
                 $_SESSION['user'] = [
                     'id'     => $user['id'],
                     'name'   => $user['name'],

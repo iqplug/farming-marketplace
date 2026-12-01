@@ -25,13 +25,23 @@ class C:
         _, b, _ = s.go(path); m = re.search(r'name="csrf_token" value="([^"]+)"', b); return m.group(1) if m else ''
     def admin_login(s, email):
         t = s.token(); return s.go('/admin/login.php', {'csrf_token': t, 'email': email, 'password': PW})
-    def code2fa(s):  # stage 1 two-step sign-in: completes it if asked, using the local helper
+    def code2fa(s):
+        """Completes two-step sign-in: enrols on first use (code computed from the shown secret), else uses the app code."""
         c, b, loc = s.go('/admin/2fa.php')
-        if c == 200 and 'name="code"' in b:
+        if c != 200 or 'name="code"' not in b: return False
+        t = re.search(r'name="csrf_token" value="([^"]+)"', b).group(1)
+        m = re.search(r'<code id="secret">([A-Z2-7]+)</code>', b)
+        if m: code = totp(m.group(1))
+        else:
             email = re.search(r'data-email="([^"]+)"', b).group(1)
             code = subprocess.run(['php', os.path.join(HERE, 'totp_code.php'), email], capture_output=True, text=True).stdout.strip()
-            t = re.search(r'name="csrf_token" value="([^"]+)"', b).group(1)
-            s.go('/admin/2fa.php', {'csrf_token': t, 'code': code})
+        c2, b2, _ = s.go('/admin/2fa.php', {'csrf_token': t, 'code': code})
+        return c2 in (200, 302)
+def totp(secret, t=None):
+    import base64, hmac, hashlib, struct, time
+    key = base64.b32decode(secret + '=' * (-len(secret) % 8)); ctr = int((t or time.time()) // 30)
+    h = hmac.new(key, struct.pack('>Q', ctr), hashlib.sha1).digest(); o = h[19] & 15
+    return '%06d' % ((struct.unpack('>I', h[o:o + 4])[0] & 0x7fffffff) % 1000000)
 
 subprocess.run(['php', os.path.join(HERE, 'setup_local.php')], capture_output=True)
 subprocess.run(['php', os.path.join(HERE, 'clear_rate_limits.php')], capture_output=True)
@@ -41,6 +51,17 @@ msg = 'Email or password is wrong, or this account is not an admin.'
 _, b, _ = C().admin_login('t-buyer@test.local'); check('buyer gets uniform admin-login message', msg in b)
 c = C(); t = c.token(); _, b, _ = c.go('/admin/login.php', {'csrf_token': t, 'email': 't-admin@test.local', 'password': 'wrong-pass-1'})
 check('wrong password gets uniform message', msg in b)
+
+# two-step sign-in is required before any admin page
+sql("DELETE FROM user_2fa WHERE user_id IN (SELECT id FROM users WHERE email LIKE 't-%@test.local')")
+p = C(); p.admin_login('t-admin@test.local')
+c0, _, loc0 = p.go('/admin/'); check('admin without two-step sign-in is sent to set it up', c0 in (301, 302) and '2fa' in loc0, (c0, loc0))
+c0, _, loc0 = p.go('/admin/world.php'); check('every admin page needs the code', c0 in (301, 302) and '2fa' in loc0, (c0, loc0))
+_, b0, _ = p.go('/admin/2fa.php'); check('set-up page shows the secret and a QR', '<code id="secret">' in b0 and 'otpauth://totp/IQP%20Farms' in b0)
+p.code2fa(); c0, _, _ = p.go('/admin/'); check('after the code the dashboard opens', c0 == 200, c0)
+q = C(); q.admin_login('t-admin@test.local'); c0, _, loc0 = q.go('/admin/')
+check('next sign-in asks for the code', c0 in (301, 302) and '2fa' in loc0, (c0, loc0))
+q.code2fa(); c0, _, _ = q.go('/admin/'); check('app code from the phone works', c0 == 200, c0)
 
 # suspended admin is signed out on the next click
 adm, sup = C(), C()

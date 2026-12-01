@@ -32,7 +32,7 @@ function sendSecurityHeaders(): void {
  */
 function auth(): ?array {
     if (!empty($GLOBALS['__iqp_auth_loaded'])) {
-        return $_SESSION['user'] ?? null;
+        return authView($_SESSION['user'] ?? null);
     }
     $GLOBALS['__iqp_auth_loaded'] = true;
     $u = $_SESSION['user'] ?? null;
@@ -50,7 +50,23 @@ function auth(): ?array {
         return null;
     }
     $_SESSION['user'] = array_merge($u, ['name' => $row['name'], 'email' => $row['email'], 'role' => $row['role'], 'avatar' => $row['avatar'] ?? ($u['avatar'] ?? null)]);
-    return $_SESSION['user'];
+    return authView($_SESSION['user']);
+}
+
+/**
+ * An admin who has not finished two-step sign-in is treated as an ordinary buyer everywhere (pages, APIs, world)
+ * until the code is entered at /admin/2fa.php. Their real role is kept in role_actual.
+ */
+function authView(?array $u): ?array {
+    if (!$u || !in_array((string)($u['role'] ?? ''), ['admin', 'superadmin'], true) || !empty($_SESSION['2fa_ok'])) {
+        return $u;
+    }
+    static $required = null;
+    $required ??= \IqpBox\Security\TwoFactor::required();
+    if (!$required) {
+        return $u;
+    }
+    return array_merge($u, ['role_actual' => $u['role'], 'role' => 'buyer', '2fa_pending' => true]);
 }
 
 /** Forget the per-request user check (tests, or after changing the signed-in user's own record). */
@@ -75,6 +91,9 @@ function requireLogin(string $redirect = '/admin/index.php?tab=login'): void {
 
 function requireAdmin(string $redirect = '/admin/login.php'): void {
     requireLogin($redirect);
+    if (!empty(auth()['2fa_pending'])) {
+        redirect('/admin/2fa.php');
+    }
     if (!isAdmin()) {
         flash('error', 'Admin access required.');
         redirect($redirect);
