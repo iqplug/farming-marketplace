@@ -1,0 +1,107 @@
+<?php
+
+namespace IqpBox\Services;
+
+/**
+ * Farm World chat rules.
+ *  - Ephemeral: a conversation (city channel, market channel or private chat) is deleted from the database once it has
+ *    been quiet for `chat_keep_minutes` (default 15). Clients fade messages `chat_fade_seconds` (default 60) after the
+ *    last message in that conversation. Only reported messages are copied aside, for 7 days, for moderation.
+ *  - Spam control: 8 messages / 30 s, no repeats of your own message within 60 s, admin word list (masked), links only
+ *    from sellers, chat bans.
+ *  - Report and block: anyone signed in can report a message or block a person (both directions go silent for them).
+ */
+final class ChatService
+{
+    private const SELLER_ROLES = ['farmer', 'wholesaler', 'seller', 'admin', 'superadmin'];
+    private const DEFAULT_BLOCK = ['fuck', 'shit', 'bitch', 'bastard', 'asshole', 'mumu', 'ashawo'];
+
+    public static function setting(string $k, string $def): string
+    {
+        try { $r = \DB::fetch('SELECT setting_value FROM app_settings WHERE setting_key=?', [$k]); return (string)($r['setting_value'] ?? $def) ?: $def; } catch (\Throwable $e) { return $def; }
+    }
+    public static function keepMinutes(): int { return max(2, min(1440, (int)self::setting('chat_keep_minutes', '15'))); }
+    public static function fadeSeconds(): int { return max(10, min(3600, (int)self::setting('chat_fade_seconds', '60'))); }
+
+    /** Clean a message for posting. Throws with a friendly reason when it must not be posted. */
+    public static function prepare(array $user, string $body, string $table = 'world_chat'): string
+    {
+        $uid = (int)$user['id'];
+        $ban = \DB::fetch('SELECT until_at,reason FROM world_chat_bans WHERE user_id=? AND until_at > NOW()', [$uid]);
+        if ($ban) throw new \InvalidArgumentException('You cannot chat until ' . substr($ban['until_at'], 0, 16) . ($ban['reason'] ? ' (' . $ban['reason'] . ')' : '') . '.');
+        $body = trim(preg_replace('/\s+/u', ' ', preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $body) ?? '') ?? '');
+        if ($body === '') throw new \InvalidArgumentException('Message is empty.');
+        $body = mb_substr($body, 0, 200);
+        $col = $table === 'world_dm' ? 'sender' : 'user_id';
+        $recent = (int)(\DB::fetch("SELECT COUNT(*) n FROM $table WHERE $col=? AND created_at > (NOW() - INTERVAL 30 SECOND)", [$uid])['n'] ?? 0);
+        if ($recent >= 8) throw new \InvalidArgumentException('Slow down: too many messages.');
+        if (\DB::fetch("SELECT 1 x FROM $table WHERE $col=? AND body=? AND created_at > (NOW() - INTERVAL 60 SECOND)", [$uid, $body])) throw new \InvalidArgumentException('You just sent that.');
+        if (!in_array((string)($user['role'] ?? ''), self::SELLER_ROLES, true)) {
+            $body = preg_replace('~\b(?:https?://|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|ng|io|co|me|info|biz|xyz|link|ly)\b\S*~iu', '[link removed]', $body) ?? $body;
+        }
+        $words = array_filter(array_map('trim', explode(',', strtolower(self::setting('chat_blocklist', '')))));
+        foreach (array_unique(array_merge(self::DEFAULT_BLOCK, $words)) as $w) {
+            if ($w === '' || mb_strlen($w) < 2) continue;
+            $body = preg_replace('/\b' . preg_quote($w, '/') . '\b/iu', str_repeat('*', mb_strlen($w)), $body) ?? $body;
+        }
+        return $body;
+    }
+
+    public static function blockedIds(int $uid): array
+    {
+        $rows = \DB::fetchAll('SELECT blocked_id AS id FROM world_blocks WHERE user_id=? UNION SELECT user_id FROM world_blocks WHERE blocked_id=?', [$uid, $uid]);
+        return array_map('intval', array_column($rows, 'id'));
+    }
+    public static function block(int $uid, int $other, bool $on): void
+    {
+        if ($other <= 0 || $other === $uid) throw new \InvalidArgumentException('Pick someone else.');
+        if ($on) \DB::run('INSERT IGNORE INTO world_blocks (user_id,blocked_id) VALUES (?,?)', [$uid, $other]);
+        else \DB::run('DELETE FROM world_blocks WHERE user_id=? AND blocked_id=?', [$uid, $other]);
+    }
+
+    public static function report(int $reporter, string $kind, int $id, string $reason): void
+    {
+        if ($kind === 'dm') { $m = \DB::fetch('SELECT d.id,d.sender AS author_id,u.name AS author_name,d.body,d.created_at FROM world_dm d JOIN users u ON u.id=d.sender WHERE d.id=? AND (d.a_user=? OR d.b_user=?)', [$id, $reporter, $reporter]); }
+        else { $kind = 'chat'; $m = \DB::fetch('SELECT id,user_id AS author_id,name AS author_name,body,created_at FROM world_chat WHERE id=?', [$id]); }
+        if (!$m) throw new \InvalidArgumentException('That message has already disappeared.');
+        if ((int)$m['author_id'] === $reporter) throw new \InvalidArgumentException('You cannot report your own message.');
+        \DB::run('INSERT IGNORE INTO world_chat_reports (kind,message_id,author_id,author_name,body,sent_at,reporter_id,reason) VALUES (?,?,?,?,?,?,?,?)',
+            [$kind, $id, (int)$m['author_id'], $m['author_name'], $m['body'], $m['created_at'], $reporter, mb_substr(trim($reason), 0, 120) ?: null]);
+    }
+
+    /* ───────────── private messages ───────────── */
+    public static function sendDm(array $user, int $to, string $body, ?int $stallId): array
+    {
+        $uid = (int)$user['id'];
+        if ($to === $uid) throw new \InvalidArgumentException('That is you.');
+        if (!\DB::fetch("SELECT 1 x FROM users WHERE id=? AND status='active'", [$to])) throw new \InvalidArgumentException('That person is not available.');
+        if (in_array($to, self::blockedIds($uid), true)) throw new \InvalidArgumentException('You cannot message this person.');
+        $body = self::prepare($user, $body, 'world_dm');
+        [$a, $b] = $uid < $to ? [$uid, $to] : [$to, $uid];
+        $id = (int)\DB::insert('INSERT INTO world_dm (a_user,b_user,sender,body,stall_id) VALUES (?,?,?,?,?)', [$a, $b, $uid, $body, $stallId ?: null]);
+        if ($stallId) \DB::run('INSERT INTO world_stall_daily (stall_id,day,chats) VALUES (?,CURDATE(),1) ON DUPLICATE KEY UPDATE chats=chats+1', [$stallId]);
+        return ['id' => $id, 'body' => $body];
+    }
+    /** New private messages for me since an id (both directions), with the other person's first name. */
+    public static function dmsFor(int $uid, int $since): array
+    {
+        $rows = \DB::fetchAll('SELECT d.id,d.a_user,d.b_user,d.sender,d.body,d.stall_id,UNIX_TIMESTAMP(d.created_at) AS ts,u.name AS sender_name,o.name AS other_name FROM world_dm d JOIN users u ON u.id=d.sender JOIN users o ON o.id=IF(d.a_user=?,d.b_user,d.a_user)
+            WHERE (d.a_user=? OR d.b_user=?) AND d.id>? ORDER BY d.id LIMIT 60', [$uid, $uid, $uid, $since]);
+        $bl = self::blockedIds($uid);
+        return array_values(array_map(function ($r) use ($uid) { $other = (int)$r['a_user'] === $uid ? (int)$r['b_user'] : (int)$r['a_user'];
+            return ['id' => (int)$r['id'], 'with' => $other, 'mine' => (int)$r['sender'] === $uid, 'name' => explode(' ', trim($r['sender_name']))[0], 'other' => explode(' ', trim((string)$r['other_name']))[0], 'body' => $r['body'], 'stall_id' => $r['stall_id'] ? (int)$r['stall_id'] : null, 'ts' => (int)$r['ts']]; },
+            array_filter($rows, fn($r) => !in_array((int)$r['sender'], $bl, true))));
+    }
+
+    /* ───────────── ephemeral clean-up ───────────── */
+    /** Deletes conversations that have been quiet for keepMinutes(). Cheap; safe to call often. */
+    public static function purge(): array
+    {
+        $k = self::keepMinutes();
+        $a = \DB::run("DELETE c FROM world_chat c JOIN (SELECT city_id, IFNULL(market_id,0) mk, MAX(created_at) last FROM world_chat GROUP BY city_id, IFNULL(market_id,0)) t
+            ON t.city_id=c.city_id AND t.mk=IFNULL(c.market_id,0) WHERE t.last < NOW() - INTERVAL $k MINUTE");
+        $b = \DB::run("DELETE d FROM world_dm d JOIN (SELECT a_user,b_user,MAX(created_at) last FROM world_dm GROUP BY a_user,b_user) t ON t.a_user=d.a_user AND t.b_user=d.b_user WHERE t.last < NOW() - INTERVAL $k MINUTE");
+        $c = \DB::run('DELETE FROM world_chat_reports WHERE created_at < NOW() - INTERVAL 7 DAY');
+        return ['chat' => $a, 'dm' => $b, 'reports' => $c];
+    }
+}

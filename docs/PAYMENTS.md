@@ -1,0 +1,42 @@
+# Payments, webhooks and paid ads
+
+Card, bank-transfer and USSD payments use **Paystack** and **Flutterwave hosted payment pages** (redirect flow). No third-party
+script runs on our pages, so the strict Content-Security-Policy is unchanged. The IQP wallet pays instantly.
+
+## What can be paid
+| Purpose | Where | After payment |
+|---|---|---|
+| Order | Marketplace checkout and order page ("Pay ₦… to start processing"); Farm World cart (🛒) | Order marked paid once, escrow opened, buyer and seller notified |
+| Billboard | Farm World → Menu → My shop & ads → Ads | Goes to **admin review**; approval starts the booked days; rejection refunds the full amount to the seller's wallet |
+| Featured stall / Sponsored search | same | Starts immediately |
+| Wallet top-up | same (₦100 – ₦1,000,000) | Wallet credited once |
+
+## How a payment is settled (exactly once)
+1. `api/pay.php?action=start` creates a row in `payment_intents` with a unique reference (`ORD-…`, `ADB-…`, `ADP-…`, `TOP-…`) and sends the buyer to the gateway.
+2. Whichever comes first settles it: the buyer returning (`api/pay.php?action=return`), the signed webhook, or the reconciliation job.
+3. Before giving value the server **re-verifies with the gateway**: status successful, currency NGN, amount ≥ expected, reference matches.
+4. The intent is claimed with an atomic update, so return + webhook + cron can never settle twice. Orders are also protected by the unique `(gateway, reference)` check and a row lock.
+5. If money arrives but cannot be applied (for example an ad hold expired and the slot was taken), the amount is **credited to the user's wallet** and admins are notified. No payment is ever lost.
+
+## Set up (cPanel)
+1. In `.env` (above the webroot): `PAYSTACK_SECRET_KEY`, `FLW_SECRET_KEY`, `FLW_SECRET_HASH`, and `SITE_URL=https://iqpbox.com`.
+2. Paystack dashboard → Settings → API Keys & Webhooks → Webhook URL: `https://iqpbox.com/api/webhooks/paystack.php`. Callback URL can stay empty (we send it per payment).
+3. Flutterwave dashboard → Settings → Webhooks → URL `https://iqpbox.com/api/webhooks/flutterwave.php`, type a **Secret hash** and put the same value in `FLW_SECRET_HASH`. Tick "Enable webhook retries".
+4. cPanel → Cron Jobs: `*/10 * * * * php /home/USER/public_html/cron/reconcile_payments.php` (re-checks pending payments, expires ones older than 48 h, releases unpaid ad holds).
+5. Admin → 🌍 Farm World shows which keys are present, the webhook URLs, payments, webhook events and a "Re-check pending payments now" button.
+
+Webhook security: Paystack requests must carry `x-paystack-signature` = HMAC-SHA512 of the raw body with the secret key; Flutterwave requests must carry `verif-hash` equal to `FLW_SECRET_HASH`. Anything else gets HTTP 401. Each event is stored once in `payment_events` (duplicates are ignored with HTTP 200, so the gateway stops retrying).
+
+## Sandbox checklist (with your TEST keys, before going live)
+1. Put `sk_test_…` (Paystack) and `FLWSECK_TEST-…` (Flutterwave) keys in `.env`, set the webhook URLs in each dashboard's **test mode**.
+2. Buy a product with Paystack using test card 4084 0840 8408 4081 → you return to the order page showing "Payment confirmed"; Admin → Payments shows it `paid`; Webhook events shows `charge.success … paid`.
+3. Repeat with Flutterwave (test card from their docs) → `charge.completed … paid`.
+4. Close the tab on the gateway page after paying once → within 10 minutes the cron (or the admin button) marks it paid.
+5. Book a billboard, pay, then reject it in admin → the seller's wallet shows the refund.
+6. Switch to live keys only after all five pass.
+
+## Local testing without a gateway
+`tests/payments_e2e.py` runs 24 checks (booking, hold, pay, review, refund, signed/duplicate/tampered webhooks, wallet, promotions, order checkout) against a **local** install with `APP_ENV=local` and `PAYMENTS_FAKE_GATEWAY=1`, which swaps the gateway for a stand-in page. That switch is ignored when `APP_ENV=production`.
+
+## Not tested
+Real Paystack or Flutterwave calls (no keys and no network access to them from the build environment). Field names follow their public docs; run the sandbox checklist before launch.

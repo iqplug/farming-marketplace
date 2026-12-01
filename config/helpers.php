@@ -1,0 +1,794 @@
+<?php
+
+// ============================================================
+// IQP FARMS — Global Helper Functions
+// ============================================================
+
+// Database
+require_once __DIR__ . '/database.php';
+
+// AI helpers
+if (file_exists(__DIR__ . '/../app/Support/ai_helpers.php')) {
+    require_once __DIR__ . '/../app/Support/ai_helpers.php';
+}
+
+// Modular application layer — load before session (SessionManager, SecurityHeaders, Router)
+require_once __DIR__ . '/../app/bootstrap.php';
+
+// ---- Session (secure cookies, timeout, regeneration support) ----
+\IqpBox\Security\SessionManager::start();
+
+// Security headers
+\IqpBox\Security\SecurityHeaders::send();
+
+function sendSecurityHeaders(): void {
+    \IqpBox\Security\SecurityHeaders::send();
+}
+
+// ---- Auth helpers ----
+function auth(): ?array {
+    return $_SESSION['user'] ?? null;
+}
+
+function isLoggedIn(): bool {
+    return isset($_SESSION['user']['id']);
+}
+
+function isAdmin(): bool {
+    return \IqpBox\Security\Permission::isAdmin();
+}
+
+function requireLogin(string $redirect = '/admin/index.php?tab=login'): void {
+    if (!isLoggedIn()) {
+        flash('error', 'Please sign in to continue.');
+        redirect($redirect);
+    }
+}
+
+function requireAdmin(string $redirect = '/admin/login.php'): void {
+    requireLogin($redirect);
+    if (!isAdmin()) {
+        flash('error', 'Admin access required.');
+        redirect($redirect);
+    }
+}
+
+// ---- Flash messages ----
+function flash(string $type, string $msg): void {
+    $_SESSION['flash'][] = ['type' => $type, 'msg' => $msg];
+}
+
+function getFlash(): array {
+    $msgs = $_SESSION['flash'] ?? [];
+    unset($_SESSION['flash']);
+    return $msgs;
+}
+
+// ---- Redirect ----
+function redirect(string $url): void {
+    header('Location: ' . $url);
+    exit;
+}
+
+// ---- Sanitize ----
+function h(string $str): string {
+    return htmlspecialchars($str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function html(string $str): string {
+    return h($str);
+}
+
+function sanitize(string $str): string {
+    return trim(strip_tags($str));
+}
+
+// ---- CSRF ----
+function csrfToken(): string {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function csrfField(): string {
+    return '<input type="hidden" name="csrf_token" value="' . csrfToken() . '"/>';
+}
+
+function verifyCsrf(): void {
+    $token = $_POST['csrf_token'] ?? '';
+    if (!hash_equals(csrfToken(), $token)) {
+        $uri = $_SERVER['REQUEST_URI'] ?? '';
+        $wantsJson = str_contains($uri, '/api/')
+            || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
+        if ($wantsJson) {
+            \IqpBox\Http\ErrorHandler::forbidden('CSRF token mismatch.', true);
+        }
+        http_response_code(403);
+        die('CSRF token mismatch. Please go back and try again.');
+    }
+}
+
+// ---- Currency ----
+function fmt(float $n): string {
+    return '₦' . number_format($n, 2);
+}
+
+// ---- Stars ----
+function stars(float $r): string {
+    $full  = (int) $r;
+    $empty = 5 - $full;
+    return str_repeat('★', $full) . str_repeat('☆', $empty);
+}
+
+// ---- Slug ----
+function slugify(string $text): string {
+    $text = strtolower(trim($text));
+    $text = preg_replace('/[^a-z0-9\s-]/', '', $text);
+    $text = preg_replace('/[\s-]+/', '-', $text);
+    return trim($text, '-');
+}
+
+// ---- Order reference ----
+function generateOrderRef(): string {
+    return 'IQP-' . strtoupper(substr(md5(uniqid('', true)), 0, 8));
+}
+
+function getOrderByRef(string $ref): ?array {
+    return \DB::fetch(
+        'SELECT o.*, u.name AS buyer_name, u.email AS buyer_email FROM orders o
+         LEFT JOIN users u ON u.id = o.buyer_id
+         WHERE o.order_ref = ? LIMIT 1',
+        [trim($ref)]
+    );
+}
+
+function getOrderEvents(int $orderId): array {
+    if (!dbTableExists('order_events')) {
+        return [];
+    }
+    return \DB::fetchAll(
+        'SELECT oe.*, u.name AS actor_name
+         FROM order_events oe
+         LEFT JOIN users u ON u.id = oe.actor_id
+         WHERE oe.order_id = ?
+         ORDER BY oe.created_at DESC',
+        [$orderId]
+    );
+}
+
+function getOrderShipments(int $orderId): array {
+    if (!dbTableExists('ops_shipments')) {
+        return [];
+    }
+    return \DB::fetchAll(
+        'SELECT s.* FROM ops_shipments s
+         WHERE s.order_id = ?
+         ORDER BY s.created_at DESC',
+        [$orderId]
+    );
+}
+
+function getOrderNotifications(int $userId, int $limit = 50): array {
+    if (!dbTableExists('order_events')) {
+        return [];
+    }
+    return \DB::fetchAll(
+        'SELECT oe.*, o.order_ref, o.buyer_id
+         FROM order_events oe
+         JOIN orders o ON o.id = oe.order_id
+         WHERE o.buyer_id = ?
+            OR o.id IN (SELECT order_id FROM order_items WHERE seller_id = ?)
+         ORDER BY oe.created_at DESC
+         LIMIT ?',
+        [$userId, $userId, $limit]
+    );
+}
+
+function getOrderNotificationCount(int $userId): int {
+    if (!dbTableExists('order_events')) {
+        return 0;
+    }
+    $row = \DB::fetch(
+        'SELECT COUNT(*) AS n
+         FROM order_events oe
+         JOIN orders o ON o.id = oe.order_id
+         WHERE o.buyer_id = ?
+            OR o.id IN (SELECT order_id FROM order_items WHERE seller_id = ?)',
+        [$userId, $userId]
+    );
+    return (int)($row['n'] ?? 0);
+}
+
+function formatOrderEvent(array $event): string {
+    $payload = [];
+    if (!empty($event['payload_json'])) {
+        $decoded = json_decode($event['payload_json'], true);
+        if (is_array($decoded)) {
+            $payload = $decoded;
+        }
+    }
+    switch ($event['event_type']) {
+        case 'order_created':
+            return 'Order was created and is now processing.';
+        case 'order_status_changed':
+            return 'Order status changed from ' . h($event['old_status'] ?? 'unknown') . ' to ' . h($event['new_status'] ?? 'unknown') . '.';
+        case 'payment_status_changed':
+            return 'Payment status updated from ' . h($event['old_status'] ?? 'unpaid') . ' to ' . h($event['new_status'] ?? 'paid') . '.';
+        case 'escrow_wallet_initialized':
+            return 'Escrow wallet initialized for ₦' . number_format((float)($payload['amount'] ?? 0), 2) . '.';
+        case 'escrow_milestone_released':
+            return 'Escrow milestone released: ₦' . number_format((float)($payload['amount'] ?? 0), 2) . '.';
+        case 'shipment_created':
+            return 'Shipment record created with carrier ' . h($payload['carrier'] ?? 'unknown') . ' and tracking ' . h($payload['tracking_number'] ?? 'n/a') . '.';
+        case 'shipment_status_changed':
+            return 'Shipment status updated from ' . h($event['old_status'] ?? 'pending') . ' to ' . h($event['new_status'] ?? 'pending') . '.';
+        default:
+            $label = str_replace('_', ' ', $event['event_type'] ?? 'update');
+            return 'Order activity: ' . h(ucfirst($label)) . '.';
+    }
+}
+
+function orderEventBadgeClass(string $eventType): string {
+    return match ($eventType) {
+        'order_created' => 'badge-paid',
+        'order_status_changed' => 'badge-processing',
+        'payment_status_changed' => 'badge-paid',
+        'shipment_created', 'shipment_status_changed' => 'badge-delivered',
+        'escrow_wallet_initialized', 'escrow_milestone_released' => 'badge-processing',
+        default => 'badge-unpaid',
+    };
+}
+
+function asset_url(string $path): string {
+    $sep = str_contains($path, '?') ? '&' : '?';
+    return $path . $sep . 'v=' . (defined('ASSET_VERSION') ? ASSET_VERSION : '1');
+}
+
+// ---- Pagination ----
+function paginate(int $total, int $perPage, int $page): array {
+    $pages   = (int) ceil($total / $perPage);
+    $page    = max(1, min($page, $pages));
+    $offset  = ($page - 1) * $perPage;
+    return compact('pages', 'page', 'offset', 'perPage');
+}
+
+// ---- Upload image ----
+function uploadImage(array $file, string $subDir = 'products'): ?string {
+    $max = (int)(getenv('MAX_IMAGE_UPLOAD_BYTES') ?: 5 * 1024 * 1024);
+    if (!\IqpBox\Security\UploadValidator::validateImage($file, $max)) {
+        return null;
+    }
+    $imageMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    return uploadFile($file, $subDir, $imageMimes, $max);
+}
+
+// Generic file upload helper: performs finfo-based MIME checks, extension whitelist,
+// size limits, safe filename generation and storage under UPLOAD_DIR.
+function uploadFile(array $file, string $subDir, array $allowedMimes, int $maxBytes = 5242880): ?string {
+    if (!isset($file['tmp_name']) || $file['error'] !== UPLOAD_ERR_OK) return null;
+
+    if ($file['size'] > $maxBytes) return null;
+
+    if (!\IqpBox\Security\UploadValidator::isSafeExtension($file['name'] ?? '')) return null;
+
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : mime_content_type($file['tmp_name']);
+    if ($finfo) finfo_close($finfo);
+    if (!in_array($mime, $allowedMimes, true)) return null;
+
+    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+    $ext = preg_replace('/[^a-z0-9]/', '', $ext);
+    if ($ext === '') return null;
+
+    // Map common MIME types to allowed extensions (fallback: accept provided ext)
+    $mimeExts = [
+        'image/jpeg' => ['jpg','jpeg'],
+        'image/png'  => ['png'],
+        'image/webp' => ['webp'],
+        'application/pdf' => ['pdf'],
+        'application/msword' => ['doc'],
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => ['docx'],
+        'application/vnd.ms-excel' => ['xls'],
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => ['xlsx'],
+        'text/plain' => ['txt'],
+        'video/mp4' => ['mp4'],
+        'video/webm' => ['webm'],
+        'video/quicktime' => ['mov'],
+    ];
+
+    if (isset($mimeExts[$mime]) && !in_array($ext, $mimeExts[$mime], true)) {
+        return null;
+    }
+
+    // Reject executable / PHP-like extensions explicitly
+    $dangerous = ['php','php3','php4','php5','phtml','exe','sh','pl','cgi'];
+    if (in_array($ext, $dangerous, true)) return null;
+
+    $dir = rtrim(UPLOAD_DIR, '\\/') . DIRECTORY_SEPARATOR . trim($subDir, '\\/') . DIRECTORY_SEPARATOR;
+    if (!is_dir($dir) && !mkdir($dir, 0755, true)) return null;
+
+    $safeBase = preg_replace('/[^A-Za-z0-9_-]/', '_', pathinfo($file['name'], PATHINFO_FILENAME));
+    $filename = $safeBase . '-' . bin2hex(random_bytes(6)) . '.' . $ext;
+    $dest = $dir . $filename;
+
+    if (!move_uploaded_file($file['tmp_name'], $dest)) return null;
+
+    if (str_starts_with($mime, 'image/')) {
+        \IqpBox\Security\ImageOptimizer::optimize($dest);
+    }
+
+    // return web-accessible path
+    return 'uploads/' . trim($subDir, '\\/') . '/' . $filename;
+}
+
+// SEO meta helper: prints standardized title, description, Open Graph and Twitter tags
+function seoMeta(string $title = '', string $description = '', ?string $image = null, ?string $url = null): void {
+    $title = $title ?: SITE_NAME;
+    $description = $description ?: (defined('SITE_DESCRIPTION') ? SITE_DESCRIPTION : SITE_NAME . ' — Agricultural marketplace and farm intelligence');
+    $url = $url ?: (isset($_SERVER['REQUEST_URI']) ? SITE_URL . strtok($_SERVER['REQUEST_URI'], '?') : SITE_URL);
+    $imageUrl = $image ? (str_starts_with($image, 'http') ? $image : SITE_URL . '/' . ltrim($image, '/')) : SITE_URL . '/assets/images/og-default.png';
+
+    echo "<title>" . h($title) . "</title>\n";
+    echo "<meta name=\"description\" content=\"" . h($description) . "\"/>\n";
+    echo "<meta property=\"og:site_name\" content=\"" . h(SITE_NAME) . "\"/>\n";
+    echo "<meta property=\"og:title\" content=\"" . h($title) . "\"/>\n";
+    echo "<meta property=\"og:description\" content=\"" . h($description) . "\"/>\n";
+    echo "<meta property=\"og:url\" content=\"" . h($url) . "\"/>\n";
+    echo "<meta property=\"og:image\" content=\"" . h($imageUrl) . "\"/>\n";
+    echo "<meta name=\"twitter:card\" content=\"summary_large_image\"/>\n";
+    echo "<meta name=\"twitter:title\" content=\"" . h($title) . "\"/>\n";
+    echo "<meta name=\"twitter:description\" content=\"" . h($description) . "\"/>\n";
+    echo "<meta name=\"twitter:image\" content=\"" . h($imageUrl) . "\"/>\n";
+}
+
+// ---- Cart (DB-backed for logged-in users) ----
+function cartCount(): int {
+    if (!isLoggedIn()) return 0;
+    $row = \DB::fetch(
+        'SELECT COALESCE(SUM(qty),0) AS cnt FROM cart WHERE user_id = ?',
+        [auth()['id']]
+    );
+    return (int)($row['cnt'] ?? 0);
+}
+
+function cartItems(): array {
+    if (!isLoggedIn()) return [];
+    return \DB::fetchAll(
+        'SELECT c.qty, p.id, p.name, p.price, p.unit, p.image, p.stock,
+                p.delivery_days, p.origin, u.name AS seller
+         FROM cart c
+         JOIN products p ON p.id = c.product_id
+         JOIN users u    ON u.id = p.seller_id
+         WHERE c.user_id = ? AND p.status = "active"
+         ORDER BY c.added_at DESC',
+        [auth()['id']]
+    );
+}
+
+function cartTotal(array $items): float {
+    return array_sum(array_map(fn($i) => $i['price'] * $i['qty'], $items));
+}
+
+// ---- Log activity ----
+function logActivity(string $action, string $detail = ''): void {
+    $uid = auth()['id'] ?? null;
+    $ip  = $_SERVER['REMOTE_ADDR'] ?? '';
+    try {
+        \DB::run(
+            'INSERT INTO activity_log (user_id, action, detail, ip) VALUES (?,?,?,?)',
+            [$uid, $action, $detail, $ip]
+        );
+    } catch (\Throwable) {
+    }
+
+    if (class_exists(\IqpBox\Services\LoggerService::class)) {
+        $logger = \IqpBox\Services\LoggerService::get();
+        $ctx = ['detail' => $detail, 'user_id' => $uid];
+        if (function_exists('isAdmin') && isAdmin()) {
+            $logger->adminAction($action, $ctx);
+        } elseif (isset(auth()['role']) && in_array(auth()['role'], ['farmer', 'wholesaler'], true)) {
+            $logger->sellerAction($action, $ctx);
+        } else {
+            $logger->info('activity', $action, $ctx);
+        }
+    }
+}
+
+function logger(): \IqpBox\Services\LoggerService {
+    return \IqpBox\Services\LoggerService::get();
+}
+
+/**
+ * Record an immutable audit trail entry (user, IP, timestamp, action, before, after).
+ *
+ * @param mixed $before Prior state snapshot
+ * @param mixed $after  New state snapshot
+ */
+function audit(string $action, string $entityType, int|string|null $entityId, mixed $before = null, mixed $after = null): void {
+    if (class_exists(\IqpBox\Services\AuditTrailService::class)) {
+        \IqpBox\Services\AuditTrailService::get()->record($action, $entityType, $entityId, $before, $after);
+    }
+}
+
+// ---- Rate limiting (simple, DB-free) ----
+function rateLimit(string $key, int $max = 5, int $window = 60): bool {
+    $sKey = 'rl_' . $key;
+    if (!isset($_SESSION[$sKey])) {
+        $_SESSION[$sKey] = ['count' => 0, 'reset' => time() + $window];
+    }
+    if (time() > $_SESSION[$sKey]['reset']) {
+        $_SESSION[$sKey] = ['count' => 0, 'reset' => time() + $window];
+    }
+    $_SESSION[$sKey]['count']++;
+    return $_SESSION[$sKey]['count'] <= $max;
+}
+
+// ---- Current tab ----
+function tab(): string {
+    return preg_replace('/[^a-z]/', '', strtolower($_GET['tab'] ?? 'home'));
+}
+
+function activeTab(string $t): string {
+    return tab() === $t ? 'active' : '';
+}
+
+// ---- Schema guards for optional advanced modules ----
+function dbTableExists(string $table): bool {
+    static $requestCache = [];
+    if (isset($requestCache[$table])) {
+        return $requestCache[$table];
+    }
+
+    $persistKey = 'schema_table_' . $table;
+    $cached = cache_get($persistKey, 3600);
+    if ($cached !== null) {
+        return $requestCache[$table] = (bool)$cached;
+    }
+
+    try {
+        $row = \DB::fetch(
+            'SELECT COUNT(*) AS n
+             FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+            [$table]
+        );
+        $exists = ((int)($row['n'] ?? 0)) > 0;
+        cache_set($persistKey, $exists, 3600);
+        return $requestCache[$table] = $exists;
+    } catch (Throwable $e) {
+        return $requestCache[$table] = false;
+    }
+}
+
+function hasAdvancedMarketplace(): bool {
+    static $ready = null;
+    if ($ready !== null) {
+        return $ready;
+    }
+    $required = [
+        'rfqs',
+        'rfq_quotes',
+        'offers',
+        'seller_verification',
+        'seller_payouts',
+        'disputes',
+        'escrow_wallets',
+        'escrow_milestones',
+        'order_events',
+    ];
+    foreach ($required as $table) {
+        if (!dbTableExists($table)) {
+            $ready = false;
+            return false;
+        }
+    }
+    $ready = true;
+    return true;
+}
+
+
+// ---- Communications: Email, SMS, Telegram ----
+function sendEmail(string $to, string $subject, string $body, bool $isHtml = false, ?string $from = null): bool {
+    $host = parse_url(SITE_URL ?? '', PHP_URL_HOST) ?: ($_SERVER['HTTP_HOST'] ?? 'localhost');
+
+    // SMTP settings from app_settings (admin-configurable), env as fallback
+    $cfg = ['host'=>'','port'=>'465','secure'=>'ssl','user'=>'','pass'=>'','from'=>''];
+    static $smtpCache = null;
+    if ($smtpCache === null) {
+        $smtpCache = [];
+        try {
+            if (function_exists('dbTableExists') && dbTableExists('app_settings')) {
+                $rows = \DB::fetchAll("SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('smtp_host','smtp_port','smtp_secure','smtp_user','smtp_pass','smtp_from')");
+                foreach ($rows as $r) { $smtpCache[substr($r['setting_key'], 5)] = (string)$r['setting_value']; }
+            }
+        } catch (\Throwable $e) { /* settings unavailable — fall through */ }
+    }
+    foreach ($cfg as $k => $d) { $cfg[$k] = ($smtpCache[$k] ?? '') !== '' ? $smtpCache[$k] : (getenv('SMTP_' . strtoupper($k)) ?: $d); }
+
+    $from = $from ?: ($cfg['from'] !== '' ? $cfg['from'] : ('IQP Farms Limited <noreply@' . $host . '>'));
+    $ok = false; $err = '';
+
+    if ($cfg['host'] !== '' && $cfg['user'] !== '' && $cfg['pass'] !== '') {
+        // Minimal SMTP client (AUTH LOGIN, SSL:465 or STARTTLS:587)
+        try {
+            $port = (int)$cfg['port'] ?: 465;
+            $ssl  = ($cfg['secure'] === 'ssl' || $port === 465);
+            $fp = @stream_socket_client(($ssl ? 'ssl://' : 'tcp://') . $cfg['host'] . ':' . $port, $en, $es, 12);
+            if (!$fp) { throw new \RuntimeException('connect failed: ' . $es); }
+            stream_set_timeout($fp, 12);
+            $read = function () use ($fp): string { $out=''; while ($line = fgets($fp, 512)) { $out .= $line; if (isset($line[3]) && $line[3] === ' ') break; } return $out; };
+            $say  = function (string $cmd, array $expect) use ($fp, $read): string { fwrite($fp, $cmd . "\r\n"); $r = $read(); if (!in_array((int)substr($r, 0, 3), $expect, true)) { throw new \RuntimeException(trim($cmd) . ' → ' . trim($r)); } return $r; };
+            $read(); // banner
+            $say('EHLO ' . $host, [250]);
+            if (!$ssl) { $say('STARTTLS', [220]); stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT); $say('EHLO ' . $host, [250]); }
+            $say('AUTH LOGIN', [334]);
+            $say(base64_encode($cfg['user']), [334]);
+            $say(base64_encode($cfg['pass']), [235]);
+            $fromAddr = preg_match('/<([^>]+)>/', $from, $m) ? $m[1] : $from;
+            $say('MAIL FROM:<' . $fromAddr . '>', [250]);
+            $say('RCPT TO:<' . $to . '>', [250, 251]);
+            $say('DATA', [354]);
+            $hdr = 'From: ' . $from . "\r\n" . 'To: ' . $to . "\r\n" . 'Subject: ' . mb_encode_mimeheader($subject, 'UTF-8') . "\r\n"
+                 . 'MIME-Version: 1.0' . "\r\n" . 'Content-Type: ' . ($isHtml ? 'text/html' : 'text/plain') . '; charset=UTF-8' . "\r\n"
+                 . 'Date: ' . date('r') . "\r\n";
+            $safeBody = preg_replace('/^\./m', '..', str_replace(["\r\n","\r"], "\n", $body));
+            fwrite($fp, $hdr . "\r\n" . str_replace("\n", "\r\n", $safeBody) . "\r\n.\r\n");
+            $r = $read();
+            if ((int)substr($r, 0, 3) !== 250) { throw new \RuntimeException('DATA → ' . trim($r)); }
+            fwrite($fp, "QUIT\r\n"); fclose($fp);
+            $ok = true;
+        } catch (\Throwable $e) {
+            $err = 'smtp: ' . $e->getMessage();
+            error_log('sendEmail ' . $err);
+        }
+    } else {
+        // Fallback: PHP mail()
+        $headers = "From: " . $from . "\r\n";
+        $headers .= $isHtml ? "MIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\n" : "Content-Type: text/plain; charset=UTF-8\r\n";
+        try { $ok = mail($to, $subject, $body, $headers); if (!$ok) { $err = 'mail() returned false'; } }
+        catch (\Throwable $e) { $err = 'mail(): ' . $e->getMessage(); error_log('sendEmail ' . $err); }
+    }
+
+    // Log every attempt (lazy table)
+    try {
+        \DB::run('CREATE TABLE IF NOT EXISTS email_log (id INT AUTO_INCREMENT PRIMARY KEY, to_email VARCHAR(190), subject VARCHAR(255), status VARCHAR(10), error VARCHAR(500) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX(created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        \DB::run('INSERT INTO email_log (to_email, subject, status, error) VALUES (?,?,?,?)', [$to, mb_substr($subject, 0, 255), $ok ? 'sent' : 'failed', $err !== '' ? mb_substr($err, 0, 500) : null]);
+    } catch (\Throwable $e) { /* logging must never break sending */ }
+
+    return $ok;
+}
+function notifySecurityAlert(string $subject, string $message): void {
+    $alertEmail = getenv('ADMIN_EMAIL') ?: getenv('SUPPORT_EMAIL') ?: null;
+    if ($alertEmail) {
+        sendEmail($alertEmail, $subject, $message, true);
+    }
+    $tgChat = getenv('TELEGRAM_ADMIN_CHAT_ID') ?: getenv('TELEGRAM_CHAT_ID') ?: null;
+    if ($tgChat && getenv('TELEGRAM_BOT_TOKEN')) {
+        sendTelegram($tgChat, "<b>" . h($subject) . "</b>\n" . h(strip_tags($message)));
+    }
+    if (getenv('SMS_PROVIDER') && getenv('SUPPORT_PHONE')) {
+        sendSms(getenv('SUPPORT_PHONE'), strip_tags($subject . ' - ' . $message), getenv('SMS_PROVIDER'));
+    }
+}
+
+function sendSms(string $to, string $message, ?string $provider = null): bool {
+    $provider = $provider ?: getenv('SMS_PROVIDER') ?: 'twilio';
+    $toClean = preg_replace('/[^0-9+]/', '', $to);
+    if (!$toClean) return false;
+
+    try {
+        if ($provider === 'twilio') {
+            $sid = getenv('TWILIO_SID');
+            $token = getenv('TWILIO_TOKEN');
+            $from = getenv('TWILIO_FROM');
+            if (!$sid || !$token || !$from) return false;
+            $url = "https://api.twilio.com/2010-04-01/Accounts/" . $sid . "/Messages.json";
+            $post = http_build_query(['To' => $toClean, 'From' => $from, 'Body' => $message]);
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
+            curl_setopt($ch, CURLOPT_USERPWD, $sid . ':' . $token);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            $res = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            return $code >= 200 && $code < 300;
+        }
+
+        if ($provider === 'vonage' || $provider === 'nexmo') {
+            $key = getenv('VONAGE_API_KEY');
+            $secret = getenv('VONAGE_API_SECRET');
+            $from = getenv('VONAGE_FROM') ?: 'IQP Farms';
+            if (!$key || !$secret) return false;
+            $url = 'https://rest.nexmo.com/sms/json';
+            $post = ['api_key'=>$key,'api_secret'=>$secret,'to'=>$toClean,'from'=>$from,'text'=>$message];
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            $res = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            return $code >= 200 && $code < 300;
+        }
+
+        if ($provider === 'africastalking') {
+            $user = getenv('AT_USERNAME');
+            $apiKey = getenv('AT_API_KEY');
+            if (!$user || !$apiKey) return false;
+            $url = 'https://api.africastalking.com/version1/messaging';
+            $post = ['username'=>$user,'to'=>$toClean,'message'=>$message,'from'=>getenv('AT_FROM') ?: null];
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept: application/json','apikey: ' . $apiKey]);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            $res = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            return $code >= 200 && $code < 300;
+        }
+
+        if ($provider === 'termii') {
+            $apiKey = getenv('TERMII_API_KEY');
+            $from = getenv('TERMII_FROM') ?: null;
+            if (!$apiKey) return false;
+            $url = 'https://api.ng.termii.com/api/sms/send';
+            $post = json_encode(['to'=>$toClean,'from'=>$from,'sms'=>$message,'type'=>'plain']);
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json','ApiKey: ' . $apiKey]);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            $res = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            return $code >= 200 && $code < 300;
+        }
+    } catch (Throwable $e) {
+        error_log('sendSms error: ' . $e->getMessage());
+        return false;
+    }
+    return false;
+}
+
+function sendTelegram(string $chatId, string $message): bool {
+    $token = getenv('TELEGRAM_BOT_TOKEN');
+    if (!$token || !$chatId) return false;
+    $url = "https://api.telegram.org/bot{$token}/sendMessage";
+    $post = ['chat_id'=>$chatId,'text'=>$message,'parse_mode'=>'HTML'];
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    $res = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return $code >= 200 && $code < 300;
+}
+
+function notifyAdmin(string $subject, string $message): void {
+    $adminEmail = getenv('ADMIN_EMAIL') ?: getenv('SUPPORT_EMAIL') ?: null;
+    if ($adminEmail) {
+        sendEmail($adminEmail, $subject, $message, true);
+    }
+    $tgChat = getenv('TELEGRAM_ADMIN_CHAT_ID') ?: getenv('TELEGRAM_CHAT_ID') ?: null;
+    if ($tgChat && getenv('TELEGRAM_BOT_TOKEN')) {
+        // prefer telegram for immediate alerts
+        sendTelegram($tgChat, "<b>" . h($subject) . "</b>\n" . h(strip_tags($message)));
+    }
+}
+
+function createNotification(int $userId, string $type, string $title, string $message, ?string $link = null): void {
+    try {
+        if (!dbTableExists('notifications')) {
+            return;
+        }
+        \DB::run(
+            'INSERT INTO notifications (user_id, type, title, message, link) VALUES (?,?,?,?,?)',
+            [$userId, $type, $title, $message, $link]
+        );
+    } catch (Throwable) {
+    }
+}
+
+function createPaymentTransaction(int $orderId, int $userId, string $gateway, string $reference, float $amount, string $status = 'pending', ?array $payload = null): void {
+    try {
+        if (!dbTableExists('payment_transactions')) {
+            return;
+        }
+        \DB::run(
+            'INSERT INTO payment_transactions (order_id, user_id, gateway, reference, amount, status, payload_json) VALUES (?,?,?,?,?,?,?)',
+            [$orderId, $userId, $gateway, $reference, $amount, $status, json_encode($payload ?: [])]
+        );
+    } catch (Throwable) {
+    }
+}
+
+function calculateIqpScore(int $userId): int {
+    try {
+        $verifiedOrders = (int)(\DB::fetch('SELECT COUNT(*) AS n FROM orders WHERE buyer_id=? AND payment_status="paid"', [$userId])['n'] ?? 0);
+        $ratingRows = \DB::fetch('SELECT AVG(rating) AS avg_rating FROM reviews WHERE user_id=?', [$userId]);
+        $avgRating = (float)($ratingRows['avg_rating'] ?? 0);
+        $responseTime = 95;
+        $kycLevel = 1;
+        $score = (int)round(($verifiedOrders * 40) + ($avgRating * 25 * 10) + ($responseTime * 20) + ($kycLevel * 15));
+        return max(0, min(100, $score));
+    } catch (Throwable) {
+        return 0;
+    }
+}
+
+// ---- Simple file cache (CacheService with optional Redis) ----
+function cache_get(string $key, int $ttl = 300) {
+    return \IqpBox\Services\CacheService::instance()->get($key, $ttl);
+}
+
+function cache_set(string $key, $value, int $ttl = 300): void {
+    \IqpBox\Services\CacheService::instance()->set($key, $value, $ttl);
+}
+
+function cache_delete(string $key): void {
+    \IqpBox\Services\CacheService::instance()->delete($key);
+}
+
+function cache_remember(string $key, int $ttl, callable $callback) {
+    return \IqpBox\Services\CacheService::instance()->remember($key, $ttl, $callback);
+}
+
+function renderFlash(): void
+{
+    include dirname(__DIR__) . '/partials/flash.php';
+}
+
+/** Resolve a named route URL (Phase 3 router). */
+function route(string $name): string {
+    return \IqpBox\Routing\RouteRegistry::url($name);
+}
+
+/** Dispatch a named route through the middleware pipeline. */
+function dispatchRoute(string $name): void {
+    \IqpBox\Providers\AppServiceProvider::dispatch($name);
+}
+
+/** Append-only escrow ledger (KOBO). Types: HOLD, RELEASE, REFUND. One of each per order (idempotent). */
+function ledgerEntry(string $type, int $orderId, int $buyerId, ?int $sellerId, float $amountNaira, string $note = ''): bool {
+    try {
+        \DB::run('CREATE TABLE IF NOT EXISTS wallet_ledger (
+            id INT AUTO_INCREMENT PRIMARY KEY, entry_type VARCHAR(12) NOT NULL, order_id INT NOT NULL,
+            buyer_id INT NOT NULL, seller_id INT NULL, amount_kobo BIGINT NOT NULL, note VARCHAR(255) NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX(order_id), INDEX(buyer_id), INDEX(seller_id), INDEX(created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        if (\DB::fetch('SELECT id FROM wallet_ledger WHERE order_id = ? AND entry_type = ?', [$orderId, $type])) { return true; }
+        \DB::run('INSERT INTO wallet_ledger (entry_type, order_id, buyer_id, seller_id, amount_kobo, note) VALUES (?,?,?,?,?,?)',
+            [$type, $orderId, $buyerId, $sellerId, (int)round($amountNaira * 100), $note !== '' ? mb_substr($note, 0, 255) : null]);
+        return true;
+    } catch (\Throwable $e) { error_log('ledgerEntry: ' . $e->getMessage()); return false; }
+}
+
+/**
+ * Upload a photo OR short video for messaging / RFQ samples.
+ * Images ≤ 8MB, videos ≤ 25MB (cPanel-safe). Returns ['path'=>..., 'type'=>'image'|'video'] or null.
+ */
+function uploadMedia(array $file, string $subDir = 'chat'): ?array {
+    if (!isset($file['tmp_name']) || ($file['error'] ?? 1) !== UPLOAD_ERR_OK) { return null; }
+    $imageMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    $videoMimes = ['video/mp4', 'video/webm', 'video/quicktime'];
+    $fi = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $fi->file($file['tmp_name']) ?: '';
+    if (in_array($mime, $imageMimes, true)) {
+        $max = 8 * 1024 * 1024;
+        if (($file['size'] ?? PHP_INT_MAX) > $max) { return null; }
+        $path = uploadFile($file, $subDir, $imageMimes, $max);
+        return $path ? ['path' => $path, 'type' => 'image'] : null;
+    }
+    if (in_array($mime, $videoMimes, true)) {
+        $max = 25 * 1024 * 1024;
+        if (($file['size'] ?? PHP_INT_MAX) > $max) { return null; }
+        $path = uploadFile($file, $subDir, $videoMimes, $max);
+        return $path ? ['path' => $path, 'type' => 'video'] : null;
+    }
+    return null;
+}

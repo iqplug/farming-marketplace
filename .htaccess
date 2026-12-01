@@ -1,0 +1,126 @@
+# ============================================================
+# IQP Farms Marketplace: Apache / cPanel .htaccess
+# Works on Apache + mod_php, and on PHP-FPM/LiteSpeed (limits then come from .user.ini).
+# ============================================================
+Options -Indexes -MultiViews
+ServerSignature Off
+DirectoryIndex index.html index.php
+
+# PHP limits: only applied when PHP runs as an Apache module (php_value would 500 under FPM)
+<IfModule mod_php.c>
+    php_value upload_max_filesize 10M
+    php_value post_max_size 12M
+    php_value max_execution_time 60
+    php_value memory_limit 256M
+    php_flag display_errors Off
+    php_flag log_errors On
+</IfModule>
+<IfModule mod_php8.c>
+    php_value upload_max_filesize 10M
+    php_value post_max_size 12M
+    php_value max_execution_time 60
+    php_value memory_limit 256M
+    php_flag display_errors Off
+    php_flag log_errors On
+</IfModule>
+
+ErrorDocument 403 /errors/403.php
+ErrorDocument 404 /errors/404.php
+ErrorDocument 500 /errors/500.php
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteBase /
+
+# Force HTTPS (not on localhost; honours a proxy/CDN that terminates TLS)
+RewriteCond %{HTTPS} off
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Block known scanner user agents
+RewriteCond %{HTTP_USER_AGENT} (libwww-perl|nikto|zgrab) [NC]
+RewriteRule ^ - [F,L]
+
+# Block obvious injection/traversal probes in the query string.
+# (No SQL-keyword filter: the app uses prepared statements, and such a filter blocks real searches.)
+RewriteCond %{QUERY_STRING} (<|%3C).*script.*(>|%3E) [NC,OR]
+RewriteCond %{QUERY_STRING} GLOBALS(=|\[|\%[0-9A-Z]{0,2}) [OR]
+RewriteCond %{QUERY_STRING} _REQUEST(=|\[|\%[0-9A-Z]{0,2}) [OR]
+RewriteCond %{QUERY_STRING} (\.\./|\.\.\\) [NC]
+RewriteRule ^ - [F,L]
+
+# Dot files (except .htaccess handling by Apache itself)
+RewriteRule (^|/)\.(?!well-known) - [F,L]
+
+# Private code and data: never served, for any HTTP method
+RewriteRule ^(app|config|database|partials|logs|routes|storage|cron|scripts|tests|docs)(/|$) - [F,L]
+
+# Only actions/process.php is public inside actions/
+RewriteRule ^actions/process\.php$ - [L]
+RewriteRule ^actions(/|$) - [F,L]
+
+# The API is public
+RewriteRule ^api/ - [L]
+
+# Public content pages live in pages/ but keep their classic URLs (/terms.php, /faq.php ...)
+RewriteRule ^(marketplace|products|orders|dashboard|faq|blog|careers|contact|support|terms|privacy|categories|buyer-registration|seller-registration|ai-agent|ai-farming|import-services|export-services)\.php$ pages/$1.php [L]
+
+# Real files and directories pass through
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# React SPA fallback (client-side routes such as /?tab=shop)
+RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    # Security headers for static files (index.html, world/, assets). PHP responses get theirs from
+    # app/Security/SecurityHeaders.php, so the two never duplicate or conflict.
+    <FilesMatch "\.(html|css|js|json|txt|xml|png|jpe?g|gif|webp|svg|ico|woff2?)$">
+        Header always set X-Frame-Options "SAMEORIGIN"
+        Header always set X-Content-Type-Options "nosniff"
+        Header always set Referrer-Policy "strict-origin-when-cross-origin"
+        Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://www.instagram.com; frame-src https://www.instagram.com https://checkout.paystack.com https://checkout.flutterwave.com;"
+    </FilesMatch>
+    # CORS is handled in PHP (app/Middleware/CorsMiddleware.php), not here.
+    <FilesMatch "\.(css|js|woff2|webp|jpg|jpeg|png|svg|gif|ico)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+    <FilesMatch "\.(html|php)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+</IfModule>
+
+# Never serve these file types
+<FilesMatch "\.(sql|log|env|ini|sh|bak|md|jsonl|lock)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+<FilesMatch "^(catalog|world)\.json$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css application/javascript text/plain application/json application/xml image/svg+xml
+</IfModule>
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/png  "access plus 1 month"
+    ExpiresByType image/webp "access plus 1 month"
+    ExpiresByType image/svg+xml "access plus 1 month"
+    ExpiresByType text/css   "access plus 1 week"
+    ExpiresByType application/javascript "access plus 1 week"
+</IfModule>

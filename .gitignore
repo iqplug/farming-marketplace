@@ -1,0 +1,10 @@
+.env
+logs/
+storage/logs/
+storage/cache/
+uploads/world/*
+!uploads/world/.htaccess
+!uploads/world/index.html
+realtime/node_modules/
+.superpowers/
+__pycache__/

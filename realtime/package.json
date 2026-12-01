@@ -1,0 +1,10 @@
+{
+  "name": "iqp-farmworld-realtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Optional WebSocket server for IQP Farm World (positions at 10 Hz, instant chat). The site falls back to polling without it.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "loadtest": "node loadtest.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "8.18.0" }
+}

@@ -1,0 +1,290 @@
+/* IQP Farm World v2 — renderer, input, movement, camera, networking, session. */
+(() => {
+'use strict';
+const FW = window.FW, S = FW.S, $ = FW.$, h = FW.h, api = FW.api, toast = FW.toast, UI = FW.ui, A = FW.avatar, T = FW.tex;
+if (typeof THREE === 'undefined') { $('nogl').style.display = 'grid'; return; }
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('nogl').style.display = 'grid'; return; }
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = (FW.scene = new THREE.Scene()), camera = (FW.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 900));
+const cam = (FW.cam = { yaw: Math.PI, pitch: 0.42, dist: 11, first: false, pos: new THREE.Vector3(), look: new THREE.Vector3() });
+FW.sky.init(scene, renderer);
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), frustum = new THREE.Frustum(), pm = new THREE.Matrix4();
+const BOUND = { x0: -195, x1: 195, z0: -150, z1: 140 };
+let dpr = Math.min(devicePixelRatio || 1, 2);
+
+/* ───────────── quality tiers ─────────────
+   low:    1x pixels, no shadows, no post-processing, short draw distance (cheap phones, saves battery)
+   medium: up to 1.5x pixels, 1024 shadows, plain render with MSAA (default for most devices)
+   high:   up to 2x pixels, 2048 shadows, post-processing: ambient occlusion, bloom, cinematic grade */
+const GRADE = { uniforms: { tDiffuse: { value: null }, uVig: { value: 0.28 }, uWarm: { value: 0.04 }, uSat: { value: 1.08 }, uTime: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uWarm, uSat, uTime; varying vec2 vUv;
+  float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uTime) * 43758.5453); }
+  void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126,0.7152,0.0722));
+    c.rgb = mix(vec3(l), c.rgb, uSat);                                   // saturation
+    c.rgb = c.rgb * c.rgb * (3.0 - 2.0 * c.rgb) * 0.25 + c.rgb * 0.75;    // gentle S-curve contrast
+    c.rgb += vec3(uWarm, uWarm * 0.45, -uWarm * 0.6) * (1.0 - l);         // warm shadows, African golden light
+    vec2 d = vUv - 0.5; c.rgb *= 1.0 - uVig * dot(d, d) * 2.2;            // vignette
+    c.rgb += (h(vUv * 1000.0) - 0.5) / 255.0;                              // dither (no banding in the sky)
+    gl_FragColor = c; }` };
+const post = { composer: null, on: false };
+function buildPost() {
+  disposePost(); const w = innerWidth, hh = innerHeight;
+  const rt = new THREE.WebGLRenderTarget(w * dpr, hh * dpr, { type: THREE.HalfFloatType, samples: 4 });
+  const c = new THREE.EffectComposer(renderer, rt); c.setPixelRatio(dpr); c.setSize(w, hh);
+  c.addPass(new THREE.RenderPass(scene, camera));
+  const ao = new THREE.GTAOPass(scene, camera, w, hh); ao.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.5, thickness: 1.5, scale: 1 }); ao.blendIntensity = 0.85; c.addPass(ao);
+  const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(w, hh), 0.32, 0.55, 0.92); c.addPass(bloom);
+  c.addPass(new THREE.OutputPass());
+  const grade = new THREE.ShaderPass(GRADE); c.addPass(grade);
+  Object.assign(post, { composer: c, bloom, ao, grade, on: true });
+}
+function disposePost() { if (post.composer) { post.composer.passes.forEach((p) => p.dispose && p.dispose()); post.composer.renderTarget1.dispose(); post.composer.renderTarget2.dispose(); } Object.assign(post, { composer: null, on: false }); }
+function tier() { return S.quality === 'auto' ? (S.autoLow ? 'low' : S.autoTier || 'medium') : S.quality; }
+function setQuality(q) {
+  S.quality = q; try { localStorage.setItem('fw.q', q); } catch (_) {}
+  const t = tier(), low = t === 'low', high = t === 'high'; S.tier = t;
+  dpr = low ? 1 : Math.min(devicePixelRatio || 1, high ? 2 : 1.5); renderer.setPixelRatio(dpr); resize();
+  renderer.shadowMap.enabled = !low; FW.sky.sun.castShadow = !low; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  const sz = high ? 2048 : 1024; if (FW.sky.sun.shadow.mapSize.x !== sz) { FW.sky.sun.shadow.mapSize.set(sz, sz); if (FW.sky.sun.shadow.map) { FW.sky.sun.shadow.map.dispose(); FW.sky.sun.shadow.map = null; } }
+  camera.far = low ? 420 : 900; camera.updateProjectionMatrix(); FW.sky.drawScale = low ? 0.75 : 1;
+  if (high) buildPost(); else disposePost();
+  if (FW.life && FW.life.setDensity) FW.life.setDensity(low ? 0.4 : high ? 1 : 0.7);
+  const lbl = { auto: 'Auto', high: 'High', medium: 'Medium', low: 'Low' }[q] + (q === 'auto' ? ' · ' + t : '');
+  if ($('qualNow')) $('qualNow').textContent = lbl;
+}
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (post.composer) { post.composer.setPixelRatio(dpr); post.composer.setSize(innerWidth, innerHeight); } }
+addEventListener('resize', resize);
+/** First-run tier guess: desktop GPUs start on High, phones/small screens on Medium, very weak devices on Low. */
+function guessTier() {
+  const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '').toLowerCase();
+  const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4, small = Math.min(innerWidth, innerHeight) < 600, coarse = matchMedia('(pointer:coarse)').matches;
+  if (/swiftshader|llvmpipe|software/.test(gpu) || mem <= 2 || cores <= 2) return 'low';
+  if (!small && !coarse && (/nvidia|radeon|geforce|rtx|apple m\d|intel\(r\) (iris|arc)/.test(gpu)) && mem >= 8) return 'high';
+  return 'medium';
+}
+/* ───────────── me + peers ───────────── */
+const meG = { g: null };
+function rebuildMe() { if (meG.g) scene.remove(meG.g); meG.g = A.make(S.avatar.skin, S.avatar.outfit, S.avatar.hat, S.user ? S.user.name.split(' ')[0] : 'You'); meG.g.userData.tag.visible = false; meG.g.visible = !cam.first; scene.add(meG.g); }
+async function refreshSession() { const b = await api(FW.API + '?action=bootstrap'); S.csrf = b.csrf_token; S.user = b.user; S.avatar = b.avatar; UI.renderAccount(); rebuildMe(); UI.refreshCart(); }
+function disposeAvatar(g) { scene.remove(g); g.traverse((o) => { if (o.material && o.material.map && o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); }
+
+/* ───────────── city loading ───────────── */
+async function loadCity(slug, keepPos, openStallId) {
+  S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 30));
+  try {
+    const [r, tile] = await Promise.all([api(FW.API + '?action=city&slug=' + encodeURIComponent(slug)), fetch(FW.BASE + 'world/tiles/' + encodeURIComponent(slug) + '.json', { cache: 'force-cache' }).then((x) => (x.ok ? x.json() : null)).catch(() => null)]);
+    const c = r.city, old = S.city, px = S.me.x, pz = S.me.z; c.tile = tile;
+    S.city = c; S.hourBase = c.local_hour; S.hourAt = performance.now(); S.since = 0; S.market = null; S.goto = S.goto && old && old.slug === c.slug ? S.goto : null; $('log').textContent = ''; $('feed').textContent = '';
+    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); $('where').dataset.ok = '';
+    if (keepPos && old && old.slug === c.slug) { S.me.x = px; S.me.z = pz; }
+    FW.closeSide(); UI.updateWhere(true); gotoChanged(); $('attrib').hidden = !tile; $('attrib').textContent = tile ? 'Streets © OpenStreetMap contributors' : '';
+    FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) FW.sky.setWeather(w.weather); }).catch(() => {});
+    S.sinceSale = c.sales.reduce((m, s) => Math.max(m, +s.id), 0); for (const s of c.sales.slice().reverse().slice(-4)) UI.sale(s);
+    UI.logLine('', 'Entered ' + c.name + ', ' + c.country + '. Market and landmark names are real places used for orientation only; stalls belong to registered IQP sellers.', 't');
+    document.title = c.name + ' · IQP Farm World'; history.replaceState(null, '', '#' + c.slug + (openStallId ? '/s' + openStallId : ''));
+    $('city').value = c.slug; S.boards.forEach((b) => (b.sent = false)); if (RT.ws && RT.ws.readyState === 1) RT.ws.send(JSON.stringify({ t: 'join', c: c.id })); RT.shown.clear();
+    if (openStallId) { for (const mk of c.markets) { const st = mk.stalls.find((s) => +s.id === +openStallId); if (st) { const pos = stallPos(mk, st); UI.setGoto({ x: pos.x, z: pos.z, label: st.title }); S.me.x = pos.x; S.me.z = pos.z + 3; UI.openStall({ type: 'stall', marketId: mk.id, slot: +st.slot, data: st, x: pos.x, z: pos.z }); break; } } }
+  } finally { S.pause = false; }
+}
+function stallPos(mk, st) {
+  const k = S.city.markets.indexOf(mk), m = S.city.markets.length, rows = Math.ceil(mk.slots / 6), mx = (k - (m - 1) / 2) * 82, mz = -45, col = +st.slot % 6, row = Math.floor(+st.slot / 6);
+  return { x: mx + (col - 2.5) * 9.8, z: mz + (row - (rows - 1) / 2) * 13 - 1 + (row % 2 ? -4.6 : 4.6) };
+}
+
+/* ───────────── waypoint beacon ───────────── */
+const beacon = new THREE.Group(); { const bm = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 60, 14, 1, true), bm); col.position.y = 30; const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.9, 32), bm.clone()); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.1; beacon.add(col, ring); beacon.visible = false; scene.add(beacon); beacon.userData.ring = ring; }
+function gotoChanged() { beacon.visible = !!S.goto; if (S.goto) beacon.position.set(S.goto.x, 0, S.goto.z); $('goto').classList.toggle('on', !!S.goto); }
+const tapRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.7, 24), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.8, depthWrite: false })); tapRing.rotation.x = -Math.PI / 2; tapRing.visible = false; scene.add(tapRing);
+const hoverRing = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.5, 40), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85, depthWrite: false })); hoverRing.rotation.x = -Math.PI / 2; hoverRing.visible = false; scene.add(hoverRing);
+
+/* ───────────── networking (adaptive polling; no WebSocket needed on shared hosting) ───────────── */
+const RT = { ws: null, url: '', tries: 0, room: 0, shown: new Set(), lastSend: 0, last: '' };
+function upsertPeer(p) { // p: {id,user_id,name,x,z,ry,mv,skin,outfit,hat,emote}
+  let o = S.peers.get(p.id);
+  if (!o || o.skin !== +p.skin || o.outfit !== +p.outfit || o.hat !== +p.hat || o.name !== p.name) { if (o) disposeAvatar(o.g); const g = A.make(+p.skin, +p.outfit, +p.hat, p.name); g.position.set(+p.x, 0, +p.z); scene.add(g); o = { g, skin: +p.skin, outfit: +p.outfit, hat: +p.hat, name: p.name, lastEmote: 0, mvAt: 0 }; S.peers.set(p.id, o); }
+  o.uid = +p.user_id || 0; o.tx = +p.x; o.tz = +p.z; o.try = +p.ry; o.mv = +p.mv; o.seen = performance.now();
+  if (+p.emote > 0 && +p.emote !== o.lastEmote) { A.setEmote(o.g, +p.emote); o.lastEmote = +p.emote; setTimeout(() => (o.lastEmote = 0), 4000); }
+  return o; }
+S.chatShown = new Set();
+function showChat(c) { if (S.chatShown.has(+c.id)) return; S.chatShown.add(+c.id); if (S.chatShown.size > 600) S.chatShown.clear(); const mk = c.market_id && S.city.markets.find((m) => m.id == c.market_id); UI.logLine(c.name + (mk ? ' @' + mk.name : ''), c.body, mk ? 'm' : '', 'chat', c);
+  if (S.user && +c.user_id === +S.user.id) A.say(meG.g, c.body); else { const o = S.peers.get('u' + c.user_id); if (o) A.say(o.g, c.body); } }
+async function sync() {
+  if (!S.city || S.busy || S.pause) return; S.busy = true;
+  try {
+    const emote = S.emote; if (!RT.ws) S.emote = 0;
+    const r = await api(FW.API, { action: 'sync', city_id: S.city.id, x: S.me.x.toFixed(2), z: S.me.z.toFixed(2), ry: S.me.ry.toFixed(2), since: S.since, emote, mv: S.me.mv ? 1 : 0, since_sale: S.sinceSale, since_dm: S.sinceDm || 0 });
+    if (r.fade) S.chatFade = +r.fade;
+    const now = performance.now();
+    // peers: from the socket when it is up (smoother); polling still adds visitors who are not on the socket
+    if (!RT.ws) { const seen = new Set(); for (const p of r.peers) { seen.add(p.id); upsertPeer(p).viaPoll = true; } for (const [id, o] of S.peers) if (!seen.has(id)) { disposeAvatar(o.g); S.peers.delete(id); } }
+    else for (const p of r.peers) if (!S.peers.has(p.id) || S.peers.get(p.id).viaPoll) { const o = upsertPeer(p); o.viaPoll = true; }
+    const others = RT.ws ? Math.max(RT.room - 1, S.peers.size) : r.peers.length; $('online').textContent = others ? '👥 ' + (others + 1) + ' ' + FW.i18n.t('here') : '👤 ' + FW.i18n.t('justYou');
+    for (const c of r.chat) { S.since = Math.max(S.since, +c.id); if (RT.ws && RT.shown.has(+c.id)) continue; showChat(c); }
+    S.since = Math.max(S.since, +r.last_id || 0);
+    for (const s of r.sales.slice().reverse()) { S.sinceSale = Math.max(S.sinceSale, +s.id); UI.sale(s); }
+    if (r.dms) for (const d of r.dms) { S.sinceDm = Math.max(S.sinceDm || 0, d.id); UI.dmIn(d); }
+    UI.setLive(r.live_stalls || []);
+    S.lastSyncAt = now;
+  } catch (e) { if (e.status === 429) toast('Slow down: rate limited'); } finally { S.busy = false; }
+}
+(function loop() { const hidden = document.hidden, alone = S.peers.size === 0, d = hidden ? 5000 : RT.ws ? 2500 : alone ? 1500 : 700; sync().finally(() => setTimeout(loop, d)); })();
+
+/* ───────────── optional WebSocket (realtime/server.js): 5 updates/s of nearby people; falls back to polling by itself ───────────── */
+async function rtConnect() {
+  if (!RT.url || RT.ws || document.hidden) return;
+  let t; try { t = await api(FW.API + '?action=rt_token'); } catch (_) { return rtRetry(); } if (!t.url || !t.token) return;
+  let ws; try { ws = new WebSocket(t.url + (t.url.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(t.token)); } catch (_) { return rtRetry(); }
+  ws.onopen = () => { RT.ws = ws; RT.tries = 0; if (S.city) ws.send(JSON.stringify({ t: 'join', c: S.city.id })); for (const o of S.peers.values()) o.viaPoll = true; };
+  ws.onmessage = (ev) => { let j; try { j = JSON.parse(ev.data); } catch (_) { return; }
+    if (j.t === 's') { RT.room = j.o || 0; for (const p of j.p) { const [id, name, x, z, ry, mv, skin, outfit, hat, emote, uid] = p; const o = upsertPeer({ id, name, x, z, ry, mv, skin, outfit, hat, emote, user_id: uid }); o.viaPoll = false; }
+      for (const id of j.g) { const o = S.peers.get(id); if (o && !o.viaPoll) { disposeAvatar(o.g); S.peers.delete(id); } } }
+    else if (j.t === 'chat') { if (S.city && !RT.shown.has(j.id)) { RT.shown.add(j.id); if (RT.shown.size > 500) RT.shown.clear(); S.since = Math.max(S.since, j.id - 1); showChat(j); } }
+    else if (j.t === 'dm') sync();
+    else if (j.t === 'typing') UI.typing(j.from, j.name); };
+  ws.onclose = () => { if (RT.ws === ws) RT.ws = null; rtRetry(); };
+  ws.onerror = () => { try { ws.close(); } catch (_) {} };
+}
+function rtRetry() { RT.tries++; setTimeout(rtConnect, Math.min(30000, 2000 * Math.pow(2, Math.min(4, RT.tries - 1)))); }
+function rtSend(now) { if (!RT.ws || RT.ws.readyState !== 1) return; const st = S.me.x.toFixed(1) + ',' + S.me.z.toFixed(1) + ',' + S.me.ry.toFixed(2) + ',' + S.me.mv;
+  if ((st !== RT.last && now - RT.lastSend > 100) || now - RT.lastSend > 2000) { RT.ws.send(JSON.stringify({ t: 'p', x: +S.me.x.toFixed(2), z: +S.me.z.toFixed(2), ry: +S.me.ry.toFixed(2), mv: S.me.mv })); RT.last = st; RT.lastSend = now; }
+  if (S.emote) { RT.ws.send(JSON.stringify({ t: 'e', e: S.emote })); S.emote = 0; } }
+FW.rt = RT; FW.rtTyping = (to) => { if (RT.ws && RT.ws.readyState === 1) RT.ws.send(JSON.stringify({ t: 'typing', to })); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && RT.ws) RT.ws.close(); else if (!document.hidden) rtConnect(); });
+
+/* ───────────── input ───────────── */
+const typing = () => /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '');
+addEventListener('keydown', (e) => {
+  if (typing()) { if (e.key === 'Escape') document.activeElement.blur(); return; }
+  S.keys[e.code] = true; S.walkTo = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) ? null : S.walkTo;
+  if (S.goto && S.goto.auto && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) S.goto.auto = false;
+  if (e.code === 'Escape') { FW.closeSide(); FW.closeModal(); menu(false); if (UI.closeMap) UI.closeMap(); }
+  else if (e.code === 'KeyF') interact(); else if (e.code === 'KeyM') UI.openMap(); else if (e.code === 'KeyC') toggleCam(); else if (e.key === '/') { e.preventDefault(); $('chatIn').focus(); }
+  else if (/^Digit[1-6]$/.test(e.code)) emote(+e.code.slice(5)); else if (e.code === 'KeyB') UI.openSearch(); else if (e.code === 'KeyH') toggleHud(); else if (e.code === 'KeyT') UI.setTab(S.tab = S.tab === 'live' ? 'chat' : 'live'); });
+addEventListener('keyup', (e) => (S.keys[e.code] = false)); addEventListener('blur', () => (S.keys = {}));
+const cv = $('c'); let drag = null, hover = null, lastHover = 0;
+cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId, b: e.button }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', (e) => { if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; cam.yaw -= dx * 0.006; cam.pitch = FW.clamp(cam.pitch + dy * 0.004, cam.first ? -1.2 : 0.08, cam.first ? 1.2 : 1.25); } else hoverAt(e.clientX, e.clientY); });
+cv.addEventListener('pointerup', (e) => { const click = drag && drag.moved < 6 && drag.b !== 2; drag = null; if (click) clickAt(e.clientX, e.clientY); });
+cv.addEventListener('pointerleave', () => { hover = null; $('tip').classList.remove('on'); hoverRing.visible = false; });
+cv.addEventListener('wheel', (e) => { cam.dist = FW.clamp(cam.dist + e.deltaY * 0.012, 4, 30); e.preventDefault(); }, { passive: false });
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+function frontOf(hit) { const g = hit.parent, p = new THREE.Vector3(); g.getWorldPosition(p); const ry = g.rotation.y; return { x: p.x + Math.sin(ry) * 4.6, z: p.z + Math.cos(ry) * 4.6, cx: p.x, cz: p.z }; }
+function pickInfo(hit) { const o = hit.object, pk = Object.assign({}, o.userData.pick); if (pk.type === 'stall') { const f = frontOf(o); pk.x = f.x; pk.z = f.z; } else { const p = new THREE.Vector3(); o.getWorldPosition(p); pk.x = p.x; pk.z = p.z + (pk.type === 'board' ? 6 : 12); } pk.dist = Math.hypot(pk.x - S.me.x, pk.z - S.me.z); return pk; }
+function hoverAt(x, y) { const now = performance.now(); if (now - lastHover < 60) return; lastHover = now; mouse.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(S.pickables, false)[0]; hover = hit ? pickInfo(hit) : null; const t = $('tip');
+  if (hover) { t.textContent = (hover.type === 'board' ? '📢 ' : hover.type === 'landmark' ? '🏛 ' : hover.data ? '🏪 ' : '➕ ') + hover.name; t.style.left = x + 14 + 'px'; t.style.top = y + 14 + 'px'; t.classList.add('on'); cv.style.cursor = 'pointer';
+    if (hover.type === 'stall') { hoverRing.position.set(hit.object.parent.position.x, 0.12, hit.object.parent.position.z); hoverRing.visible = true; } else hoverRing.visible = false; } else { t.classList.remove('on'); cv.style.cursor = ''; hoverRing.visible = false; } }
+function open(pk) { if (pk.type === 'stall') UI.openStall(pk); else if (pk.type === 'board') { pk.fromClick = true; UI.openBoard(pk); } else if (pk.type === 'landmark') UI.openLandmark(pk); }
+function clickAt(x, y) {
+  mouse.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); const hit = ray.intersectObjects(S.pickables, false)[0];
+  if (hit) { const pk = pickInfo(hit); if (pk.dist > 22 && pk.type !== 'landmark') { UI.setGoto({ x: pk.x, z: pk.z, label: pk.name, auto: true }); S.goto.auto = true; return toast('Walking there… tap again when you arrive.'); } return open(pk); }
+  const pt = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt) && pt.distanceTo(camera.position) < 140) { S.walkTo = { x: FW.clamp(pt.x, BOUND.x0, BOUND.x1), z: FW.clamp(pt.z, BOUND.z0, BOUND.z1) }; if (S.goto) S.goto.auto = false; tapRing.position.set(S.walkTo.x, 0.15, S.walkTo.z); tapRing.visible = true; } }
+function nearestPick() { let best = null, bd = 9; for (const o of S.pickables) { const p = o.userData.pick; if (!o.userData.wp) { const v = new THREE.Vector3(); o.getWorldPosition(v); o.userData.wp = p.type === 'stall' ? frontOf(o) : { x: v.x, z: v.z, cx: v.x, cz: v.z }; } const w = o.userData.wp, d = Math.hypot(w.x - S.me.x, w.z - S.me.z); if (d < bd && p.type !== 'landmark') { bd = d; best = o; } } return best; }
+function interact() { const o = nearestPick(); if (!o) return toast('Nothing to interact with nearby. Walk up to a stall or billboard.'); open(pickInfo({ object: o, parent: o.parent })); }
+function emote(i) { S.emote = i; A.setEmote(meG.g, i); FW.sky.pop(); }
+function toggleCam() { cam.first = !cam.first; cam.pitch = cam.first ? 0 : 0.42; if (meG.g) meG.g.visible = !cam.first; $('bCam').textContent = cam.first ? '👁 First person' : '🎥 Third person'; }
+const joy = $('joy'), knob = joy.firstElementChild;
+joy.addEventListener('pointerdown', (e) => { joy.setPointerCapture(e.pointerId); joy.dataset.on = 1; moveJoy(e); S.walkTo = null; }); joy.addEventListener('pointermove', (e) => { if (joy.dataset.on) moveJoy(e); });
+joy.addEventListener('pointerup', () => { joy.dataset.on = ''; S.joy = { x: 0, y: 0 }; knob.style.transform = ''; });
+function moveJoy(e) { const r = joy.getBoundingClientRect(), dx = (e.clientX - r.left - r.width / 2) / 45, dy = (e.clientY - r.top - r.height / 2) / 45, m = Math.hypot(dx, dy) || 1, k = Math.min(1, m) / m; S.joy = { x: dx * k, y: dy * k }; knob.style.transform = 'translate(' + S.joy.x * 30 + 'px,' + S.joy.y * 30 + 'px)'; }
+$('mini').addEventListener('click', () => { S.miniZoom = !S.miniZoom; });
+let pinch = null; cv.addEventListener('touchmove', (e) => { if (e.touches.length === 2) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) cam.dist = FW.clamp(cam.dist - (d - pinch) * 0.03, 4, 30); pinch = d; } }, { passive: true }); cv.addEventListener('touchend', () => (pinch = null));
+
+/* ───────────── movement + collision ───────────── */
+function collide(p) {
+  for (const s of S.solids) {
+    if (s.cx !== undefined) { const dx = p.x - s.cx, dz = p.z - s.cz, d = Math.hypot(dx, dz), m = s.r + 0.55; if (d < m && d > 0) { p.x = s.cx + (dx / d) * m; p.z = s.cz + (dz / d) * m; } }
+    else { const x0 = s.x0 - 0.55, x1 = s.x1 + 0.55, z0 = s.z0 - 0.55, z1 = s.z1 + 0.55; if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) { const l = p.x - x0, r = x1 - p.x, t = p.z - z0, b = z1 - p.z, mn = Math.min(l, r, t, b); if (mn === l) p.x = x0; else if (mn === r) p.x = x1; else if (mn === t) p.z = z0; else p.z = z1; } } }
+  p.x = FW.clamp(p.x, BOUND.x0, BOUND.x1); p.z = FW.clamp(p.z, BOUND.z0, BOUND.z1);
+}
+function camFree(x, y, z) { if (y > 5.2) return true; for (const q of S.solids) { if (q.cx !== undefined) continue; if (x > q.x0 - 0.9 && x < q.x1 + 0.9 && z > q.z0 - 0.9 && z < q.z1 + 0.9) { if (q.x1 - q.x0 > 8 || q.z1 - q.z0 > 8) { if (y < 12) return false; } else if (y < 4.9) return false; } } return true; }
+let last = performance.now(), frames = 0, stepAcc = 0, vx = 0, vz = 0, fpsAcc = 0, fpsN = 0, lowStreak = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; frames++; const t = now / 1000;
+  fpsN++; if (!fpsAcc) fpsAcc = now; if (now - fpsAcc > 3000) { const avg = (now - fpsAcc) / 1000 / fpsN; S.fps = Math.round(1 / avg); if ($('fps')) $('fps').textContent = S.fps + ' fps · ' + S.tier; if (S.quality === 'auto' && !S.autoLow) { lowStreak = avg > 0.034 ? lowStreak + 1 : 0; if (lowStreak >= 2) { lowStreak = 0; if (S.autoTier === 'high') S.autoTier = 'medium'; else S.autoLow = true; setQuality('auto'); toast('Switched to lighter graphics for smoother movement (Menu → Graphics).'); } } fpsAcc = now; fpsN = 0; }
+  let ix = (S.keys.KeyD || S.keys.ArrowRight ? 1 : 0) - (S.keys.KeyA || S.keys.ArrowLeft ? 1 : 0) + S.joy.x, iz = (S.keys.KeyS || S.keys.ArrowDown ? 1 : 0) - (S.keys.KeyW || S.keys.ArrowUp ? 1 : 0) + S.joy.y;
+  if (S.keys.KeyQ) cam.yaw += dt * 1.6; if (S.keys.KeyE) cam.yaw -= dt * 1.6;
+  let wx = 0, wz = 0, mag = Math.hypot(ix, iz), run = S.keys.ShiftLeft || S.keys.ShiftRight || S.run;
+  if (mag > 0.05) { const n = 1 / Math.max(1, mag), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); wx = (-ix * cy - iz * sy) * n; wz = (ix * sy - iz * cy) * n; mag = Math.min(1, mag); S.walkTo = null; if (S.goto) S.goto.auto = false; }
+  else { const tgt = S.walkTo || (S.goto && S.goto.auto ? S.goto : null); if (tgt) { const dx = tgt.x - S.me.x, dz = tgt.z - S.me.z, d = Math.hypot(dx, dz); if (d < 1.2) { if (S.walkTo) { S.walkTo = null; tapRing.visible = false; } if (S.goto && S.goto.auto) S.goto.auto = false; } else { wx = dx / d; wz = dz / d; mag = Math.min(1, d / 3); run = d > 30 || run; } } }
+  const sp = (run ? 12 : 7) * mag, ax = wx * sp, az = wz * sp, k = Math.min(1, dt * 9); vx += (ax - vx) * k; vz += (az - vz) * k; const speed = Math.hypot(vx, vz), moving = speed > 0.3;
+  if (moving) { const ox = S.me.x, oz = S.me.z; S.me.x += vx * dt; S.me.z += vz * dt; collide(S.me); if (Math.hypot(S.me.x - ox, S.me.z - oz) < speed * dt * 0.2) { vx *= 0.5; vz *= 0.5; } let da = Math.atan2(vx, vz) - S.me.ry; da = Math.atan2(Math.sin(da), Math.cos(da)); S.me.ry += da * Math.min(1, dt * 12); stepAcc += speed * dt; if (stepAcc > 2.2) { stepAcc = 0; FW.sky.step(); } }
+  S.me.mv = moving ? 1 : 0; if (S.walkTo) { tapRing.visible = true; tapRing.scale.setScalar(1 + Math.sin(t * 6) * 0.15); } else tapRing.visible = false;
+  const g = meG.g; if (g) { g.position.set(S.me.x, 0, S.me.z); g.rotation.y = S.me.ry; A.animate(g, Math.min(1, speed / 7), dt); }
+  for (const o of S.peers.values()) { const dx = o.tx - o.g.position.x, dz = o.tz - o.g.position.z, d = Math.hypot(dx, dz), mv = d > 0.08; const kk = Math.min(1, dt * (d > 6 ? 12 : 5)); o.g.position.x += dx * kk; o.g.position.z += dz * kk;
+    let da = o.try - o.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); o.g.rotation.y += da * Math.min(1, dt * 8); A.animate(o.g, mv ? Math.min(1, d * 1.2) : 0, dt); }
+  // camera
+  const fy = cam.first ? 1.7 : 1.55;
+  if (cam.first) { cam.pos.set(S.me.x, fy, S.me.z); cam.look.set(S.me.x - Math.sin(cam.yaw) * Math.cos(cam.pitch) * 5, fy + Math.sin(-cam.pitch) * 5, S.me.z - Math.cos(cam.yaw) * Math.cos(cam.pitch) * 5); camera.position.copy(cam.pos); camera.lookAt(cam.look); }
+  else { const tx = S.me.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * -cam.dist, ty = 1.8 + Math.sin(cam.pitch) * cam.dist, tz = S.me.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * -cam.dist, k2 = 1 - Math.pow(0.0008, dt);
+    // keep the camera out of stalls/buildings: shorten the boom until the point is free
+    let ft = 1, hx = S.me.x, hy = 1.8, hz = S.me.z; for (; ft > 0.12; ft -= 0.08) { const px = hx + (tx - hx) * ft, py = hy + (ty - hy) * ft, pz = hz + (tz - hz) * ft; if (camFree(px, py, pz)) break; }
+    const cx2 = hx + (tx - hx) * ft, cy2 = hy + (ty - hy) * ft, cz2 = hz + (tz - hz) * ft;
+    if (frames < 3) cam.pos.set(cx2, cy2, cz2); else { const kk = ft < 1 ? Math.min(1, k2 * 2.5) : k2; cam.pos.x += (cx2 - cam.pos.x) * kk; cam.pos.y += (cy2 - cam.pos.y) * kk; cam.pos.z += (cz2 - cam.pos.z) * kk; } cam.pos.y = Math.max(cam.pos.y, 0.8); camera.position.copy(cam.pos); camera.lookAt(S.me.x, fy, S.me.z); }
+  rtSend(now); FW.sky.update(dt, S.me);
+  for (const fn of FW.build.anim) fn(t, dt);
+  if (S.goto) { beacon.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.2); const d = Math.hypot(S.goto.x - S.me.x, S.goto.z - S.me.z); if (d < 3.5 && !S.goto.auto) { S.goto = null; gotoChanged(); toast('You have arrived.'); } else { $('gotoTxt').textContent = (S.goto.label || 'Destination') + ' · ' + Math.round(d) + ' m'; const ang = Math.atan2(S.goto.x - S.me.x, S.goto.z - S.me.z) - cam.yaw + Math.PI; $('gotoArrow').style.transform = 'rotate(' + (-ang * 180 / Math.PI + 180) + 'deg)'; } }
+  if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? 'F · ' + (pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
+  if (frames % 4 === 0) UI.drawMini();
+  // honest ad metrics: a billboard counts as viewed after 1.2 s on screen within 60 m
+  camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
+  for (const b of S.boards) { if (!b.id || b.sent) continue; if (Math.hypot(b.x - S.me.x, b.z - S.me.z) < 60 && frustum.containsPoint(b.g.userData.panel.getWorldPosition(new THREE.Vector3()))) { b.seen += dt; if (b.seen > 1.2) { b.sent = true; api(FW.API, { action: 'ad_event', kind: 'view', id: b.id }).catch(() => {}); } } }
+  if (S.paused3d) { requestAnimationFrame(frame); return; }
+  if (FW.life) FW.life.update(t, dt); if (post.on) { post.grade.uniforms.uTime.value = t % 10; post.composer.render(dt); } else renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+
+
+/* ───────────── HUD: menu, hide-interface, chat drawer, help ───────────── */
+function menu(open) { const m = $('menu'), b = $('bMenu'); const on = open === undefined ? m.hidden : open; m.hidden = !on; b.setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) { const f = m.querySelector('button:not([style*="none"]),a'); if (f) f.focus(); } }
+function toggleHud() { document.body.classList.toggle('nohud'); if (document.body.classList.contains('nohud')) toast('Interface hidden. Press H to show it again.'); }
+$('bMenu').onclick = (e) => { e.stopPropagation(); menu(); };
+$('menu').addEventListener('click', (e) => { if (e.target.closest('button,a') && e.target.id !== 'bQual') menu(false); });
+addEventListener('pointerdown', (e) => { if (!$('menu').hidden && !e.target.closest('#menu,#bMenu')) menu(false); });
+$('bHud').onclick = toggleHud;
+$('bSaver').onclick = () => { S.dataSaver = !S.dataSaver; try { localStorage.setItem('fw.saver', S.dataSaver ? '1' : '0'); } catch (_) {} if (S.dataSaver) { S.autoLow = false; setQuality('low'); FW.life.setDensity(0.2); FW.sky.setWeather(null); } else setQuality('auto'); $('bSaver').querySelector('b').textContent = S.dataSaver ? 'On' : 'Off'; toast(S.dataSaver ? 'Data saver on: lightest graphics, fewer people and cars, no weather downloads.' : 'Data saver off.'); };
+$('b2d').onclick = () => UI.open2D();
+$('bLang').onclick = () => UI.chooseLang();
+$('bHelp').onclick = () => FW.modal(h('h3', null, 'Controls'), h('div', { class: 'card' }, h('div', null, 'W A S D or arrows · move (Shift to run)'), h('div', null, 'Drag · look around · wheel or pinch · zoom'), h('div', null, 'Click the ground · walk there'), h('div', null, 'F · open the stall or billboard in front of you'), h('div', null, 'B · find produce · M · Africa map · T · live market'), h('div', null, 'C · first/third person · 1–6 · emotes · / · chat · H · hide interface')),
+  h('p', { class: 'note' }, 'Ambient shoppers and traffic are decoration. Only named avatars are real people, and only they are counted in "here".'), h('button', { class: 'pri', onclick: FW.closeModal }, 'Got it'));
+const syncChat = () => document.body.classList.toggle('chatopen', !$('chat').classList.contains('min'));
+$('chatMin').onclick = () => { const c = $('chat'), m = c.classList.toggle('min'); syncChat(); $('chatMin').setAttribute('aria-expanded', m ? 'false' : 'true'); try { localStorage.setItem('fw.chatmin', m ? '1' : '0'); } catch (_) {} };
+{ let m = matchMedia('(max-width:640px), (pointer:coarse)').matches; try { const v = localStorage.getItem('fw.chatmin'); if (v !== null) m = v === '1'; } catch (_) {} if (m) $('chat').classList.add('min'); syncChat(); }
+if (/[?&]fps\b/.test(location.search)) $('fps').hidden = false;
+
+/* ───────────── wiring ───────────── */
+FW.hooks = Object.assign(FW.hooks, { refreshSession, rebuildMe, previewAvatar: (a) => { const p = Object.assign({}, S.avatar); S.avatar = a; rebuildMe(); S.avatar = p; }, reload: () => loadCity(S.city.slug, true), travel: (slug) => loadCity(slug), stallPos, gotoChanged, emote });
+$('chatForm').addEventListener('submit', async (e) => { e.preventDefault(); const i = $('chatIn'), v = i.value.trim(); if (!v) return; if (!S.user) return UI.openLogin('Sign in to chat.'); try { await api(FW.API, { action: 'chat_send', city_id: S.city.id, market_id: S.market || '', body: v }); i.value = ''; } catch (er) { toast(er.message); } });
+$('tabChat').onclick = () => UI.setTab('chat'); $('tabLive').onclick = () => UI.setTab('live');
+$('bAvatar').onclick = UI.openAvatar; $('bMap').onclick = UI.openMap; $('bSearch').onclick = UI.openSearch; $('bShop').onclick = () => UI.openShop(); $('bCam').onclick = toggleCam; $('bAct').onclick = interact;
+$('bRun').onclick = () => { S.run = !S.run; $('bRun').classList.toggle('on', S.run); };
+$('bSound').onclick = () => { FW.sky.setSound(!S.sound); $('bSound').textContent = S.sound ? '🔊 Sound on' : '🔈 Sound off'; };
+$('bQual').onclick = () => { const o = ['auto', 'high', 'medium', 'low'], n = o[(o.indexOf(S.quality) + 1) % o.length]; S.autoLow = false; setQuality(n); toast('Graphics: ' + n); };
+$('bCart').onclick = () => UI.openCart(); $('bDm').onclick = () => UI.openDmList();
+$('gotoX').onclick = () => { S.goto = null; gotoChanged(); }; $('gotoGo').onclick = () => { if (S.goto) S.goto.auto = true; };
+$('city').onchange = () => loadCity($('city').value);
+addEventListener('hashchange', () => { const [slug, s] = location.hash.slice(1).split('/'); if (slug && (!S.city || slug !== S.city.slug)) loadCity(slug, false, s ? +s.replace('s', '') : 0); });
+
+async function boot() {
+  let q = 'auto'; try { q = localStorage.getItem('fw.q') || 'auto'; } catch (_) {}
+  UI.buildEmotes(); UI.setTab('chat'); const b = await api(FW.API + '?action=bootstrap'); S.csrf = b.csrf_token; S.user = b.user; S.avatar = b.avatar; RT.url = b.rt_url || ''; if (b.chat) S.chatFade = +b.chat.fade; UI.renderAccount();
+  const cs = await api(FW.API + '?action=cities'); S.cities = cs.cities; const sel = $('city'); sel.textContent = '';
+  const groups = new Map(); for (const c of S.cities) { if (!groups.has(c.country)) groups.set(c.country, h('optgroup', { label: c.country + (c.cc === 'NG' ? ' · 36 states + FCT' : '') })); groups.get(c.country).append(h('option', { value: c.slug }, c.name + (c.region && c.cc === 'NG' ? ' · ' + c.region.replace('Federal Capital Territory', 'FCT') : '') + (+c.stalls ? ' 🟢' : ''))); }
+  for (const og of groups.values()) sel.append(og);
+  const [want, sid] = (location.hash || '').slice(1).split('/'), pick = S.cities.find((c) => c.slug === want) || S.cities.find((c) => c.slug === 'ibadan') || S.cities[0];
+  { // back from Paystack / Flutterwave: /world/?pay=paid&ref=XXX#city
+    const u = new URL(location.href), pay = u.searchParams.get('pay'), ref = u.searchParams.get('pref');
+    if (pay) { u.searchParams.delete('pay'); u.searchParams.delete('pref'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+      setTimeout(async () => { if (pay === 'paid') { toast('✅ Payment confirmed. Thank you!', 7000); FW.sky.pop(); } else if (pay === 'failed') toast('The payment did not go through. You can try again.', 7000);
+        else { toast('Checking your payment…', 4000); try { const r = await api(FW.PAY + '?action=status&check=1&ref=' + encodeURIComponent(ref || '')); toast(r.payment.status === 'paid' ? '✅ Payment confirmed.' : 'Payment not confirmed yet. It will update automatically if it went through.', 7000); } catch (_) {} } }, 1500); } }
+  try { S.dataSaver = localStorage.getItem('fw.saver') === '1'; } catch (_) {} if (S.dataSaver) { q = 'low'; $('bSaver').querySelector('b').textContent = 'On'; }
+  rebuildMe(); S.autoTier = guessTier(); setQuality(q); resize(); await loadCity(pick.slug, false, sid ? +sid.replace('s', '') : 0); UI.refreshCart(); requestAnimationFrame(frame); rtConnect(); FW.i18n.apply(); UI.tour();
+  $('loading').classList.add('off'); setTimeout(() => $('loading').remove(), 600);
+}
+{ const m = /[?&]hour=([\d.]+)/.exec(location.search); if (m) FW.debugHour = +m[1]; }
+if (location.search.includes('debug')) window.__w = { S, camera, cam, scene, FW, UI, loadCity, renderer, RT };
+boot().catch((e) => { $('where').textContent = 'Could not load Farm World: ' + e.message; $('loading').classList.add('off'); });
+})();

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>404 — Not Found | IQP Farms</title>
+  <link rel="stylesheet" href="/assets/css/main.min.css?v=20260706"/>
+</head>
+<body class="error-page">
+  <main class="error-page__box" role="main">
+    <h1 class="error-page__code">404</h1>
+    <p class="error-page__msg"><?= htmlspecialchars($errorMessage ?? 'The page you requested could not be found.', ENT_QUOTES, 'UTF-8') ?></p>
+    <p><a href="/">Return to marketplace</a></p>
+  </main>
+</body>
+</html>

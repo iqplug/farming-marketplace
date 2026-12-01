@@ -1,0 +1,55 @@
+<?php
+// ============================================================
+// IQP FARMS — Market maintenance cron (Option A: real data only)
+// This DOES NOT generate prices. Prices come ONLY from real admin
+// entry in the Market Prices panel. This cron just prunes old rows
+// and recomputes IQPScores.
+//   cPanel cron:  0 3 * * *  php /home/<cpanel-user>/public_html/cron/daily.php
+// ============================================================
+if (php_sapi_name() !== 'cli' && ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1') {
+    http_response_code(403); exit('Forbidden');
+}
+require_once dirname(__DIR__) . '/config/database.php';
+require_once dirname(__DIR__) . '/config/helpers.php'; // dbTableExists(), notifyAdmin() used by the reconciliation step below
+
+// ── Prune market_prices older than 90 days (keeps history light) ──
+try {
+    \DB::run(
+        'DELETE mp FROM market_prices mp
+         INNER JOIN (SELECT id FROM market_prices WHERE recorded_at < DATE_SUB(NOW(), INTERVAL 90 DAY)) old
+         ON mp.id = old.id'
+    );
+    echo "[" . date('Y-m-d H:i:s') . "] Old market rows pruned.\n";
+} catch (\Throwable $e) { error_log('cron prune: ' . $e->getMessage()); }
+
+// ── Recompute IQPScores for all sellers ──
+try {
+    require_once dirname(__DIR__) . '/app/Services/IqpScoreService.php';
+    $n = 0;
+    $sellers = \DB::fetchAll(
+        "SELECT DISTINCT u.id FROM users u
+         WHERE u.status IN ('active','Active')
+           AND (u.role IN ('farmer','wholesaler','seller','superadmin')
+                OR u.id IN (SELECT DISTINCT seller_id FROM products WHERE seller_id IS NOT NULL))"
+    );
+    foreach ($sellers as $s) { \IqpBox\Services\IqpScoreService::computeFor((int)$s['id']); $n++; }
+    echo "[" . date('Y-m-d H:i:s') . "] IQPScore recomputed for {$n} sellers.\n";
+} catch (\Throwable $e) { error_log('cron iqpscore: ' . $e->getMessage()); }
+
+echo "[" . date('Y-m-d H:i:s') . "] Done. No prices were auto-generated (real data only).\n";
+
+// ── NIGHTLY LEDGER RECONCILIATION (0-drift) ──
+try {
+    if (dbTableExists('wallet_ledger') && dbTableExists('escrow_wallets')) {
+        $drift = \DB::fetchAll(
+            "SELECT e.order_id, ROUND(e.amount_held * 100) AS held_kobo,
+                    COALESCE((SELECT SUM(CASE l.entry_type WHEN 'HOLD' THEN l.amount_kobo ELSE -l.amount_kobo END)
+                              FROM wallet_ledger l WHERE l.order_id = e.order_id), 0) AS ledger_kobo
+             FROM escrow_wallets e HAVING held_kobo <> ledger_kobo");
+        if ($drift) {
+            $msg = 'LEDGER DRIFT on ' . count($drift) . ' order(s): ' . implode(', ', array_map(fn($d) => '#' . $d['order_id'], array_slice($drift, 0, 8)));
+            error_log('[RECONCILIATION] ' . $msg);
+            if (function_exists('notifyAdmin')) { notifyAdmin('⚠️ Escrow reconciliation drift', $msg); }
+        } else { error_log('[RECONCILIATION] OK — 0 drift'); }
+    }
+} catch (\Throwable $e) { error_log('[RECONCILIATION] error: ' . $e->getMessage()); }

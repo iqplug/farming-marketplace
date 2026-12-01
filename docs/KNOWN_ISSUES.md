@@ -1,0 +1,26 @@
+# Known issues
+
+**Fixed in this package:** mock products and fake price ticker removed from the SPA; CSRF enforced on orders/messages/notifications/rfq APIs; wrong-method requests return 405; free "paid" orders; payment verification bypass; missing amount/currency/replay checks; oversell race; env loader ignoring above-webroot `.env`; cron missing helpers; hard-coded credentials; `[object Object]` and fake 5-star ratings on product cards.
+
+**Remaining**
+- 🔴 Rotate all credentials from the original zips.
+- 🟠 Paystack/Flutterwave, SMS, Telegram, Claude calls have **not** been run against live services.
+- 🟠 `index.html` still has sample Instagram posts, farm videos and blog posts (marketing content, not catalog data). Replace with your own before launch.
+- 🟡 React/fonts load from CDNs; `.htaccess` verified on Apache 2.4 + mod_php only, not LiteSpeed or PHP-FPM.
+- 🟡 Old v2 docs from the first turn describe a different app and are superseded by this set.
+
+**Farm World limits:** polling (not WebSocket) so capacity is hundreds, not thousands; stalls/landmarks are simple generated geometry; needs WebGL (three.js is self-hosted); `?debug` exposes client state in the console (harmless, no secrets). Details: WORLD.md.
+
+**Not tested:** real cPanel, load, browsers other than Chromium, MySQL 8 (MariaDB 10.11 / PHP 8.3 only).
+
+## Farm World v3
+- Not run against live Paystack/Flutterwave, Overpass (OpenStreetMap), Open-Meteo, or the WebSocket server on your host: the build machine cannot reach those services. Use the sandbox checklist in PAYMENTS.md and the steps in REALTIME.md.
+- Market names added in v3 are unverified until an admin confirms them; ad prices are provisional until an admin saves them.
+- Interface translations other than English/French are drafts for native-speaker review.
+- With the WebSocket server on, visitors who are only on polling move in 2.5 s steps for socket users.
+- Frame rates not measured on real phones or GPUs; the 30 fps on Medium target needs a real-device check.
+- Ambient shoppers and traffic walk through each other and through the player (decoration only, no collision).
+- Cities without an OpenStreetMap tile use a generated town around the market.
+- Not tested on real GPUs, phones, Safari/Firefox or a live cPanel host (headless Chromium with software WebGL only).
+- Inside-city street layouts and landmark models are stylised; only the Africa outlines, city coordinates and sun position are geographically accurate.
+- Without the optional WebSocket server, realtime is polling (about 1 request/second per visitor), fine for hundreds at once.

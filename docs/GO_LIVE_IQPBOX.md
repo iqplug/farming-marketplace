@@ -1,0 +1,122 @@
+# Go live on cPanel: iqpbox.com
+
+Written for this codebase. Your existing files show the cPanel account name `iqpbjclg` (paths below use it; substitute yours if different). Budget 60–90 minutes the first time.
+
+## 0. Before you touch the server
+- [ ] **Rotate every credential from the old zips** (DB password, Claude key, Telegram token, Twilio token, SMTP password, `MARKET_*`). This package contains none; the old ones are compromised.
+- [ ] Decide the payment mode: leave `PAYSTACK_SECRET_KEY` / `FLW_SECRET_KEY` empty to launch with **wallet-only** (card payments then fail closed), or add your **live** keys (use `sk_test_` keys first).
+- [ ] Photos: only products with a real price **and** photo go live (see `CATALOG_AND_IMAGES.md`). Replace the watermarked `ripe-plantain.jpg`.
+- [ ] Take a backup of the current live site, if one exists (cPanel → Backup → Download a Full Account Backup).
+
+## 1. DNS / domain
+If iqpbox.com is already on this cPanel account, skip. Otherwise point the domain's nameservers (or an A record, plus `www`) to the host's IP from cPanel → *General Information*. Propagation takes minutes to 48 h. If iqpbox.com is an **addon domain**, its document root is a subfolder; wherever this guide says `public_html`, use that folder.
+
+## 2. PHP version and extensions
+cPanel → *MultiPHP Manager* → iqpbox.com → **PHP 8.3 or 8.4** (needs 8.1+). *MultiPHP INI Editor / Select PHP Version → Extensions*: enable `pdo_mysql`, `mbstring`, `curl`, `fileinfo`, `openssl`, `json`.
+
+## 3. Database
+cPanel → *MySQL® Database Wizard*: create DB and user (cPanel prefixes both, e.g. `iqpbjclg_iqpbox`), strong random password, **ALL PRIVILEGES**. Note the three values. `DB_HOST` is `localhost`.
+
+## 4. Upload the code
+1. Build the zip: use `iqp-farms-marketplace-v5.zip`.
+2. *File Manager* → `public_html` → **Upload** the zip → right-click → **Extract**. The zip contains a top folder `iqpbox/`: open it, select all, **Move** the contents up into `public_html`, then delete the empty folder and the zip.
+3. Confirm `public_html/index.html`, `api/`, `world/`, `app/`, `scripts/`, `.htaccess` exist. Turn on *Settings → Show Hidden Files* to see `.htaccess`.
+4. Create `/home/iqpbjclg/logs/` if missing (the `.htaccess` writes PHP errors there).
+
+## 5. Environment file (secrets) — above the webroot
+Create **`/home/iqpbjclg/.env`** (one level above `public_html`; the loader checks there first). Start from `.env.example`. Minimum:
+```
+APP_ENV=production
+SITE_URL=https://iqpbox.com
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=iqpbjclg_iqpbox
+DB_USER=iqpbjclg_iqpbox
+DB_PASS=<the DB password>
+ADMIN_EMAIL=you@iqpbox.com
+SUPPORT_EMAIL=support@iqpbox.com
+# optional until you are ready:
+PAYSTACK_SECRET_KEY=
+FLW_SECRET_KEY=
+CLAUDE_API=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_ADMIN_CHAT_ID=
+```
+Set permissions to **600**. `SITE_URL` must be exactly the public https URL. Do not leave a copy of `.env` inside `public_html`.
+
+## 6. Create tables, catalog, world, admin
+Needs a shell: cPanel → **Terminal** (or SSH).
+```bash
+cd ~/public_html
+php scripts/install_db.php --seed        # schema, migrations, 10 sample products, 24-city world
+php scripts/create_admin.php --email=you@iqpbox.com --name="Your Name" --role=superadmin
+# (prompts for a password; use 14+ characters)
+```
+Expect one known warning about `market_prices` (migration 004). Use the cPanel PHP binary if `php` is the wrong version: `/opt/cpanel/ea-php84/root/usr/bin/php` (or `ea-php83`).
+
+**No Terminal on your plan?** Create a temporary cron job (cPanel → *Cron Jobs*, "once per minute") with `cd /home/iqpbjclg/public_html && /opt/cpanel/ea-php84/root/usr/bin/php scripts/install_db.php --seed >> /home/iqpbjclg/logs/install.log 2>&1`, wait two minutes, read the log, **then delete the cron job**. Repeat for `create_admin.php` with `IQP_ADMIN_PASSWORD='…'` in front, and delete the cron job and shell history afterwards.
+
+## 7. SSL, then the HTTPS redirect
+cPanel → *SSL/TLS Status* → **Run AutoSSL** for `iqpbox.com` and `www.iqpbox.com`. Wait until the padlock works at https://iqpbox.com **before** testing further: `.htaccess` force-redirects to HTTPS and would loop or fail without a certificate.
+
+## 8. `.htaccess` check
+- If the site shows **500** right after upload, the `php_value` / `php_flag` lines (lines 8–15) are rejected by PHP-FPM/LiteSpeed. Delete those lines, and set the same limits in *MultiPHP INI Editor* (upload_max_filesize 10M, post_max_size 12M, memory_limit 256M, display_errors Off).
+- Line 15 hard-codes `/home/iqpbjclg/logs/iqpfarms_error.log`: edit it if your account name differs.
+- Known false positive: the query-string filter (line 34) returns **403** for URLs containing words like `select`, `update`, `delete` in the query, which can block some product searches. Remove that rule if customers report it; the app uses prepared statements.
+
+## 9. Permissions
+Directories 755, files 644. Writable by the web user: `uploads/`, `storage/`, `logs/`. `.env` 600. Check that these return **403/404**, not content: `https://iqpbox.com/.env`, `/config/database.php` (should be blank/denied), `/database/schema.sql`, `/scripts/backup.sh`, `/logs/`.
+
+## 9b. Email
+cPanel → *Email Accounts*: create `noreply@iqpbox.com`. *Email Deliverability* → make SPF and DKIM show valid. Then in the **admin panel → Email/SMTP settings** enter the SMTP host/user/password and use "send test".
+
+## 10. Cron jobs (cPanel → Cron Jobs)
+| Schedule | Command |
+|---|---|
+| `0 3 * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/daily.php >> /home/iqpbjclg/logs/cron.log 2>&1` |
+| `*/10 * * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/reconcile_payments.php >> /home/iqpbjclg/logs/cron.log 2>&1` (payments + ad holds) |
+| `*/5 * * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/world_cleanup.php >> /home/iqpbjclg/logs/cron.log 2>&1` (ephemeral chat) |
+| `15 2 * * *` | `/home/iqpbjclg/public_html/scripts/backup.sh /home/iqpbjclg/iqp-backups >> /home/iqpbjclg/logs/backup.log 2>&1` |
+`chmod +x scripts/backup.sh restore.sh`. Download a backup off-server weekly (cPanel backups on the same account are not a disaster plan).
+
+## 11. Smoke test (do all of it, on the live domain)
+```bash
+curl -sI https://iqpbox.com | head -3                         # 200, HTTPS
+curl -s "https://iqpbox.com/api/marketplace.php?action=products" | head -c 300
+curl -s "https://iqpbox.com/api/world.php?action=cities"   | head -c 200
+curl -sI https://iqpbox.com/.env | head -1                    # must NOT be 200
+```
+In a browser: home page and product images; **register a test buyer**, add to cart, check out, pay with a wallet you funded via `php scripts/credit_wallet.php --email=… --amount=50000`; confirm order shows paid and escrow held; sign in at `/admin/login.php`; open `/world/`, walk to Bodija Market, click the flagship stall, add to cart. Then test a Paystack **test-key** payment before using live keys.
+
+## 12. Go live
+- [ ] Admin: review every product price/stock/MOQ, remove or hide sample items you cannot supply.
+- [ ] Remove the test buyer/orders; change any demo passwords.
+- [ ] Submit `https://iqpbox.com/sitemap.php` to Google Search Console; confirm `robots.txt` references iqpbox.com.
+- [ ] Switch Paystack/Flutterwave to live keys in `/home/iqpbjclg/.env`.
+- [ ] Verify the hard-coded marketing stats and ticker on the home page are true (see `KNOWN_ISSUES.md`).
+
+## Updating later
+1. Take a backup (`scripts/backup.sh`). 2. Upload changed files (never overwrite `.env`, `uploads/`, `storage/`, `logs/`). 3. `php scripts/install_db.php` (safe to re-run; applies new migrations). 4. Hard-refresh the browser (the app is cached with `Expires` headers).
+**Rollback:** `scripts/restore.sh <backup_dir>` restores DB, uploads and config.
+
+## Troubleshooting
+| Symptom | Likely cause / fix |
+|---|---|
+| Blank page or 500 | cPanel → *Errors* / `/home/iqpbjclg/logs/iqpfarms_error.log`; §8 `php_value`; wrong PHP version |
+| "Database unavailable" | wrong `DB_*` in `.env`; user not added to DB; cPanel prefix missing |
+| Redirect loop / "not secure" | SSL not issued yet (§7); `SITE_URL` not https |
+| Products missing in shop | they are `pending`: need price > 0 and a photo (re-run `seed_catalog.php`) |
+| Card payment fails | `PAYSTACK_SECRET_KEY` / `FLW_SECRET_KEY` empty or wrong mode |
+| Blank 3D world | WebGL off, or cdnjs blocked by a network/firewall |
+| 3D chat / sync 429 | the world route allows 300 requests/min per client |
+| Images not uploading | `uploads/` not writable; `upload_max_filesize` |
+| Cron silent | wrong PHP path; read `/home/iqpbjclg/logs/cron.log` |
+
+## Upgrading to Farm World v3 (v9 package)
+1. Back up files and database (docs/BACKUP_RESTORE.md).
+2. Upload the zip contents over `public_html` (your `.env` above the webroot is untouched).
+3. Run `php scripts/install_db.php --seed` (or the temporary-cron trick above). Migrations 013–015 add payments, ads, regions and chat tables.
+4. Add the two new cron jobs in section 10.
+5. Paystack and Flutterwave dashboards: set the webhook URLs from docs/PAYMENTS.md; add `FLW_SECRET_HASH` to `.env`. Run the sandbox checklist with test keys before live keys.
+6. Admin → 🌍 Farm World: save real ad prices, confirm market names.
+7. Optional: real streets (docs/WORLD.md step 5) and the WebSocket server (docs/REALTIME.md).

@@ -1,0 +1,678 @@
+{
+ "_note": "Cities, markets and landmarks are REAL places referenced for orientation only (coordinates approximate; verify before relying on them). Markets and landmarks are not affiliated with or endorsing IQP Farms. Stalls in the world belong ONLY to registered IQP sellers; no vendors are invented.",
+ "cities": [
+  {
+   "slug": "ibadan",
+   "name": "Ibadan",
+   "country": "Nigeria",
+   "cc": "NG",
+   "lat": 7.3775,
+   "lng": 3.947,
+   "tz": "Africa/Lagos",
+   "sort": 1,
+   "markets": [
+    {
+     "slug": "ibadan-bodija-market",
+     "name": "Bodija Market",
+     "kind": "produce",
+     "days": "Daily",
+     "blurb": "Large produce and foodstuff market; tubers, grains, vegetables."
+    },
+    {
+     "slug": "ibadan-dugbe-market",
+     "name": "Dugbe Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Busy central open market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "ibadan-cocoa-house",
+     "name": "Cocoa House",
+     "kind": "tower"
+    }
+   ]
+  },
+  {
+   "slug": "lagos",
+   "name": "Lagos",
+   "country": "Nigeria",
+   "cc": "NG",
+   "lat": 6.5244,
+   "lng": 3.3792,
+   "tz": "Africa/Lagos",
+   "sort": 2,
+   "markets": [
+    {
+     "slug": "lagos-mile-12-market",
+     "name": "Mile 12 Market",
+     "kind": "produce",
+     "days": "Daily",
+     "blurb": "Major perishable-produce hub for the city."
+    },
+    {
+     "slug": "lagos-oyingbo-market",
+     "name": "Oyingbo Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Mainland open market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "lagos-national-theatre",
+     "name": "National Theatre",
+     "kind": "hall"
+    }
+   ]
+  },
+  {
+   "slug": "kano",
+   "name": "Kano",
+   "country": "Nigeria",
+   "cc": "NG",
+   "lat": 12.0022,
+   "lng": 8.5919,
+   "tz": "Africa/Lagos",
+   "sort": 3,
+   "markets": [
+    {
+     "slug": "kano-kurmi-market",
+     "name": "Kurmi Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Historic city-centre market."
+    },
+    {
+     "slug": "kano-dawanau-international-grains-market",
+     "name": "Dawanau International Grains Market",
+     "kind": "wholesale",
+     "days": "Daily",
+     "blurb": "Wholesale grains and legumes."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "kano-dala-hill",
+     "name": "Dala Hill",
+     "kind": "hill"
+    }
+   ]
+  },
+  {
+   "slug": "abuja",
+   "name": "Abuja",
+   "country": "Nigeria",
+   "cc": "NG",
+   "lat": 9.0765,
+   "lng": 7.3986,
+   "tz": "Africa/Lagos",
+   "sort": 4,
+   "markets": [
+    {
+     "slug": "abuja-wuse-market",
+     "name": "Wuse Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Central district market."
+    },
+    {
+     "slug": "abuja-garki-market",
+     "name": "Garki Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Everyday produce market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "abuja-aso-rock",
+     "name": "Aso Rock",
+     "kind": "rock"
+    }
+   ]
+  },
+  {
+   "slug": "onitsha",
+   "name": "Onitsha",
+   "country": "Nigeria",
+   "cc": "NG",
+   "lat": 6.1667,
+   "lng": 6.7833,
+   "tz": "Africa/Lagos",
+   "sort": 5,
+   "markets": [
+    {
+     "slug": "onitsha-onitsha-main-market",
+     "name": "Onitsha Main Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "One of West Africa's largest trading markets."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "onitsha-niger-bridge",
+     "name": "Niger Bridge",
+     "kind": "bridge"
+    }
+   ]
+  },
+  {
+   "slug": "accra",
+   "name": "Accra",
+   "country": "Ghana",
+   "cc": "GH",
+   "lat": 5.6037,
+   "lng": -0.187,
+   "tz": "Africa/Accra",
+   "sort": 6,
+   "markets": [
+    {
+     "slug": "accra-makola-market",
+     "name": "Makola Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Central Accra market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "accra-independence-arch",
+     "name": "Independence Arch",
+     "kind": "arch"
+    }
+   ]
+  },
+  {
+   "slug": "kumasi",
+   "name": "Kumasi",
+   "country": "Ghana",
+   "cc": "GH",
+   "lat": 6.6885,
+   "lng": -1.6244,
+   "tz": "Africa/Accra",
+   "sort": 7,
+   "markets": [
+    {
+     "slug": "kumasi-kejetia-market",
+     "name": "Kejetia Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Very large open-air market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "kumasi-manhyia-palace",
+     "name": "Manhyia Palace",
+     "kind": "hall"
+    }
+   ]
+  },
+  {
+   "slug": "nairobi",
+   "name": "Nairobi",
+   "country": "Kenya",
+   "cc": "KE",
+   "lat": -1.2921,
+   "lng": 36.8219,
+   "tz": "Africa/Nairobi",
+   "sort": 8,
+   "markets": [
+    {
+     "slug": "nairobi-city-market",
+     "name": "City Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Central fresh produce, flowers and crafts."
+    },
+    {
+     "slug": "nairobi-wakulima-market",
+     "name": "Wakulima Market",
+     "kind": "produce",
+     "days": "Daily",
+     "blurb": "Wholesale fruit and vegetables."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "nairobi-kicc",
+     "name": "KICC",
+     "kind": "tower"
+    }
+   ]
+  },
+  {
+   "slug": "kampala",
+   "name": "Kampala",
+   "country": "Uganda",
+   "cc": "UG",
+   "lat": 0.3476,
+   "lng": 32.5825,
+   "tz": "Africa/Kampala",
+   "sort": 9,
+   "markets": [
+    {
+     "slug": "kampala-owino-st-balikuddembe-market",
+     "name": "Owino (St Balikuddembe) Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Huge central market."
+    },
+    {
+     "slug": "kampala-nakasero-market",
+     "name": "Nakasero Market",
+     "kind": "produce",
+     "days": "Daily",
+     "blurb": "Fresh produce and spices."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "kampala-independence-monument",
+     "name": "Independence Monument",
+     "kind": "monument"
+    }
+   ]
+  },
+  {
+   "slug": "dar-es-salaam",
+   "name": "Dar es Salaam",
+   "country": "Tanzania",
+   "cc": "TZ",
+   "lat": -6.7924,
+   "lng": 39.2083,
+   "tz": "Africa/Dar_es_Salaam",
+   "sort": 10,
+   "markets": [
+    {
+     "slug": "dar-es-salaam-kariakoo-market",
+     "name": "Kariakoo Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Main commercial market district."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "dar-es-salaam-askari-monument",
+     "name": "Askari Monument",
+     "kind": "monument"
+    }
+   ]
+  },
+  {
+   "slug": "addis-ababa",
+   "name": "Addis Ababa",
+   "country": "Ethiopia",
+   "cc": "ET",
+   "lat": 9.03,
+   "lng": 38.74,
+   "tz": "Africa/Addis_Ababa",
+   "sort": 11,
+   "markets": [
+    {
+     "slug": "addis-ababa-merkato",
+     "name": "Merkato",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "One of Africa's largest open-air markets."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "addis-ababa-meskel-square",
+     "name": "Meskel Square",
+     "kind": "arch"
+    }
+   ]
+  },
+  {
+   "slug": "kigali",
+   "name": "Kigali",
+   "country": "Rwanda",
+   "cc": "RW",
+   "lat": -1.9441,
+   "lng": 30.0619,
+   "tz": "Africa/Kigali",
+   "sort": 12,
+   "markets": [
+    {
+     "slug": "kigali-kimironko-market",
+     "name": "Kimironko Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Popular fresh-food market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "kigali-kigali-convention-centre",
+     "name": "Kigali Convention Centre",
+     "kind": "hall"
+    }
+   ]
+  },
+  {
+   "slug": "dakar",
+   "name": "Dakar",
+   "country": "Senegal",
+   "cc": "SN",
+   "lat": 14.7167,
+   "lng": -17.4677,
+   "tz": "Africa/Dakar",
+   "sort": 13,
+   "markets": [
+    {
+     "slug": "dakar-marche-sandaga",
+     "name": "Marché Sandaga",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Central city market."
+    },
+    {
+     "slug": "dakar-marche-kermel",
+     "name": "Marché Kermel",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Fish, produce and spices near the port."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "dakar-african-renaissance-monument",
+     "name": "African Renaissance Monument",
+     "kind": "monument"
+    }
+   ]
+  },
+  {
+   "slug": "abidjan",
+   "name": "Abidjan",
+   "country": "Côte d'Ivoire",
+   "cc": "CI",
+   "lat": 5.36,
+   "lng": -4.0083,
+   "tz": "Africa/Abidjan",
+   "sort": 14,
+   "markets": [
+    {
+     "slug": "abidjan-marche-dadjame",
+     "name": "Marché d'Adjamé",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Large foodstuff market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "abidjan-cathedrale-saint-paul",
+     "name": "Cathédrale Saint-Paul",
+     "kind": "hall"
+    }
+   ]
+  },
+  {
+   "slug": "douala",
+   "name": "Douala",
+   "country": "Cameroon",
+   "cc": "CM",
+   "lat": 4.0511,
+   "lng": 9.7679,
+   "tz": "Africa/Douala",
+   "sort": 15,
+   "markets": [
+    {
+     "slug": "douala-marche-mboppi",
+     "name": "Marché Mboppi",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Major city market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "douala-bonaberi-bridge",
+     "name": "Bonabéri Bridge",
+     "kind": "bridge"
+    }
+   ]
+  },
+  {
+   "slug": "kinshasa",
+   "name": "Kinshasa",
+   "country": "DR Congo",
+   "cc": "CD",
+   "lat": -4.4419,
+   "lng": 15.2663,
+   "tz": "Africa/Kinshasa",
+   "sort": 16,
+   "markets": [
+    {
+     "slug": "kinshasa-marche-central",
+     "name": "Marché Central",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Central market of the capital."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "kinshasa-palais-du-peuple",
+     "name": "Palais du Peuple",
+     "kind": "hall"
+    }
+   ]
+  },
+  {
+   "slug": "lusaka",
+   "name": "Lusaka",
+   "country": "Zambia",
+   "cc": "ZM",
+   "lat": -15.3875,
+   "lng": 28.3228,
+   "tz": "Africa/Lusaka",
+   "sort": 17,
+   "markets": [
+    {
+     "slug": "lusaka-soweto-market",
+     "name": "Soweto Market",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Largest market in Lusaka."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "lusaka-freedom-statue",
+     "name": "Freedom Statue",
+     "kind": "monument"
+    }
+   ]
+  },
+  {
+   "slug": "harare",
+   "name": "Harare",
+   "country": "Zimbabwe",
+   "cc": "ZW",
+   "lat": -17.8252,
+   "lng": 31.0335,
+   "tz": "Africa/Harare",
+   "sort": 18,
+   "markets": [
+    {
+     "slug": "harare-mbare-musika",
+     "name": "Mbare Musika",
+     "kind": "produce",
+     "days": "Daily",
+     "blurb": "Major produce and wholesale market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "harare-eastgate-centre",
+     "name": "Eastgate Centre",
+     "kind": "tower"
+    }
+   ]
+  },
+  {
+   "slug": "johannesburg",
+   "name": "Johannesburg",
+   "country": "South Africa",
+   "cc": "ZA",
+   "lat": -26.2041,
+   "lng": 28.0473,
+   "tz": "Africa/Johannesburg",
+   "sort": 19,
+   "markets": [
+    {
+     "slug": "johannesburg-joburg-fresh-produce-market",
+     "name": "Joburg Fresh Produce Market",
+     "kind": "wholesale",
+     "days": "Mon-Sat",
+     "blurb": "Large wholesale fresh produce market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "johannesburg-carlton-centre",
+     "name": "Carlton Centre",
+     "kind": "tower"
+    }
+   ]
+  },
+  {
+   "slug": "cape-town",
+   "name": "Cape Town",
+   "country": "South Africa",
+   "cc": "ZA",
+   "lat": -33.9249,
+   "lng": 18.4241,
+   "tz": "Africa/Johannesburg",
+   "sort": 20,
+   "markets": [
+    {
+     "slug": "cape-town-green-market-square",
+     "name": "Green Market Square",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Historic market square."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "cape-town-table-mountain",
+     "name": "Table Mountain",
+     "kind": "hill"
+    }
+   ]
+  },
+  {
+   "slug": "maputo",
+   "name": "Maputo",
+   "country": "Mozambique",
+   "cc": "MZ",
+   "lat": -25.9692,
+   "lng": 32.5732,
+   "tz": "Africa/Maputo",
+   "sort": 21,
+   "markets": [
+    {
+     "slug": "maputo-mercado-central-de-maputo",
+     "name": "Mercado Central de Maputo",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Central fresh-food market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "maputo-maputo-railway-station",
+     "name": "Maputo Railway Station",
+     "kind": "hall"
+    }
+   ]
+  },
+  {
+   "slug": "marrakech",
+   "name": "Marrakech",
+   "country": "Morocco",
+   "cc": "MA",
+   "lat": 31.6295,
+   "lng": -7.9811,
+   "tz": "Africa/Casablanca",
+   "sort": 22,
+   "markets": [
+    {
+     "slug": "marrakech-jemaa-el-fnaa-souks",
+     "name": "Jemaa el-Fnaa Souks",
+     "kind": "spice",
+     "days": "Daily",
+     "blurb": "Spices, dried fruit and produce stalls."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "marrakech-koutoubia-minaret",
+     "name": "Koutoubia Minaret",
+     "kind": "tower"
+    }
+   ]
+  },
+  {
+   "slug": "cairo",
+   "name": "Cairo",
+   "country": "Egypt",
+   "cc": "EG",
+   "lat": 30.0444,
+   "lng": 31.2357,
+   "tz": "Africa/Cairo",
+   "sort": 23,
+   "markets": [
+    {
+     "slug": "cairo-al-obour-market",
+     "name": "Al-Obour Market",
+     "kind": "wholesale",
+     "days": "Daily",
+     "blurb": "Wholesale fruit and vegetable market."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "cairo-cairo-tower",
+     "name": "Cairo Tower",
+     "kind": "tower"
+    }
+   ]
+  },
+  {
+   "slug": "tunis",
+   "name": "Tunis",
+   "country": "Tunisia",
+   "cc": "TN",
+   "lat": 36.8065,
+   "lng": 10.1815,
+   "tz": "Africa/Tunis",
+   "sort": 24,
+   "markets": [
+    {
+     "slug": "tunis-marche-central-de-tunis",
+     "name": "Marché Central de Tunis",
+     "kind": "open_market",
+     "days": "Daily",
+     "blurb": "Fresh produce, fish and spices."
+    }
+   ],
+   "landmarks": [
+    {
+     "slug": "tunis-bab-el-bhar",
+     "name": "Bab el Bhar",
+     "kind": "arch"
+    }
+   ]
+  }
+ ]
+}

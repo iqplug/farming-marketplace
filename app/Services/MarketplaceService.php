@@ -1,0 +1,260 @@
+<?php
+
+namespace IqpBox\Services;
+
+use IqpBox\Repositories\CartRepository;
+use IqpBox\Repositories\OrderRepository;
+use IqpBox\Repositories\ProductRepository;
+use IqpBox\Repositories\WishlistRepository;
+
+final class MarketplaceService
+{
+    public function __construct(
+        private ProductRepository $products = new ProductRepository(),
+        private CartRepository $cart = new CartRepository(),
+        private WishlistRepository $wishlist = new WishlistRepository(),
+        private OrderRepository $orders = new OrderRepository(),
+    ) {
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function listProducts(?string $search = null, ?string $category = null, int $limit = 200, ?string $listingType = null): array
+    {
+        $rows = $this->products->listActive($limit, $search, $category, $listingType);
+        return array_map([$this, 'formatProduct'], $rows);
+    }
+
+    public function getProduct(int $id): ?array
+    {
+        $row = $this->products->findDetail($id);
+        return $row ? $this->formatProduct($row, true) : null;
+    }
+
+    /** @return array{items:list<array>,subtotal:float,fee:float,total:float,count:int} */
+    public function getCart(int $userId): array
+    {
+        $items = $this->cart->getItems($userId);
+        $formatted = [];
+        $subtotal = 0.0;
+        foreach ($items as $item) {
+            $line = $this->formatCartItem($item);
+            $formatted[] = $line;
+            $subtotal += (float)$line['line_total'];
+        }
+        $fee = round($subtotal * 0.01, 2);
+        return [
+            'items' => $formatted,
+            'subtotal' => $subtotal,
+            'fee' => $fee,
+            'total' => $subtotal + $fee,
+            'count' => $this->cart->countItems($userId),
+        ];
+    }
+
+    public function addToCart(int $userId, int $productId, int $qty): array
+    {
+        $product = $this->products->findActive($productId);
+        if (!$product || ($product['status'] ?? '') !== 'active') {
+            throw new \InvalidArgumentException('Product unavailable.');
+        }
+        $moq = max(1, (int)$product['moq']);
+        $qty = max($moq, $qty);
+        if ($qty > (int)$product['stock']) {
+            throw new \InvalidArgumentException('Insufficient stock.');
+        }
+        $this->cart->addOrIncrement($userId, $productId, $qty);
+        return $this->getCart($userId);
+    }
+
+    public function updateCartQty(int $userId, int $productId, int $qty): array
+    {
+        if ($qty <= 0) {
+            $this->cart->removeItem($userId, $productId);
+        } else {
+            $product = $this->products->findActive($productId);
+            if (!$product) {
+                throw new \InvalidArgumentException('Product unavailable.');
+            }
+            $moq = max(1, (int)$product['moq']);
+            if ($qty < $moq) {
+                throw new \InvalidArgumentException('Quantity below MOQ (' . $moq . ').');
+            }
+            if ($qty > (int)$product['stock']) {
+                throw new \InvalidArgumentException('Insufficient stock.');
+            }
+            $this->cart->updateQty($userId, $productId, $qty);
+        }
+        return $this->getCart($userId);
+    }
+
+    /** @return list<int> */
+    public function wishlistIds(int $userId): array
+    {
+        return $this->wishlist->productIdsForUser($userId);
+    }
+
+    /** @return array{wishlist:list<int>,message:string} */
+    public function toggleWishlist(int $userId, int $productId): array
+    {
+        if (!dbTableExists('wishlist')) {
+            throw new \RuntimeException('Wishlist unavailable.');
+        }
+        $exists = $this->wishlist->findEntry($userId, $productId);
+        if ($exists) {
+            $this->wishlist->remove((int)$exists['id']);
+            return ['wishlist' => $this->wishlist->productIdsForUser($userId), 'message' => 'Removed from wishlist.'];
+        }
+        $this->wishlist->add($userId, $productId);
+        return ['wishlist' => $this->wishlist->productIdsForUser($userId), 'message' => 'Added to wishlist.'];
+    }
+
+    /** @param array<string,string> $shipping */
+    public function checkout(int $userId, array $shipping, string $gateway = 'wallet'): array
+    {
+        $result = $this->orders->createFromCart($userId, $shipping, $gateway);
+        \IqpBox\Services\LoggerService::get()->purchase((string)$result['order_ref'], [
+            'order_id' => $result['order_id'],
+            'buyer_id' => $userId,
+            'total' => $result['total'],
+            'gateway' => $gateway,
+            'payment_status' => $result['payment_status'],
+        ]);
+        // ── Order-placed notifications: email + in-app + SMS ──
+        try {
+            $buyerEmail = trim((string)($shipping['email'] ?? ''));
+            $buyerPhone = trim((string)($shipping['phone'] ?? ''));
+            $ref = (string)$result['order_ref'];
+            $total = number_format((float)$result['total'], 2);
+            if (function_exists('createNotification')) {
+                createNotification($userId, 'order', 'Order placed: ' . $ref, "Your order {$ref} (₦{$total}) was received. Complete payment to begin processing.", '/?tab=order-detail');
+            }
+            if ($buyerEmail !== '' && function_exists('sendEmail')) {
+                $body = '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#0f1f0f;color:#d1fae5;padding:24px;border-radius:12px">'
+                    . '<h2 style="color:#22c55e;margin:0 0 12px">🌿 iQP Farms — Order Received</h2>'
+                    . '<p>Thank you for your order.</p>'
+                    . '<table style="width:100%;color:#d1fae5;font-size:14px;border-collapse:collapse">'
+                    . '<tr><td style="padding:6px 0;color:#86efac">Reference</td><td style="text-align:right;font-weight:bold">' . htmlspecialchars($ref) . '</td></tr>'
+                    . '<tr><td style="padding:6px 0;color:#86efac">Total</td><td style="text-align:right;font-weight:bold">₦' . $total . '</td></tr>'
+                    . '<tr><td style="padding:6px 0;color:#86efac">Status</td><td style="text-align:right">Awaiting payment</td></tr>'
+                    . '</table>'
+                    . '<p style="margin-top:14px">Track your order any time: <a href="https://iqpbox.com/?tab=order-detail" style="color:#22c55e">iqpbox.com</a></p>'
+                    . '<p style="color:#6b7280;font-size:12px;margin-top:18px">iQP Farms Limited · Ibadan, Oyo State · WhatsApp +234 814 855 9017</p></div>';
+                sendEmail($buyerEmail, "Order {$ref} received — iQP Farms", $body, true);
+            }
+            if ($buyerPhone !== '' && function_exists('sendSms')) {
+                sendSms($buyerPhone, "iQP Farms: order {$ref} received (₦{$total}). Complete payment to begin processing. Track: iqpbox.com");
+            }
+        } catch (\Throwable $e) { error_log('order notify: ' . $e->getMessage()); }
+
+        return array_merge($result, ['cart' => $this->getCart($userId)]);
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function listOrders(int $userId, bool $isAdmin, string $role): array
+    {
+        $rows = $this->orders->listForUser($userId, $isAdmin, $role);
+        return array_map([$this, 'formatOrder'], $rows);
+    }
+
+    public function getOrder(string $ref, int $userId, bool $isAdmin, string $role): ?array
+    {
+        $order = $this->orders->findByRefForUser($ref, $userId, $isAdmin, $role);
+        if (!$order) {
+            return null;
+        }
+        $items = \DB::fetchAll('SELECT * FROM order_items WHERE order_id=?', [(int)$order['id']]);
+        $formatted = $this->formatOrder($order);
+        $formatted['items'] = array_map(static function (array $item): array {
+            return [
+                'product_name' => $item['product_name'],
+                'qty' => (int)$item['qty'],
+                'unit' => $item['unit'],
+                'price' => (float)$item['price'],
+                'subtotal' => (float)$item['subtotal'],
+                'image' => $item['product_image'],
+            ];
+        }, $items);
+        return $formatted;
+    }
+
+    /** @param array<string,mixed> $row */
+    private function formatProduct(array $row, bool $detail = false): array
+    {
+        $emoji = $row['image'] ?? '🌿';
+        if (is_string($emoji) && strlen($emoji) > 4) {
+            $emoji = '🌿';
+        }
+        $cert = $row['cert'] ?? $row['certification'] ?? '';
+        $certs = $cert ? array_map('trim', explode(',', (string)$cert)) : [];
+        $out = [
+            'id' => (int)$row['id'],
+            'name' => $row['name'],
+            'seller' => $row['seller_name'] ?? 'Verified Seller',
+            'price' => (float)$row['price'],
+            'unit' => $row['unit'] ?? 'MT',
+            'moq' => (float)($row['moq'] ?? 1),
+            'origin' => $row['origin'] ?? 'Nigeria',
+            'cert' => $certs[0] ?? '',
+            'rating' => (float)($row['rating'] ?? 4.5),
+            'reviews' => (int)($row['reviews_count'] ?? 0),
+            'badge' => $row['badge'] ?? '',
+            'emoji' => $emoji,
+            'listing_type' => $row['listing_type'] ?? 'company',
+            'image_path' => (isset($row['image_path']) && is_string($row['image_path']) && $row['image_path'] !== '') ? $row['image_path'] : null,
+            'stock' => (int)($row['stock'] ?? 0),
+            'cat' => $row['category_name'] ?? 'General',
+            'description' => $row['description'] ?? '',
+        ];
+        if ($detail) {
+            $out['delivery_days'] = (int)($row['delivery_days'] ?? 7);
+            $out['reviews_list'] = $row['reviews'] ?? [];
+        }
+        return $out;
+    }
+
+    /** @param array<string,mixed> $item */
+    private function formatCartItem(array $item): array
+    {
+        $emoji = $item['image'] ?? '🌿';
+        if (is_string($emoji) && strlen($emoji) > 4) {
+            $emoji = '🌿';
+        }
+        $qty = (int)$item['qty'];
+        $price = (float)$item['price'];
+        return [
+            'id' => (int)$item['id'],
+            'name' => $item['name'],
+            'seller' => $item['seller'] ?? '',
+            'price' => $price,
+            'unit' => $item['unit'] ?? 'MT',
+            'qty' => $qty,
+            'moq' => (float)($item['moq'] ?? 1),
+            'stock' => (int)($item['stock'] ?? 0),
+            'origin' => $item['origin'] ?? '',
+            'emoji' => $emoji,
+            'image_path' => (isset($item['image_path']) && is_string($item['image_path']) && $item['image_path'] !== '') ? $item['image_path'] : null,
+            'line_total' => $price * $qty,
+        ];
+    }
+
+    /** @param array<string,mixed> $row */
+    private function formatOrder(array $row): array
+    {
+        $items = \DB::fetchAll(
+            'SELECT product_name, qty, unit FROM order_items WHERE order_id=? LIMIT 1',
+            [(int)$row['id']]
+        );
+        $first = $items[0] ?? null;
+        return [
+            'id' => $row['order_ref'] ?? ('ORD-' . $row['id']),
+            'order_ref' => $row['order_ref'] ?? ('ORD-' . $row['id']),
+            'product' => $first['product_name'] ?? 'Order items',
+            'qty' => isset($first['qty']) ? $first['qty'] . ' ' . ($first['unit'] ?? '') : '',
+            'total' => (float)($row['total'] ?? 0),
+            'status' => $row['status'] ?? 'processing',
+            'payment_status' => $row['payment_status'] ?? 'unpaid',
+            'date' => isset($row['created_at']) ? date('M j', strtotime((string)$row['created_at'])) : '',
+            'buyer_name' => $row['buyer_name'] ?? '',
+        ];
+    }
+}

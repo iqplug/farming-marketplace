@@ -1,0 +1,157 @@
+# IQPBOX API Reference (v1.0)
+
+Base URLs:
+
+- Legacy (default): `/api/{endpoint}.php`
+- Versioned: `/api/v1/{endpoint}.php`
+
+## Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `Content-Type` | POST | `application/x-www-form-urlencoded` or `multipart/form-data` |
+| `X-API-Version` | No | API version (default `1.0`) |
+| `X-API-Key` | No | Optional machine-to-machine key (see `api_keys` table) |
+| `Cookie` | Session endpoints | PHP session cookie for browser clients |
+
+## Response envelope
+
+### Success (HTTP 2xx)
+
+```json
+{
+  "success": true,
+  "user": { },
+  "meta": {
+    "api_version": "1.0",
+    "request_id": "a1b2c3d4e5f6g7h8",
+    "route": "api.auth",
+    "duration_ms": 42
+  }
+}
+```
+
+Payload keys remain at the top level for backward compatibility with the SPA.
+
+### Error (HTTP 4xx/5xx)
+
+```json
+{
+  "success": false,
+  "message": "Human-readable message",
+  "code": "VALIDATION_FAILED",
+  "errors": { "field": "reason" },
+  "meta": {
+    "api_version": "1.0",
+    "request_id": "a1b2c3d4e5f6g7h8",
+    "duration_ms": 12
+  }
+}
+```
+
+## Error codes
+
+| Code | HTTP | Meaning |
+|------|------|---------|
+| `VALIDATION_FAILED` | 422 | Invalid input |
+| `AUTH_REQUIRED` | 401 | Login required |
+| `AUTH_INVALID` | 401 | Bad credentials |
+| `AUTH_FORBIDDEN` | 403 | Insufficient permissions |
+| `NOT_FOUND` | 404 | Resource missing |
+| `METHOD_NOT_ALLOWED` | 405 | Wrong HTTP method |
+| `RATE_LIMITED` | 429 | Too many requests |
+| `PAYMENT_FAILED` | 402 | Payment verification failed |
+| `SERVICE_UNAVAILABLE` | 503 | Dependency offline |
+| `UNKNOWN_ACTION` | 400 | Invalid `action` param |
+| `INTERNAL_ERROR` | 500 | Unexpected server error |
+
+## Rate limits
+
+| Scope | Limit | Window |
+|-------|-------|--------|
+| General API | 120 req | 60 sec / IP |
+| AI API | 20 req | 60 sec / IP |
+| Market sync | 3 req | 300 sec / IP |
+
+## Authentication (`/api/auth.php`)
+
+| Action | Method | Auth | Description |
+|--------|--------|------|-------------|
+| `login` | POST | No | Email + password |
+| `register` | POST | No | Create account |
+| `logout` | POST | Session | End session |
+| `me` | POST/GET | Session | Current user + CSRF token |
+| `forgot_password` | POST | No | Send reset email |
+| `reset_password` | POST | No | Set new password |
+| `contact` | POST | No | Contact form |
+
+## Marketplace (`/api/marketplace.php`)
+
+| Action | Auth | Description |
+|--------|------|-------------|
+| `products` | No | List products (`search`, `category`) |
+| `product` | No | Single product (`id`) |
+| `cart` | Yes | Get cart |
+| `cart_add` | Yes | `product_id`, `qty` |
+| `cart_update` | Yes | `product_id`, `qty` |
+| `cart_remove` | Yes | `product_id` |
+| `checkout` | Yes | Shipping fields + `gateway` |
+| `orders` | Yes | List user orders |
+| `order` | Yes | Order detail (`ref`) |
+| `wishlist` | Yes | Wishlist product IDs |
+| `wishlist_toggle` | Yes | `product_id` |
+
+## Market data (`/api/market.php`)
+
+| Action | Auth | Description |
+|--------|------|-------------|
+| `latest` | No | Latest crop prices |
+| `crops` | No | Crop list |
+| `sync` | Admin | Trigger price sync job |
+
+## AI (`/api/ai.php`)
+
+| Action | Fields | Description |
+|--------|--------|-------------|
+| `chat` | `prompt`, optional `system` | Claude chat |
+| `market_brief` | — | Market summary |
+| `seller_strategy` | — | Listing advice |
+| `generate_listing` | product fields | Listing copy |
+| `fertilizer_advice` | crop context | Fertilizer plan |
+| `disease_advice` | symptoms | Disease help |
+| `harvest_plan` | crop | Harvest checklist |
+
+## Payment verify (`/api/payment_verify.php`)
+
+POST (session + CSRF): `gateway`, `reference`, `order_id`
+
+Supported gateways: `paystack`, `flutterwave`, `wallet`, `manual`, `iqpbox_wallet`
+
+## Examples
+
+```bash
+# List products
+curl "https://example.com/api/v1/marketplace.php?action=products"
+
+# Login
+curl -X POST https://example.com/api/v1/auth.php \
+  -d "action=login&email=buyer@example.com&password=secret"
+
+# Add to cart (with session cookie)
+curl -X POST https://example.com/api/v1/marketplace.php \
+  -b "PHPSESSID=..." \
+  -d "action=cart_add&product_id=1&qty=5"
+```
+
+## Migration
+
+Run `php scripts/migrate.php` to create `api_logs` and `api_keys` tables.
+
+Generate an API key (SQL):
+
+```sql
+INSERT INTO api_keys (name, key_hash, scopes)
+VALUES ('integration', SHA2('your-secret-key-here', 256), 'read,write');
+```
+
+Send header: `X-API-Key: your-secret-key-here`

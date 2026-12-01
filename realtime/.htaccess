@@ -1,0 +1,2 @@
+# The realtime server runs with Node, never through Apache.
+Require all denied

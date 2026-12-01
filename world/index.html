@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IQP Farm World – Africa's shared 3D produce market</title>
+<meta name="description" content="Walk a shared 3D map of African cities and market squares. Meet other buyers and sellers, browse branded shops and billboards, and buy real agricultural produce.">
+<meta name="theme-color" content="#07130d">
+<link rel="stylesheet" href="world.css?v=3">
+</head>
+<body>
+<canvas id="c" aria-label="3D market world" tabindex="0"></canvas>
+
+<header id="top">
+  <div id="loc" class="panel">
+    <span class="logo" aria-hidden="true">🌍</span>
+    <select id="city" aria-label="City"></select>
+    <span id="clock" class="chip">--:--</span>
+    <span id="online" class="chip" title="Real people in this city right now. Ambient shoppers and traffic are decoration and are never counted.">Just you here</span>
+  </div>
+  <nav id="hud" aria-label="World menu">
+    <button id="bSearch" class="panel ic" title="Find produce (B)">🔎<span data-i18n="find">Find produce</span></button>
+    <button id="bMap" class="panel ic" title="Africa map (M)">🗺<span data-i18n="map">Map</span></button>
+    <button id="bDm" class="panel ic" title="Messages" hidden>💬<b id="dmN"></b></button>
+    <button id="bCart" class="panel ic" title="Cart">🛒<b id="cartN"></b></button>
+    <button id="bMenu" class="panel ic" aria-haspopup="true" aria-expanded="false" title="Menu">☰</button>
+    <button id="bAccount" class="panel">Sign in</button>
+  </nav>
+</header>
+<div id="menu" class="panel" role="menu" hidden>
+  <button id="bShop" role="menuitem" style="display:none">🏪 My shop &amp; ads</button>
+  <button id="bAvatar" role="menuitem">🧑🏾 <span data-i18n="avatar">Avatar</span></button>
+  <button id="bQual" role="menuitem">🎞 Graphics: <b id="qualNow">Auto</b></button>
+  <button id="bCam" role="menuitem">🎥 Third person</button>
+  <button id="bSound" role="menuitem">🔈 Sound off</button>
+  <button id="bSaver" role="menuitem">📶 <span data-i18n="saver">Data saver</span> <b>Off</b></button>
+  <button id="b2d" role="menuitem">📋 <span data-i18n="list2d">Simple list (no 3D)</span></button>
+  <button id="bLang" role="menuitem">🌐 <span data-i18n="language">Language</span> <b id="langNow">English</b></button>
+  <button id="bHud" role="menuitem">🙈 <span data-i18n="hide">Hide interface</span> <kbd>H</kbd></button>
+  <button id="bHelp" role="menuitem">❓ <span data-i18n="controls">Controls</span></button>
+  <a href="../" role="menuitem">↩ Back to the marketplace</a>
+</div>
+
+<div id="where" class="panel" aria-live="polite"><b>Loading…</b><small></small></div>
+<div id="goto" class="panel"><i id="gotoArrow">⬆</i><span id="gotoTxt"></span><button id="gotoGo">🚶 Auto-walk</button><button id="gotoX" aria-label="Clear destination">✕</button></div>
+<div id="fps" class="chip" hidden></div>
+<a id="attrib" class="chip" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"></a>
+
+<div id="chat" class="panel">
+  <div class="tabs"><button id="tabChat" class="on">💬 <span data-i18n="chat">Chat</span></button><button id="tabLive">🛒 <span data-i18n="live">Live market</span></button><button id="chatMin" class="mini" aria-label="Collapse chat" aria-expanded="true">▾</button></div>
+  <div id="log" aria-live="polite"></div><div id="feed" aria-live="polite" style="display:none"></div>
+  <div id="emotes" aria-label="Emotes"></div>
+  <form id="chatForm" autocomplete="off"><input id="chatIn" maxlength="200" placeholder="Say something…  ( / )"><button class="pri">Send</button></form>
+</div>
+<div id="prompt" class="panel"></div>
+<div id="tip"></div>
+<div id="side" class="panel"></div>
+<canvas id="mini" width="320" height="320" title="Radar · click to zoom"></canvas>
+<div id="joy"><i></i></div>
+<div id="touchBtns"><button id="bAct" class="panel">👆 Interact</button><button id="bRun" class="panel">💨 Run</button></div>
+<div id="toast" class="panel"></div>
+<div id="list2d" class="panel" hidden></div>
+<div id="tour" class="panel" hidden></div>
+<div id="modal"><div class="panel box" id="box"></div></div>
+
+<div id="map"><div class="maphead"><strong>🗺 Africa · tap a city to travel</strong><span>Day/night shown live from the real sun position</span><button id="mapx" class="panel">✕ Close</button></div><canvas id="mapc"></canvas></div>
+<div id="maptip"></div>
+
+<div id="nogl"><div class="panel" style="padding:20px;max-width:420px"><h3>3D is unavailable here</h3><p>Your browser or device could not start WebGL. You can still shop the normal marketplace.</p><a href="../">Open the marketplace</a></div></div>
+<div id="loading"><div><div class="spin"></div><b>Opening the market…</b><small>Building the city from real coordinates, local time and sun position</small></div></div>
+
+<script type="module" src="js/boot.js?v=3"></script>
+<script nomodule>document.getElementById('nogl').style.display='grid';</script>
+</body>
+</html>
