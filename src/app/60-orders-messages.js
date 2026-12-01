@@ -103,11 +103,11 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
         React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:18},className:"gr2"},
             React.createElement("div",null,
                 React.createElement("div",{className:"card",style:{padding:20,marginBottom:16}},
-                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"🧾 Order Summary"),
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"🧾 Order summary"),
                     [["Product",display.product],["Quantity",display.qty],["Total","₦"+(display.total||0).toLocaleString()],["Payment",display.payment_status||"pending"],["Status",display.status||"processing"],["Order Date",display.date||""]].map(([l,v])=>React.createElement(InfoRow,{key:l,l,v}))
                 ),
                 React.createElement("div",{className:"card",style:{padding:20}},
-                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"🚚 Shipping Details"),
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"🚚 Shipping details"),
                     [["Buyer",display.buyer_name||user?.name||""],["Reference",display.order_ref||display.id||""]].map(([l,v])=>React.createElement(InfoRow,{key:l,l,v})),
                     
                 )
@@ -115,7 +115,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
             React.createElement("div",null,
                 // Guest tracking
                 React.createElement("div",{className:"card",style:{padding:20,marginBottom:16}},
-                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:6,fontSize:14,fontWeight:700}},"🔍 Track Any Order"),
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:6,fontSize:14,fontWeight:700}},"🔍 Track any order"),
                     React.createElement("p",{style:{fontSize: 14,color:"var(--muted)",marginBottom:14}},"Enter your order reference or tracking number"),
                     React.createElement("div",{style:{display:"flex",gap:10}},
                         React.createElement("input",{ "aria-label": "IQP-2026-XXXX or MLS-XXXX",className:"fi",placeholder:"IQP-2026-XXXX or MLS-XXXX",value:trackRef,onChange:e=>setTrackRef(e.target.value),style:{flex:1}}),
@@ -127,7 +127,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                 ),
                 // Escrow status
                 React.createElement("div",{className:"card",style:{padding:20,marginBottom:16}},
-                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"🔒 Escrow Status"),
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"🔒 Escrow status"),
                     React.createElement("div",{style:{textAlign:"center",padding:"20px 0"}},
                         React.createElement("div",{style:{fontSize:48,marginBottom:8}},"🔒"),
                         React.createElement("div",{style:{fontSize:20,fontWeight:900,color:"var(--plantain-ink)"}},"₦"+Number(display.total||0).toLocaleString()),
@@ -149,7 +149,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                 ),
                 // WhatsApp update
                 React.createElement("div",{className:"card",style:{padding:20}},
-                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:10,fontSize:14,fontWeight:700}},"📱 Get Updates"),
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:10,fontSize:14,fontWeight:700}},"📱 Get updates"),
                     React.createElement("p",{style:{fontSize: 14,color:"var(--muted)",marginBottom:14}},"Receive shipment updates via WhatsApp or Telegram"),
                     React.createElement("div",{style:{display:"flex",gap:8}},
                         React.createElement("a",{href:"https://wa.me/2348148559017?text=Track+order+"+display.id,target:"_blank",rel:"noopener noreferrer",className:"btn btn-sm",style:{background:"#25D366",color:"#fff",flex:1}},"📱 WhatsApp"),
@@ -264,7 +264,7 @@ const NotificationsPage = ({ user, setNav }) => {
 
     return React.createElement("div",{className:"afade",style:{maxWidth:720,margin:"0 auto"}},
         React.createElement(SH,{title:"🔔 Notifications",
-            sub:`${unread} unread · IQPBox activity feed`,
+            sub:`${unread} unread`,
             action:React.createElement("button",{className:"btn btn-g btn-sm",onClick:markAll},"✓ Mark all read")}),
 
         React.createElement("div",{style:{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap"}},

@@ -72,7 +72,7 @@ const DashboardPage = ({ user, setNav }) => {
                 // Recent orders
                 React.createElement("div", { className: "card", style: { padding: 22 } },
                     React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}},
-                        React.createElement("h3", { style: { color: "var(--ink)", fontSize: 14, fontWeight: 700 } }, "📦 Recent Orders"),
+                        React.createElement("h3", { style: { color: "var(--ink)", fontSize: 14, fontWeight: 700 } }, "📦 Recent orders"),
                         React.createElement("button",{className:"btn btn-g btn-sm",onClick:()=>setActiveTab("orders")},"View all")
                     ),
                     orders.slice(0,3).map(o => React.createElement("div", { key: o.id,
@@ -91,7 +91,7 @@ const DashboardPage = ({ user, setNav }) => {
                 // Quick actions
                 React.createElement("div", null,
                     React.createElement("div", { className: "card", style: { padding: 20 } },
-                        React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 14, fontSize: 14, fontWeight: 700 } }, "🚀 Quick Actions"),
+                        React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 14, fontSize: 14, fontWeight: 700 } }, "🚀 Quick actions"),
                         React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } },
                             quickActions.map(a => React.createElement("button", { key: a.l, onClick: () => setNav(a.n),
                                 style: { padding: "11px 8px", background: "var(--field)", border: "1px solid var(--line)", borderRadius: 10, color: "var(--ink)", cursor: "pointer", fontSize: 14, fontWeight: 600, textAlign: "center", fontFamily: "inherit", transition: "all .2s" } },
@@ -105,7 +105,7 @@ const DashboardPage = ({ user, setNav }) => {
 
         // Orders tab
         activeTab === "orders" && React.createElement("div", { className: "card", style: { padding: 22 } },
-            React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 14, fontSize: 14, fontWeight: 700 } }, "📦 All Orders"),
+            React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 14, fontSize: 14, fontWeight: 700 } }, "📦 All orders"),
             React.createElement("div",{style:{overflowX:"auto"}},
                 React.createElement("table", { className: "dt" },
                     React.createElement("thead", null, React.createElement("tr", null, ["Order","Product","Qty","Total","Status","Date","Action"].map(h=>React.createElement("th",{key:h},h)))),
@@ -136,7 +136,7 @@ const DashboardPage = ({ user, setNav }) => {
                 )
             ),
             React.createElement("div",{className:"card",style:{padding:22}},
-                React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"💳 Recent Wallet Transactions"),
+                React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"💳 Recent wallet transactions"),
                 walletTx.length === 0 ? React.createElement("div",{style:{padding:"18px 0",textAlign:"center",color:"var(--muted)",fontSize: 15}},"No wallet activity yet — transactions appear here after your first payment.") :
                 walletTx.map((t,i)=>React.createElement("div",{key:i,style:{display:"flex",justifyContent:"space-between",padding:"10px 0",borderBottom:"1px solid rgba(27,29,26,.12)"}},
                     React.createElement("div",null,
@@ -159,7 +159,7 @@ const DashboardPage = ({ user, setNav }) => {
                 React.createElement("div",{style:{marginTop:14,fontSize: 14,color:"var(--muted)",lineHeight:1.7}},iqpScore?("Your live trust score. Complete verified orders, earn reviews, and respond fast to climb tiers."):"Sign in and start trading to build your IQPScore from 300."),
             ),
             React.createElement("div",{className:"card",style:{padding:22}},
-                React.createElement("h3",{style:{color:"var(--ink)",marginBottom:16,fontSize:14,fontWeight:700}},"📊 Score Components"),
+                React.createElement("h3",{style:{color:"var(--ink)",marginBottom:16,fontSize:14,fontWeight:700}},"📊 Score components"),
                 (scoreComponents.length?scoreComponents:[{l:"Sign in to view breakdown",pct:0,color:"var(--muted)",hasData:false}]).map(c=>React.createElement("div",{key:c.l,style:{marginBottom:12}},
                     React.createElement("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:5,fontSize: 14}},
                         React.createElement("span",{style:{color:"var(--ink)"}},c.l),
@@ -203,7 +203,7 @@ const DashboardPage = ({ user, setNav }) => {
         activeTab === "alerts" && React.createElement("div",null,
             React.createElement("div",{className:"card",style:{padding:22,marginBottom:16}},
                 React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}},
-                    React.createElement("h3",{style:{color:"var(--ink)",fontSize:14,fontWeight:700}},"🔔 Price Alerts"),
+                    React.createElement("h3",{style:{color:"var(--ink)",fontSize:14,fontWeight:700}},"🔔 Price alerts"),
                     React.createElement("button", { className:"btn btn-p btn-sm", onClick: () => { window.__iqpToast("Browse products and tap the 🔔 on any item to set a price alert"); setNav("shop"); } }, "+ Add Alert")
                 ),
                 [
@@ -220,7 +220,7 @@ const DashboardPage = ({ user, setNav }) => {
                 ))
             ),
             React.createElement("div",{className:"card",style:{padding:22}},
-                React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"📲 Notification Settings"),
+                React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"📲 Notification settings"),
                 [["📧 Email Notifications","Order updates, payment confirmations","on"],["📱 WhatsApp Updates","Shipment tracking, delivery confirmation","on"],["✈️ Telegram Alerts","Price alerts, weather warnings","on"],["📊 Weekly Market Report","Every Monday, crop price summary","off"]].map(([t,d,s])=>
                     React.createElement("div",{key:t,style:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"12px 0",borderBottom:"1px solid rgba(27,29,26,.12)"}},
                         React.createElement("div",null,
@@ -255,7 +255,7 @@ const TrackingPage = ({ setNav }) => {
         } catch (_) { window.__iqpToast("Could not look up order — try again", "warn"); }
     };
     return React.createElement("div", { className: "afade", style: { maxWidth: 580, margin: "0 auto" } },
-        React.createElement(SH, { title: "🔍 Track Your Order", sub: "Enter your order reference or tracking number" }),
+        React.createElement(SH, { title: "🔍 Track your order", sub: "Enter your order reference or tracking number" }),
         React.createElement("div", { className: "card", style: { padding: 32 } },
             React.createElement("div", { style: { display: "flex", gap: 10, marginBottom: 20 } },
                 React.createElement("input", { "aria-label": "IQP-2026-XXXX or MLS-XXXX", className: "fi", placeholder: "IQP-2026-XXXX or MLS-XXXX", value: ref, onChange: e => setRef(e.target.value), onKeyDown: e => e.key === "Enter" && track(), style: { flex: 1 } }),
@@ -282,4 +282,4 @@ const TrackingPage = ({ setNav }) => {
     );
 };
 
-const AdminPrompt = () => React.createElement("div", { style: { maxWidth: 500, margin: "80px auto", textAlign: "center" }, className: "afade" }, React.createElement("div", { style: { fontSize: 48, marginBottom: 16 } }, "⚙️"), React.createElement("h2", { style: { color: "var(--ink)", marginBottom: 8 } }, "Admin Panel"), React.createElement("p", { style: { color: "var(--muted)", marginBottom: 24, lineHeight: 1.7 } }, "The admin panel is available at a separate secure URL. Access it via your cPanel or the PHP admin interface."), React.createElement("div", { style: { display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" } }, React.createElement("a", { href: "/admin/", className: "btn btn-gold btn-lg" }, "⚙️ Go to Admin Panel →"), React.createElement("a", { href: "/admin/index.php", className: "btn btn-g btn-lg" }, "📋 PHP Admin →")), React.createElement("p", { style: { color: "var(--muted)", fontSize: 14, marginTop: 20 } }, "Admin Panel: iqpbox.com/admin/ · Secured with session authentication"));
+const AdminPrompt = () => React.createElement("div", { style: { maxWidth: 500, margin: "80px auto", textAlign: "center" }, className: "afade" }, React.createElement("div", { style: { fontSize: 48, marginBottom: 16 } }, "⚙️"), React.createElement("h2", { style: { color: "var(--ink)", marginBottom: 8 } }, "Admin panel"), React.createElement("p", { style: { color: "var(--muted)", marginBottom: 24, lineHeight: 1.7 } }, "The admin panel is available at a separate secure URL. Access it via your cPanel or the PHP admin interface."), React.createElement("div", { style: { display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" } }, React.createElement("a", { href: "/admin/", className: "btn btn-gold btn-lg" }, "⚙️ Go to Admin Panel →"), React.createElement("a", { href: "/admin/index.php", className: "btn btn-g btn-lg" }, "📋 PHP Admin →")), React.createElement("p", { style: { color: "var(--muted)", fontSize: 14, marginTop: 20 } }, "Admin Panel: iqpbox.com/admin/ · Secured with session authentication"));

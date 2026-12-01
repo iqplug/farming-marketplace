@@ -101,6 +101,6 @@ final class AuthController
     private function contact(): void
     {
         $this->auth->submitContact($_POST);
-        JsonResponse::success(['message' => 'Message sent. We reply within 24 hours.']);
+        JsonResponse::success(['message' => 'Message sent. We will reply by email.']);
     }
 }

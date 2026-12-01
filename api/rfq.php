@@ -36,7 +36,7 @@ if ($action === 'list') {
             'id'      => (int)$r['id'],
             'ref'     => 'RFQ-' . date('Y', strtotime($r['created_at'])) . '-' . str_pad((string)$r['id'], 4, '0', STR_PAD_LEFT),
             'title'   => $r['title'],
-            'buyer'   => $r['buyer_name'] ?: 'Verified Buyer',
+            'buyer'   => $r['buyer_name'] ? strtok(trim($r['buyer_name']), ' ') : 'Buyer',   // first name only on the public board
             'qty'     => (float)$r['quantity'],
             'unit'    => $r['unit'] ?: 'MT',
             'budget'  => $r['target_price'] !== null ? (float)$r['target_price'] : null,

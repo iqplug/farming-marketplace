@@ -123,7 +123,7 @@ const FARM_VIDEOS = [
 const GATEWAYS = [
     { id: "paystack", name: "Paystack", type: "fiat", desc: "Cards, Bank Transfer, USSD", icon: "💳", cur: ["NGN"], enabled: true, fee: "1.5%+₦100", test: false },
     { id: "flutterwave", name: "Flutterwave", type: "fiat", desc: "Multi-currency, Mobile Money, M-Pesa", icon: "🦋", cur: ["NGN", "USD", "GBP", "EUR", "KES"], enabled: true, fee: "1.4%", test: false },
-    { id: "wallet", name: "IQPBox Wallet", type: "wallet", desc: "Instant pay from platform balance", icon: "👛", cur: ["NGN"], enabled: true, fee: "0%", test: false },
+    { id: "wallet", name: "IQP wallet", type: "wallet", desc: "Instant pay from platform balance", icon: "👛", cur: ["NGN"], enabled: true, fee: "0%", test: false },
 ];
 // ── Helpers ────────────────────────────────────────────────
 const css = `

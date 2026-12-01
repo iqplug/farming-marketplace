@@ -88,7 +88,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
     if (!user) return React.createElement(GuestCartView, { setNav, refreshCart });
 
     return React.createElement("div", { className: "afade", style: { maxWidth: 860, margin: "0 auto" } },
-        React.createElement(SH, { title: "💳 Secure Checkout", sub: "Escrow-protected · Multi-gateway payment" }),
+        React.createElement(SH, { title: "💳 Secure checkout", sub: "Escrow-protected · Multi-gateway payment" }),
         msg && React.createElement("div", { className: "alert-error" }, msg),
         loading ? React.createElement("div", { className: "empty-hint" }, "Loading cart…") :
         !cart.items.length ? React.createElement("div", { className: "card", style: { padding: 32, textAlign: "center" } },
@@ -99,7 +99,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
         React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 330px", gap: 22 }, className: "gr2" },
             React.createElement("div", null,
                 React.createElement("div", { className: "card", style: { padding: 22, marginBottom: 16 } },
-                    React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "📦 Shipping Details"),
+                    React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "📦 Shipping details"),
                     React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 } },
                         [["name","Full Name"],["email","Email"],["phone","Phone"],["address","Delivery Address"]].map(([k,l]) =>
                             React.createElement("div", { key: k, style: { gridColumn: k === "address" ? "1/-1" : "auto" } },
@@ -112,7 +112,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                     )
                 ),
                 React.createElement("div", { className: "card", style: { padding: 22 } },
-                    React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "Choose Payment Method"),
+                    React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "Choose payment method"),
                     enabled.length === 0 && React.createElement("div", { style: { padding: 20, textAlign: "center", background: "rgba(245,158,11,.08)", border: "1px solid var(--plantain-ink)", borderRadius: 12, color: "var(--plantain-ink)", fontSize: 15 } },
                         "⚠️ Checkout is temporarily unavailable. Please contact us on ",
                         React.createElement("a", { href: "https://wa.me/2348148559017", target: "_blank", rel: "noopener noreferrer", style: { color: "var(--green)", fontWeight: 700 } }, "WhatsApp"),
@@ -121,7 +121,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                         const ms = enabled.filter(g => g.type === type);
                         if (!ms.length) return null;
                         return React.createElement("div", { key: type, style: { marginBottom: 20 } },
-                            React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", fontWeight: 700, marginBottom: 10 } }, type === "fiat" ? "💳 Card, bank or transfer" : "👛 IQPBox Wallet"),
+                            React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", fontWeight: 700, marginBottom: 10 } }, type === "fiat" ? "💳 Card, bank or transfer" : "👛 IQP wallet"),
                             React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(160px,1fr))", gap: 10 } },
                                 ms.map(g => React.createElement("div", { key: g.id, onClick: () => { setMethod(g.id); if (g.type === "crypto") setShowCrypto(true); }, style: { background: "var(--card)", border: `2px solid ${method === g.id ? "var(--green)" : "var(--line)"}`, borderRadius: 14, padding: 14, cursor: "pointer", position: "relative" } },
                                     method === g.id && React.createElement("span", { style: { position: "absolute", top: 10, right: 12, color: "var(--green)", fontWeight: 900 } }, "✓"),
@@ -136,7 +136,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
             ),
             React.createElement("div", null,
                 React.createElement("div", { className: "card", style: { padding: 22 } },
-                    React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "🧾 Order Summary"),
+                    React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "🧾 Order summary"),
                     cart.items.map(item => React.createElement("div", { key: item.id, style: { display: "flex", gap: 12, marginBottom: 14 } },
                         React.createElement("div", { style: { width: 42, height: 42, background: "var(--field)", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 } }, item.emoji || "🌿"),
                         React.createElement("div", { style: { flex: 1 } },
@@ -181,7 +181,7 @@ const HomeMarketPrices = () => {
     } catch (_) {} })(); }, []);
     if (!rows.length) return null;
     return React.createElement("div", { className: "card", style: { padding: 24, marginBottom: 32 } },
-        React.createElement("h2", { style: { fontSize: 18, fontWeight: 800, color: "var(--ink)", marginBottom: 20 } }, "📊 Market Prices"),
+        React.createElement("h2", { style: { fontSize: 18, fontWeight: 800, color: "var(--ink)", marginBottom: 20 } }, "📊 Market prices"),
         React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(165px,1fr))", gap: 12 } }, rows.map(m => {
             const up = m.trend === "up", change = Number(m.change || m.change_amt || 0);
             const day = m.recorded_at ? new Date(String(m.recorded_at).replace(" ", "T")).toLocaleDateString("en-NG", { day: "numeric", month: "short" }) : "";

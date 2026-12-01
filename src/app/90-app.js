@@ -113,7 +113,7 @@ function IQPBoxUltra() {
                         emoji: p.emoji || "🌾",
                         image_url: (p.image_path && p.image_path.length > 4) ? (p.image_path.startsWith("http") ? p.image_path : "/" + p.image_path.replace(/^\//, "")) : null,
                         reviews: Number(p.reviews_count != null ? p.reviews_count : (p.reviews || 0)),
-                        seller: p.seller || p.seller_name || "IQP Farms Ltd",
+                        seller: p.seller || p.seller_name || "IQP Farms Limited",
                         cat: p.cat || p.category_name || "Farm Produce",
                     })));
                 }
