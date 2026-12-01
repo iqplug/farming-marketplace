@@ -225,7 +225,7 @@ final class WorldService
 
     public function releaseStall(array $user, int $stallId): void
     {
-        $isAdmin = in_array((string)($user['role'] ?? ''), ['admin', 'superadmin'], true);
+        $isAdmin = \IqpBox\Security\Permission::canFor($user, 'admin.access');
         $n = $isAdmin
             ? \DB::run('DELETE FROM world_stalls WHERE id=?', [$stallId])
             : \DB::run('DELETE FROM world_stalls WHERE id=? AND seller_id=?', [$stallId, (int)$user['id']]);
@@ -282,7 +282,7 @@ final class WorldService
     /* ───────────── seller shop customisation ───────────── */
     private function ownStall(array $user, int $stallId): array
     {
-        $isAdmin = in_array((string)($user['role'] ?? ''), ['admin', 'superadmin'], true);
+        $isAdmin = \IqpBox\Security\Permission::canFor($user, 'admin.access');
         $s = $isAdmin
             ? \DB::fetch('SELECT * FROM world_stalls WHERE id=?', [$stallId])
             : \DB::fetch('SELECT * FROM world_stalls WHERE id=? AND seller_id=?', [$stallId, (int)$user['id']]);
@@ -339,7 +339,7 @@ final class WorldService
         $s = $this->ownStall($user, $stallId);
         $path = self::saveImage($file, 1200, 400, 'banner');
         if (!empty($s['banner_path'])) @unlink(dirname(__DIR__, 2) . '/' . $s['banner_path']);
-        $isAdmin = in_array((string)($user['role'] ?? ''), ['admin', 'superadmin'], true);
+        $isAdmin = \IqpBox\Security\Permission::canFor($user, 'admin.access');
         $status = $isAdmin ? 'approved' : 'pending';
         \DB::run('UPDATE world_stalls SET banner_path=?,banner_status=? WHERE id=?', [$path, $status, $stallId]);
         return ['banner_path' => $path, 'banner_status' => $status];
@@ -388,7 +388,7 @@ final class WorldService
         // free the slot if its booking has ended or an unpaid hold has lapsed
         AdService::releaseExpiredHolds();
         \DB::run("DELETE FROM world_billboards WHERE market_id=? AND slot=? AND ends_at <= NOW() AND status='live'", [$marketId, $slot]);
-        $isAdmin = in_array((string)($user['role'] ?? ''), ['admin', 'superadmin'], true);
+        $isAdmin = \IqpBox\Security\Permission::canFor($user, 'admin.access');
         $quote = AdService::quote('billboard', AdService::boardTier($slot), $days);
         if (!$quote['available'] && !$isAdmin) throw new \InvalidArgumentException('Billboard space is not on sale right now.');
         $pay = $isAdmin ? 'house' : ($quote['total'] > 0 ? 'unpaid' : 'free'); $price = $pay === 'unpaid' ? $quote['total'] : 0;
@@ -398,7 +398,7 @@ final class WorldService
         $img = null; $imgStatus = 'none';
         if ($file && ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
             $img = self::saveImage($file, 1280, 720, 'board');
-            $imgStatus = in_array((string)($user['role'] ?? ''), ['admin', 'superadmin'], true) ? 'approved' : 'pending';
+            $imgStatus = \IqpBox\Security\Permission::canFor($user, 'admin.access') ? 'approved' : 'pending';
         }
         try {
             $id = (int)\DB::insert(
@@ -414,7 +414,7 @@ final class WorldService
 
     public function cancelBoard(array $user, int $id): void
     {
-        $isAdmin = in_array((string)($user['role'] ?? ''), ['admin', 'superadmin'], true);
+        $isAdmin = \IqpBox\Security\Permission::canFor($user, 'admin.access');
         $b = \DB::fetch($isAdmin ? 'SELECT * FROM world_billboards WHERE id=?' : 'SELECT * FROM world_billboards WHERE id=? AND seller_id=?', $isAdmin ? [$id] : [$id, (int)$user['id']]);
         if (!$b) throw new \InvalidArgumentException('Billboard not found.');
         if ($b['pay_status'] === 'paid' && $b['status'] === 'review') { AdService::rejectBoard($id, 'cancelled by the seller before approval'); return; }

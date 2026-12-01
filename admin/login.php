@@ -25,9 +25,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $user = \DB::fetch('SELECT * FROM users WHERE email=? AND LOWER(status)="active"', [$email]);
             if (!$user || !password_verify($pass, $user['password'])) {
                 \IqpBox\Security\LoginThrottle::recordFailure($email);
-                $error = 'Invalid email or password.';
-            } elseif (!in_array($user['role'], ['admin', 'superadmin'], true)) {
-                $error = 'Administrator access required.';
+                $error = 'Email or password is wrong, or this account is not an admin.';
+                \IqpBox\Services\LoggerService::get()->failedLogin($email, 'admin_login_bad_password');
+            } elseif (!\IqpBox\Security\Permission::canFor($user, 'admin.access')) {
+                \IqpBox\Security\LoginThrottle::recordFailure($email);
+                $error = 'Email or password is wrong, or this account is not an admin.';
+                \IqpBox\Services\LoggerService::get()->failedLogin($email, 'admin_login_not_admin');
             } else {
                 \IqpBox\Security\LoginThrottle::clearFailures($email);
                 session_regenerate_id(true);

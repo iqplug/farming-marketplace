@@ -2,8 +2,7 @@
 require_once __DIR__ . '/../config/helpers.php';
 
 requireAdmin('/admin/login.php');
-$allowedRoles = ['admin','farmer','wholesaler'];
-$userRole = auth()['role'] ?? 'buyer';
+$crmAllowed = \IqpBox\Security\Permission::can('crm.access');
 
 $typeLabels = [
     'lead' => 'Lead',
@@ -125,7 +124,7 @@ img{max-width:100%;height:auto}
 <?php include __DIR__ . '/../partials/header.php'; ?>
 <?php include __DIR__ . '/../partials/flash.php'; ?>
 <main id="main" class="page-wrap">
-  <?php if (!in_array($userRole, $allowedRoles, true)): ?>
+  <?php if (!$crmAllowed): ?>
     <div class="card" style="border-color:#7f1d1d;">
       <h2>CRM Access Restricted</h2>
       <p>Only platform staff and verified sellers can manage leads and client communications.</p>

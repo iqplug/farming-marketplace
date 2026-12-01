@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'save_settings') {
-        if ((auth()['role'] ?? '') !== 'superadmin') {
+        if (!\IqpBox\Security\Permission::can('settings.edit')) {
             flash('error', 'Only the CEO account can change settings.');
             redirect('/admin/?section=settings');
         }
@@ -217,6 +217,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'user_status') {
         $uid    = (int)$_POST['uid'];
         $status = $_POST['status']==='suspended' ? 'suspended' : 'active';
+        $target = \DB::fetch('SELECT id,role,status FROM users WHERE id=?', [$uid]);
+        if (!$target || !\IqpBox\Security\Permission::canManageUser(auth(), $target)) {
+            flash('error', 'You cannot change this account.');
+            redirect('/admin/?section=users');
+        }
         if ($uid !== (int)auth()['id']) {
             $before = \DB::fetch('SELECT id,name,email,role,status FROM users WHERE id=?', [$uid]);
             \DB::run('UPDATE users SET status=? WHERE id=?', [$status, $uid]);
@@ -230,7 +235,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($act === 'user_role') {
         $uid  = (int)$_POST['uid'];
-        $role = in_array($_POST['role'],['buyer','farmer','wholesaler','admin']) ? $_POST['role'] : 'buyer';
+        $role = in_array($_POST['role'] ?? '', ['buyer','farmer','wholesaler','admin','superadmin'], true) ? $_POST['role'] : 'buyer';
+        $target = \DB::fetch('SELECT id,role,status FROM users WHERE id=?', [$uid]);
+        if (!$target || !\IqpBox\Security\Permission::canManageUser(auth(), $target, $role)) {
+            flash('error', 'You cannot give this account that role.');
+            redirect('/admin/?section=users');
+        }
         if ($uid !== (int)auth()['id']) {
             $before = \DB::fetch('SELECT id,name,email,role,status FROM users WHERE id=?', [$uid]);
             \DB::run('UPDATE users SET role=? WHERE id=?', [$role, $uid]);
@@ -704,7 +714,7 @@ $adminNav = [
   </div>
   <div style="display:flex;gap:8px;align-items:center">
     <span style="color:#6b7280;font-size:13px"><?= h(auth()['name']) ?></span><?php $__r = auth()['role'] ?? ''; if ($__r === 'superadmin'): ?><span style="background:linear-gradient(135deg,#b8860b,#f0c14b);color:#1a1000;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:900;letter-spacing:.5px">★ CEO</span><?php else: ?><span style="background:rgba(34,197,94,.15);color:#22c55e;border:1px solid #166534;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:800">ADMIN</span><?php endif; ?>
-    <a href="/admin/logout.php" class="btn btn-red btn-sm" onclick="return confirm('Sign out?')">🚪 Sign Out</a>
+    <form method="POST" action="/admin/logout.php" style="display:inline;margin:0"><?=csrfField()?><button class="btn btn-red btn-sm" onclick="return confirm('Sign out?')">🚪 Sign Out</button></form>
   </div>
 </div>
 
@@ -1261,7 +1271,7 @@ $adminNav = [
               <form method="POST" style="display:flex;gap:3px;align-items:center">
                 <?=csrfField()?><input type="hidden" name="act" value="user_role"/><input type="hidden" name="uid" value="<?=$u['id']?>"/>
                 <select name="role" class="form-input" style="margin:0;padding:4px 6px;width:100px;font-size:11px">
-                  <?php foreach(['buyer','farmer','wholesaler','admin'] as $r): ?><option value="<?=$r?>" <?=$u['role']===$r?'selected':''?>><?=ucfirst($r)?></option><?php endforeach; ?>
+                  <?php foreach((auth()['role'] ?? '') === 'superadmin' ? ['buyer','farmer','wholesaler','admin','superadmin'] : ['buyer','farmer','wholesaler'] as $r): ?><option value="<?=$r?>" <?=$u['role']===$r?'selected':''?>><?=ucfirst($r)?></option><?php endforeach; ?>
                 </select>
                 <button class="btn btn-blue btn-sm">Set</button>
               </form>

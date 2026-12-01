@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Admin security checks against a LOCAL install. Needs accounts from `php tests/setup_local.php`.
+Usage: python3 tests/admin_e2e.py http://127.0.0.1:8110"""
+import sys, re, os, json, subprocess, urllib.request, urllib.parse, http.cookiejar
+BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8110').rstrip('/')
+PW = os.environ.get('TEST_PASSWORD', 'LocalTestPass123!')
+HERE = os.path.dirname(os.path.abspath(__file__))
+fails = []
+def check(name, ok, detail=''):
+    print(('PASS ' if ok else 'FAIL ') + name + ('' if ok else '  ' + str(detail)[:200])); ok or fails.append(name)
+def sql(q):
+    db = [l.split('=', 1)[1].strip() for l in open('/home/claude/.env') if l.startswith('DB_NAME=')][0]
+    return subprocess.run(['mysql', '-N', db, '-e', q], capture_output=True, text=True).stdout.strip()
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k): return None
+class C:
+    def __init__(s):
+        s.jar = http.cookiejar.CookieJar(); s.op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(s.jar), NoRedirect())
+    def go(s, path, data=None, method=None):
+        body = urllib.parse.urlencode(data).encode() if data is not None else None
+        r = urllib.request.Request(BASE + path, body, method=method)
+        try: resp = s.op.open(r, timeout=20); return resp.status, resp.read().decode('utf8', 'replace'), resp.headers.get('Location', '')
+        except urllib.error.HTTPError as e: return e.code, e.read().decode('utf8', 'replace'), e.headers.get('Location', '')
+    def token(s, path='/admin/login.php'):
+        _, b, _ = s.go(path); m = re.search(r'name="csrf_token" value="([^"]+)"', b); return m.group(1) if m else ''
+    def admin_login(s, email):
+        t = s.token(); return s.go('/admin/login.php', {'csrf_token': t, 'email': email, 'password': PW})
+    def code2fa(s):  # stage 1 two-step sign-in: completes it if asked, using the local helper
+        c, b, loc = s.go('/admin/2fa.php')
+        if c == 200 and 'name="code"' in b:
+            email = re.search(r'data-email="([^"]+)"', b).group(1)
+            code = subprocess.run(['php', os.path.join(HERE, 'totp_code.php'), email], capture_output=True, text=True).stdout.strip()
+            t = re.search(r'name="csrf_token" value="([^"]+)"', b).group(1)
+            s.go('/admin/2fa.php', {'csrf_token': t, 'code': code})
+
+subprocess.run(['php', os.path.join(HERE, 'setup_local.php')], capture_output=True)
+subprocess.run(['php', os.path.join(HERE, 'clear_rate_limits.php')], capture_output=True)
+
+# uniform failure copy for a non-admin with the right password, and for a wrong password
+msg = 'Email or password is wrong, or this account is not an admin.'
+_, b, _ = C().admin_login('t-buyer@test.local'); check('buyer gets uniform admin-login message', msg in b)
+c = C(); t = c.token(); _, b, _ = c.go('/admin/login.php', {'csrf_token': t, 'email': 't-admin@test.local', 'password': 'wrong-pass-1'})
+check('wrong password gets uniform message', msg in b)
+
+# suspended admin is signed out on the next click
+adm, sup = C(), C()
+adm.admin_login('t-admin@test.local'); adm.code2fa()
+c1, _, _ = adm.go('/admin/'); check('admin reaches dashboard', c1 == 200, c1)
+sql("UPDATE users SET status='suspended' WHERE email='t-admin@test.local'")
+c2, _, loc = adm.go('/admin/'); check('suspended admin is sent to login', c2 in (301, 302) and 'login' in loc, (c2, loc))
+sql("UPDATE users SET status='active' WHERE email='t-admin@test.local'")
+
+# admin cannot promote to admin; superadmin can't be suspended by admin
+adm = C(); adm.admin_login('t-admin@test.local'); adm.code2fa()
+buyer_id = sql("SELECT id FROM users WHERE email='t-buyer@test.local'"); super_id = sql("SELECT id FROM users WHERE email='t-super@test.local'")
+t = adm.token('/admin/?section=users')
+adm.go('/admin/?section=users', {'csrf_token': t, 'act': 'user_role', 'uid': buyer_id, 'role': 'admin'})
+check('admin cannot promote a buyer to admin', sql("SELECT role FROM users WHERE id=%s" % buyer_id) == 'buyer')
+adm.go('/admin/?section=users', {'csrf_token': t, 'act': 'user_status', 'uid': super_id, 'status': 'suspended'})
+check('admin cannot suspend the superadmin', sql("SELECT status FROM users WHERE id=%s" % super_id) == 'active')
+
+# sign-out is POST + token only
+c3, _, _ = adm.go('/admin/logout.php'); c4, _, _ = adm.go('/admin/')
+check('GET logout does not sign out', c3 == 405 and c4 == 200, (c3, c4))
+t = adm.token('/admin/'); adm.go('/admin/logout.php', {'csrf_token': t}); c5, _, loc = adm.go('/admin/')
+check('POST logout signs out', c5 in (301, 302) and 'login' in loc, (c5, loc))
+
+# superadmin can open CRM
+sup.admin_login('t-super@test.local'); sup.code2fa()
+_, b, _ = sup.go('/admin/crm.php'); check('superadmin opens CRM', 'Access Restricted' not in b and 'CRM' in b)
+
+subprocess.run(['php', os.path.join(HERE, 'clear_rate_limits.php')], capture_output=True)
+print('\n%d failed' % len(fails) if fails else '\nall passed'); sys.exit(1 if fails else 0)

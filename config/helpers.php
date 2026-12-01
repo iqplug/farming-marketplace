@@ -26,12 +26,40 @@ function sendSecurityHeaders(): void {
 }
 
 // ---- Auth helpers ----
+/**
+ * The signed-in user, re-checked against the database once per request: a suspended or deleted account is signed
+ * out on its next click, and a role change applies at once.
+ */
 function auth(): ?array {
-    return $_SESSION['user'] ?? null;
+    if (!empty($GLOBALS['__iqp_auth_loaded'])) {
+        return $_SESSION['user'] ?? null;
+    }
+    $GLOBALS['__iqp_auth_loaded'] = true;
+    $u = $_SESSION['user'] ?? null;
+    if (!$u || empty($u['id'])) {
+        return $u;
+    }
+    try {
+        $row = \DB::fetch('SELECT id,name,email,role,status,avatar FROM users WHERE id=?', [(int)$u['id']]);
+    } catch (\Throwable $e) {
+        error_log('auth refresh skipped: ' . $e->getMessage());
+        return $u;
+    }
+    if (!$row || strtolower((string)$row['status']) !== 'active') {
+        unset($_SESSION['user'], $_SESSION['2fa_ok']);
+        return null;
+    }
+    $_SESSION['user'] = array_merge($u, ['name' => $row['name'], 'email' => $row['email'], 'role' => $row['role'], 'avatar' => $row['avatar'] ?? ($u['avatar'] ?? null)]);
+    return $_SESSION['user'];
+}
+
+/** Forget the per-request user check (tests, or after changing the signed-in user's own record). */
+function authRefresh(): void {
+    $GLOBALS['__iqp_auth_loaded'] = false;
 }
 
 function isLoggedIn(): bool {
-    return isset($_SESSION['user']['id']);
+    return isset(auth()['id']);
 }
 
 function isAdmin(): bool {

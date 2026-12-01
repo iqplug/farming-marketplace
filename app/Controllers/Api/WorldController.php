@@ -273,7 +273,7 @@ final class WorldController
     private function requireAdmin(): array
     {
         $u = $this->requireLogin();
-        if (!in_array((string)($u['role'] ?? ''), ['admin', 'superadmin'], true)) JsonResponse::failure('Admin only.', 403, [], ApiErrorCode::AUTH_FORBIDDEN);
+        if (!\IqpBox\Security\Permission::canFor($u, 'admin.access')) JsonResponse::failure('Admin only.', 403, [], ApiErrorCode::AUTH_FORBIDDEN);
         return $u;
     }
 
