@@ -17,14 +17,17 @@ final class AiController
 
     public function handlePost(string $action): void
     {
+        if (!isLoggedIn()) {
+            JsonResponse::failure('Sign in to ask the AI advisor.', 401, [], ApiErrorCode::AUTH_REQUIRED);
+        }
         if ($error = AiRequestValidator::action($action)) {
             JsonResponse::failure($error, 400, [], ApiErrorCode::UNKNOWN_ACTION);
         }
         if ($error = AiRequestValidator::prompt($_POST, $action)) {
             JsonResponse::validationFailure($error);
         }
-        if (!rateLimit('ai_api_' . ($_SERVER['REMOTE_ADDR'] ?? ''), 20, 60)) {
-            JsonResponse::failure('Too many requests. Wait 60 seconds.', 429, [], ApiErrorCode::RATE_LIMITED);
+        if (!rateLimit('ai_user_' . (int)(auth()['id'] ?? 0), 20, 3600)) {
+            JsonResponse::failure('You have used the AI advisor 20 times this hour. Try again later.', 429, [], ApiErrorCode::RATE_LIMITED);
         }
 
         try {

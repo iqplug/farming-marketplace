@@ -120,3 +120,7 @@ In a browser: home page and product images; **register a test buyer**, add to ca
 5. Paystack and Flutterwave dashboards: set the webhook URLs from docs/PAYMENTS.md; add `FLW_SECRET_HASH` to `.env`. Run the sandbox checklist with test keys before live keys.
 6. Admin → 🌍 Farm World: save real ad prices, confirm market names.
 7. Optional: real streets (docs/WORLD.md step 5) and the WebSocket server (docs/REALTIME.md).
+
+## Upgrading to stage 1 (v10-stage1 package)
+- **Anthropic key:** v9 and earlier shipped `api/claude.php`, which let anyone use your Anthropic key. It is deleted in this package; also delete it from the server if an old copy remains. If `ANTHROPIC_API_KEY` or `CLAUDE_API` was set in your `.env`, open console.anthropic.com → Usage, look for spending you do not recognise, and create a new key.
+- The AI advisor now needs a signed-in account (20 questions per person per hour).

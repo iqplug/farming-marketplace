@@ -4,6 +4,14 @@ namespace IqpBox\Services;
 
 final class AiService
 {
+    private const SYSTEM = 'You are IQP AI Farm Advisor';
+    /** @var callable(array,string,int):?string */
+    private $chatFn;
+
+    public function __construct(?callable $chatFn = null)
+    {
+        $this->chatFn = $chatFn ?? (function_exists('claudeChatRequest') ? 'claudeChatRequest' : null);
+    }
     public function handle(string $action, array $post, ?array $user): array
     {
         $user = $user ?: [];
@@ -35,24 +43,26 @@ final class AiService
 
     private function chat(array $post, array $user): array
     {
-        $prompt = trim((string)($post['prompt'] ?? ''));
-        $system = trim((string)($post['system'] ?? ''));
+        $prompt = mb_substr(trim((string)($post['prompt'] ?? '')), 0, 2000);
         if ($prompt === '') {
             throw new \InvalidArgumentException('Prompt is required.');
         }
-        if ($system === '') {
-            $system = 'You are IQP AI Farm Advisor for IQP Farms Limited, Ibadan Nigeria. Help with market prices, crop advisory, export guidance, pest and disease diagnosis, soil management, fertilizer schedules, harvest planning, farm finance, and IQPBox platform features. Be concise, practical, Nigeria-market-aware, and encouraging.';
-        }
+        // The system prompt is fixed server-side: a client-supplied one is ignored so the key cannot be used as a general AI.
+        $system = 'You are IQP AI Farm Advisor for IQP Farms Limited, Ibadan Nigeria. Help with market prices, crop advisory, export guidance, pest and disease diagnosis, soil management, fertilizer schedules, harvest planning, farm finance, and IQPBox platform features. Be concise, practical, Nigeria-market-aware, and encouraging.';
 
         $history = [];
         if (!empty($post['history'])) {
             $decoded = json_decode((string)$post['history'], true);
-            if (is_array($decoded)) { $history = $decoded; }
+            if (is_array($decoded)) {
+                foreach ($decoded as $m) {
+                    if (!is_array($m) || !in_array($m['role'] ?? '', ['user', 'assistant'], true)) { continue; }
+                    $history[] = ['role' => $m['role'], 'content' => mb_substr((string)($m['content'] ?? ''), 0, 2000)];
+                }
+            }
         }
+        $history = array_slice($history, -10);
         $history[] = ['role' => 'user', 'content' => $prompt];
-        $text = function_exists('claudeChatRequest')
-            ? claudeChatRequest($history, $system, 900)
-            : claudeRequest("System instructions:\n{$system}\n\nUser question:\n{$prompt}", 900);
+        $text = $this->chatFn ? ($this->chatFn)($history, $system, 900) : null;
         if ($text === null) {
             throw new \RuntimeException('AI service unavailable. Check API configuration.');
         }

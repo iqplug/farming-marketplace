@@ -545,7 +545,14 @@ const MarketplacePage = ({ user, setNav }) => {
             React.createElement("button", { className: "btn btn-p btn-sm", style: { width: "100%" }, onClick: submitQuote }, "Send Quote →")))))), tab === "prices" && (livePrices.length === 0 ? React.createElement("div", { className: "card", style: { padding: 28, textAlign: "center", color: "#86efac", fontSize: 14 } }, "📊 Market prices are being compiled by our team. Real farm-gate prices will appear here — no estimates, no dummy data.") : React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 12 } }, livePrices.map(m => React.createElement("div", { key: m.crop, className: "card", style: { padding: 16 } }, React.createElement("div", { style: { fontSize: 24, marginBottom: 5 } }, m.emoji || "🌾"), React.createElement("div", { style: { fontSize: 12, color: "#6b7280" } }, m.crop), React.createElement("div", { style: { fontSize: 20, fontWeight: 900, color: "#22c55e" } }, "₦" + m.price.toLocaleString()), React.createElement("div", { style: { fontSize: 11, color: "#6b7280", marginBottom: 6 } }, "per MT · Vol: " + m.volume), React.createElement("span", { style: { fontSize: 12, fontWeight: 700, color: m.change >= 0 ? "#22c55e" : "#ef4444" } }, (m.trend === "up" ? "↑" : "↓") + " ₦" + Math.abs(m.change).toLocaleString()))))), (tab === "offers" || tab === "escrow") && React.createElement("div", { className: "card", style: { padding: 28, textAlign: "center" } }, React.createElement("div", { style: { fontSize: 40, marginBottom: 12 } }, tab === "offers" ? "🤝" : "🔒"), React.createElement("div", { style: { fontWeight: 700, color: "#d1fae5", marginBottom: 8 } }, user ? "No active " + (tab === "offers" ? "offers" : "escrow") + " yet" : "Sign in to access this feature"), React.createElement("button", { className: "btn btn-p", onClick: () => setNav(user ? "home" : "login") }, user ? "Browse Products →" : "Sign In →")));
 };
 // ── AI PAGE ───────────────────────────────────────────────
-const AIPage = () => {
+const AIPage = ({ user, setNav }) => {
+    if (!user) return React.createElement("div", { className: "afade", style: { maxWidth: 520, margin: "60px auto", textAlign: "center", padding: 20 } },
+        React.createElement("h1", { style: { fontSize: 24, marginBottom: 10 } }, "AI farm advisor"),
+        React.createElement("p", { style: { color: "#9ca3af", marginBottom: 18 } }, "Sign in to ask the AI advisor about prices, crops and exports."),
+        React.createElement("button", { className: "btn btn-p", onClick: () => setNav("login") }, "Sign in"));
+    return React.createElement(AIChat);
+};
+const AIChat = () => {
     const [msgs, setMsgs] = useState([{ role: "assistant", content: "Ẹ káàbọ̀! I'm IQP AI-Advisor — powered by Claude. Ask me about market prices, crop advisory, export docs, pest diagnosis, soil management, or harvest planning. Báwo ni mo ṣe lè ràn ọ́ lọ́wọ́?" }]);
     const [input, setInput] = useState("");
     const [loading, setLoading] = useState(false);
@@ -1878,7 +1885,7 @@ function IQPBoxUltra() {
         home: React.createElement(HomePage, { setNav, onAddCart: addToCart, products }),
         shop: React.createElement(ShopPage, { onAddCart: addToCart, setNav, products , globalSearch}),
         marketplace: React.createElement(MarketplacePage, { user, setNav }),
-        ai: React.createElement(AIPage),
+        ai: React.createElement(AIPage, { user, setNav }),
         journey: React.createElement("div", { className: "afade", style: { maxWidth: 1400, margin: "0 auto" } }, React.createElement(JourneySection)),
         export: React.createElement(GlobalExportPage),
         farmpass: React.createElement(GlobalExportPage),
