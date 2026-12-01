@@ -52,8 +52,13 @@ const tabs = () => h('div', { class: 'row2 tdtabs', role: 'tablist' }, [['board'
 const signIn = (why) => h('div', { class: 'note' }, why + ' ', h('button', { class: 'pri', onclick: () => UI.openLogin(why) }, 'Sign in'));
 const row = (r, extra) => h('div', { class: 'tdrow' }, h('b', null, r.title), h('div', { class: 'note' }, [r.qty + ' ' + r.unit, r.state ? 'to ' + r.state : null, r.target ? 'target ' + money(r.target) + '/' + r.unit : null, r.until ? 'open until ' + r.until : null, r.quotes != null ? r.quotes + (r.quotes === 1 ? ' quote' : ' quotes') : null].filter(Boolean).join(' · ')), extra || null);
 
-TD.open = (pick) => { TD.isOpen = true; TD.tab = TD.tab || 'board'; TD.render(); clearInterval(TD.timer); TD.timer = setInterval(() => { if (TD.isOpen && document.querySelector('.tdpanel')) TD.render(true); else { TD.isOpen = false; clearInterval(TD.timer); } }, 20000); };
-TD.refresh = () => { if (TD.isOpen && document.querySelector('.tdpanel')) TD.render(true); };   // live: realtime 'trade' events
+TD.open = (pick) => { TD.isOpen = true; TD.tab = TD.tab || 'board'; TD.render(); clearInterval(TD.timer); TD.timer = setInterval(() => { if (!document.querySelector('.tdpanel')) { TD.isOpen = false; clearInterval(TD.timer); } else TD.refresh(); }, 20000); };
+/** Live refresh (timer and realtime events): lists only, and never while you are typing in a form. */
+const canRefresh = () => { const p = document.querySelector('.tdpanel'); if (!TD.isOpen || !p) return false;
+  if (!['board', 'mine', 'orders'].includes(TD.tab)) return false;
+  if (p.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return false;
+  return ![...p.querySelectorAll('input, textarea')].some((e) => e.type !== 'file' && e.value && e.value !== e.defaultValue); };
+TD.refresh = () => { if (canRefresh()) TD.render(true); };   // live: realtime 'trade' events
 TD.render = async (quiet) => {
   const body = h('div', { class: 'tdbody', 'aria-live': 'polite' }, quiet ? null : h('p', { class: 'note' }, 'Loading…'));
   if (!quiet || !document.querySelector('.tdpanel')) FW.openSide(h('h3', null, '🤝 Trade Desk' + (S.city ? ' · ' + S.city.name : '')), h('div', { class: 'tdpanel' }, tabs(), body));
