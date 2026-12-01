@@ -40,25 +40,16 @@
   {
    "name": "car",
    "file": "car.glb",
-   "bytes": 30184,
+   "bytes": 41768,
    "tier": "low",
    "source": "Quaternius, Vehicles/Basic Car Pack - Jan 2017/FBX/BasicCar.fbx",
    "licence": "CC0 1.0",
    "licence_file": "LICENSES/quaternius-cc0.txt"
   },
   {
-   "name": "car_tall",
-   "file": "car_tall.glb",
-   "bytes": 24372,
-   "tier": "med",
-   "source": "Quaternius, Vehicles/Basic Car Pack - Jan 2017/FBX/SimpleCarHigh.fbx",
-   "licence": "CC0 1.0",
-   "licence_file": "LICENSES/quaternius-cc0.txt"
-  },
-  {
    "name": "taxi",
    "file": "taxi.glb",
-   "bytes": 27072,
+   "bytes": 38148,
    "tier": "med",
    "source": "Quaternius, Vehicles/Basic Car Pack - Jan 2017/FBX/Taxi.fbx",
    "licence": "CC0 1.0",
@@ -67,7 +58,7 @@
   {
    "name": "bus",
    "file": "bus.glb",
-   "bytes": 29060,
+   "bytes": 30436,
    "tier": "low",
    "source": "Quaternius, Vehicles/Public Transport Pack - Feb 2017/FBX/Bus.fbx",
    "licence": "CC0 1.0",
@@ -76,7 +67,7 @@
   {
    "name": "bicycle",
    "file": "bicycle.glb",
-   "bytes": 57640,
+   "bytes": 58328,
    "tier": "med",
    "source": "Quaternius, Vehicles/Public Transport Pack - Feb 2017/FBX/Bicycle.fbx",
    "licence": "CC0 1.0",
@@ -85,7 +76,7 @@
   {
    "name": "cone",
    "file": "cone.glb",
-   "bytes": 5260,
+   "bytes": 5488,
    "tier": "med",
    "source": "Quaternius, Vehicles/Public Transport Pack - Feb 2017/FBX/TrafficCone.fbx",
    "licence": "CC0 1.0",

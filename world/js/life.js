@@ -39,6 +39,7 @@ const MODELS = {
     for (const z of [-0.8, 0.8]) part(li, SPH, 0xffffff, 3.28, 0.95, z, 0.13, 0.13, 0.13); return 6.8; },
 };
 const cache = new Map(); let bodyMat, lightMat;
+const VEH_MODELS = { car: ['car', 'taxi', 'car', 'car'], danfo: ['bus'] };   // keke, okada, lorry: no CC0 model, procedural
 function model(kind, variant) {
   const k = kind + variant; if (cache.has(k)) return cache.get(k);
   const l = [], li = [], len = MODELS[kind](l, li, variant / 10), merge = THREE.mergeGeometries;
@@ -47,8 +48,12 @@ function model(kind, variant) {
 function makeVehicle(kind, variant) {
   if (!bodyMat) { bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 }); bodyMat.userData.keep = true;
     lightMat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.3 }); lightMat.userData.keep = true; lightMat.userData.base = 3.2; }
-  const m = model(kind, variant), g = new THREE.Group(), b = new THREE.Mesh(m.body, bodyMat); b.castShadow = true; b.receiveShadow = true; g.add(b);
-  if (m.lights) g.add(new THREE.Mesh(m.lights, lightMat)); g.userData.len = m.len; return g;
+  const m = model(kind, variant), g = new THREE.Group();
+  // v4: CC0 model when loaded (world/models), else the v3 procedural one. Lights stay procedural (night glow).
+  const names = VEH_MODELS[kind], glb = names && FW.assets ? FW.assets.get(names[variant % names.length]) : null;
+  if (glb) g.add(glb);
+  else { const b = new THREE.Mesh(m.body, bodyMat); b.castShadow = true; b.receiveShadow = true; g.add(b); }
+  if (m.lights) g.add(new THREE.Mesh(m.lights, lightMat)); g.userData.len = (glb && glb.userData.len) || m.len; g.userData.glb = !!glb; return g;
 }
 
 /* ───────────── lanes (right-hand traffic, as in Nigeria and most of Africa) ───────────── */

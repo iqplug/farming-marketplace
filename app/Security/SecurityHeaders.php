@@ -41,8 +41,8 @@ final class SecurityHeaders
             "img-src 'self' data: blob: https:",
             "font-src 'self' data: https://fonts.gstatic.com",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com",
-            "connect-src 'self' https://api.anthropic.com https://www.instagram.com",
+            "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com",
+            "connect-src 'self' blob: " . self::realtimeOrigin() . "https://api.anthropic.com https://www.instagram.com",
             "frame-src https://www.instagram.com https://checkout.paystack.com https://checkout.flutterwave.com",
         ];
 
@@ -57,5 +57,14 @@ final class SecurityHeaders
     {
         return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+    }
+
+    /** The Farm World realtime server (RT_URL, wss://...) so the browser may open its WebSocket. */
+    private static function realtimeOrigin(): string
+    {
+        $u = (string)(getenv('RT_URL') ?: '');
+        $p = $u !== '' ? parse_url($u) : false;
+        if (!$p || empty($p['host']) || !in_array($p['scheme'] ?? '', ['ws', 'wss'], true)) return '';
+        return $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . (int)$p['port'] : '') . ' ';
     }
 }

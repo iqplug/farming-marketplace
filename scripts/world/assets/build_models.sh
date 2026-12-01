@@ -14,12 +14,18 @@ mkdir -p "$OUT/LICENSES"
 ( cd "$SRC" && git checkout HEAD -- "$PACK/License.txt" ) && cp "$SRC/$PACK/License.txt" "$OUT/LICENSES/quaternius-cc0.txt"
 echo '[' > "$TMP/manifest"
 first=1
-while IFS='|' read -r name path tier ratio; do
+while IFS='|' read -r name path tier ratio extra; do
   name="$(echo "$name" | xargs)"; [ -z "$name" ] || [[ "$name" == \#* ]] && continue
   path="$(echo "$path" | sed -E "s/^ +| +$//g")"; tier="$(echo "$tier" | xargs)"; ratio="$(echo "$ratio" | xargs)"
   ( cd "$SRC" && git checkout HEAD -- "$PACK/$path" )
   "$FBX2GLTF" --binary --input "$SRC/$PACK/$path" --output "$TMP/$name" >/dev/null
   in="$TMP/$name.glb"; [ -f "$in" ] || in="$TMP/${name}_out/$name.glb"
+  extra="$(echo "${extra:-}" | sed -E "s/^ +| +$//g")"; post=()
+  case "$extra" in
+    tex=*) t="${extra#tex=}"; ( cd "$SRC" && git checkout HEAD -- "$PACK/$t" ); post=(--texture "$SRC/$PACK/$t") ;;
+    col=*) post=(--colors "${extra#col=}") ;;
+  esac
+  if [ ${#post[@]} -gt 0 ]; then ( cd "$ROOT/tools/build" && node post_model.mjs "$in" "$TMP/$name.p.glb" "${post[@]}" ); in="$TMP/$name.p.glb"; fi
   "$GT" dedup "$in" "$TMP/$name.a.glb" >/dev/null
   "$GT" weld "$TMP/$name.a.glb" "$TMP/$name.w.glb" >/dev/null
   ( cd "$ROOT/tools/build" && node keep_anims.mjs "$TMP/$name.w.glb" "$TMP/$name.b.glb" >/dev/null )   # no combat clips
