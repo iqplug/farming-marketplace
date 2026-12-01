@@ -83,7 +83,7 @@ async function loadCity(slug, keepPos, openStallId) {
     // v4: a big OpenStreetMap tile (≥ 1 km radius) opens the whole town up to walking and driving (max 1.2 km out)
     { const RB = tile && tile.radius >= 1000 ? Math.min(tile.radius - 80, 1200) : 0; Object.assign(BOUND, RB ? { x0: -RB, x1: RB, z0: -RB, z1: RB } : { x0: -195, x1: 195, z0: -150, z1: 140 }); }
     S.city = c; S.hourBase = c.local_hour; S.hourAt = performance.now(); S.since = 0; S.market = null; S.goto = S.goto && old && old.slug === c.slug ? S.goto : null; $('log').textContent = ''; $('feed').textContent = '';
-    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); if (FW.look) FW.look.city(); $('where').dataset.ok = '';
+    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); if (FW.look) FW.look.city(); if (FW.trade) FW.trade.city(); $('where').dataset.ok = '';
     if (keepPos && old && old.slug === c.slug) { S.me.x = px; S.me.z = pz; }
     FW.closeSide(); UI.updateWhere(true); gotoChanged(); $('attrib').hidden = !tile; $('attrib').textContent = tile ? 'Streets © OpenStreetMap contributors' : '';
     FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) FW.sky.setWeather(w.weather); }).catch(() => {});
@@ -148,6 +148,7 @@ async function rtConnect() {
   ws.onmessage = (ev) => { let j; try { j = JSON.parse(ev.data); } catch (_) { return; }
     if (j.t === 's') { RT.room = j.o || 0; for (const p of j.p) { const [id, name, x, z, ry, mv, skin, outfit, hat, emote, uid, veh, spd] = p; const o = upsertPeer({ id, name, x, z, ry, mv, skin, outfit, hat, emote, user_id: uid, veh, spd }); o.viaPoll = false; }
       for (const id of j.g) { const o = S.peers.get(id); if (o && !o.viaPoll) { disposeAvatar(o.g); S.peers.delete(id); } } }
+    else if (j.t === 'trade' || j.t === 'order') { if (FW.trade) FW.trade.refresh(); }
     else if (j.t === 'chat') { if (S.city && !RT.shown.has(j.id)) { RT.shown.add(j.id); if (RT.shown.size > 500) RT.shown.clear(); S.since = Math.max(S.since, j.id - 1); showChat(j); } }
     else if (j.t === 'dm') sync();
     else if (j.t === 'typing') UI.typing(j.from, j.name); };
@@ -184,7 +185,7 @@ function hoverAt(x, y) { const now = performance.now(); if (now - lastHover < 60
   const hit = ray.intersectObjects(S.pickables, false)[0]; hover = hit ? pickInfo(hit) : null; const t = $('tip');
   if (hover) { t.textContent = (hover.type === 'board' ? '📢 ' : hover.type === 'landmark' ? '🏛 ' : hover.data ? '🏪 ' : '➕ ') + hover.name; t.style.left = x + 14 + 'px'; t.style.top = y + 14 + 'px'; t.classList.add('on'); cv.style.cursor = 'pointer';
     if (hover.type === 'stall') { hoverRing.position.set(hit.object.parent.position.x, 0.12, hit.object.parent.position.z); hoverRing.visible = true; } else hoverRing.visible = false; } else { t.classList.remove('on'); cv.style.cursor = ''; hoverRing.visible = false; } }
-function open(pk) { if (pk.type === 'stall') UI.openStall(pk); else if (pk.type === 'board') { pk.fromClick = true; UI.openBoard(pk); } else if (pk.type === 'landmark') UI.openLandmark(pk); }
+function open(pk) { if (pk.type === 'stall') UI.openStall(pk); else if (pk.type === 'board') { pk.fromClick = true; UI.openBoard(pk); } else if (pk.type === 'landmark') UI.openLandmark(pk); else if (pk.type === 'trade' && FW.trade) FW.trade.open(pk); }
 function clickAt(x, y) {
   mouse.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); const hit = ray.intersectObjects(S.pickables, false)[0];
   if (hit) { const pk = pickInfo(hit); if (pk.dist > 22 && pk.type !== 'landmark') { UI.setGoto({ x: pk.x, z: pk.z, label: pk.name, auto: true }); S.goto.auto = true; return toast('Walking there… tap again when you arrive.'); } return open(pk); }
@@ -238,7 +239,7 @@ function frame(now) {
   rtSend(now); FW.sky.update(dt, S.me); if (FW.look) FW.look.update(dt); if (FW.stream) FW.stream.update(S.me, camera.far);
   for (const fn of FW.build.anim) fn(t, dt);
   if (S.goto) { beacon.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.2); const d = Math.hypot(S.goto.x - S.me.x, S.goto.z - S.me.z); if (d < 3.5 && !S.goto.auto) { S.goto = null; gotoChanged(); toast('You have arrived.'); } else { $('gotoTxt').textContent = (S.goto.label || 'Destination') + ' · ' + Math.round(d) + ' m'; const ang = Math.atan2(S.goto.x - S.me.x, S.goto.z - S.me.z) - cam.yaw + Math.PI; $('gotoArrow').style.transform = 'rotate(' + (-ang * 180 / Math.PI + 180) + 'deg)'; } }
-  if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? 'F · ' + (pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
+  if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? 'F · ' + (pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
   if (frames % 4 === 0) UI.drawMini();
   // honest ad metrics: a billboard counts as viewed after 1.2 s on screen within 60 m
   camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);

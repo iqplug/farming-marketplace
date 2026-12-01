@@ -109,3 +109,10 @@ body.nohud .drivebtn{display:none!important}
 .photobar button{min-height:44px;padding:0 14px}
 body.photo .photobar{display:flex!important}
 .volrow{display:flex;align-items:center;gap:10px;padding:8px 12px;color:inherit;font-size:14px}.volrow input{flex:1;min-width:90px}
+/* v4 Trade Desk */
+.tdtabs{flex-wrap:wrap;gap:6px;margin:6px 0 10px}.tdtabs button{min-height:40px}
+.tdrow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:6px}
+.tdform{display:grid;gap:8px}.tdform input,.tdform select,.tdform textarea{width:100%;min-height:40px}
+.tdfield{display:grid;gap:4px;font-size:14px}
+.tdquotes{display:grid;gap:6px}.tdq{border-top:1px dashed var(--line);padding-top:6px;display:grid;gap:4px}
+.tdsteps{display:flex;gap:10px;flex-wrap:wrap;list-style:none;padding:0;margin:0;font-size:14px}.tdsteps li{opacity:.6}.tdsteps li.done{opacity:1;font-weight:700;color:var(--gold)}

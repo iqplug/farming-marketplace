@@ -124,7 +124,7 @@ function nearPeople(C, dt) {
 
 /* ───────────── build per city ───────────── */
 L.build = (c, lay, W) => {
-  POOL.list = []; POOL.W = W;
+  POOL.list = []; POOL.W = W; FW.build.lay = lay;
   L.cars = []; L.parked = []; L.lit = null; const r = rng(c.id * 911 + 7), ZM = lay.ZM, XE = lay.XE - 10;
   // traffic lanes
   const lanes = [laneX(ZM, 1, -XE, XE, 2.9, true), laneX(ZM, -1, -XE, XE, 2.9, true), laneX(lay.zBack, 1, -XE, XE, 2, false), laneX(lay.zBack, -1, -XE, XE, 2, false)];

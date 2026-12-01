@@ -12,6 +12,11 @@ if ((auth()['role'] ?? '') !== 'superadmin') {
 
 // Safe defaults for module status flags
 $opsEnabled = $opsEnabled ?? (function_exists('dbTableExists') && dbTableExists('ops_tasks'));
+// Counts for the Operations card (were never set, so this page failed whenever the operations tables existed)
+$opsCount = function (string $sql): int { try { return (int)(\DB::fetch($sql)['n'] ?? 0); } catch (\Throwable $e) { return 0; } };
+$pendingTasks = $opsEnabled ? $opsCount("SELECT COUNT(*) n FROM ops_tasks WHERE status NOT IN ('done','completed','cancelled')") : 0;
+$pendingShipments = $opsEnabled ? $opsCount("SELECT COUNT(*) n FROM ops_shipments WHERE status NOT IN ('delivered','cancelled')") : 0;
+$pendingCompliance = $opsEnabled ? $opsCount("SELECT COUNT(*) n FROM compliance_checks WHERE status NOT IN ('done','passed','closed')") : 0;
 
 $ordersCount = \DB::fetch('SELECT COUNT(*) AS n FROM orders')['n'] ?? 0;
 $productsCount = \DB::fetch('SELECT COUNT(*) AS n FROM products WHERE status = "active"')['n'] ?? 0;

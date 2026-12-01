@@ -108,6 +108,13 @@ if ($action === 'quote') {
     if ($rfqId <= 0 || $price <= 0 || $qty <= 0) {
         echo json_encode(['success' => false, 'message' => 'Provide RFQ, unit price and quantity.']); exit;
     }
+    // optional sample photo (was referenced but never set, so every quote failed before stage 3)
+    $samplePath = null; $sampleType = null;
+    if (!empty($_FILES['sample']['name'])) {
+        $samplePath = uploadImage($_FILES['sample'], 'samples');
+        if (!$samplePath) { echo json_encode(['success' => false, 'message' => 'The sample photo was not accepted. Use a JPG, PNG or WebP under 5 MB.']); exit; }
+        $sampleType = 'image';
+    }
     try {
         $rfq = \DB::fetch("SELECT id, buyer_id, status FROM rfqs WHERE id = ?", [$rfqId]);
         if (!$rfq || $rfq['status'] !== 'open') { echo json_encode(['success'=>false,'message'=>'RFQ not open.']); exit; }
@@ -130,6 +137,7 @@ if ($action === 'quote') {
         if (function_exists('notifyAdmin')) { notifyAdmin('New RFQ quote', "Quote on RFQ #{$rfqId}: ₦" . number_format($price) . "/unit × {$qty}"); }
         if (function_exists('createNotification')) {
             createNotification((int)$rfq['buyer_id'], 'rfq', 'New quote received', "A seller quoted ₦" . number_format($price) . "/unit on your RFQ #{$rfqId}.", '/?tab=marketplace');
+            \IqpBox\Services\RealtimeService::publishUser((int)$rfq['buyer_id'], ['t' => 'trade']);
         }
         echo json_encode(['success' => true, 'message' => 'Quote submitted. The buyer will be notified.']);
     } catch (\Throwable $e) {
@@ -145,13 +153,13 @@ if ($action === 'my_rfqs') {
     $out = [];
     foreach ($rfqRows as $r) {
         $quotes = \DB::fetchAll(
-            "SELECT q.id, q.unit_price, q.qty_offer, q.lead_time_days, q.message, q.sample_path, q.sample_type, q.status, u.name AS seller_name
+            "SELECT q.id, q.seller_id, q.unit_price, q.qty_offer, q.lead_time_days, q.message, q.sample_path, q.sample_type, q.status, u.name AS seller_name
              FROM rfq_quotes q LEFT JOIN users u ON u.id = q.seller_id
              WHERE q.rfq_id = ? ORDER BY q.unit_price ASC", [(int)$r['id']]);
         $out[] = ['id' => (int)$r['id'], 'title' => $r['title'],
             'qty' => (float)$r['quantity'] . ' ' . ($r['unit'] ?: 'MT'),
             'status' => $r['status'], 'created' => date('M j', strtotime($r['created_at'])),
-            'quotes' => array_map(fn($q) => ['id' => (int)$q['id'], 'seller' => $q['seller_name'] ?: 'Seller',
+            'quotes' => array_map(fn($q) => ['id' => (int)$q['id'], 'seller_id' => (int)$q['seller_id'], 'seller' => $q['seller_name'] ?: 'Seller',
                 'price' => (float)$q['unit_price'], 'qty' => (float)$q['qty_offer'], 'lead' => (int)$q['lead_time_days'],
                 'msg' => $q['message'], 'sample' => $q['sample_path'] ? '/'.ltrim($q['sample_path'],'/') : null, 'sample_type' => $q['sample_type'], 'status' => $q['status']], $quotes)];
     }
@@ -188,13 +196,13 @@ if ($action === 'accept') {
     \DB::run("INSERT INTO order_items (order_id, product_id, seller_id, product_name, unit, price, qty, subtotal)
               VALUES (?,NULL,?,?,?,?,?,?)",
         [$oid, (int)$q['seller_id'], mb_substr('RFQ: ' . $q['title'], 0, 255), $q['unit'] ?: 'MT', (float)$q['unit_price'], max(1,(int)round((float)$q['qty_offer'])), $total]);
-    \DB::run("INSERT INTO order_events (order_id, event_type, old_value, new_value, created_at) VALUES (?,?,?,?,NOW())", [$oid, 'created_from_rfq', null, 'quote#' . $qid]);
+    \DB::run("INSERT INTO order_events (order_id, actor_id, event_type, old_status, new_status, payload_json) VALUES (?,?,?,?,?,?)", [$oid, $uid, 'created_from_rfq', null, 'pending', json_encode(['quote' => $qid])]);
     \DB::run("UPDATE rfq_quotes SET status='accepted' WHERE id = ?", [$qid]);
     \DB::run("UPDATE rfq_quotes SET status='declined' WHERE rfq_id = ? AND id <> ? AND status='submitted'", [(int)$q['rfq_id'], $qid]);
     \DB::run("UPDATE rfqs SET status='awarded' WHERE id = ?", [(int)$q['rfq_id']]);
     if (function_exists('createNotification')) {
         createNotification((int)$q['seller_id'], 'rfq', 'Your quote was accepted! 🎉',
-            'Quote accepted for "' . $q['title'] . '" — order ' . $ref . ' (₦' . number_format($total, 2) . ') created, awaiting buyer payment.', '/?tab=dashboard');
+            'Quote accepted for "' . $q['title'] . '" — order ' . $ref . ' (₦' . number_format($total, 2) . ') created, awaiting buyer payment.', '/dashboard');
         createNotification($uid, 'order', 'Order created from RFQ',
             'Order ' . $ref . ' created from your accepted quote (₦' . number_format($total, 2) . '). Complete payment to begin.', '/?tab=order-detail&ref=' . rawurlencode($ref));
     }
