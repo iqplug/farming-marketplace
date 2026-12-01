@@ -33,4 +33,6 @@ ALTER TABLE orders
   ADD COLUMN paid_manually_by INT NULL,
   ADD COLUMN paid_manually_reason VARCHAR(255) NULL,
   ADD COLUMN paid_manually_ref VARCHAR(120) NULL;
-ALTER TABLE escrow_wallets ADD UNIQUE KEY uq_escrow_order_seller (order_id, seller_id), DROP INDEX uq_escrow_order;
+-- Two statements, the drop last: a host that never had uq_escrow_order still gets the new key.
+ALTER TABLE escrow_wallets ADD UNIQUE KEY uq_escrow_order_seller (order_id, seller_id);
+ALTER TABLE escrow_wallets DROP INDEX uq_escrow_order;

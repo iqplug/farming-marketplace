@@ -44,7 +44,7 @@ try {
         $drift = \DB::fetchAll(
             "SELECT e.order_id, ROUND(e.amount_held * 100) AS held_kobo,
                     COALESCE((SELECT SUM(CASE l.entry_type WHEN 'HOLD' THEN l.amount_kobo ELSE -l.amount_kobo END)
-                              FROM wallet_ledger l WHERE l.order_id = e.order_id), 0) AS ledger_kobo
+                              FROM wallet_ledger l WHERE l.order_id = e.order_id AND l.seller_id <=> e.seller_id), 0) AS ledger_kobo
              FROM escrow_wallets e HAVING held_kobo <> ledger_kobo");
         if ($drift) {
             $msg = 'LEDGER DRIFT on ' . count($drift) . ' order(s): ' . implode(', ', array_map(fn($d) => '#' . $d['order_id'], array_slice($drift, 0, 8)));

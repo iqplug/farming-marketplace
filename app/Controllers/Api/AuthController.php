@@ -64,6 +64,11 @@ final class AuthController
 
     private function logout(): void
     {
+        // Sign-out needs a POST with the security token (checked by the API stack), so a link cannot sign you out.
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            header('Allow: POST');
+            JsonResponse::failure('Use the Sign out button.', 405, [], ApiErrorCode::VALIDATION_FAILED);
+        }
         $this->auth->logout();
         JsonResponse::success();
     }

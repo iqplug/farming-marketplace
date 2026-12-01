@@ -67,6 +67,9 @@ final class StateMachine
         if (in_array($to, ['processing', 'shipped', 'delivered', 'refunded'], true)) {
             return $paymentStatus === 'paid';
         }
+        if ($to === 'cancelled') {
+            return $paymentStatus !== 'paid';   // a paid order is refunded, not cancelled (money would be stuck)
+        }
         return true;
     }
 }

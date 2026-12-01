@@ -195,4 +195,46 @@ final class EscrowService
             throw $e;
         }
     }
+
+    /** Admin releases a whole escrow: releases each remaining milestone, so the seller's balance gets the ledger entries. */
+    public static function releaseWallet(int $walletId, int $actorId): void
+    {
+        $w = \DB::fetch('SELECT * FROM escrow_wallets WHERE id=? FOR UPDATE', [$walletId]);
+        if (!$w) { throw new \DomainException('Escrow wallet not found.'); }
+        StateMachine::assert('escrow', (string)$w['status'], 'released');
+        if ($w['status'] === 'disputed') {
+            // releasing a disputed escrow is a deliberate decision: reopen it for release first
+            \DB::run("UPDATE escrow_wallets SET status=IF(amount_released>0,'partial_release','holding') WHERE id=?", [$walletId]);
+        }
+        $ms = \DB::fetchAll("SELECT id FROM escrow_milestones WHERE escrow_wallet_id=? AND status IN ('pending','approved') ORDER BY id", [$walletId]);
+        foreach ($ms as $m) { self::releaseMilestone((int)$m['id'], $actorId); }
+        $w2 = \DB::fetch('SELECT * FROM escrow_wallets WHERE id=?', [$walletId]);
+        if ((float)$w2['amount_held'] > 0) {   // an old escrow with no milestones: release what is held in one entry
+            $held = (float)$w2['amount_held'];
+            \DB::run("UPDATE escrow_wallets SET amount_released=amount_total, amount_held=0, status='released', updated_at=NOW() WHERE id=?", [$walletId]);
+            if (function_exists('ledgerEntry')) { ledgerEntry('RELEASE', (int)$w2['order_id'], (int)$w2['buyer_id'], (int)$w2['seller_id'], $held, 'Escrow #' . $walletId . ' released by admin'); }
+        }
+    }
+
+    /** Closes one escrow as refunded: what is still held goes back to the buyer (REFUND ledger entry); released money stays released. */
+    public static function refundWallet(int $walletId, int $actorId): void
+    {
+        $w = \DB::fetch('SELECT * FROM escrow_wallets WHERE id=? FOR UPDATE', [$walletId]);
+        if (!$w) { throw new \DomainException('Escrow wallet not found.'); }
+        if ($w['status'] === 'refunded') { return; }
+        StateMachine::assert('escrow', (string)$w['status'], 'refunded');
+        $held = (float)$w['amount_held'];
+        \DB::run("UPDATE escrow_wallets SET status='refunded', amount_held=0, updated_at=NOW() WHERE id=?", [$walletId]);
+        \DB::run("UPDATE escrow_milestones SET status='rejected' WHERE escrow_wallet_id=? AND status IN ('pending','approved')", [$walletId]);
+        if ($held > 0 && function_exists('ledgerEntry')) {
+            ledgerEntry('REFUND', (int)$w['order_id'], (int)$w['buyer_id'], (int)$w['seller_id'], $held, 'Escrow #' . $walletId . ' refunded');
+        }
+    }
+
+    public static function refundOrder(int $orderId, int $actorId): void
+    {
+        foreach (\DB::fetchAll("SELECT id FROM escrow_wallets WHERE order_id=? AND status IN ('holding','partial_release','disputed')", [$orderId]) as $w) {
+            self::refundWallet((int)$w['id'], $actorId);
+        }
+    }
 }

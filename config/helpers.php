@@ -43,7 +43,7 @@ function auth(): ?array {
         $row = \DB::fetch('SELECT id,name,email,role,status,avatar FROM users WHERE id=?', [(int)$u['id']]);
     } catch (\Throwable $e) {
         error_log('auth refresh skipped: ' . $e->getMessage());
-        return $u;
+        return authView($u);
     }
     if (!$row || strtolower((string)$row['status']) !== 'active') {
         unset($_SESSION['user'], $_SESSION['2fa_ok']);
@@ -58,7 +58,8 @@ function auth(): ?array {
  * until the code is entered at /admin/2fa.php. Their real role is kept in role_actual.
  */
 function authView(?array $u): ?array {
-    if (!$u || !in_array((string)($u['role'] ?? ''), ['admin', 'superadmin'], true) || !empty($_SESSION['2fa_ok'])) {
+    // the code must have been passed by THIS account (a pass by another account in the same session does not count)
+    if (!$u || !in_array((string)($u['role'] ?? ''), ['admin', 'superadmin'], true) || (int)($_SESSION['2fa_ok'] ?? 0) === (int)($u['id'] ?? -1)) {
         return $u;
     }
     static $required = null;

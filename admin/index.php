@@ -12,9 +12,11 @@ $moneyStep = function (string $entity, string $from, string $to, string $back): 
         try { \IqpBox\Support\StateMachine::assert($entity, $from, $to); }
         catch (\DomainException $e) { flash('error', $e->getMessage()); redirect($back); }
     };
-    $inTx = function (callable $fn) {
+    $inTx = function (callable $fn, string $back = '/admin/') {
         $pdo = \DB::conn(); $pdo->beginTransaction();
-        try { $r = $fn(); $pdo->commit(); return $r; } catch (\Throwable $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } throw $e; }
+        try { $r = $fn(); $pdo->commit(); return $r; }
+        catch (\DomainException $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } flash('error', $e->getMessage()); redirect($back); }
+        catch (\Throwable $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } throw $e; }
     };
     $logAdminOrderEvent = static function (int $orderId, string $eventType, ?string $oldStatus = null, ?string $newStatus = null, ?array $payload = null): void {
     \DB::run(
@@ -164,7 +166,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $logAdminOrderEvent($oid, 'order_status_changed', $old['status'], $status, ['source' => 'admin']);
             audit('order.status', 'order', $oid, ['status' => $old['status']], ['status' => $status]);
-        });
+        }, '/admin/?section=orders');
         // Delivered orders feed the sellers' IQPScore
         if ($status === 'delivered') {
             foreach (\DB::fetchAll('SELECT DISTINCT seller_id FROM order_items WHERE order_id=? AND seller_id IS NOT NULL', [$oid]) as $r) {
@@ -470,7 +472,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 \DB::run('UPDATE escrow_milestones SET status=?, approved_by=?, approved_at=NOW() WHERE id=?', [$status, auth()['id'], $mid]);
             }
             audit('escrow.milestone', 'escrow_milestone', $mid, ['status' => $milestone['status']], ['status' => $status]);
-        });
+        }, '/admin/?section=escrow');
         flash('success', 'Escrow milestone updated.');
         redirect('/admin/?section=escrow');
     }
@@ -485,14 +487,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $moneyStep('escrow', (string)$wallet['status'], $status, '/admin/?section=escrow');
         $inTx(function () use ($wid, $wallet, $status, $logAdminOrderEvent) {
-            $released = (float)$wallet['amount_released'];
-            $held = (float)$wallet['amount_held'];
-            if ($status === 'released') { $released = (float)$wallet['amount_total']; $held = 0.0; }
-            if ($status === 'refunded') { $held = 0.0; }   // what was already released stays released
-            \DB::run('UPDATE escrow_wallets SET status=?, amount_released=?, amount_held=?, updated_at=NOW() WHERE id=?', [$status, $released, $held, $wid]);
+            if ($status === 'released') {
+                \IqpBox\Services\EscrowService::releaseWallet($wid, (int)auth()['id']);   // per milestone, with ledger entries
+            } elseif ($status === 'refunded') {
+                \IqpBox\Services\EscrowService::refundWallet($wid, (int)auth()['id']);    // what is held goes back; released stays
+            } else {
+                \DB::run('UPDATE escrow_wallets SET status=?, updated_at=NOW() WHERE id=?', [$status, $wid]);
+            }
+            $after = \DB::fetch('SELECT amount_released FROM escrow_wallets WHERE id=?', [$wid]); $released = (float)($after['amount_released'] ?? 0);
             $logAdminOrderEvent((int)$wallet['order_id'], 'escrow_wallet_status_changed', $wallet['status'], $status, ['wallet_id' => $wid]);
             audit('escrow.update', 'escrow_wallet', $wid, ['status' => $wallet['status'], 'released' => $wallet['amount_released']], ['status' => $status, 'released' => $released]);
-        });
+        }, '/admin/?section=escrow');
         flash('success', 'Escrow wallet updated.');
         redirect('/admin/?section=escrow');
     }

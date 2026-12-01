@@ -34,13 +34,18 @@ final class OrderLifecycleService
     public static function changeStatus(int $orderId, string $status, ?array $actor, string $reason): void
     {
         self::inTx(function () use ($orderId, $status, $actor, $reason) {
-            $o = \DB::fetch('SELECT id,status,payment_status FROM orders WHERE id=? FOR UPDATE', [$orderId]);
+            $o = \DB::fetch('SELECT id,status,payment_status,buyer_id FROM orders WHERE id=? FOR UPDATE', [$orderId]);
             if (!$o) { throw new \DomainException('Order not found.'); }
+            // re-check on the locked row: the order may have been paid since the admin page was loaded
+            \IqpBox\Support\StateMachine::assert('order', (string)$o['status'], $status);
+            if (!\IqpBox\Support\StateMachine::orderStepAllowed((string)$o['status'], $status, (string)$o['payment_status'])) {
+                throw new \DomainException($o['payment_status'] === 'paid' ? 'This order is paid. Refund it instead of cancelling.' : 'This order is not paid yet, so it can only be cancelled.');
+            }
             \DB::run('UPDATE orders SET status=? WHERE id=?', [$status, $orderId]);
             StockService::returnForOrder($orderId);
             if ($status === 'refunded' && $o['payment_status'] === 'paid') {
                 \DB::run('UPDATE orders SET payment_status="refunded" WHERE id=?', [$orderId]);
-                \DB::run("UPDATE escrow_wallets SET status='refunded', amount_held=0, updated_at=NOW() WHERE order_id=? AND status IN ('holding','partial_release','disputed')", [$orderId]);
+                EscrowService::refundOrder($orderId, isset($actor['id']) ? (int)$actor['id'] : 0);
             }
             self::event($orderId, isset($actor['id']) ? (int)$actor['id'] : null, 'order_' . $status, $o['status'], $status, ['reason' => $reason]);
         });
@@ -50,9 +55,12 @@ final class OrderLifecycleService
     public static function expireUnpaid(?int $now = null): int
     {
         $hours = max(1, (int)self::setting('order_expiry_hours', '24'));
-        $cutoff = date('Y-m-d H:i:s', ($now ?? time()) - $hours * 3600);
+        // created_at is set by the database clock, so compare with the database clock (PHP and MySQL time zones may differ).
+        // $now (tests) shifts the database clock by the same offset.
+        $shift = $now === null ? 0 : $now - time();
         $ids = array_map('intval', array_column(\DB::fetchAll(
-            "SELECT id FROM orders WHERE payment_status='unpaid' AND status IN ('pending','processing') AND expired_at IS NULL AND created_at < ? LIMIT 500", [$cutoff]), 'id'));
+            "SELECT id FROM orders WHERE payment_status='unpaid' AND status IN ('pending','processing') AND expired_at IS NULL
+             AND created_at < (NOW() + INTERVAL ? SECOND - INTERVAL ? HOUR) LIMIT 500", [$shift, $hours]), 'id'));
         $n = 0;
         foreach ($ids as $id) {
             self::inTx(function () use ($id, &$n) {
@@ -73,8 +81,11 @@ final class OrderLifecycleService
         $days = max(1, (int)self::setting('escrow_auto_release_days', '7'));
         $at = date('Y-m-d H:i:s', ($now ?? time()) + $days * 86400);
         self::inTx(function () use ($orderId, $actor, $at) {
-            $o = \DB::fetch('SELECT id,status FROM orders WHERE id=? FOR UPDATE', [$orderId]);
+            $o = \DB::fetch('SELECT id,status,payment_status FROM orders WHERE id=? FOR UPDATE', [$orderId]);
             if (!$o) { throw new \DomainException('Order not found.'); }
+            if ($o['status'] !== 'shipped' && !\IqpBox\Support\StateMachine::orderStepAllowed((string)$o['status'], 'shipped', (string)$o['payment_status'])) {
+                throw new \DomainException('Cannot change order from ' . $o['status'] . ' to shipped.');
+            }
             if ($o['status'] !== 'shipped') {
                 \DB::run("UPDATE orders SET status='shipped' WHERE id=?", [$orderId]);
             }

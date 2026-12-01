@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             LoginThrottle::clearFailures($email);
             session_regenerate_id(true);
-            $_SESSION['2fa_ok'] = true;
+            TwoFactor::markPassed($uid);
             authRefresh();
             audit('admin.2fa_' . ($backup ? 'enrolled' : 'passed'), 'user', $uid);
             if (!$backup) { redirect('/admin/'); }

@@ -68,6 +68,11 @@ final class PaymentVerifyService
         }
 
         $res = self::settle($order, $gateway, $reference, (int)auth()['id']);
+        if (!$res['ok'] && ($res['reason'] ?? '') === 'expired' && !in_array(strtolower($gateway), ['wallet', 'iqpbox_wallet'], true)) {
+            // money was taken by the gateway for an order that can no longer be paid: one email, admin refunds in the gateway dashboard
+            if (function_exists('notifyAdmin')) { notifyAdmin('Refund needed', "Order #{$order['order_ref']} was paid via {$gateway} (ref: {$reference}) after it expired, was cancelled or was refunded. Refund the buyer in the {$gateway} dashboard."); }
+            JsonResponse::failure('This order expired or was cancelled before your payment arrived. We will refund you; please place a new order.', 409, [], ApiErrorCode::CONFLICT);
+        }
         if (!$res['ok']) {
             JsonResponse::failure($res['message'], (int)($res['code'] ?? 402), [], ($res['code'] ?? 0) === 409 ? ApiErrorCode::CONFLICT : ApiErrorCode::PAYMENT_FAILED);
         }
@@ -103,16 +108,21 @@ final class PaymentVerifyService
                     $pdo->rollBack();
                     return ['ok' => true, 'already' => true, 'message' => 'Order already paid.'];
                 }
-                if (($locked['status'] ?? '') === 'cancelled' || !empty($locked['expired_at'])) {
-                    // Money arrived for an order that was cancelled or expired (its stock was already returned).
-                    // Do not mark it paid; record it so an admin refunds the buyer.
+                $closed = ($locked['payment_status'] ?? '') !== 'unpaid'
+                    || !in_array((string)($locked['status'] ?? ''), ['pending', 'processing'], true)
+                    || !empty($locked['expired_at']);
+                if ($closed) {
+                    // The order expired, was cancelled or was refunded: it cannot take a payment.
+                    $pdo->rollBack();
+                    if ($isWallet) {
+                        return ['ok' => false, 'reason' => 'expired', 'code' => 409, 'message' => 'This order expired or was cancelled, so nothing was charged. Please place a new order.'];
+                    }
+                    // Card/bank money did arrive. Record it; the caller decides how it is returned (intent: wallet credit).
                     if (dbTableExists('order_events')) {
                         \DB::run('INSERT INTO order_events (order_id,actor_id,event_type,old_status,new_status,payload_json) VALUES (?,?,?,?,?,?)',
                             [$orderId, $actorId ?: null, 'payment_after_expiry', $locked['payment_status'], $locked['payment_status'], json_encode(['gateway' => $gateway, 'reference' => $reference, 'amount' => $total])]);
                     }
-                    $pdo->commit();
-                    if (function_exists('notifyAdmin')) { notifyAdmin('Refund needed', "Order #{$order['order_ref']} was paid via {$gateway} (ref: {$reference}) after it expired or was cancelled. Refund the buyer."); }
-                    return ['ok' => false, 'reason' => 'expired', 'code' => 409, 'message' => 'This order expired before the payment arrived. We will refund you; please place a new order.'];
+                    return ['ok' => false, 'reason' => 'expired', 'code' => 409, 'message' => 'This order expired or was cancelled before the payment arrived. Please place a new order.'];
                 }
                 $hasTx = dbTableExists('payment_transactions');
                 if ($isWallet) {

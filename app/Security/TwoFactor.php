@@ -121,6 +121,12 @@ final class TwoFactor
         return false;
     }
 
+    /** Records that THIS account passed two-step sign-in in this session (bound to the user id). */
+    public static function markPassed(int $uid): void
+    {
+        $_SESSION['2fa_ok'] = $uid;
+    }
+
     public static function reset(int $uid): void
     {
         \DB::run('DELETE FROM user_2fa WHERE user_id=?', [$uid]);

@@ -27,10 +27,11 @@ return [
         \DB::run("UPDATE orders SET expired_at=NOW(), stock_returned_at=NOW(), status='cancelled' WHERE buyer_id=? AND payment_status='unpaid' AND expired_at IS NULL", [$f['buyer']]);
         $oid = t_make_order($f, ['sellerB' => [[0, 2]]]);
         \DB::run('UPDATE products SET stock=stock-2 WHERE id=?', [$pid]); $before = $stock($pid);
-        $created = strtotime(\DB::fetch('SELECT created_at FROM orders WHERE id=?', [$oid])['created_at']);
-        OrderLifecycleService::expireUnpaid($created + 23 * 3600 + 59 * 60);
+        \DB::run('UPDATE orders SET created_at = NOW() - INTERVAL 1439 MINUTE WHERE id=?', [$oid]);   // 23 h 59 min old
+        OrderLifecycleService::expireUnpaid();
         t_equal(\DB::fetch('SELECT status FROM orders WHERE id=?', [$oid])['status'], 'pending', 'still pending at 23h59');
-        OrderLifecycleService::expireUnpaid($created + 24 * 3600 + 60);
+        \DB::run('UPDATE orders SET created_at = NOW() - INTERVAL 1441 MINUTE WHERE id=?', [$oid]);   // 24 h 01 min old
+        OrderLifecycleService::expireUnpaid();
         $o = \DB::fetch('SELECT status, expired_at FROM orders WHERE id=?', [$oid]);
         t_assert($o['status'] === 'cancelled' && $o['expired_at'] !== null, 'cancelled at 24h01');
         t_equal($stock($pid), $before + 2, 'stock back');

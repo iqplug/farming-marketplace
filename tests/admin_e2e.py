@@ -113,5 +113,11 @@ for sec in ['orders', 'payouts', 'escrow', 'disputes', 'users', 'settings', 'das
     c, b, _ = sup2.go('/admin/?section=' + sec)
     check('section %s renders cleanly' % sec, c == 200 and not re.search(r'(Warning|Fatal error|Notice|Deprecated|Uncaught)', b), c)
 
+# shop sign-out is POST + token only (a link cannot sign you out)
+sh = C(); _, bb, _ = sh.go('/api/world.php?action=bootstrap'); tok = json.loads(bb or '{}').get('csrf_token', '')
+sh.go('/api/auth.php', {'action': 'login', 'email': 't-buyer@test.local', 'password': PW, 'csrf_token': tok})
+sh.go('/api/auth.php?action=logout'); _, me, _ = sh.go('/api/auth.php?action=me')
+check('GET shop logout does not sign out', 't-buyer@test.local' in me, me[:120])
+
 subprocess.run(['php', os.path.join(HERE, 'clear_rate_limits.php')], capture_output=True)
 print('\n%d failed' % len(fails) if fails else '\nall passed'); sys.exit(1 if fails else 0)

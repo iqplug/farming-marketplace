@@ -172,6 +172,7 @@ final class AuthService
 
     private function establishSession(UserSession $session): void
     {
+        unset($_SESSION['2fa_ok']);   // a new sign-in never inherits another account's two-step pass
         SessionManager::regenerate();
         $_SESSION['user'] = $session->toArray();
     }
