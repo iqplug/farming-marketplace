@@ -108,3 +108,4 @@ body.nohud .drivebtn{display:none!important}
 .photobar label{display:flex;gap:8px;align-items:center;color:#fff}.photobar input[type=range]{width:160px}
 .photobar button{min-height:44px;padding:0 14px}
 body.photo .photobar{display:flex!important}
+.volrow{display:flex;align-items:center;gap:10px;padding:8px 12px;color:inherit;font-size:14px}.volrow input{flex:1;min-width:90px}

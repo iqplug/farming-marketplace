@@ -255,7 +255,7 @@ $('bMenu').onclick = (e) => { e.stopPropagation(); menu(); };
 $('menu').addEventListener('click', (e) => { if (e.target.closest('button,a') && e.target.id !== 'bQual') menu(false); });
 addEventListener('pointerdown', (e) => { if (!$('menu').hidden && !e.target.closest('#menu,#bMenu')) menu(false); });
 $('bHud').onclick = toggleHud;
-$('bSaver').onclick = () => { S.dataSaver = !S.dataSaver; try { localStorage.setItem('fw.saver', S.dataSaver ? '1' : '0'); } catch (_) {} if (S.dataSaver) { S.autoLow = false; setQuality('low'); FW.life.setDensity(0.2); FW.sky.setWeather(null); } else setQuality('auto'); $('bSaver').querySelector('b').textContent = S.dataSaver ? 'On' : 'Off'; toast(S.dataSaver ? 'Data saver on: lightest graphics, fewer people and cars, no weather downloads.' : 'Data saver off.'); };
+$('bSaver').onclick = () => { S.dataSaver = !S.dataSaver; if (S.dataSaver && S.sound) { FW.sky.setSound(false); try { localStorage.setItem('fw.sound', '1'); } catch (_) {} $('bSound').textContent = '🔈 Sound off'; } try { localStorage.setItem('fw.saver', S.dataSaver ? '1' : '0'); } catch (_) {} if (S.dataSaver) { S.autoLow = false; setQuality('low'); FW.life.setDensity(0.2); FW.sky.setWeather(null); } else setQuality('auto'); $('bSaver').querySelector('b').textContent = S.dataSaver ? 'On' : 'Off'; toast(S.dataSaver ? 'Data saver on: lightest graphics, fewer people and cars, no weather downloads.' : 'Data saver off.'); };
 $('b2d').onclick = () => UI.open2D();
 $('bLang').onclick = () => UI.chooseLang();
 $('bHelp').onclick = () => FW.modal(h('h3', null, 'Controls'), h('div', { class: 'card' }, h('div', null, 'W A S D or arrows · move (Shift to run)'), h('div', null, 'Drag · look around · wheel or pinch · zoom'), h('div', null, 'Click the ground · walk there'), h('div', null, 'F · open the stall or billboard in front of you'), h('div', null, 'B · find produce · M · Africa map · T · live market'), h('div', null, 'C · first/third person · 1–6 · emotes · / · chat · H · hide interface')),
@@ -271,7 +271,9 @@ $('chatForm').addEventListener('submit', async (e) => { e.preventDefault(); cons
 $('tabChat').onclick = () => UI.setTab('chat'); $('tabLive').onclick = () => UI.setTab('live');
 $('bAvatar').onclick = UI.openAvatar; $('bMap').onclick = UI.openMap; $('bSearch').onclick = UI.openSearch; $('bShop').onclick = () => UI.openShop(); $('bCam').onclick = toggleCam; $('bAct').onclick = interact;
 $('bRun').onclick = () => { S.run = !S.run; $('bRun').classList.toggle('on', S.run); };
-$('bSound').onclick = () => { FW.sky.setSound(!S.sound); $('bSound').textContent = S.sound ? '🔊 Sound on' : '🔈 Sound off'; };
+$('bSound').onclick = () => { if (S.dataSaver && !S.sound) return toast('Sound is off while Data saver is on.'); FW.sky.setSound(!S.sound); $('bSound').textContent = S.sound ? '🔊 Sound on' : '🔈 Sound off'; };
+if ($('vol')) { $('vol').value = String(Math.round(FW.sky.volume() * 100)); $('vol').oninput = (e) => FW.sky.volume(+e.target.value / 100); }
+FW.sky.restoreSound();
 $('bQual').onclick = () => { const o = ['auto', 'high', 'medium', 'low'], n = o[(o.indexOf(S.quality) + 1) % o.length]; S.autoLow = false; setQuality(n); toast('Graphics: ' + n); };
 $('bCart').onclick = () => UI.openCart(); $('bDm').onclick = () => UI.openDmList();
 $('gotoX').onclick = () => { S.goto = null; gotoChanged(); }; $('gotoGo').onclick = () => { if (S.goto) S.goto.auto = true; };

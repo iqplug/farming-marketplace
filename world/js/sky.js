@@ -99,19 +99,40 @@ sky.setSound = (on) => {
   if (on && !au.ctx) {
     try {
       const A = window.AudioContext || window.webkitAudioContext; au.ctx = new A();
+      au.master = au.ctx.createGain(); au.master.gain.value = sky.volume(); au.master.connect(au.ctx.destination);
       const mk = (type, f, q) => { const b = au.ctx.createBuffer(1, au.ctx.sampleRate * 2, au.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         const src = au.ctx.createBufferSource(); src.buffer = b; src.loop = true; const fl = au.ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = au.ctx.createGain(); g.gain.value = 0;
-        src.connect(fl); fl.connect(g); g.connect(au.ctx.destination); src.start(); return g; };
-      au.crowd = mk('bandpass', 420, 0.7); au.wind = mk('lowpass', 260, 0.4);
+        src.connect(fl); fl.connect(g); g.connect(au.master); src.start(); return g; };
+      au.crowd = mk('bandpass', 420, 0.7); au.wind = mk('lowpass', 260, 0.4); au.traffic = mk('lowpass', 140, 0.9);
+      // generator hum near markets (strongest at night) and the engine of the vehicle you drive
+      const osc = (type, f) => { const o = au.ctx.createOscillator(), g = au.ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.value = 0; o.connect(g); g.connect(au.master); o.start(); return { o, g }; };
+      au.gen = osc('sawtooth', 100); au.gen2 = osc('sine', 50); au.engine = osc('sawtooth', 55);
+      const lp = au.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380; au.gen.g.disconnect(); au.gen.g.connect(lp); au.engine.g.disconnect(); au.engine.g.connect(lp); lp.connect(au.master);
+      au.fast = setInterval(() => { if (!S.sound || !au.ctx) return; const D = FW.drive, t = au.ctx.currentTime;
+        au.engine.g.gain.setTargetAtTime(D && D.on ? 0.035 + Math.abs(D.speed) * 0.004 : 0, t, 0.15); if (D && D.on) au.engine.o.frequency.setTargetAtTime(48 + Math.abs(D.speed) * 9, t, 0.12); }, 120);
       au.t = setInterval(() => { if (!S.sound || !au.ctx) return; const d = sky.night, near = S.nearMarket ? 1 : 0.25;
         au.crowd.gain.setTargetAtTime(0.05 * near * (1 - d * 0.7), au.ctx.currentTime, 0.6); au.wind.gain.setTargetAtTime(0.03 + 0.02 * d, au.ctx.currentTime, 0.6);
+        let car = 99; for (const q of (FW.life && FW.life.cars) || []) if (q.g.visible) car = Math.min(car, Math.hypot(q.g.position.x - S.me.x, q.g.position.z - S.me.z));
+        au.traffic.gain.setTargetAtTime(0.06 * Math.max(0, 1 - car / 45) * (1 - d * 0.5), au.ctx.currentTime, 0.5);
+        const hum = (S.nearMarket ? 0.012 : 0.003) * (0.4 + d); au.gen.g.gain.setTargetAtTime(hum, au.ctx.currentTime, 1); au.gen2.g.gain.setTargetAtTime(hum * 0.8, au.ctx.currentTime, 1);
         if (Math.random() < 0.18 * (1 - d)) chirp(); else if (Math.random() < 0.3 * d) cricket(); }, 1000);
     } catch (_) { au.ctx = null; }
   }
   if (au.ctx) { if (on) au.ctx.resume(); else au.ctx.suspend(); }
+  try { localStorage.setItem('fw.sound', on ? '1' : '0'); } catch (_) {}
 };
-function tone(f0, f1, dur, vol, type = 'sine') { const c = au.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, c.currentTime); o.frequency.exponentialRampToValueAtTime(f1, c.currentTime + dur);
-  g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(vol, c.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + dur + 0.05); }
+/** Volume 0..1 (saved). */
+sky.volume = (v) => { if (v != null) { try { localStorage.setItem('fw.vol', String(v)); } catch (_) {} if (au.master) au.master.gain.setTargetAtTime(v, au.ctx.currentTime, 0.05); return v; }
+  let x = 0.7; try { const s = localStorage.getItem('fw.vol'); if (s != null) x = Math.max(0, Math.min(1, +s)); } catch (_) {} return x; };
+/** Sound the visitor left on last time comes back on their first tap or key press (browsers forbid sound before that). Never on Data saver. */
+sky.restoreSound = () => {
+  let want = false; try { want = localStorage.getItem('fw.sound') === '1'; } catch (_) {}
+  if (!want || S.dataSaver) return;
+  const go = () => { removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); if (!S.dataSaver) { sky.setSound(true); const b = document.getElementById('bSound'); if (b) b.textContent = '🔊 Sound on'; } };
+  addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+};
+function tone(f0, f1, dur, vol, type = 'sine') { const c = au.ctx, o = c.createOscillator(), g = c.createGain(); g.connect(au.master); o.type = type; o.frequency.setValueAtTime(f0, c.currentTime); o.frequency.exponentialRampToValueAtTime(f1, c.currentTime + dur);
+  g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(vol, c.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur); o.connect(g); o.start(); o.stop(c.currentTime + dur + 0.05); }
 function chirp() { const f = 2200 + Math.random() * 1600; tone(f, f * 1.4, 0.12, 0.02); setTimeout(() => au.ctx && tone(f * 1.2, f * 0.9, 0.1, 0.015), 140); }
 function cricket() { for (let i = 0; i < 3; i++) setTimeout(() => au.ctx && tone(4200, 4300, 0.05, 0.008, 'square'), i * 90); }
 sky.step = () => { if (au.ctx && S.sound) tone(90 + Math.random() * 30, 60, 0.07, 0.012, 'triangle'); };
