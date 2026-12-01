@@ -7,7 +7,11 @@ $out = [
     'site_name' => 'IQP Farms Limited',
     'whatsapp_number' => '2348148559017',
     'contact_email' => 'admin@iqpbox.com',
-    'gateways' => ['paystack'=>true,'flutterwave'=>true,'forgelayer'=>true,'wallet'=>true],
+    // Only gateways that can really take money: a key must be set (checked server-side, never sent).
+    'gateways' => ['paystack' => getenv('PAYSTACK_SECRET_KEY') !== false && getenv('PAYSTACK_SECRET_KEY') !== '',
+                   'flutterwave' => getenv('FLW_SECRET_KEY') !== false && getenv('FLW_SECRET_KEY') !== '',
+                   'wallet' => true],
+    'features' => [],
 ];
 try {
     if (function_exists('dbTableExists') && dbTableExists('app_settings')) {
@@ -16,9 +20,12 @@ try {
         if (!empty($s['site_name']))       $out['site_name'] = $s['site_name'];
         if (!empty($s['whatsapp_number']))  $out['whatsapp_number'] = $s['whatsapp_number'];
         if (!empty($s['contact_email']))    $out['contact_email'] = $s['contact_email'];
-        foreach (['paystack','flutterwave','forgelayer','wallet'] as $g) {
-            if (isset($s['gateway_'.$g])) { $out['gateways'][$g] = $s['gateway_'.$g] === '1'; }
+        foreach (['paystack','flutterwave','wallet'] as $g) {
+            // an admin can switch a gateway off; switching on still needs the key
+            if (isset($s['gateway_'.$g]) && $s['gateway_'.$g] !== '1') { $out['gateways'][$g] = false; }
         }
+        // features still in development stay hidden until listed here (comma list in app_settings.features_enabled)
+        $out['features'] = array_values(array_filter(array_map('trim', explode(',', (string)($s['features_enabled'] ?? '')))));
     }
 } catch (\Throwable) {}
 echo json_encode(['success'=>true,'settings'=>$out]);

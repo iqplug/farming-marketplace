@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('/admin/?section=settings');
         }
         \DB::run('CREATE TABLE IF NOT EXISTS app_settings (setting_key VARCHAR(100) PRIMARY KEY, setting_value TEXT, updated_by INT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-        $allowed = ['site_name','contact_email','whatsapp_number','ai_model','ai_max_tokens','ai_temperature','telegram_chat_id','email_notifications','gateway_paystack','gateway_flutterwave','gateway_forgelayer','gateway_wallet','smtp_host','smtp_port','smtp_secure','smtp_user','smtp_pass','smtp_from'];
+        $allowed = ['site_name','contact_email','whatsapp_number','ai_model','ai_max_tokens','ai_temperature','telegram_chat_id','email_notifications','gateway_paystack','gateway_flutterwave','gateway_wallet','stats_min_display','features_enabled','order_expiry_hours','escrow_auto_release_days','smtp_host','smtp_port','smtp_secure','smtp_user','smtp_pass','smtp_from'];
         $uid = (int)(auth()['id'] ?? 0); $saved = 0;
         foreach ($allowed as $k) {
             if (!array_key_exists($k, $_POST)) { continue; }
@@ -1970,6 +1970,10 @@ $adminNav = [
           <label><span style="color:#86efac;font-size:12px;display:block;margin-bottom:5px">Site Name</span><input name="site_name" value="<?= $sv('site_name','IQP Farms Limited') ?>" class="admin-input" style="width:100%"/></label>
           <label><span style="color:#86efac;font-size:12px;display:block;margin-bottom:5px">Contact Email</span><input name="contact_email" type="email" value="<?= $sv('contact_email','admin@iqpbox.com') ?>" class="admin-input" style="width:100%"/></label>
           <label><span style="color:#86efac;font-size:12px;display:block;margin-bottom:5px">WhatsApp Number</span><input name="whatsapp_number" value="<?= $sv('whatsapp_number','2348148559017') ?>" class="admin-input" style="width:100%"/></label>
+          <label><span style="color:#86efac;font-size:12px;display:block;margin-bottom:5px">Homepage numbers: show a count only from</span><input name="stats_min_display" type="number" min="1" value="<?= $sv('stats_min_display','10') ?>" class="admin-input" style="width:100%"/></label>
+          <label><span style="color:#86efac;font-size:12px;display:block;margin-bottom:5px">Unpaid orders expire after (hours)</span><input name="order_expiry_hours" type="number" min="1" value="<?= $sv('order_expiry_hours','24') ?>" class="admin-input" style="width:100%"/></label>
+          <label><span style="color:#86efac;font-size:12px;display:block;margin-bottom:5px">Escrow releases this many days after shipping, if no problem is reported</span><input name="escrow_auto_release_days" type="number" min="1" value="<?= $sv('escrow_auto_release_days','7') ?>" class="admin-input" style="width:100%"/></label>
+          <label><span style="color:#86efac;font-size:12px;display:block;margin-bottom:5px">Features in development to show (comma list, normally empty: farmpass, iqpscore, cropchain, weather, insurance, lend, farmstore, farmwork, community)</span><input name="features_enabled" value="<?= $sv('features_enabled','') ?>" class="admin-input" style="width:100%"/></label>
         </div>
       </div>
       <div class="card" style="padding:22px;margin-bottom:18px">
@@ -1984,7 +1988,7 @@ $adminNav = [
       <div class="card" style="padding:22px;margin-bottom:18px">
         <h3 style="color:#d1fae5;font-weight:700;margin-bottom:16px;font-size:15px">💳 Payment Gateways</h3>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <?php foreach ([['gateway_paystack','Paystack','1'],['gateway_flutterwave','Flutterwave','1'],['gateway_forgelayer','Forgelayer (USDT)','1'],['gateway_wallet','IQPBox Wallet','1']] as [$gk,$gl,$gd]): ?>
+          <?php foreach ([['gateway_paystack','Paystack','1'],['gateway_flutterwave','Flutterwave','1'],['gateway_wallet','IQPBox Wallet','1']] as [$gk,$gl,$gd]): ?>
           <label style="display:flex;align-items:center;gap:10px;background:#052e16;border:1px solid #166534;border-radius:10px;padding:12px 14px;cursor:pointer">
             <input type="hidden" name="<?= $gk ?>" value="0"/>
             <input type="checkbox" name="<?= $gk ?>" value="1" <?= ($S[$gk] ?? $gd)==='1'?'checked':'' ?> style="width:18px;height:18px;accent-color:#22c55e"/>
