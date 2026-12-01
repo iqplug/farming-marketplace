@@ -179,35 +179,50 @@ if ($action === 'my_quotes') {
 // ── BUYER: accept a quote → draft order ──
 if ($action === 'accept') {
     $qid = (int)($in['quote_id'] ?? 0);
-    $q = $qid > 0 ? \DB::fetch(
-        "SELECT q.id, q.rfq_id, q.seller_id, q.unit_price, q.qty_offer, q.status,
-                r.buyer_id, r.title, r.unit, r.status AS rfq_status
-         FROM rfq_quotes q JOIN rfqs r ON r.id = q.rfq_id WHERE q.id = ?", [$qid]) : null;
-    if (!$q || (int)$q['buyer_id'] !== $uid) { echo json_encode(['success'=>false,'message'=>'Quote not found.']); exit; }
-    if ($q['rfq_status'] !== 'open')         { echo json_encode(['success'=>false,'message'=>'This RFQ is closed.']); exit; }
-    if ($q['status'] === 'accepted')         { echo json_encode(['success'=>false,'message'=>'Quote already accepted.']); exit; }
-    $total = round((float)$q['unit_price'] * (float)$q['qty_offer'], 2);
-    $ref = 'IQP-' . strtoupper(bin2hex(random_bytes(4)));
-    $me = \DB::fetch('SELECT name, email, phone FROM users WHERE id = ?', [$uid]);
-    \DB::run("INSERT INTO orders (order_ref, buyer_id, subtotal, shipping_cost, total, status, payment_status, shipping_name, shipping_email, shipping_phone, created_at)
-              VALUES (?,?,?,0,?,'pending','unpaid',?,?,?,NOW())",
-        [$ref, $uid, $total, $total, (string)($me['name'] ?? ''), (string)($me['email'] ?? ''), (string)($me['phone'] ?? '')]);
-    $oid = (int)\DB::fetch('SELECT id FROM orders WHERE order_ref = ?', [$ref])['id'];
-    \DB::run("INSERT INTO order_items (order_id, product_id, seller_id, product_name, unit, price, qty, subtotal)
-              VALUES (?,NULL,?,?,?,?,?,?)",
-        [$oid, (int)$q['seller_id'], mb_substr('RFQ: ' . $q['title'], 0, 255), $q['unit'] ?: 'MT', (float)$q['unit_price'], max(1,(int)round((float)$q['qty_offer'])), $total]);
-    \DB::run("INSERT INTO order_events (order_id, actor_id, event_type, old_status, new_status, payload_json) VALUES (?,?,?,?,?,?)", [$oid, $uid, 'created_from_rfq', null, 'pending', json_encode(['quote' => $qid])]);
-    \DB::run("UPDATE rfq_quotes SET status='accepted' WHERE id = ?", [$qid]);
-    \DB::run("UPDATE rfq_quotes SET status='declined' WHERE rfq_id = ? AND id <> ? AND status='submitted'", [(int)$q['rfq_id'], $qid]);
-    \DB::run("UPDATE rfqs SET status='awarded' WHERE id = ?", [(int)$q['rfq_id']]);
-    if (function_exists('createNotification')) {
-        createNotification((int)$q['seller_id'], 'rfq', 'Your quote was accepted! 🎉',
-            'Quote accepted for "' . $q['title'] . '" — order ' . $ref . ' (₦' . number_format($total, 2) . ') created, awaiting buyer payment.', '/dashboard');
-        createNotification($uid, 'order', 'Order created from RFQ',
-            'Order ' . $ref . ' created from your accepted quote (₦' . number_format($total, 2) . '). Complete payment to begin.', '/?tab=order-detail&ref=' . rawurlencode($ref));
+    // One transaction with the request row locked: two clicks or two tabs cannot make two orders for one request.
+    $pdo = \DB::conn();
+    try {
+        $pdo->beginTransaction();
+        $q = $qid > 0 ? \DB::fetch(
+            "SELECT q.id, q.rfq_id, q.seller_id, q.unit_price, q.qty_offer, q.status, r.buyer_id, r.title, r.unit, r.status AS rfq_status
+             FROM rfq_quotes q JOIN rfqs r ON r.id = q.rfq_id WHERE q.id = ? FOR UPDATE", [$qid]) : null;
+        if ($q) \DB::fetch('SELECT id FROM rfqs WHERE id = ? FOR UPDATE', [(int)$q['rfq_id']]);
+        $q = $q ? \DB::fetch("SELECT q.id, q.rfq_id, q.seller_id, q.unit_price, q.qty_offer, q.status, r.buyer_id, r.title, r.unit, r.status AS rfq_status
+             FROM rfq_quotes q JOIN rfqs r ON r.id = q.rfq_id WHERE q.id = ?", [$qid]) : null;   // fresh read under the lock
+        $stop = !$q || (int)$q['buyer_id'] !== $uid ? 'Quote not found.' : ($q['rfq_status'] !== 'open' ? 'This request is closed: a quote was already accepted.' : ($q['status'] === 'accepted' ? 'Quote already accepted.' : null));
+        if ($stop) { $pdo->rollBack(); echo json_encode(['success' => false, 'message' => $stop]); exit; }
+        $qty = (float)$q['qty_offer'];
+        $total = round((float)$q['unit_price'] * $qty, 2);
+        $ref = 'IQP-' . strtoupper(bin2hex(random_bytes(4)));
+        $me = \DB::fetch('SELECT name, email, phone FROM users WHERE id = ?', [$uid]);
+        \DB::run("INSERT INTO orders (order_ref, buyer_id, subtotal, shipping_cost, total, status, payment_status, shipping_name, shipping_email, shipping_phone, created_at)
+                  VALUES (?,?,?,0,?,'pending','unpaid',?,?,?,NOW())",
+            [$ref, $uid, $total, $total, (string)($me['name'] ?? ''), (string)($me['email'] ?? ''), (string)($me['phone'] ?? '')]);
+        $oid = (int)\DB::fetch('SELECT id FROM orders WHERE order_ref = ?', [$ref])['id'];
+        // order_items.qty is a whole number: a fractional quantity (0.4 MT) becomes one line "1 lot of 0.4 MT" at the lot price
+        $whole = abs($qty - round($qty)) < 1e-9 && $qty >= 1;
+        $unit = $q['unit'] ?: 'MT';
+        \DB::run("INSERT INTO order_items (order_id, product_id, seller_id, product_name, unit, price, qty, subtotal) VALUES (?,NULL,?,?,?,?,?,?)",
+            [$oid, (int)$q['seller_id'], mb_substr('RFQ: ' . $q['title'] . ($whole ? '' : ' (' . rtrim(rtrim(number_format($qty, 3, '.', ''), '0'), '.') . ' ' . $unit . ')'), 0, 255),
+             $whole ? $unit : 'lot', $whole ? (float)$q['unit_price'] : $total, $whole ? (int)round($qty) : 1, $total]);
+        \DB::run("INSERT INTO order_events (order_id, actor_id, event_type, old_status, new_status, payload_json) VALUES (?,?,?,?,?,?)", [$oid, $uid, 'created_from_rfq', null, 'pending', json_encode(['quote' => $qid, 'rfq' => (int)$q['rfq_id']])]);
+        \DB::run("UPDATE rfq_quotes SET status='accepted' WHERE id = ?", [$qid]);
+        \DB::run("UPDATE rfq_quotes SET status='declined' WHERE rfq_id = ? AND id <> ? AND status='submitted'", [(int)$q['rfq_id'], $qid]);
+        \DB::run("UPDATE rfqs SET status='awarded' WHERE id = ?", [(int)$q['rfq_id']]);
+        $pdo->commit();
+    } catch (\Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('rfq accept: ' . $e->getMessage());
+        echo json_encode(['success' => false, 'message' => 'Could not accept the quote. Please try again.']); exit;
     }
-    if (function_exists('notifyAdmin')) { notifyAdmin('RFQ awarded', $q['title'] . ' → order ' . $ref . ' (₦' . number_format($total, 2) . ')'); }
-    echo json_encode(['success' => true, 'message' => 'Quote accepted — order ' . $ref . ' created. Complete payment to begin.', 'ref' => $ref]);
+    if (function_exists('createNotification')) {
+        createNotification((int)$q['seller_id'], 'rfq', 'Your quote was accepted',
+            'Your quote for "' . $q['title'] . '" was accepted. Order ' . $ref . ' (₦' . number_format($total, 2) . ') is waiting for the buyer to pay.', '/dashboard');
+        createNotification($uid, 'order', 'Order created from your request',
+            'Order ' . $ref . ' was created from the quote you accepted (₦' . number_format($total, 2) . '). Pay to start it; the money is held in escrow.', '/orders/' . rawurlencode($ref));
+    }
+    if (function_exists('notifyAdmin')) { notifyAdmin('RFQ awarded', $q['title'] . ': order ' . $ref . ' (₦' . number_format($total, 2) . ')'); }
+    echo json_encode(['success' => true, 'message' => 'Quote accepted. Order ' . $ref . ' is ready to pay; the money is held in escrow.', 'ref' => $ref]);
     exit;
 }
 

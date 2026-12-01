@@ -69,7 +69,7 @@ window.onerror = function(msg, src, line, col, err) {
     return true;
   }
   try {
-    var body = JSON.stringify({ message: String(msg).slice(0, 500), url: location.href, line: line || 0, col: col || 0, stack: err && err.stack ? String(err.stack).slice(0, 2000) : '' });
+    var body = JSON.stringify({ message: String(msg).slice(0, 500), url: location.origin + location.pathname, line: line || 0, col: col || 0, stack: err && err.stack ? String(err.stack).slice(0, 2000) : '' });
     if (!window.__iqpErrSent || window.__iqpErrSent < 3) {
       window.__iqpErrSent = (window.__iqpErrSent || 0) + 1;
       fetch('/api/client_error.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function(){});
@@ -91,6 +91,6 @@ window.addEventListener('unhandledrejection', function(e){
   if (e && e.reason instanceof Error && !/fetch|network|load failed/i.test(e.reason.message || '')) window.onerror(e.reason.message, location.href, 1, 0, e.reason);
 });
 </script>
-<script src="assets/app/app.b2edcd7fbf.js" defer></script>
+<script src="assets/app/app.0d14877057.js" defer></script>
 </body>
 </html>

@@ -76,6 +76,7 @@ function disposeAvatar(g) { scene.remove(g); g.traverse((o) => { if (o.material 
 /** world/tiles/index.json lists the towns that have an OpenStreetMap tile (scripts/world/fetch_osm.py); no 404s for the rest. */
 let tileIx = null; const tileIndex = () => (tileIx = tileIx || fetch(FW.BASE + 'world/tiles/index.json', { cache: 'no-cache' }).then((x) => (x.ok ? x.json() : [])).then((j) => (Array.isArray(j) ? j : j.tiles || [])).catch(() => []));
 async function loadCity(slug, keepPos, openStallId) {
+  if (FW.drive) FW.drive.abandon();
   S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 30));
   try {
     const [r, tile] = await Promise.all([api(FW.API + '?action=city&slug=' + encodeURIComponent(slug)), tileIndex().then((ix) => (ix.includes(slug) ? fetch(FW.BASE + 'world/tiles/' + encodeURIComponent(slug) + '.json', { cache: 'force-cache' }).then((x) => (x.ok ? x.json() : null)) : null)).catch(() => null)]);

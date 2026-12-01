@@ -68,6 +68,7 @@ with sync_playwright() as pw:
     check('crash screen has a Reload button', pg.locator('#iqp-err button', has_text='Reload').count() == 1)
     check('crash screen shows no stack trace', 'test crash from guest_errors.py' not in txt)
     check('error reported to api/client_error.php', len(posted) >= 1)
+    check('error report never carries the query string (reset tokens)', all('?' not in (r.post_data_json or {}).get('url', '') for r in posted), [(r.post_data_json or {}).get('url') for r in posted])
     br.close()
 
 # Endpoint itself: accepts a report, refuses junk, rate-limited

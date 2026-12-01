@@ -443,6 +443,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'UPDATE disputes SET status=?, resolution_note=?, resolved_by=?, resolved_at=IF(? IN ("resolved_buyer","resolved_seller","rejected"), NOW(), resolved_at), updated_at=NOW() WHERE id=?',
                 [$status, $note ?: null, auth()['id'], $status, $did]
             );
+            // the escrow a buyer's problem report put on hold follows the decision (release, refund, or back on its clock)
+            if (in_array($status, ['resolved_seller', 'resolved_buyer', 'rejected'], true)) \IqpBox\Services\TradeService::resolveDispute($did, $status, auth());
             audit('dispute.update', 'dispute', $did, ['status' => $d['status']], ['status' => $status, 'note' => $note]);
         });
         flash('success', 'Dispute updated.');

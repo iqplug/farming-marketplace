@@ -48,7 +48,7 @@ wss.on('connection', (ws, req) => {
   stats.conns++; ws.m = m; ws.st = { x: 0, z: 0, ry: 0, mv: 0, e: 0, eAt: 0 }; ws.known = new Map(); ws.alive = true; ws.budget = MAX_MSG_PER_SEC;
   ws.on('pong', () => (ws.alive = true));
   ws.on('message', (raw) => { stats.msgsIn++; if (--ws.budget < 0) return; let j; try { j = JSON.parse(raw); } catch (_) { return; }
-    if (j.t === 'p') { ws.st.x = Math.max(-400, Math.min(400, +j.x || 0)); ws.st.z = Math.max(-400, Math.min(400, +j.z || 0)); ws.st.ry = +j.ry || 0; ws.st.mv = j.mv ? 1 : 0; ws.st.veh = ['car', 'danfo', 'keke', 'okada', 'lorry'].includes(j.veh) ? j.veh : ''; ws.st.spd = Math.max(-3, Math.min(12, +j.spd || 0)); }
+    if (j.t === 'p') { ws.st.x = Math.max(-1200, Math.min(1200, +j.x || 0)); ws.st.z = Math.max(-1200, Math.min(1200, +j.z || 0)); ws.st.ry = +j.ry || 0; ws.st.mv = j.mv ? 1 : 0; ws.st.veh = ['car', 'danfo', 'keke', 'okada', 'lorry'].includes(j.veh) ? j.veh : ''; ws.st.spd = Math.max(-3, Math.min(12, +j.spd || 0)); }
     else if (j.t === 'join') { leave(ws); ws.room = 'city:' + (+j.c || 0); if (!rooms.has(ws.room)) rooms.set(ws.room, new Set()); rooms.get(ws.room).add(ws); ws.known.clear(); }
     else if (j.t === 'e') { ws.st.e = Math.max(0, Math.min(6, +j.e || 0)); ws.st.eAt = Date.now(); }
     else if (j.t === 'typing' && ws.room && ws.m.u) { for (const o of rooms.get(ws.room) || []) if (o.m.u === +j.to) send(o, { t: 'typing', from: ws.m.u, name: ws.m.n }); }

@@ -6,6 +6,9 @@ namespace IqpBox\Services;
 final class WorldService
 {
     public const VEHICLES = ['car', 'danfo', 'keke', 'okada', 'lorry'];
+    /** Positions are metres from the main market; big OpenStreetMap towns open up to 1.2 km (world/js/main.js BOUND). */
+    public const MAX_POS = 1200.0;
+    public static function clampPos(float $v): float { return max(-self::MAX_POS, min(self::MAX_POS, $v)); }
 
     private const PRESENCE_TTL = 20;      // seconds a visitor counts as "online"
     private const SELLER_ROLES = ['farmer', 'wholesaler', 'seller', 'admin', 'superadmin'];
@@ -149,7 +152,7 @@ final class WorldService
     /** One round trip per second per client: upsert my position, return nearby people + new chat. */
     public function sync(string $pkey, ?int $userId, string $name, array $av, int $cityId, float $x, float $z, float $ry, int $sinceChat, int $emote = 0, int $mv = 0, int $sinceSale = 0, int $sinceDm = 0, string $veh = '', float $spd = 0): array
     {
-        $x = max(-400, min(400, $x)); $z = max(-400, min(400, $z));
+        $x = self::clampPos($x); $z = self::clampPos($z);
         $veh = in_array($veh, self::VEHICLES, true) ? $veh : null;            // driving: car, danfo, keke, okada, lorry
         $spd = $veh ? max(-3, min(12, $spd)) : 0;                               // m/s; 40 km/h is the top speed
         \DB::run(

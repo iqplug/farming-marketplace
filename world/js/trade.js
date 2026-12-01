@@ -130,11 +130,12 @@ function orderCard(o) {
   const steps = [['Paid into escrow', o.payment === 'paid'], ['Dispatched', !!o.dispatch || ['shipped', 'delivered', 'completed'].includes(o.status)], ['Delivered', ['delivered', 'completed'].includes(o.status)]];
   const acts = [];
   if (o.role === 'buyer' && o.payment !== 'paid' && o.status === 'pending') acts.push(h('button', { class: 'pri', onclick: () => UI.openOrders() }, 'Pay now'));
-  if (o.role === 'buyer' && o.payment === 'paid' && !o.dispute && o.escrow.some((w) => w.status === 'holding' || w.status === 'partial_release')) {
-    acts.push(h('button', { class: 'pri', onclick: async () => { if (!confirm('Confirm the goods arrived as agreed? The seller will be paid.')) return; try { const r = await post(ORD, { action: 'confirm_delivery', ref: o.ref }); FW.toast(r.message, 6000); TD.render(); } catch (e) { FW.toast(e.message, 5000); } } }, 'Confirm delivery'));
-    acts.push(h('button', { onclick: async () => { const why = prompt('What went wrong? The payment will stay in escrow while IQP staff look at it.'); if (!why) return; try { const r = await post(API, { action: 'report', ref: o.ref, reason: why }); FW.toast(r.message, 7000); TD.render(); } catch (e) { FW.toast(e.message, 5000); } } }, 'Report a problem'));
+  const live = o.escrow.filter((w) => w.status === 'holding' || w.status === 'partial_release');
+  if (o.role === 'buyer' && o.payment === 'paid' && live.length) {
+    acts.push(h('button', { class: 'pri', onclick: async () => { if (!confirm('Confirm the goods arrived as agreed? The sellers will be paid.')) return; try { const r = await post(ORD, { action: 'confirm_delivery', ref: o.ref }); FW.toast(r.message, 6000); TD.render(); } catch (e) { FW.toast(e.message, 5000); } } }, 'Confirm delivery'));
+    for (const w of live) acts.push(h('button', { onclick: async () => { const why = prompt('What went wrong with ' + w.seller + "'s part? Their payment stays in escrow while IQP staff look at it."); if (!why) return; try { const r = await post(API, { action: 'report', ref: o.ref, reason: why, seller_id: w.seller_id }); FW.toast(r.message, 7000); TD.render(); } catch (e) { FW.toast(e.message, 5000); } } }, live.length > 1 ? 'Report a problem: ' + w.seller : 'Report a problem'));
   }
-  if (o.role === 'seller' && o.payment === 'paid' && !o.dispatch && o.status !== 'cancelled') {
+  if (o.role === 'seller' && o.payment === 'paid' && o.escrow.length && !o.escrow[0].dispatched && o.status !== 'cancelled') {
     const wb = h('input', { maxlength: 80, 'aria-label': 'Waybill number', placeholder: 'Waybill number' }), ph = h('input', { type: 'file', accept: 'image/*', 'aria-label': 'Photo of the dispatch' });
     acts.push(h('form', { class: 'tdform', onsubmit: async (e) => { e.preventDefault(); const fd = new FormData(); fd.append('action', 'dispatch'); fd.append('ref', o.ref); fd.append('waybill', wb.value); if (ph.files[0]) fd.append('photo', ph.files[0]); fd.append('csrf_token', S.csrf);
       const r = await fetch(API, { method: 'POST', body: fd, credentials: 'same-origin' }).then((x) => x.json()).catch(() => ({})); FW.toast(r.message || 'Could not save.', 5000); if (r.success) TD.render(); } }, h('div', { class: 'row2' }, wb, ph), h('button', { class: 'pri', type: 'submit' }, 'Mark as dispatched')));

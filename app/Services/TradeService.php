@@ -72,42 +72,77 @@ final class TradeService
         return \DB::fetch('SELECT id, order_ref, buyer_id, status, payment_status FROM orders WHERE order_ref = ?', [$ref]) ?: null;
     }
 
-    /** Seller marks their goods dispatched with a waybill number and/or a photo; starts the auto-release clock. */
-    public static function dispatch(string $ref, int $sellerId, string $waybill, ?string $photo): void
+    /** Throws unless this user is a seller in this paid order (checked before any photo is stored). */
+    public static function assertCanDispatch(string $ref, int $sellerId): array
     {
         $o = self::order($ref);
         if (!$o || !\DB::fetch('SELECT 1 FROM order_items WHERE order_id = ? AND seller_id = ? LIMIT 1', [$o['id'], $sellerId])) throw new \DomainException('Order not found.');
         if ($o['payment_status'] !== 'paid') throw new \DomainException('This order is not paid yet. Wait for the payment before you dispatch.');
+        return $o;
+    }
+
+    /** Seller marks their own goods dispatched with a waybill number and/or a photo; starts only their escrow clock. */
+    public static function dispatch(string $ref, int $sellerId, string $waybill, ?string $photo): void
+    {
+        $o = self::assertCanDispatch($ref, $sellerId);
         $waybill = mb_substr(trim($waybill), 0, 80);
         if ($waybill === '' && !$photo) throw new \DomainException('Add the waybill number or a photo of the dispatch.');
-        OrderLifecycleService::markShipped((int)$o['id'], ['id' => $sellerId]);
-        \DB::run("INSERT INTO order_events (order_id, actor_id, event_type, old_status, new_status, payload_json) VALUES (?, ?, 'dispatched', NULL, 'shipped', ?)",
-            [(int)$o['id'], $sellerId, json_encode(['waybill' => $waybill !== '' ? $waybill : null, 'photo' => $photo])]);
+        OrderLifecycleService::markShipped((int)$o['id'], ['id' => $sellerId], null, $sellerId);
+        \DB::run("INSERT INTO order_events (order_id, actor_id, event_type, old_status, new_status, payload_json) VALUES (?, ?, 'dispatched', NULL, NULL, ?)",
+            [(int)$o['id'], $sellerId, json_encode(['seller_id' => $sellerId, 'waybill' => $waybill !== '' ? $waybill : null, 'photo' => $photo])]);
         if (function_exists('createNotification')) createNotification((int)$o['buyer_id'], 'order', 'Your order is on its way',
             'Order ' . $o['order_ref'] . ' was dispatched' . ($waybill !== '' ? ' (waybill ' . $waybill . ')' : '') . '. Check the goods when they arrive, then confirm delivery or report a problem.', '/orders/' . rawurlencode($o['order_ref']));
         RealtimeService::publishUser((int)$o['buyer_id'], ['t' => 'order', 'ref' => $o['order_ref']]);
     }
 
-    /** Buyer reports a problem: opens a dispute and holds every escrow of the order until IQP staff decide. */
-    public static function reportProblem(string $ref, int $buyerId, string $reason): int
+    /** Buyer reports a problem with one seller's part ($sellerId; null = every seller still held). Opens a dispute and holds that escrow. */
+    public static function reportProblem(string $ref, int $buyerId, string $reason, ?int $sellerId = null): int
     {
-        $o = self::order($ref);
-        if (!$o || (int)$o['buyer_id'] !== $buyerId) throw new \DomainException('Order not found.');
-        if ($o['payment_status'] !== 'paid') throw new \DomainException('This order is not paid, so there is no escrow to hold.');
         $reason = trim($reason);
         if (mb_strlen($reason) < 10) throw new \DomainException('Say what went wrong (at least 10 characters).');
-        $held = \DB::fetchAll("SELECT id, seller_id FROM escrow_wallets WHERE order_id = ? AND status IN ('holding','partial_release')", [(int)$o['id']]);
-        if (!$held) throw new \DomainException('The escrow for this order has already been released or refunded.');
-        $sellerId = (int)$held[0]['seller_id'];
-        \DB::run("INSERT INTO disputes (order_id, opened_by, against_user_id, category, subject, description, status, created_at) VALUES (?,?,?,?,?,?, 'open', NOW())",
-            [(int)$o['id'], $buyerId, $sellerId, 'delivery', 'Problem with order ' . $o['order_ref'], mb_substr($reason, 0, 2000)]);
-        $id = (int)(\DB::fetch('SELECT LAST_INSERT_ID() AS id')['id'] ?? 0);
-        \DB::run("UPDATE escrow_wallets SET status = 'disputed' WHERE order_id = ? AND status IN ('holding','partial_release')", [(int)$o['id']]);
-        \DB::run("INSERT INTO order_events (order_id, actor_id, event_type, old_status, new_status, payload_json) VALUES (?, ?, 'dispute_opened', NULL, NULL, ?)", [(int)$o['id'], $buyerId, json_encode(['dispute' => $id])]);
+        $pdo = \DB::conn(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();
+        try {
+            $o = \DB::fetch('SELECT id, order_ref, buyer_id, payment_status FROM orders WHERE order_ref = ? FOR UPDATE', [$ref]);
+            if (!$o || (int)$o['buyer_id'] !== $buyerId) throw new \DomainException('Order not found.');
+            if ($o['payment_status'] !== 'paid') throw new \DomainException('This order is not paid, so there is no escrow to hold.');
+            $held = \DB::fetchAll("SELECT id, seller_id FROM escrow_wallets WHERE order_id = ? AND status IN ('holding','partial_release')" . ($sellerId ? ' AND seller_id = ' . (int)$sellerId : '') . ' FOR UPDATE', [(int)$o['id']]);
+            if (!$held) throw new \DomainException('The escrow for this order has already been released, refunded or put on hold.');
+            $against = $sellerId ?: (count($held) === 1 ? (int)$held[0]['seller_id'] : null);
+            \DB::run("INSERT INTO disputes (order_id, opened_by, against_user_id, category, subject, description, status, created_at) VALUES (?,?,?,?,?,?, 'open', NOW())",
+                [(int)$o['id'], $buyerId, $against ?? (int)$held[0]['seller_id'], 'delivery', 'Problem with order ' . $o['order_ref'], mb_substr($reason, 0, 2000)]);
+            $id = (int)(\DB::fetch('SELECT LAST_INSERT_ID() AS id')['id'] ?? 0);
+            foreach ($held as $w) \DB::run("UPDATE escrow_wallets SET status = 'disputed' WHERE id = ?", [(int)$w['id']]);
+            \DB::run("INSERT INTO order_events (order_id, actor_id, event_type, old_status, new_status, payload_json) VALUES (?, ?, 'dispute_opened', NULL, NULL, ?)",
+                [(int)$o['id'], $buyerId, json_encode(['dispute' => $id, 'sellers' => array_map(fn($w) => (int)$w['seller_id'], $held)])]);
+            if ($own) $pdo->commit();
+        } catch (\Throwable $e) { if ($own && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
         foreach ($held as $w) if (function_exists('createNotification')) createNotification((int)$w['seller_id'], 'order', 'A buyer reported a problem',
-            'The buyer of order ' . $o['order_ref'] . ' reported a problem. The escrow is on hold while IQP staff look at it with you both.', '/orders/' . rawurlencode($o['order_ref']));
+            'The buyer of order ' . $o['order_ref'] . ' reported a problem with your part of it. Your escrow is on hold while IQP staff look at it with you both.', '/orders/' . rawurlencode($o['order_ref']));
         if (function_exists('notifyAdmin')) notifyAdmin('Dispute opened', $o['order_ref'] . ': ' . mb_substr($reason, 0, 200));
         return $id;
+    }
+
+    /**
+     * Staff decision on a dispute moves the money it held: resolved_seller releases the disputed escrow to the seller,
+     * resolved_buyer refunds it to the buyer, rejected puts it back on its normal release clock. Run inside the caller's
+     * transaction when there is one.
+     */
+    public static function resolveDispute(int $disputeId, string $status, array $actor): void
+    {
+        $pdo = \DB::conn(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();
+        try {
+            $d = \DB::fetch('SELECT id, order_id, against_user_id FROM disputes WHERE id = ? FOR UPDATE', [$disputeId]);
+            if (!$d) throw new \DomainException('Dispute not found.');
+            \DB::run('UPDATE disputes SET status = ?, resolved_by = ?, resolved_at = IF(? IN ("resolved_buyer","resolved_seller","rejected"), NOW(), resolved_at) WHERE id = ?',
+                [$status, (int)($actor['id'] ?? 0) ?: null, $status, $disputeId]);
+            $ws = \DB::fetchAll("SELECT id FROM escrow_wallets WHERE order_id = ? AND status = 'disputed'" . ($d['against_user_id'] ? ' AND seller_id = ' . (int)$d['against_user_id'] : ''), [(int)$d['order_id']]);
+            foreach ($ws as $w) {
+                if ($status === 'resolved_seller') EscrowService::releaseWallet((int)$w['id'], (int)($actor['id'] ?? 0));
+                elseif ($status === 'resolved_buyer') EscrowService::refundWallet((int)$w['id'], (int)($actor['id'] ?? 0));
+                elseif ($status === 'rejected') \DB::run("UPDATE escrow_wallets SET status = IF(amount_released > 0, 'partial_release', 'holding') WHERE id = ?", [(int)$w['id']]);
+            }
+            if ($own) $pdo->commit();
+        } catch (\Throwable $e) { if ($own && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
     }
 
     /** Where an order is: payment, each seller's escrow, dispatch details, dispute. Buyer or a seller in the order. */
@@ -118,13 +153,16 @@ final class TradeService
         $isSeller = (bool)\DB::fetch('SELECT 1 FROM order_items WHERE order_id = ? AND seller_id = ? LIMIT 1', [$o['id'], $userId]);
         if ((int)$o['buyer_id'] !== $userId && !$isSeller) return null;
         $escrow = \DB::fetchAll("SELECT w.seller_id, w.status, w.amount_total AS amount, u.name AS seller,
+                                        (SELECT COUNT(*) FROM escrow_milestones m2 WHERE m2.escrow_wallet_id = w.id AND m2.auto_release_at IS NOT NULL) AS shipped,
                                         (SELECT MIN(m.auto_release_at) FROM escrow_milestones m WHERE m.escrow_wallet_id = w.id AND m.status IN ('pending','approved')) AS auto_at
                                  FROM escrow_wallets w LEFT JOIN users u ON u.id = w.seller_id WHERE w.order_id = ?", [(int)$o['id']]);
         $evr = \DB::fetch("SELECT payload_json, created_at FROM order_events WHERE order_id = ? AND event_type = 'dispatched' ORDER BY id DESC LIMIT 1", [(int)$o['id']]);
         $ev = $evr ? (json_decode((string)$evr['payload_json'], true) ?: []) + ['created_at' => $evr['created_at']] : null;
         $dispute = \DB::fetch("SELECT id, status FROM disputes WHERE order_id = ? ORDER BY id DESC LIMIT 1", [(int)$o['id']]);
         return ['ref' => $o['order_ref'], 'status' => $o['status'], 'payment' => $o['payment_status'], 'role' => (int)$o['buyer_id'] === $userId ? 'buyer' : 'seller',
-            'escrow' => array_map(fn($w) => ['seller' => $w['seller'] ?: 'Seller', 'status' => $w['status'], 'amount' => (float)$w['amount'], 'auto_release' => $w['auto_at']], $escrow),
+            // a seller sees only their own share; the buyer sees every seller's
+            'escrow' => array_values(array_map(fn($w) => ['seller_id' => (int)$w['seller_id'], 'seller' => $w['seller'] ?: 'Seller', 'status' => $w['status'], 'amount' => (float)$w['amount'], 'auto_release' => $w['auto_at'], 'dispatched' => (int)$w['shipped'] > 0],
+                array_filter($escrow, fn($w) => (int)$o['buyer_id'] === $userId || (int)$w['seller_id'] === $userId))),
             'dispatch' => $ev ? ['waybill' => $ev['waybill'] ?? null, 'photo' => !empty($ev['photo']) ? '/' . ltrim($ev['photo'], '/') : null, 'at' => $ev['created_at']] : null,
             'dispute' => $dispute ? ['id' => (int)$dispute['id'], 'status' => $dispute['status']] : null];
     }

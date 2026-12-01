@@ -3,7 +3,7 @@
 const APP_TABS = ["shop","ai","journey","export","farmpass","iqpscore","cropchain","weather","insurance","lend","farmstore","farmwork","community","login","forgot","reset","register","dashboard","contact","cart","privacy","terms","blog","tracking","notifications","messages"];
 const PAGE_TITLES = { home: "Farm produce from Nigeria, paid through escrow", shop: "Shop farm produce", marketplace: "Bulk buying", blog: "Blog", ai: "AI farm advisor", journey: "Our story", export: "Export hub", login: "Sign in", register: "Create an account", dashboard: "Your account", contact: "Contact us", cart: "Your cart", privacy: "Privacy policy", terms: "Terms of use", tracking: "Track an order", notifications: "Notifications", messages: "Messages", "order-detail": "Your order", world3d: "Farm World", notfound: "Page not found" };
 function routeFromPath(pathname) {
-    const seg = String(pathname || "/").replace(/^\/+|\/+$/g, "").split("/").filter(Boolean).map(decodeURIComponent);
+    const seg = String(pathname || "/").replace(/^\/+|\/+$/g, "").split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch (_) { return x; } });
     if (!seg.length) return { tab: "home", arg: null };
     const [a, b] = seg;
     if (seg.length === 1 && a === "b2b") return { tab: "marketplace", arg: null };
@@ -58,6 +58,14 @@ function IQPBoxUltra() {
             if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             const a = e.target.closest ? e.target.closest("a[href]") : null;
             if (!a || a.target || a.hasAttribute("download")) return;
+            // "#main" and other same-page anchors: with <base href="/"> they would point at the home page; move focus instead
+            const raw = a.getAttribute("href") || "";
+            if (raw.charAt(0) === "#") {
+                e.preventDefault();
+                const t = raw.length > 1 && document.getElementById(raw.slice(1));
+                if (t) { t.focus(); t.scrollIntoView(); }
+                return;
+            }
             const url = new URL(a.href, window.location.href);
             if (url.origin !== window.location.origin || !isAppPath(url.pathname)) return;
             e.preventDefault();

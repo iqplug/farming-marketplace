@@ -63,6 +63,8 @@ D.exit = () => {
   for (const [ox, oz] of [[side.x * r, side.z * r], [-side.x * r, -side.z * r], [-f.x * 3, -f.z * 3]]) { const x = v.position.x + ox, z = v.position.z + oz; if (!hitsSolid(x, z, 0.5)) { S.me.x = x; S.me.z = z; break; } }
   D.on = false; D.car = null; D.speed = 0; S.me.veh = null; S.me.spd = 0; D.sync();
 };
+/** Leaving town while driving: stop driving without putting the old town's car back into the new town's walls. */
+D.abandon = () => { if (!D.on) return; D.on = false; D.car = null; D.speed = 0; S.me.veh = null; S.me.spd = 0; D.sync(); };
 D.toggle = () => (D.on ? D.exit() : D.enter());
 
 /** One frame of driving. ix: steer (-1 left .. 1 right), iz: -1 throttle .. 1 brake/reverse (same axes as walking). */

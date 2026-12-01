@@ -17,14 +17,18 @@ CREATE TABLE IF NOT EXISTS `blog_posts` (
   KEY `idx_blog_pub` (`status`, `published_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT IGNORE INTO `blog_posts` (`slug`, `title`, `excerpt`, `body`, `category`, `status`, `published_at`) VALUES
-('how-escrow-works-on-iqp-farms',
+-- Starter posts go in only when the table is empty, so posts staff delete or rename never come back on a re-run.
+INSERT INTO `blog_posts` (`slug`, `title`, `excerpt`, `body`, `category`, `status`, `published_at`)
+SELECT * FROM (
+SELECT 'how-escrow-works-on-iqp-farms',
  'How escrow works when you buy on IQP Farms',
  'Your money waits in escrow until you confirm the goods arrived. Here is each step, with the time limits.',
  'When you pay for an order, the money does not go to the seller straight away. It is held in escrow.\n\nIf you order from more than one seller, each seller''s share is held separately, so one late delivery does not hold up the others.\n\nAn order that is not paid within 24 hours is cancelled and the stock goes back on sale.\n\nWhen the seller marks your order as dispatched, check the goods when they arrive. Press "Confirm delivery" and the seller is paid. If something is wrong, press "Report a problem" instead. The money stays in escrow while IQP staff look at the case with you and the seller.\n\nIf you do nothing for 7 days after dispatch and have not reported a problem, the money is released to the seller automatically.\n\nIQP Farms does not take a fee from the escrow at the moment.',
- 'Guides', 'published', '2026-12-01 09:00:00'),
-('where-our-market-prices-come-from',
+ 'Guides', 'published', '2026-12-01 09:00:00' UNION ALL
+SELECT 'where-our-market-prices-come-from',
  'Where the market prices on IQP Farms come from',
  'IQP staff record prices on market visits. Each price shows when it was taken and where.',
  'The price board on the home page shows prices that IQP staff record when they visit markets.\n\nEvery price shows the date it was recorded and its source. Prices more than 7 days old are shown in grey so you can tell at a glance that they may have moved.\n\nIf no one has recorded a price yet, the board says so instead of showing a guess.\n\nPrices on the board are a guide. The price you pay is the one on the product page or in the quote a seller sends you.',
- 'Guides', 'published', '2026-12-01 09:00:00');
+ 'Guides', 'published', '2026-12-01 09:00:00'
+) AS seed
+WHERE NOT EXISTS (SELECT 1 FROM `blog_posts`);
