@@ -94,7 +94,8 @@ final class AuthController
                 'csrf_token' => csrfToken(),
             ]);
         }
-        JsonResponse::failure('Not logged in.', 401, [], ApiErrorCode::AUTH_REQUIRED);
+        // A guest is a normal state, not an error: no 401 on every first page load.
+        JsonResponse::success(['user' => null, 'csrf_token' => csrfToken()]);
     }
 
     private function contact(): void

@@ -76,27 +76,34 @@ function IQPBoxUltra() {
     const [notifCount, setNotifCount] = useState(0);
     const [globalSearch, setGlobalSearch] = useState("");
     const refreshCart = useCallback(async () => {
-        if (!user) { setCart(0); return; }
+        if (!user) { setCart(GuestCart.count()); return; }
         try {
             const { data } = await postJsonEndpoint("api/marketplace.php", { action: "cart" });
             if (data && data.success && data.cart) setCart(data.cart.count || 0);
         } catch (_) {}
+        try { window.dispatchEvent(new Event("iqp:cart")); } catch (_) {}
     }, [user]);
-    const addToCart = useCallback(async (productId, qty = 1) => {
-        if (!user) { setNav("login"); return; }
+    const addToCart = useCallback(async (productId, qty = 1, info = null) => {
+        if (!user) {
+            const p = info || products.find(x => Number(x.id) === Number(productId));
+            if (!p) { setNav("login"); return; }
+            GuestCart.add(p, qty); setCart(GuestCart.count());
+            window.__iqpToast && window.__iqpToast("Added to cart", "info");
+            return;
+        }
         try {
             const { data } = await postJsonEndpoint("api/marketplace.php", { action: "cart_add", product_id: productId, qty });
             if (data && data.success && data.cart) {
                 setCart(data.cart.count || 0);
+                window.__iqpToast && window.__iqpToast("Added to cart", "info");
             } else if (data && data.message) {
-                alert(data.message);
+                window.__iqpToast && window.__iqpToast(data.message, "warn");
             }
-        } catch (_) { alert("Could not add to cart."); }
-    }, [user, setNav]);
+        } catch (_) { window.__iqpToast && window.__iqpToast("Could not add to cart.", "warn"); }
+    }, [user, setNav, products]);
     useEffect(() => {
         (async () => {
             try {
-                try { const nres = await getJsonEndpoint("api/notifications.php", { action: "list" }); if (nres && nres.data && nres.data.success) setNotifCount(nres.data.unread || 0); } catch(_) {}
                 try { const sres = await getJsonEndpoint("api/settings.php", {}); if (sres && sres.data && sres.data.success && sres.data.settings) { window.__iqpSettings = Object.assign(window.__iqpSettings, sres.data.settings); } } catch(_) {}
                 const { data } = await getJsonEndpoint("api/marketplace.php", { action: "products", listing: "company" });
                 if (data && data.success && data.products && data.products.length) {
@@ -121,18 +128,23 @@ function IQPBoxUltra() {
                 if (!cancelled && data && data.success) {
                     if (data.user) setUser(data.user);
                     if (data.csrf_token) setCsrfToken(data.csrf_token);
-                    if (data.user) {
-                        const cartRes = await postJsonEndpoint("api/marketplace.php", { action: "cart" });
-                        if (cartRes.data && cartRes.data.success && cartRes.data.cart) setCart(cartRes.data.cart.count || 0);
-                    }
                 }
             } catch (_) {}
         })();
         return () => { cancelled = true; };
     }, []);
     useEffect(() => {
-        if (!user) { setCart(0); return; }
-        refreshCart();
+        if (!user) { setCart(GuestCart.count()); setNotifCount(0); return; }
+        (async () => {
+            // Move what the guest put in the cart into their account, then show the account cart.
+            const guest = GuestCart.read();
+            if (guest.length) {
+                for (const it of guest) { try { await postJsonEndpoint("api/marketplace.php", { action: "cart_add", product_id: it.id, qty: it.qty }); } catch (_) {} }
+                GuestCart.clear();
+            }
+            refreshCart();
+            try { const n = await getJsonEndpoint("api/notifications.php", { action: "list" }); if (n && n.data && n.data.success) setNotifCount(n.data.unread || 0); } catch (_) {}
+        })();
     }, [user, refreshCart]);
     const pages = {
         home: React.createElement(HomePage, { setNav, onAddCart: addToCart, products }),

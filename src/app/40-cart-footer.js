@@ -1,4 +1,28 @@
 // ── CHECKOUT / CRYPTO ──────────────────────────────────────
+// Cart for someone not signed in: items stay in this browser; signing in moves them to the account.
+const GuestCartView = ({ setNav, refreshCart }) => {
+    const [items, setItems] = useState(() => GuestCart.read());
+    const upd = (next) => { setItems(next); refreshCart && refreshCart(); };
+    const subtotal = items.reduce((n, x) => n + x.price * x.qty, 0);
+    return React.createElement("section", { className: "afade", style: { maxWidth: 760, margin: "0 auto" } },
+        React.createElement("h1", { style: { fontFamily: "var(--display)", fontWeight: 400, fontSize: 32, marginBottom: 14 } }, "Your cart"),
+        !items.length ? React.createElement("div", { className: "card", style: { padding: 28, textAlign: "center" } },
+            React.createElement("p", { style: { color: "var(--muted)", marginBottom: 14 } }, "Your cart is empty."),
+            React.createElement("button", { className: "btn btn-p", onClick: () => setNav("shop") }, "Go to the shop"))
+        : React.createElement(React.Fragment, null,
+            items.map(it => React.createElement("div", { key: it.id, className: "card", style: { padding: 14, marginBottom: 10, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" } },
+                React.createElement("div", { style: { flex: "1 1 200px" } },
+                    React.createElement("a", { href: it.slug ? "/product/" + encodeURIComponent(it.slug) : "/shop", style: { fontWeight: 700, color: "var(--ink)" } }, it.name),
+                    React.createElement("p", { style: { color: "var(--muted)", fontSize: 14 } }, [it.seller, "₦" + Number(it.price).toLocaleString() + " per " + (it.unit || "unit")].filter(Boolean).join(" · "))),
+                React.createElement("label", { style: { display: "grid", gap: 2, fontSize: 14, color: "var(--muted)" } }, "Quantity",
+                    React.createElement("input", { className: "fi", type: "number", min: it.moq || 1, value: it.qty, onChange: e => upd(GuestCart.setQty(it.id, e.target.value)), style: { width: 96 } })),
+                React.createElement("b", { style: { minWidth: 100, textAlign: "right" } }, "₦" + Math.round(it.price * it.qty).toLocaleString()),
+                React.createElement("button", { className: "btn btn-o btn-sm", onClick: () => upd(GuestCart.remove(it.id)), "aria-label": "Remove " + it.name }, "Remove"))),
+            React.createElement("div", { className: "card", style: { padding: 18, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" } },
+                React.createElement("div", null, React.createElement("p", { style: { fontSize: 18 } }, "Subtotal ", React.createElement("b", null, "₦" + Math.round(subtotal).toLocaleString())),
+                    React.createElement("p", { style: { color: "var(--muted)", fontSize: 14 } }, "Fees and delivery are shown at checkout. Payment is held in escrow until you confirm delivery.")),
+                React.createElement("button", { className: "btn btn-p btn-lg", onClick: () => setNav("login") }, "Sign in to check out"))));
+};
 const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
     const [method, setMethod] = useState("wallet");
     const [cart, setCart] = useState({ items: [], subtotal: 0, fee: 0, total: 0 });
@@ -36,6 +60,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
         if (user) setShipping(s => Object.assign({}, s, { name: user.name || "", email: user.email || "", phone: user.phone || "" }));
         loadCart();
     }, [user, loadCart]);
+    React.useEffect(() => { const f = () => loadCart(); window.addEventListener("iqp:cart", f); return () => window.removeEventListener("iqp:cart", f); }, [loadCart]);
     const placeOrder = async () => {
         if (!user) { setNav("login"); return; }
         if (!cart.items.length) { setMsg("Your cart is empty."); return; }
@@ -60,11 +85,8 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
         } catch (_) { setMsg("Checkout failed. Please try again."); }
         finally { setPaying(false); }
     };
-    if (!user) return React.createElement("div", { style: { maxWidth: 420, margin: "60px auto", textAlign: "center" }, className: "afade" },
-        React.createElement("div", { style: { fontSize: 48, marginBottom: 16 } }, "🔒"),
-        React.createElement("h2", { style: { color: "var(--ink)", marginBottom: 12 } }, "Sign in to checkout"),
-        React.createElement("button", { className: "btn btn-p btn-lg", onClick: () => setNav("login") }, "Sign In →")
-    );
+    if (!user) return React.createElement(GuestCartView, { setNav, refreshCart });
+
     return React.createElement("div", { className: "afade", style: { maxWidth: 860, margin: "0 auto" } },
         React.createElement(SH, { title: "💳 Secure Checkout", sub: "Escrow-protected · Multi-gateway payment" }),
         msg && React.createElement("div", { className: "alert-error" }, msg),
@@ -154,7 +176,7 @@ const SocialIcon = ({ name, size = 19 }) => {
 const HomeMarketPrices = () => {
     const [rows, setRows] = React.useState([]);
     React.useEffect(() => { (async () => { try {
-        const r = await getJsonEndpoint("api/market.php", { action: "latest" });
+        const r = await getLatestPrices();
         if (r && r.data && r.data.success) setRows(r.data.data || []);
     } catch (_) {} })(); }, []);
     if (!rows.length) return null;
@@ -176,7 +198,7 @@ const LiveMarketTicker = () => {
     const [meta, setMeta] = React.useState({ fresh: false, stale: false, newest_at: null });
     const load = React.useCallback(async () => {
         try {
-            const r = await getJsonEndpoint("api/market.php", { action: "latest" });
+            const r = await getLatestPrices();
             if (r && r.data && r.data.success) { setRows(r.data.data || []); setMeta({ fresh: r.data.fresh, stale: r.data.stale, newest_at: r.data.newest_at }); }
         } catch (_) {}
     }, []);

@@ -44,7 +44,7 @@ const ProductPage = ({ slug, onAddCart, setNav }) => {
                 p.stock > 0 ? React.createElement("div", { style: { display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap", marginBottom: 16 } },
                     React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14, color: "var(--muted)" } }, "Quantity (" + (p.unit || "units") + ")",
                         React.createElement("input", { className: "fi", type: "number", min: moq, step: 1, value: qty, onChange: e => setQty(Math.max(moq, Number(e.target.value) || moq)), style: { width: 120 } })),
-                    React.createElement("button", { className: "btn btn-p btn-lg", onClick: () => onAddCart && onAddCart(p.id, qty) }, "Add to cart"))
+                    React.createElement("button", { className: "btn btn-p btn-lg", onClick: () => onAddCart && onAddCart(p.id, qty, p) }, "Add to cart"))
                     : React.createElement("p", { style: { color: "var(--pepper)", fontWeight: 700 } }, "Out of stock"),
                 React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", marginBottom: 16 } }, "Your payment is held in escrow until you confirm delivery."),
                 p.description ? React.createElement("div", { style: { whiteSpace: "pre-line", lineHeight: 1.7 } }, p.description) : null)),

@@ -55,7 +55,9 @@ final class PageRenderer
             $tab = (string)($query['tab'] ?? 'home');
             $known = $tab === 'home' || isset(self::SHELL[$tab]) || in_array($tab, ['shop', 'marketplace', 'blog', 'order-detail', 'world3d'], true);
             $to = $known ? self::pathForTab($tab, isset($query['ref']) ? (string)$query['ref'] : null) : '/';
-            return ['status' => 301, 'location' => $to];
+            // Keep other values (?pay=paid after a payment, ?q= for search) on the new address.
+            $rest = array_diff_key($query, ['tab' => 1, 'ref' => 1, 'legacy' => 1]);
+            return ['status' => 301, 'location' => $to . ($rest ? '?' . http_build_query($rest) : '')];
         }
 
         $seg = $path === '/' ? [] : explode('/', ltrim($path, '/'));

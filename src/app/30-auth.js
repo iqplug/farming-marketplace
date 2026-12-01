@@ -66,7 +66,7 @@ const LoginPage = ({ setNav, setUser }) => {
             if (data && data.success) {
                 if (data.csrf_token) setCsrfToken(data.csrf_token);
                 setUser(data.user || { name: email.split("@")[0], avatar: "👤", role: "buyer" });
-                setNav("dashboard");
+                setNav(GuestCart.count() ? "cart" : "dashboard");
             }
             else
                 setErr((data && data.message) || "Invalid credentials. Please try again.");
@@ -103,7 +103,7 @@ const RegisterPage = ({ setNav, setUser }) => {
             if (data && data.success) {
                 if (data.csrf_token) setCsrfToken(data.csrf_token);
                 setUser(data.user || { name: form.name, avatar: "👨‍🌾", role: form.role });
-                setNav("dashboard");
+                setNav(GuestCart.count() ? "cart" : "dashboard");
             }
             else
                 setErr((data && data.message) || "Registration failed.");

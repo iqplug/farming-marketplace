@@ -75,6 +75,31 @@ const getJsonEndpoint = async (endpoint, params = {}) => {
     try { parsed = JSON.parse(text); } catch (_) {}
     return { res, text, data: parsed };
 };
+// Guest cart: kept in this browser until the guest signs in, then moved into their account cart.
+const GuestCart = {
+    key: "iqp_guest_cart", mem: [],
+    read() { try { const v = JSON.parse(localStorage.getItem(this.key) || "[]"); return Array.isArray(v) ? v : []; } catch (_) { return this.mem; } },
+    write(items) { this.mem = items; try { localStorage.setItem(this.key, JSON.stringify(items)); } catch (_) {} return items; },
+    add(p, qty) {
+        const items = this.read(), id = Number(p.id), q = Math.max(1, Number(qty) || 1), hit = items.find(x => x.id === id);
+        if (hit) hit.qty += q;
+        else items.push({ id, qty: q, name: p.name, price: Number(p.price) || 0, unit: p.unit || "", slug: p.slug || "", seller: p.seller || "", moq: Math.max(1, Number(p.moq) || 1), image_url: p.image_url || (p.image_path ? "/" + String(p.image_path).replace(/^\//, "") : null) });
+        return this.write(items);
+    },
+    setQty(id, qty) { return this.write(this.read().map(x => x.id === id ? Object.assign({}, x, { qty: Math.max(x.moq || 1, Number(qty) || 1) }) : x)); },
+    remove(id) { return this.write(this.read().filter(x => x.id !== id)); },
+    clear() { return this.write([]); },
+    count() { return this.read().reduce((n, x) => n + (Number(x.qty) || 0), 0); },
+};
+// One request for market prices, shared by the ticker, the price board and other pages (refreshed after 55 s).
+let __pricesP = null, __pricesAt = 0;
+const getLatestPrices = () => {
+    if (!__pricesP || Date.now() - __pricesAt > 55000) {
+        __pricesAt = Date.now();
+        __pricesP = getJsonEndpoint("api/market.php", { action: "latest" }).catch(e => { __pricesP = null; throw e; });
+    }
+    return __pricesP;
+};
 const PRODUCTS_FALLBACK = []; // no mock products: the catalog comes only from the API
 const IG_POSTS = [
     { emoji: "🌿", caption: "Cassava harvest 🌿 Ibadan farms", time: "2d", type: "reel", bg: "#033a15" },

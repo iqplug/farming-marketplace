@@ -60,7 +60,7 @@ check('titles unique', len(set(titles.values())) == len(titles), titles)
 
 for old, new in [('/?tab=shop', '/shop'), ('/?tab=marketplace', '/b2b'), ('/index.html?tab=blog', '/blog'),
                  ('/?tab=order-detail&ref=IQP-1', '/orders/IQP-1'), ('/products.php?slug=' + p['slug'], '/product/' + p['slug']),
-                 ('/blog.php', '/blog'), ('/?tab=login', '/login')]:
+                 ('/blog.php', '/blog'), ('/?tab=login', '/login'), ('/?tab=order-detail&pay=paid', '/orders?pay=paid')]:
     s, _, h = get(old)
     loc = (h.get('Location') or '')
     check('301 %s -> %s' % (old, new), s == 301 and loc.endswith(new), (s, loc))

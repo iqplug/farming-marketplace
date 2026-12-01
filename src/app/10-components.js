@@ -74,7 +74,7 @@ const PCard = ({ p, onAdd, setNav }) => React.createElement("article", { classNa
         React.createElement("p", { style: { color: "var(--muted)", fontSize: 14, marginBottom: 8 } }, [p.seller, p.origin].filter(Boolean).join(" · ")),
         React.createElement("p", { style: { marginBottom: 2 } }, React.createElement("span", { style: { fontFamily: "var(--display)", fontSize: 22, color: "var(--pepper)" } }, "₦" + Number(p.price).toLocaleString()), React.createElement("span", { style: { color: "var(--muted)", fontSize: 14 } }, " per " + (p.unit || "unit"))),
         React.createElement("p", { style: { color: "var(--muted)", fontSize: 14, marginBottom: 12 } }, (p.moq ? "Minimum order " + p.moq + " " + (p.unit || "") : "") + (p.reviews > 0 ? (p.moq ? " · " : "") + "★ " + Number(p.rating).toFixed(1) + " (" + p.reviews + ")" : "")),
-        React.createElement("button", { className: "btn btn-p", style: { marginTop: "auto", width: "100%" }, onClick: e => { e.stopPropagation(); onAdd && onAdd(p.id, p.moq || 1); } }, "Add to cart")));
+        React.createElement("button", { className: "btn btn-p", style: { marginTop: "auto", width: "100%" }, onClick: e => { e.stopPropagation(); onAdd && onAdd(p.id, p.moq || 1, p); } }, "Add to cart")));
 // ── Instagram / Journey Section ────────────────────────────
 const JourneySection = () => {
     // Instagram's embed script loads only on this page (not on every page of the site).
@@ -184,7 +184,7 @@ const HomeStats = ({ setNav }) => {
 // The price board shows the latest prices IQP staff entered (with date and source), never invented ones.
 const PriceBoard = () => {
     const [rows, setRows] = useState(null);
-    useEffect(() => { let on = true; getJsonEndpoint("api/market.php", { action: "latest" }).then(r => { const d = r && r.data; if (on) setRows((d && (d.data || d.prices)) || []); }).catch(() => on && setRows([])); return () => { on = false; }; }, []);
+    useEffect(() => { let on = true; getLatestPrices().then(r => { const d = r && r.data; if (on) setRows((d && (d.data || d.prices)) || []); }).catch(() => on && setRows([])); return () => { on = false; }; }, []);
     const day = (t) => { try { return new Date(String(t).replace(" ", "T")).toLocaleDateString("en-NG", { day: "numeric", month: "short" }); } catch (e) { return ""; } };
     const list = (rows || []).slice().sort((a, b) => (a.stale ? 1 : 0) - (b.stale ? 1 : 0)).slice(0, 5);   // fresh first; older than 7 days greyed
     return React.createElement("section", { "aria-labelledby": "pb-h", style: { background: "var(--board)", color: "var(--board-ink)", borderRadius: "var(--r-sign)", padding: "24px 26px", display: "flex", flexDirection: "column", justifyContent: "space-between" } },

@@ -14,7 +14,7 @@ const MarketplacePage = ({ user, setNav }) => {
     const [rfqs, setRfqs] = useState([]);
     const [livePrices, setLivePrices] = useState([]);
     React.useEffect(() => { (async () => { try {
-        const r = await getJsonEndpoint("api/market.php", { action: "latest" });
+        const r = await getLatestPrices();
         if (r && r.data && r.data.success) setLivePrices(r.data.data || []);
     } catch (_) {} })(); }, []);
     const [rfqLoading, setRfqLoading] = useState(true);
