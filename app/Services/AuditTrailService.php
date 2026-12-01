@@ -50,7 +50,7 @@ final class AuditTrailService
             }
         }
 
-        $ip = $_SERVER['REMOTE_ADDR'] ?? 'cli';
+        $ip = PHP_SAPI === 'cli' ? 'cli' : \IqpBox\Security\ClientIp::get();
         $entityIdStr = $entityId !== null ? (string)$entityId : null;
         $beforeJson = $this->encode($before);
         $afterJson = $this->encode($after);

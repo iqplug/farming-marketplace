@@ -76,7 +76,15 @@ final class SessionManager
 
     private static function isHttps(): bool
     {
-        return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+        return self::isHttpsFor($_SERVER);
+    }
+
+    /** HTTPS directly, or via a trusted proxy (Cloudflare) that says so. */
+    public static function isHttpsFor(array $server): bool
+    {
+        if ((!empty($server['HTTPS']) && $server['HTTPS'] !== 'off') || (int)($server['SERVER_PORT'] ?? 0) === 443) {
+            return true;
+        }
+        return strtolower((string)($server['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https' && ClientIp::fromTrustedProxy($server);
     }
 }

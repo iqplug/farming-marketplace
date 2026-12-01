@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pass  = $_POST['password'] ?? '';
         if (empty($email) || empty($pass)) {
             $error = 'Please enter your email and password.';
-        } elseif (!rateLimit('admin_login_' . ($_SERVER['REMOTE_ADDR'] ?? ''), 5, 600)) {
+        } elseif (!rateLimit('admin_login_' . \IqpBox\Security\ClientIp::get(), 5, 600)) {
             $error = 'Too many attempts. Wait 10 minutes.';
         } else {
             $user = \DB::fetch('SELECT * FROM users WHERE email=? AND LOWER(status)="active"', [$email]);

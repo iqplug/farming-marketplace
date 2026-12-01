@@ -172,6 +172,6 @@ final class LoggerService
 
     private function clientIp(): string
     {
-        return $_SERVER['REMOTE_ADDR'] ?? 'cli';
+        return PHP_SAPI === 'cli' ? 'cli' : \IqpBox\Security\ClientIp::get();
     }
 }

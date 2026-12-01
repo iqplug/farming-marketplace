@@ -373,7 +373,7 @@ function cartTotal(array $items): float {
 // ---- Log activity ----
 function logActivity(string $action, string $detail = ''): void {
     $uid = auth()['id'] ?? null;
-    $ip  = $_SERVER['REMOTE_ADDR'] ?? '';
+    $ip  = \IqpBox\Security\ClientIp::get();
     try {
         \DB::run(
             'INSERT INTO activity_log (user_id, action, detail, ip) VALUES (?,?,?,?)',

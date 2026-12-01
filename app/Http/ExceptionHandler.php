@@ -216,7 +216,7 @@ HTML;
             'line' => $exception->getLine(),
             'uri' => $_SERVER['REQUEST_URI'] ?? '',
             'method' => $_SERVER['REQUEST_METHOD'] ?? '',
-            'ip' => $_SERVER['REMOTE_ADDR'] ?? '',
+            'ip' => \IqpBox\Security\ClientIp::get(),
             'user_id' => $_SESSION['user']['id'] ?? null,
             'trace' => self::sanitizeTrace($exception->getTraceAsString()),
         ];

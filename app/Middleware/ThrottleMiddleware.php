@@ -22,7 +22,7 @@ final class ThrottleMiddleware implements MiddlewareInterface
 
     public function handle(callable $next): void
     {
-        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+        $ip = \IqpBox\Security\ClientIp::get();
         if (!rateLimit($this->key . '_' . $ip, $this->max, $this->window)) {
             JsonResponse::failure(
                 'Too many requests. Please wait and try again.',
