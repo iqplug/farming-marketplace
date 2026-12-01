@@ -84,19 +84,47 @@ function buildCrowd(W, paths, n, seed) {
 function stepCrowd(C, t, dt, act) {
   const o = { x: 0, z: 0 }, o2 = { x: 0, z: 0 };
   for (let i = 0; i < C.n; i++) { const q = C.ppl[i];
-    if (i >= act) { M4.makeScale(0, 0, 0); for (const im of [C.torso, C.head, C.legL, C.legR, C.load]) im.setMatrixAt(i, M4); continue; }
+    if (i >= act) { q.on = false; M4.makeScale(0, 0, 0); for (const im of [C.torso, C.head, C.legL, C.legR, C.load]) im.setMatrixAt(i, M4); continue; }
     if (q.pause > 0) q.pause -= dt; else { q.s += q.dir * q.sp * dt; if (q.s < 0 || q.s > q.p.len) { q.dir *= -1; q.s = Math.max(0, Math.min(q.p.len, q.s)); if (Math.random() < 0.4) q.pause = 1 + Math.random() * 4; } else if (Math.random() < dt * 0.03) q.pause = 2 + Math.random() * 5; }
     q.p.at(q.s, o); q.p.at(Math.min(q.p.len, Math.max(0, q.s + q.dir * 0.5)), o2); const ang = Math.atan2(o2.x - o.x, o2.z - o.z) || 0, nx = Math.cos(ang), nz = -Math.sin(ang), x = o.x + nx * q.lat, z = o.z + nz * q.lat;
-    const walk = q.pause > 0 ? 0 : 1, sw = Math.sin(t * 7 * q.sp + q.ph) * 0.45 * walk, bob = Math.abs(Math.sin(t * 7 * q.sp + q.ph)) * 0.05 * walk, h = q.h;
+    const walk = q.pause > 0 ? 0 : 1; q.on = true; q.x = x; q.z = z; q.a = ang; q.w = walk;
+    const sw = Math.sin(t * 7 * q.sp + q.ph) * 0.45 * walk, bob = Math.abs(Math.sin(t * 7 * q.sp + q.ph)) * 0.05 * walk, h = q.h;
     E.set(0, ang, 0); Q.setFromEuler(E); M4.compose(V.set(x, 1.15 * h + bob, z), Q, SC.set(q.skirt ? 1.05 : 0.9, 0.95 * h, q.skirt ? 1.05 : 0.85)); C.torso.setMatrixAt(i, M4);
     M4.compose(V.set(x, 1.86 * h + bob, z), Q, SC.set(0.24, 0.27, 0.24)); C.head.setMatrixAt(i, M4);
     for (const [im, sgn] of [[C.legL, 1], [C.legR, -1]]) { E.set(sw * sgn, ang, 0, 'YXZ'); Q.setFromEuler(E); M4.compose(V.set(x + Math.cos(ang) * 0.14 * sgn, 0.36 * h, z - Math.sin(ang) * 0.14 * sgn), Q, SC.set(1, 0.72 * h, 1)); im.setMatrixAt(i, M4); }
     if (q.basin) { E.set(0, ang, 0); Q.setFromEuler(E); M4.compose(V.set(x, 2.2 * h + bob, z), Q, SC.set(1, 0.22, 1)); } else M4.makeScale(0, 0, 0); C.load.setMatrixAt(i, M4); }
+  nearPeople(C, dt);
   for (const im of [C.torso, C.head, C.legL, C.legR, C.load]) im.instanceMatrix.needsUpdate = true;
+}
+
+/* v4 LOD: the extras nearest to you are drawn with the CC0 animated people (no name tag, not clickable, never counted);
+   the rest stay as the cheap instanced figures. Pool size: Low 6, Medium 14, High 24. */
+const POOL = { list: [], W: null };
+function nearPeople(C, dt) {
+  const names = FW.avatar && FW.avatar.people ? FW.avatar.people() : [];
+  if (!names.length || !POOL.W) return;
+  const max = S.tier === 'low' ? 6 : S.tier === 'high' ? 24 : 14;
+  while (POOL.list.length < max) {
+    const i = POOL.list.length, obj = FW.assets.get(names[i % names.length]); if (!obj) break;
+    FW.avatar.dress(obj, 2 + (i % 4), (i * 3) % 8); obj.visible = false; obj.userData.extra = true; POOL.W.add(obj);
+    POOL.list.push({ obj, anim: FW.assets.animate(obj) });
+  }
+  const me = S.me, order = [];
+  for (let i = 0; i < C.n; i++) { const q = C.ppl[i]; if (q.on) order.push([(q.x - me.x) ** 2 + (q.z - me.z) ** 2, i]); }
+  order.sort((a, b) => a[0] - b[0]);
+  M4.makeScale(0, 0, 0);
+  POOL.list.forEach((p, k) => {
+    const hit = k < max && order[k] && order[k][0] < 70 * 70 ? order[k][1] : -1;
+    p.obj.visible = hit >= 0; if (hit < 0) return;
+    const q = C.ppl[hit]; p.obj.position.set(q.x, 0, q.z); p.obj.rotation.y = q.a;
+    p.anim.play(q.w ? 'Walk' : 'Idle'); p.anim.mixer.update(dt * (q.w ? q.sp * 0.9 : 1));
+    for (const im of [C.torso, C.head, C.legL, C.legR, C.load]) im.setMatrixAt(hit, M4);   // hide its cheap twin
+  });
 }
 
 /* ───────────── build per city ───────────── */
 L.build = (c, lay, W) => {
+  POOL.list = []; POOL.W = W;
   L.cars = []; L.parked = []; L.lit = null; const r = rng(c.id * 911 + 7), ZM = lay.ZM, XE = lay.XE - 10;
   // traffic lanes
   const lanes = [laneX(ZM, 1, -XE, XE, 2.9, true), laneX(ZM, -1, -XE, XE, 2.9, true), laneX(lay.zBack, 1, -XE, XE, 2, false), laneX(lay.zBack, -1, -XE, XE, 2, false)];
@@ -128,6 +156,8 @@ L.update = (t, dt) => {
   for (const q of L.cars) { if (!q.g.visible) continue; q.s = (q.s + q.sp * dt) % q.ln.len; q.ln.at(q.s, q.pos); q.ln.at((q.s + 1.5) % q.ln.len, q.ahead);
     const ang = Math.atan2(q.ahead.x - q.pos.x, q.ahead.z - q.pos.z); q.g.position.set(q.pos.x, 0, q.pos.z); if (Math.abs(q.ahead.x - q.pos.x) + Math.abs(q.ahead.z - q.pos.z) < 3) q.g.rotation.y = ang - Math.PI / 2;
     if (q.kind === 'okada') q.g.rotation.z = Math.sin(t * 3 + q.s) * 0.03; }
-  if (L.crowd) stepCrowd(L.crowd, t, dt, L.active);
+  // One extra steps off the street for each real visitor here, so the street never looks busier than it is.
+  L.shown = Math.max(0, (L.active || 0) - (S.peers ? S.peers.size : 0));
+  if (L.crowd) stepCrowd(L.crowd, t, dt, L.shown);
 };
 })();

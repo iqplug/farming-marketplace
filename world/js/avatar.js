@@ -9,7 +9,47 @@ const gc = {}, mats = {};
 const geo = (k, f) => gc[k] || (gc[k] = f());
 const m = (c, o) => { const k = c + JSON.stringify(o || {}); return mats[k] || (mats[k] = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.8 }, o || {}))); };
 
+/** Hat meshes (0 none, 1 cap, 2 straw hat, 3 head wrap) placed for the v3 body; the CC0 bodies move the group down. */
+function hats(hat, wax) {
+  const grp = new THREE.Group(), hatM = m(0x2c3e50), straw = m(0xd9b66b, { roughness: 1 });
+  if (hat === 1) { const c = new THREE.Mesh(geo('cap', () => new THREE.SphereGeometry(0.29, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), hatM); c.position.y = 1.96; const b = new THREE.Mesh(geo('brim', () => new THREE.BoxGeometry(0.34, 0.03, 0.22)), hatM); b.position.set(0, 1.97, 0.3); grp.add(c, b); }
+  if (hat === 2) { const br = new THREE.Mesh(geo('fbrim', () => new THREE.CylinderGeometry(0.6, 0.6, 0.03, 18)), straw), tp = new THREE.Mesh(geo('ftop', () => new THREE.CylinderGeometry(0.22, 0.26, 0.2, 14)), straw); br.position.y = 2.05; tp.position.y = 2.15; grp.add(br, tp); }
+  if (hat === 3) { const w = new THREE.Mesh(geo('wrap', () => new THREE.CylinderGeometry(0.29, 0.31, 0.28, 14)), wax), kn = new THREE.Mesh(geo('knot', () => new THREE.SphereGeometry(0.12, 8, 6)), wax); w.position.y = 2.08; kn.position.set(0.16, 2.2, 0); grp.add(w, kn); }
+  return grp;
+}
+
+/* v4: CC0 animated people (Quaternius, world/models). Skin and outfit colours are the visitor's own choice; the model
+   (two on Low, four on Medium/High) follows the outfit number. Same userData shape as the v3 figure. */
+const PEOPLE = ['man_casual', 'woman_casual', 'man_shirt', 'woman_dress'];
+A.people = () => PEOPLE.filter((n) => FW.assets && FW.assets.has(n));
+A.dress = (obj, skin, outfit) => {
+  const sk = new THREE.Color(SKIN[skin % 6]), cl = new THREE.Color(OUTFIT[outfit % 8]), dark = new THREE.Color(0x1d1712), low = new THREE.Color(0x2f3a4a);
+  obj.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const list = Array.isArray(o.material) ? o.material : [o.material];
+    const out = list.map((mt) => { const n = (mt.name || '').toLowerCase(), c = mt.clone(); c.userData.keep = false;
+      if (/skin|face|hand/.test(n)) c.color.copy(sk);
+      else if (/hair|brow|beard/.test(n)) c.color.copy(dark);
+      else if (/shirt|top|dress|jacket|tank|coat|blouse|cloth|torso/.test(n)) c.color.copy(cl);
+      else if (/pant|trouser|skirt|jean|short|leg/.test(n)) c.color.copy(low);
+      return c; });
+    o.material = Array.isArray(o.material) ? out : out[0];
+  });
+};
+function makeGlb(names, skin, outfit, hat, name) {
+  const obj = FW.assets.get(names[outfit % names.length]); if (!obj) return null;
+  A.dress(obj, skin, outfit);
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.add(obj);
+  const wax = new THREE.MeshStandardMaterial({ map: T.fabric(outfit * 3 + 1, [1, 1]), roughness: 0.9 });
+  const hg = hats(hat, wax); hg.position.y = -0.24; hg.scale.setScalar(0.9); body.add(hg);
+  const stub = () => new THREE.Object3D();
+  const u = (g.userData = { skin, outfit, hat, body, head: stub(), legL: stub(), legR: stub(), armL: stub(), armR: stub(), t: 0, glb: true, anim: FW.assets.animate(obj) });
+  const tag = T.labelSprite(name, null, 0.55); tag.position.y = 2.3; g.add(tag); u.tag = tag; return g;
+}
+
 A.make = (skin, outfit, hat, name) => {
+  const names = A.people();
+  if (names.length) { const g = makeGlb(names, skin, outfit, hat, name); if (g) return g; }
   const g = new THREE.Group(), s = m(SKIN[skin % 6], { roughness: 0.65 }), cloth = m(OUTFIT[outfit % 8]), wax = new THREE.MeshStandardMaterial({ map: T.fabric(outfit * 3 + 1, [1, 1]), roughness: 0.9 }), dark = m(0x2a2a2a);
   const body = new THREE.Group(); g.add(body);
   const torso = new THREE.Mesh(geo('torso', () => new THREE.CylinderGeometry(0.34, 0.4, 0.95, 14)), cloth); torso.position.y = 1.15; torso.castShadow = true; body.add(torso);
@@ -21,17 +61,23 @@ A.make = (skin, outfit, hat, name) => {
   const legG = geo('leg', () => new THREE.CylinderGeometry(0.11, 0.1, 0.78, 8)), armG = geo('arm', () => new THREE.CylinderGeometry(0.075, 0.07, 0.72, 8));
   const u = (g.userData = { skin, outfit, hat, body, head, legL: limb(legG, m(0x2f3a4a), -0.16, 0.78), legR: limb(legG, m(0x2f3a4a), 0.16, 0.78), armL: limb(armG, cloth, -0.43, 1.55), armR: limb(armG, cloth, 0.43, 1.55), t: 0, emote: 0, emoteAt: 0 });
   for (const sx of [-1, 1]) { const hand = new THREE.Mesh(geo('hand', () => new THREE.SphereGeometry(0.08, 8, 6)), s); hand.position.y = -0.74; (sx < 0 ? u.armL : u.armR).add(hand); }
-  const hatM = m(0x2c3e50), straw = m(0xd9b66b, { roughness: 1 });
-  if (hat === 1) { const c = new THREE.Mesh(geo('cap', () => new THREE.SphereGeometry(0.29, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), hatM); c.position.y = 1.96; const b = new THREE.Mesh(geo('brim', () => new THREE.BoxGeometry(0.34, 0.03, 0.22)), hatM); b.position.set(0, 1.97, 0.3); body.add(c, b); }
-  if (hat === 2) { const br = new THREE.Mesh(geo('fbrim', () => new THREE.CylinderGeometry(0.6, 0.6, 0.03, 18)), straw), tp = new THREE.Mesh(geo('ftop', () => new THREE.CylinderGeometry(0.22, 0.26, 0.2, 14)), straw); br.position.y = 2.05; tp.position.y = 2.15; body.add(br, tp); }
-  if (hat === 3) { const w = new THREE.Mesh(geo('wrap', () => new THREE.CylinderGeometry(0.29, 0.31, 0.28, 14)), wax), kn = new THREE.Mesh(geo('knot', () => new THREE.SphereGeometry(0.12, 8, 6)), wax); w.position.y = 2.08; kn.position.set(0.16, 2.2, 0); body.add(w, kn); }
+  body.add(hats(hat, wax));
   const tag = T.labelSprite(name, null, 0.55); tag.position.y = 2.75; g.add(tag); u.tag = tag; return g;
 };
-A.say = (g, text) => { const u = g.userData; if (u.bubble) { g.remove(u.bubble); u.bubble.material.map.dispose(); u.bubble.material.dispose(); } const b = T.bubble(text); b.position.y = 2.95; g.add(b); u.bubble = b; u.bubbleUntil = performance.now() + 6500; };
+A.say = (g, text) => { const u = g.userData; if (u.bubble) { g.remove(u.bubble); u.bubble.material.map.dispose(); u.bubble.material.dispose(); } const b = T.bubble(text); b.position.y = u.glb ? 2.6 : 2.95; g.add(b); u.bubble = b; u.bubbleUntil = performance.now() + 6500; };
 A.setEmote = (g, code) => { const u = g.userData; if (u.emojiSp) { g.remove(u.emojiSp); u.emojiSp.material.map.dispose(); u.emojiSp.material.dispose(); u.emojiSp = null; } u.emote = code; u.emoteAt = performance.now();
-  if (code > 0) { const e = T.emoji(A.EMOTES[code]); e.position.y = 3.3; g.add(e); u.emojiSp = e; } };
+  if (code > 0) { const e = T.emoji(A.EMOTES[code]); e.position.y = u.glb ? 2.95 : 3.3; g.add(e); u.emojiSp = e; } };
 /** Per-frame pose: walking swing, idle sway, emote arms. `moving` 0..1 */
-A.animate = (g, moving, dt) => { const u = g.userData; u.t += dt * (3 + moving * 8); const sw = Math.sin(u.t) * 0.7 * moving, now = performance.now();
+A.animate = (g, moving, dt) => { const u = g.userData;
+  if (u.glb && u.anim) {
+    const now = performance.now(), clap = u.emote === 2 && now - u.emoteAt < 3800;
+    u.anim.play(clap ? 'Clap' : moving > 0.75 ? 'Run' : moving > 0.05 ? 'Walk' : 'Idle');
+    u.anim.mixer.update(dt * (moving > 0.05 && moving <= 0.75 ? 0.6 + moving * 0.8 : 1));
+    if (u.emote && !clap && now - u.emoteAt >= 3800 && u.emojiSp) A.setEmote(g, 0);
+    if (u.bubble && now > u.bubbleUntil) { g.remove(u.bubble); u.bubble.material.map.dispose(); u.bubble.material.dispose(); u.bubble = null; }
+    return;
+  }
+  u.t += dt * (3 + moving * 8); const sw = Math.sin(u.t) * 0.7 * moving, now = performance.now();
   u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * 0.8; u.armR.rotation.x = sw * 0.8; u.armL.rotation.z = 0.08; u.armR.rotation.z = -0.08;
   u.body.position.y = moving ? Math.abs(Math.sin(u.t)) * 0.06 : Math.sin(now / 900) * 0.01; u.body.rotation.z = moving ? Math.sin(u.t) * 0.03 : 0; u.head.rotation.y = moving ? 0 : Math.sin(now / 2300) * 0.25;
   if (u.emote && now - u.emoteAt < 3800) { const e = (now - u.emoteAt) / 1000;

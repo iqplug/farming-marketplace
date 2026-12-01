@@ -27,6 +27,14 @@ with sync_playwright() as p:
         check('no script errors (%s)' % tag, not errs, errs[:3])
         if blocked: check('falls back to built-in vehicles', st['glb'] == 0 and st['loaded'] == 0, st)
         else:
+            ppl = pg.evaluate("""() => { let extras = 0, tagged = 0, glb = 0; FW.scene.traverse(o => { if (o.userData.extra && o.visible) { extras++; o.traverse(c => { if (c.isSprite) tagged++; }); } if (o.userData.glb && o.userData.tag) glb++; });
+              return { extras, tagged, glbAvatars: glb, picks: FW.S.pickables.filter(p => p.userData && p.userData.extra).length }; }""")
+            print('people', ppl)
+            check('near extras drawn with CC0 people', ppl['extras'] > 0, ppl)
+            check('extras have no name tag', ppl['tagged'] == 0, ppl)
+            check('extras cannot be clicked', ppl['picks'] == 0, ppl)
+            check('your avatar uses a CC0 person', ppl['glbAvatars'] >= 1, ppl)
+            pg.screenshot(path='/tmp/claude-0/-home-claude/13cb855d-457f-512e-9e8e-35c2817baa50/scratchpad/world_people.png')
             check('CC0 models loaded', st['loaded'] >= 7, st)
             check('traffic uses CC0 car/bus models', st['glb'] > 0, st)
         ctx.close()
