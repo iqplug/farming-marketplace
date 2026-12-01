@@ -6,7 +6,7 @@ Tested here on PHP 8.3, MariaDB 10.11, Apache 2.4 and headless Chromium: every n
 Not tested:
 - A real phone. Farm World frame rate was only measured with software rendering (a few frames per second, which says nothing about a phone). Please try Low on a mid-range Android before you announce driving.
 - Safari, Firefox and LiteSpeed. The `.htaccess` rules were checked on Apache only.
-- Real OpenStreetMap tiles. The build machine could not reach OpenStreetMap, so no tiles ship; the streaming code was tested with a generated 2 km tile.
+- Real OpenStreetMap tiles ship for 44 towns. They were downloaded on 1 December 2026 through a browser, because the build machine cannot reach OpenStreetMap. `tests/world_real_tiles.py` opens the densest one (Sokoto, 42,308 buildings), Lagos and the sparsest (Dutse) in headless Chromium. It has not been tried on a phone with a real tile; the biggest tile is about 4 MB before compression.
 - The realtime server under load with vehicles (polling was tested; the WebSocket relay change was only checked for syntax).
 - Live Paystack/Flutterwave for Trade Desk orders (they use the same checkout as other orders, which stage 1 tested with the simulated gateway only).
 
@@ -37,7 +37,10 @@ Limits to know about:
 - With the WebSocket server on, visitors who are only on polling move in 2.5 s steps for socket users.
 - Frame rates not measured on real phones or GPUs; the 30 fps on Medium target needs a real-device check.
 - Ambient shoppers and traffic walk through each other and through the player (decoration only, no collision).
-- Cities without an OpenStreetMap tile use a generated town around the market.
+- Cities without an OpenStreetMap tile use a generated town around the market (58 towns at the moment, mostly outside Nigeria).
+- How much is mapped varies by town. Dutse has 16 roads and no building outlines on OpenStreetMap, and Uyo has 7 buildings, so those towns look empty around the market. Adding buildings on openstreetmap.org and re-running the script fixes that.
+- In towns where none of our market names matched OpenStreetMap, the map is centred on the city centre, not on the market. The market core is drawn there with its name marked "to be confirmed".
+- 78 market names are still "to be confirmed". Many are placeholders such as "Gaborone Main Market". Confirm or rename them in Admin → 🌍 Farm World.
 - Not tested on real GPUs, phones, Safari/Firefox or a live cPanel host (headless Chromium with software WebGL only).
 - Inside-city street layouts and landmark models are stylised; only the Africa outlines, city coordinates and sun position are geographically accurate.
 - Without the optional WebSocket server, realtime is polling (about 1 request/second per visitor), fine for hundreds at once.

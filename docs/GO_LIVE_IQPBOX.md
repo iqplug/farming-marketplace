@@ -135,6 +135,14 @@ In a browser: home page and product images; **register a test buyer**, add to ca
 - The AI advisor now needs a signed-in account (20 questions per person per hour).
 - **Two-step sign-in for admins:** add `APP_KEY=` to your `.env` with a long random value (`php -r 'echo bin2hex(random_bytes(32));'`). At the next admin sign-in each admin scans a QR code with an authenticator app and saves 10 backup codes. Lost phone and codes: `php scripts/reset_2fa.php their@email`. Without `APP_KEY` the dashboard shows a red warning and two-step sign-in stays off.
 
+## Upgrading to v11 (real street maps)
+1. Back up `public_html`.
+2. Extract the zip over the site. The new files are `world/tiles/*.json` (about 35 MB in all) and migration 023.
+3. Run `cd ~/public_html && php scripts/install_db.php`. It applies migration 023, which moves 15 markets to their real OpenStreetMap positions. It is safe to run twice.
+4. Open `/world/#lagos` and `/world/#nairobi`. You should see real streets and "Streets © OpenStreetMap contributors" in the corner.
+
+If you are coming from v9, do the v10 steps below first.
+
 ## Upgrading to v10 (stages 1, 2 and 3 in one package)
 If you are coming from v9, do the stage 1 steps above first (they need `APP_KEY` in `.env` and two-step sign-in for admins). Then:
 
@@ -145,7 +153,7 @@ If you are coming from v9, do the stage 1 steps above first (they need `APP_KEY`
 5. Check that `.htaccess` was replaced. The new one sends every page address (`/shop`, `/product/...`, `/blog/...`) to `page.php`, serves `sitemap.xml`, and allows WebAssembly for the 3D models. If your host uses LiteSpeed, open `/shop` and a product page to confirm they load.
 6. Open these on the live domain: `/`, `/shop`, a product page, `/b2b`, `/blog`, `/farm-world`, `/world/`, `/sitemap.xml`, and an old link such as `/?tab=shop` (it should land on `/shop`).
 7. In Search Console, submit `https://iqpbox.com/sitemap.xml` again.
-8. Optional: fetch real streets for the big towns from any computer with internet, `python3 scripts/world/fetch_osm.py https://iqpbox.com --priority`, then upload `world/tiles/` and run `php scripts/world/import_osm.php` on the server. Tiles of 2 km are much larger than the old 700 m ones, so check your disk quota.
+8. Real streets for 44 towns ship from v11 on. To refresh them or add towns, run `python3 scripts/world/fetch_osm.py https://iqpbox.com <town-slug>` on any computer with internet, upload `world/tiles/` and `database/osm_markets.json`, then run `php scripts/world/import_osm.php` on the server.
 9. Optional: if you run the realtime server (docs/REALTIME.md), restart it with the new `realtime/server.js` so other visitors see vehicles in real time.
 
 Rotate every credential that appeared in the original zips if you have not done it yet. This package contains no `.env` and no keys.

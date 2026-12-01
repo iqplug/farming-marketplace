@@ -1,5 +1,12 @@
 # Changelog
 
+## v11 · Real street maps
+Farm World now ships real streets and building outlines from OpenStreetMap for 44 towns: 35 in Nigeria (33 state capitals plus Abuja and Lagos; Umuahia, Ikeja and Damaturu are not Farm World towns yet) and Cairo, Kinshasa, Luanda, Dar es Salaam, Johannesburg, Khartoum, Abidjan, Addis Ababa and Nairobi. Each map covers up to 1.3 km around its centre, which is as far as a visitor can go. "Streets © OpenStreetMap contributors" shows in every one of these towns. The other towns still use a generated layout and show no credit.
+
+15 markets were found on OpenStreetMap under the same name within 6 km of the town, so they now sit at their real position and no longer say "name to be confirmed". In those towns the map is centred on that market. In towns where no market name matched, the map is centred on the city centre and the market names keep their "to be confirmed" note. Migration 023 sets the 15 positions on existing sites; `seed_world.php` sets them on new installs.
+
+Fixed in `fetch_osm.py`: names are compared without words like "Market", "Main" or "Central". Before, "Bodija Market" matched "Oja Oba Market" because both end in "Market". Building outlines with fewer than four points are skipped instead of being drawn as parks. The script also names a second public server to try if the main one refuses you.
+
 ## v10 · Stage 3 (Farm World v4 and the Trade Desk)
 People in Farm World are now animated 3D characters (Quaternius, CC0). Each visitor keeps their chosen skin and outfit colours. Extras near you use the same characters without name tags, and one extra leaves the street for each real visitor who arrives. Farther away they stay simple, so phones keep up.
 

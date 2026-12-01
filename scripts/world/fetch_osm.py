@@ -18,10 +18,10 @@ Upload world/tiles/ and database/osm_markets.json to the same folders on the ser
 Data © OpenStreetMap contributors, available under the Open Database Licence (ODbL). Farm World shows that credit
 whenever a city uses these tiles. Please keep it. Overpass API is a shared free service: the script waits between
 requests; do not run it in a loop."""
-import json, math, os, sys, time, urllib.parse, urllib.request, difflib
+import json, math, os, re, sys, time, unicodedata, urllib.parse, urllib.request, difflib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OVERPASS = os.environ.get('OVERPASS_URL', 'https://overpass-api.de/api/interpreter')
+OVERPASS = os.environ.get('OVERPASS_URL', 'https://overpass-api.de/api/interpreter')   # if it refuses you, try https://maps.mail.ru/osm/tools/overpass/api/interpreter
 RADIUS = int(os.environ.get('OSM_RADIUS', '2000'))   # metres around the main market (v4: 2 km; Farm World streams it in 200 m chunks)
 UA = 'IQP-FarmWorld-tilebuilder/1.0 (+https://iqpbox.com)'
 
@@ -52,9 +52,23 @@ def find_markets(lat, lng, names):
         found.append({'osm_id': e['id'], 'osm_type': e['type'], 'name': nm, 'lat': c['lat'], 'lng': c['lon']})
     matches = {}
     for n in names:
-        best = max(found, key=lambda f: difflib.SequenceMatcher(None, n.lower(), f['name'].lower()).ratio(), default=None)
-        if best and difflib.SequenceMatcher(None, n.lower(), best['name'].lower()).ratio() >= 0.6: matches[n] = best
+        a = core(n); scored = [(score(a, core(f['name'])), f) for f in found]
+        if scored:
+            sc, best = max(scored, key=lambda x: x[0])
+            if sc >= 0.85: matches[n] = best
     return matches, found
+
+# v11: compare names without the generic words. "Bodija Market" and "Oja Oba Market" used to score 0.6+ only because
+# both end in "Market", which anchored tiles on the wrong market.
+GENERIC = {'market', 'markets', 'marche', 'the', 'main', 'central', 'modern', 'ultra', 'international', 'new', 'old', 'big', 'general', 'daily'}
+def core(s):
+    s = unicodedata.normalize('NFD', s); s = ''.join(ch for ch in s if not unicodedata.combining(ch)).lower()
+    return ' '.join(w for w in re.sub(r'[^a-z0-9 ]+', ' ', s).split() if w not in GENERIC)
+def score(a, b):
+    if not a or not b: return 0
+    if a == b: return 1
+    if len(a) >= 4 and len(b) >= 4 and (a in b or b in a): return 0.9
+    return difflib.SequenceMatcher(None, a, b).ratio()
 
 def tile(slug, lat, lng):
     q = ('[out:json][timeout:120];('
@@ -69,7 +83,8 @@ def tile(slug, lat, lng):
         if not g: continue
         pts = [list(P(p['lat'], p['lon'])) for p in g]
         if 'highway' in t: out['roads'].append({'k': t['highway'], 'w': ROAD_W.get(t['highway'], 6), 'n': t.get('name', '')[:40], 'p': pts})
-        elif 'building' in t and len(pts) >= 4:
+        elif 'building' in t:
+            if len(pts) < 4: continue   # a building outline too small to draw; it used to fall through and become a park
             lv = t.get('building:levels'); h = t.get('height')
             try: lv = max(1, min(30, int(float(lv)))) if lv else None
             except ValueError: lv = None

@@ -9,7 +9,8 @@ $j = json_decode((string)@file_get_contents($f), true);
 if (!$j) { fwrite(STDERR, "Cannot read database/osm_markets.json\n"); exit(1); }
 $upd = 0; $add = 0;
 foreach ($j['matched'] ?? [] as $m) {
-    $upd += \DB::run('UPDATE world_markets SET osm_id=?, lat=?, lng=? WHERE slug=?', [(int)$m['osm_id'], (float)$m['lat'], (float)$m['lng'], (string)$m['slug']]);
+    // a name match against OpenStreetMap at the same place confirms the market exists there, so the "name to confirm" note goes
+    $upd += \DB::run('UPDATE world_markets SET osm_id=?, lat=?, lng=?, verified=1 WHERE slug=?', [(int)$m['osm_id'], (float)$m['lat'], (float)$m['lng'], (string)$m['slug']]);
 }
 foreach ($j['state_markets'] ?? [] as $code => $list) {
     $cities = \DB::fetchAll('SELECT id,slug,lat,lng FROM world_cities WHERE region_code=? AND active=1', [$code]);

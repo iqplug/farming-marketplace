@@ -1,0 +1,111 @@
+{
+ "source": "© OpenStreetMap contributors, ODbL",
+ "matched": [
+  {
+   "slug": "nairobi-city-market",
+   "osm_name": "City Market",
+   "osm_id": 14286001157,
+   "lat": -1.2836465,
+   "lng": 36.8193807
+  },
+  {
+   "slug": "nairobi-wakulima-market",
+   "osm_name": "Wakulima Market",
+   "osm_id": 125300906,
+   "lat": -1.2876109,
+   "lng": 36.8323602
+  },
+  {
+   "slug": "addis-ababa-merkato",
+   "osm_name": "Mercato",
+   "osm_id": 5032060364,
+   "lat": 9.0296278,
+   "lng": 38.7396038
+  },
+  {
+   "slug": "abidjan-marche-dadjame",
+   "osm_name": "Marché d'Adjamé Dabananni",
+   "osm_id": 5077881757,
+   "lat": 5.348633,
+   "lng": -4.0237038
+  },
+  {
+   "slug": "johannesburg-joburg-fresh-produce-market",
+   "osm_name": "Joburg Market",
+   "osm_id": 42211079,
+   "lat": -26.2297169,
+   "lng": 28.0794751
+  },
+  {
+   "slug": "maiduguri-monday-market",
+   "osm_name": "monday market",
+   "osm_id": 11752969616,
+   "lat": 11.8363143,
+   "lng": 13.1538565
+  },
+  {
+   "slug": "benin-city-oba-market",
+   "osm_name": "Oba Market",
+   "osm_id": 759470271,
+   "lat": 6.3347661,
+   "lng": 5.619749
+  },
+  {
+   "slug": "enugu-ogbete-main-market",
+   "osm_name": "Ogbete main Market",
+   "osm_id": 8753676025,
+   "lat": 6.4354497,
+   "lng": 7.4815672
+  },
+  {
+   "slug": "katsina-katsina-central-market",
+   "osm_name": "Central Market, Katsina",
+   "osm_id": 594160275,
+   "lat": 12.9712284,
+   "lng": 7.6016692
+  },
+  {
+   "slug": "ilorin-ipata-market",
+   "osm_name": "Ipata Market., Amilegbe Road, Ilorin, Nigeria",
+   "osm_id": 13047974859,
+   "lat": 8.4993041,
+   "lng": 4.5616065
+  },
+  {
+   "slug": "ilorin-oja-oba-ilorin",
+   "osm_name": "Oja Oba, Ilorin, Nigeria",
+   "osm_id": 13047974785,
+   "lat": 8.4959867,
+   "lng": 4.5459987
+  },
+  {
+   "slug": "minna-kure-ultra-modern-market",
+   "osm_name": "Kure Market",
+   "osm_id": 10168829108,
+   "lat": 9.6174065,
+   "lng": 6.5308373
+  },
+  {
+   "slug": "osogbo-igbonna-market",
+   "osm_name": "Igboona Market",
+   "osm_id": 3822301364,
+   "lat": 7.7807451,
+   "lng": 4.5577879
+  },
+  {
+   "slug": "jos-terminus-market",
+   "osm_name": "Terminus",
+   "osm_id": 2827142,
+   "lat": 9.9191027,
+   "lng": 8.8900724
+  },
+  {
+   "slug": "jos-farin-gada-market",
+   "osm_name": "Farin Gada Market",
+   "osm_id": 14312272401,
+   "lat": 9.9588008,
+   "lng": 8.8672122
+  }
+ ],
+ "state_markets": {}
+}
