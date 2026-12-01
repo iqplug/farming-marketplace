@@ -112,7 +112,8 @@ final class WorldController
         JsonResponse::success($this->world->sync(
             $key, $u ? (int)$u['id'] : null, $name, $av,
             (int)($_POST['city_id'] ?? 0), (float)($_POST['x'] ?? 0), (float)($_POST['z'] ?? 0), (float)($_POST['ry'] ?? 0),
-            (int)($_POST['since'] ?? 0), (int)($_POST['emote'] ?? 0), (int)($_POST['mv'] ?? 0), (int)($_POST['since_sale'] ?? 0), (int)($_POST['since_dm'] ?? 0)
+            (int)($_POST['since'] ?? 0), (int)($_POST['emote'] ?? 0), (int)($_POST['mv'] ?? 0), (int)($_POST['since_sale'] ?? 0), (int)($_POST['since_dm'] ?? 0),
+            (string)($_POST['veh'] ?? ''), (float)($_POST['spd'] ?? 0)
         ) + ['fade' => \IqpBox\Services\ChatService::fadeSeconds()]);
     }
 

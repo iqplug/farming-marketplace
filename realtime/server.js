@@ -48,7 +48,7 @@ wss.on('connection', (ws, req) => {
   stats.conns++; ws.m = m; ws.st = { x: 0, z: 0, ry: 0, mv: 0, e: 0, eAt: 0 }; ws.known = new Map(); ws.alive = true; ws.budget = MAX_MSG_PER_SEC;
   ws.on('pong', () => (ws.alive = true));
   ws.on('message', (raw) => { stats.msgsIn++; if (--ws.budget < 0) return; let j; try { j = JSON.parse(raw); } catch (_) { return; }
-    if (j.t === 'p') { ws.st.x = Math.max(-400, Math.min(400, +j.x || 0)); ws.st.z = Math.max(-400, Math.min(400, +j.z || 0)); ws.st.ry = +j.ry || 0; ws.st.mv = j.mv ? 1 : 0; }
+    if (j.t === 'p') { ws.st.x = Math.max(-400, Math.min(400, +j.x || 0)); ws.st.z = Math.max(-400, Math.min(400, +j.z || 0)); ws.st.ry = +j.ry || 0; ws.st.mv = j.mv ? 1 : 0; ws.st.veh = ['car', 'danfo', 'keke', 'okada', 'lorry'].includes(j.veh) ? j.veh : ''; ws.st.spd = Math.max(-3, Math.min(12, +j.spd || 0)); }
     else if (j.t === 'join') { leave(ws); ws.room = 'city:' + (+j.c || 0); if (!rooms.has(ws.room)) rooms.set(ws.room, new Set()); rooms.get(ws.room).add(ws); ws.known.clear(); }
     else if (j.t === 'e') { ws.st.e = Math.max(0, Math.min(6, +j.e || 0)); ws.st.eAt = Date.now(); }
     else if (j.t === 'typing' && ws.room && ws.m.u) { for (const o of rooms.get(ws.room) || []) if (o.m.u === +j.to) send(o, { t: 'typing', from: ws.m.u, name: ws.m.n }); }
@@ -65,7 +65,7 @@ setInterval(() => {
       const near = []; for (const o of list) { if (o === ws) continue; const dx = o.st.x - ws.st.x, dz = o.st.z - ws.st.z, d2 = dx * dx + dz * dz; if (d2 < VIEW * VIEW) near.push([d2, o]); }
       near.sort((a, b) => a[0] - b[0]); if (near.length > MAX_PEERS) near.length = MAX_PEERS;
       const upd = [], seen = new Set();
-      for (const [, o] of near) { const e = o.st.e && Date.now() - o.st.eAt < 4000 ? o.st.e : 0, row = [o.m.k, o.m.n, Math.round(o.st.x * 10) / 10, Math.round(o.st.z * 10) / 10, Math.round(o.st.ry * 100) / 100, o.st.mv, o.m.a[0], o.m.a[1], o.m.a[2], e, o.m.u], key = row.join(',');
+      for (const [, o] of near) { const e = o.st.e && Date.now() - o.st.eAt < 4000 ? o.st.e : 0, row = [o.m.k, o.m.n, Math.round(o.st.x * 10) / 10, Math.round(o.st.z * 10) / 10, Math.round(o.st.ry * 100) / 100, o.st.mv, o.m.a[0], o.m.a[1], o.m.a[2], e, o.m.u, o.st.veh || '', Math.round((o.st.spd || 0) * 10) / 10], key = row.join(',');
         seen.add(o.m.k); if (ws.known.get(o.m.k) !== key) { ws.known.set(o.m.k, key); upd.push(row); } }
       const gone = []; for (const k of ws.known.keys()) if (!seen.has(k)) { ws.known.delete(k); gone.push(k); }
       if (upd.length || gone.length || !ws.lastO || ws.lastO !== set.size) { ws.lastO = set.size; send(ws, { t: 's', p: upd, g: gone, o: set.size }); }

@@ -11,7 +11,7 @@ const scene = (FW.scene = new THREE.Scene()), camera = (FW.camera = new THREE.Pe
 const cam = (FW.cam = { yaw: Math.PI, pitch: 0.42, dist: 11, first: false, pos: new THREE.Vector3(), look: new THREE.Vector3() });
 FW.sky.init(scene, renderer);
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), frustum = new THREE.Frustum(), pm = new THREE.Matrix4();
-const BOUND = { x0: -195, x1: 195, z0: -150, z1: 140 };
+const BOUND = (FW.BOUND = { x0: -195, x1: 195, z0: -150, z1: 140 });
 let dpr = Math.min(devicePixelRatio || 1, 2);
 
 /* ───────────── quality tiers ─────────────
@@ -107,6 +107,7 @@ function upsertPeer(p) { // p: {id,user_id,name,x,z,ry,mv,skin,outfit,hat,emote}
   let o = S.peers.get(p.id);
   if (!o || o.skin !== +p.skin || o.outfit !== +p.outfit || o.hat !== +p.hat || o.name !== p.name) { if (o) disposeAvatar(o.g); const g = A.make(+p.skin, +p.outfit, +p.hat, p.name); g.position.set(+p.x, 0, +p.z); scene.add(g); o = { g, skin: +p.skin, outfit: +p.outfit, hat: +p.hat, name: p.name, lastEmote: 0, mvAt: 0 }; S.peers.set(p.id, o); }
   o.uid = +p.user_id || 0; o.tx = +p.x; o.tz = +p.z; o.try = +p.ry; o.mv = +p.mv; o.seen = performance.now();
+  if (FW.drive) FW.drive.peerVehicle(o, p.veh || null); o.spd = +p.spd || 0;
   if (+p.emote > 0 && +p.emote !== o.lastEmote) { A.setEmote(o.g, +p.emote); o.lastEmote = +p.emote; setTimeout(() => (o.lastEmote = 0), 4000); }
   return o; }
 S.chatShown = new Set();
@@ -116,7 +117,7 @@ async function sync() {
   if (!S.city || S.busy || S.pause) return; S.busy = true;
   try {
     const emote = S.emote; if (!RT.ws) S.emote = 0;
-    const r = await api(FW.API, { action: 'sync', city_id: S.city.id, x: S.me.x.toFixed(2), z: S.me.z.toFixed(2), ry: S.me.ry.toFixed(2), since: S.since, emote, mv: S.me.mv ? 1 : 0, since_sale: S.sinceSale, since_dm: S.sinceDm || 0 });
+    const r = await api(FW.API, { action: 'sync', city_id: S.city.id, x: S.me.x.toFixed(2), z: S.me.z.toFixed(2), ry: S.me.ry.toFixed(2), veh: S.me.veh || '', spd: S.me.spd || 0, since: S.since, emote, mv: S.me.mv ? 1 : 0, since_sale: S.sinceSale, since_dm: S.sinceDm || 0 });
     if (r.fade) S.chatFade = +r.fade;
     const now = performance.now();
     // peers: from the socket when it is up (smoother); polling still adds visitors who are not on the socket
@@ -140,7 +141,7 @@ async function rtConnect() {
   let ws; try { ws = new WebSocket(t.url + (t.url.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(t.token)); } catch (_) { return rtRetry(); }
   ws.onopen = () => { RT.ws = ws; RT.tries = 0; if (S.city) ws.send(JSON.stringify({ t: 'join', c: S.city.id })); for (const o of S.peers.values()) o.viaPoll = true; };
   ws.onmessage = (ev) => { let j; try { j = JSON.parse(ev.data); } catch (_) { return; }
-    if (j.t === 's') { RT.room = j.o || 0; for (const p of j.p) { const [id, name, x, z, ry, mv, skin, outfit, hat, emote, uid] = p; const o = upsertPeer({ id, name, x, z, ry, mv, skin, outfit, hat, emote, user_id: uid }); o.viaPoll = false; }
+    if (j.t === 's') { RT.room = j.o || 0; for (const p of j.p) { const [id, name, x, z, ry, mv, skin, outfit, hat, emote, uid, veh, spd] = p; const o = upsertPeer({ id, name, x, z, ry, mv, skin, outfit, hat, emote, user_id: uid, veh, spd }); o.viaPoll = false; }
       for (const id of j.g) { const o = S.peers.get(id); if (o && !o.viaPoll) { disposeAvatar(o.g); S.peers.delete(id); } } }
     else if (j.t === 'chat') { if (S.city && !RT.shown.has(j.id)) { RT.shown.add(j.id); if (RT.shown.size > 500) RT.shown.clear(); S.since = Math.max(S.since, j.id - 1); showChat(j); } }
     else if (j.t === 'dm') sync();
@@ -149,8 +150,8 @@ async function rtConnect() {
   ws.onerror = () => { try { ws.close(); } catch (_) {} };
 }
 function rtRetry() { RT.tries++; setTimeout(rtConnect, Math.min(30000, 2000 * Math.pow(2, Math.min(4, RT.tries - 1)))); }
-function rtSend(now) { if (!RT.ws || RT.ws.readyState !== 1) return; const st = S.me.x.toFixed(1) + ',' + S.me.z.toFixed(1) + ',' + S.me.ry.toFixed(2) + ',' + S.me.mv;
-  if ((st !== RT.last && now - RT.lastSend > 100) || now - RT.lastSend > 2000) { RT.ws.send(JSON.stringify({ t: 'p', x: +S.me.x.toFixed(2), z: +S.me.z.toFixed(2), ry: +S.me.ry.toFixed(2), mv: S.me.mv })); RT.last = st; RT.lastSend = now; }
+function rtSend(now) { if (!RT.ws || RT.ws.readyState !== 1) return; const st = S.me.x.toFixed(1) + ',' + S.me.z.toFixed(1) + ',' + S.me.ry.toFixed(2) + ',' + S.me.mv + ',' + (S.me.veh || '');
+  if ((st !== RT.last && now - RT.lastSend > 100) || now - RT.lastSend > 2000) { RT.ws.send(JSON.stringify({ t: 'p', veh: S.me.veh || '', spd: S.me.spd || 0, x: +S.me.x.toFixed(2), z: +S.me.z.toFixed(2), ry: +S.me.ry.toFixed(2), mv: S.me.mv })); RT.last = st; RT.lastSend = now; }
   if (S.emote) { RT.ws.send(JSON.stringify({ t: 'e', e: S.emote })); S.emote = 0; } }
 FW.rt = RT; FW.rtTyping = (to) => { if (RT.ws && RT.ws.readyState === 1) RT.ws.send(JSON.stringify({ t: 'typing', to })); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && RT.ws) RT.ws.close(); else if (!document.hidden) rtConnect(); });
@@ -208,13 +209,17 @@ function frame(now) {
   fpsN++; if (!fpsAcc) fpsAcc = now; if (now - fpsAcc > 3000) { const avg = (now - fpsAcc) / 1000 / fpsN; S.fps = Math.round(1 / avg); if ($('fps')) $('fps').textContent = S.fps + ' fps · ' + S.tier; if (S.quality === 'auto' && !S.autoLow) { lowStreak = avg > 0.034 ? lowStreak + 1 : 0; if (lowStreak >= 2) { lowStreak = 0; if (S.autoTier === 'high') S.autoTier = 'medium'; else S.autoLow = true; setQuality('auto'); toast('Switched to lighter graphics for smoother movement (Menu → Graphics).'); } } fpsAcc = now; fpsN = 0; }
   let ix = (S.keys.KeyD || S.keys.ArrowRight ? 1 : 0) - (S.keys.KeyA || S.keys.ArrowLeft ? 1 : 0) + S.joy.x, iz = (S.keys.KeyS || S.keys.ArrowDown ? 1 : 0) - (S.keys.KeyW || S.keys.ArrowUp ? 1 : 0) + S.joy.y;
   if (S.keys.KeyQ) cam.yaw += dt * 1.6; if (S.keys.KeyE) cam.yaw -= dt * 1.6;
+  // v4 driving: the vehicle takes the same inputs; the camera swings round behind it
+  const driving = !!(FW.drive && FW.drive.on);
+  if (driving) { FW.drive.step(dt, ix, iz); ix = 0; iz = 0; vx = 0; vz = 0; S.walkTo = null; if (S.goto) S.goto.auto = false;
+    let dy = FW.drive.camYaw() + (cam.first ? Math.PI : 0) - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); cam.yaw += dy * Math.min(1, dt * 2.2); }
   let wx = 0, wz = 0, mag = Math.hypot(ix, iz), run = S.keys.ShiftLeft || S.keys.ShiftRight || S.run;
   if (mag > 0.05) { const n = 1 / Math.max(1, mag), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); wx = (-ix * cy - iz * sy) * n; wz = (ix * sy - iz * cy) * n; mag = Math.min(1, mag); S.walkTo = null; if (S.goto) S.goto.auto = false; }
   else { const tgt = S.walkTo || (S.goto && S.goto.auto ? S.goto : null); if (tgt) { const dx = tgt.x - S.me.x, dz = tgt.z - S.me.z, d = Math.hypot(dx, dz); if (d < 1.2) { if (S.walkTo) { S.walkTo = null; tapRing.visible = false; } if (S.goto && S.goto.auto) S.goto.auto = false; } else { wx = dx / d; wz = dz / d; mag = Math.min(1, d / 3); run = d > 30 || run; } } }
   const sp = (run ? 12 : 7) * mag, ax = wx * sp, az = wz * sp, k = Math.min(1, dt * 9); vx += (ax - vx) * k; vz += (az - vz) * k; const speed = Math.hypot(vx, vz), moving = speed > 0.3;
   if (moving) { const ox = S.me.x, oz = S.me.z; S.me.x += vx * dt; S.me.z += vz * dt; collide(S.me); if (Math.hypot(S.me.x - ox, S.me.z - oz) < speed * dt * 0.2) { vx *= 0.5; vz *= 0.5; } let da = Math.atan2(vx, vz) - S.me.ry; da = Math.atan2(Math.sin(da), Math.cos(da)); S.me.ry += da * Math.min(1, dt * 12); stepAcc += speed * dt; if (stepAcc > 2.2) { stepAcc = 0; FW.sky.step(); } }
   S.me.mv = moving ? 1 : 0; if (S.walkTo) { tapRing.visible = true; tapRing.scale.setScalar(1 + Math.sin(t * 6) * 0.15); } else tapRing.visible = false;
-  const g = meG.g; if (g) { g.position.set(S.me.x, 0, S.me.z); g.rotation.y = S.me.ry; A.animate(g, Math.min(1, speed / 7), dt); }
+  const g = meG.g; if (g) { g.visible = !driving && !cam.first; g.position.set(S.me.x, 0, S.me.z); g.rotation.y = S.me.ry; A.animate(g, Math.min(1, speed / 7), dt); }
   for (const o of S.peers.values()) { const dx = o.tx - o.g.position.x, dz = o.tz - o.g.position.z, d = Math.hypot(dx, dz), mv = d > 0.08; const kk = Math.min(1, dt * (d > 6 ? 12 : 5)); o.g.position.x += dx * kk; o.g.position.z += dz * kk;
     let da = o.try - o.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); o.g.rotation.y += da * Math.min(1, dt * 8); A.animate(o.g, mv ? Math.min(1, d * 1.2) : 0, dt); }
   // camera

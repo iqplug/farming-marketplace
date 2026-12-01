@@ -306,6 +306,7 @@ B.buildCity = (c) => {
   const zFore = Math.max(...mks.map((q) => q.zS)) + 9, zBack = Math.min(...mks.map((q) => q.z0)) - 9, streetsX = Array.from({ length: m + 1 }, (_, j) => -(m * 82) / 2 + j * 82);
   const XE = 300, roads = [], real = c.tile && Array.isArray(c.tile.roads) ? c.tile : null; B.buildings = [];
   const core = { x0: streetsX[0] - 14, x1: streetsX.at(-1) + 14, z0: zBack - 10, z1: ZM + 22 };
+  B.core = core;   // v4: market cores are walk-only for vehicles (drive.js)
   const XR = real ? Math.max(core.x1, -core.x0) + 6 : XE;   // with real streets, generated roads stop at the edge of the market core
   // roads: main road (with roundabout), market front road, back road, north-south streets between markets
   const cross = (half) => streetsX.map((x) => [x - half, x + half]), nsHalf = 4 + 0.72 + 2.6, gant = [[-48 - 1, -48 + 1]];

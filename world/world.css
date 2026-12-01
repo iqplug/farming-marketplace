@@ -99,3 +99,7 @@ button.big{width:100%;padding:12px;font-size:16px;margin-top:10px}
 #tour{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100% - 32px));padding:16px;z-index:25}#tour p{margin:6px 0 10px}
 .langs{display:grid;grid-template-columns:1fr 1fr;gap:6px}.compare{background:rgba(96,165,250,.08);border:1px solid rgba(96,165,250,.35);border-radius:10px;padding:8px;margin:8px 0;font-size:13px}
 .ins{margin:8px 0}.spark{width:100%;height:70px;background:rgba(255,255,255,.03);border-radius:8px}
+/* v4 driving */
+.drivebtn{position:fixed;left:50%;bottom:66px;transform:translateX(-50%);z-index:5;min-height:48px;padding:0 20px;border-radius:24px;border:2px solid var(--gold);background:rgba(10,20,14,.88);color:#fff;font:700 16px/1 inherit;cursor:pointer}
+.drivebtn[hidden]{display:none}
+body.nohud .drivebtn{display:none!important}
