@@ -1,0 +1,15 @@
+<?php
+// Shared admin header bar (every admin page). $adminTopMinimal = true for sign-in pages (brand only).
+$__u = function_exists('auth') ? auth() : null;
+?>
+<header class="admin-top" role="banner">
+  <a class="brand" href="/admin/"><img src="/assets/images/logo.svg" alt="" width="28" height="32"> IQP Farms <small>Admin</small></a>
+  <?php if (empty($adminTopMinimal) && $__u): ?>
+    <a href="/admin/">Dashboard</a>
+    <a href="/admin/world.php">Farm World</a>
+    <a href="/" target="_blank" rel="noopener">View site</a>
+    <form method="POST" action="/admin/logout.php"><input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>"><button type="submit">Sign out</button></form>
+  <?php else: ?>
+    <a href="/">Back to the site</a>
+  <?php endif; ?>
+</header>

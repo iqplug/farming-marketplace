@@ -47,6 +47,7 @@ if (isset($_GET['download']) && $_GET['download'] === 'csv') {
   <title>WhatsApp Leads — Admin</title>
   <link rel="stylesheet" href="<?= asset_url('../assets/css/main.min.css') ?>">
   <link rel="stylesheet" href="<?= asset_url('../assets/css/admin-ui.css') ?>">
+<link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
 <style>
 /* ── responsive fit v2 (surgical: desktop untouched) ── */
 img{max-width:100%;height:auto}
@@ -62,6 +63,7 @@ img{max-width:100%;height:auto}
 </style>
 </head>
 <body class="admin-module">
+<?php include __DIR__ . '/partials/top.php'; ?>
 <?php include __DIR__ . '/../partials/header.php'; ?>
 <?php include __DIR__ . '/../partials/flash.php'; ?>
 <main id="main" class="page-wrap">

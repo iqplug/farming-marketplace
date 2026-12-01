@@ -53,18 +53,20 @@ $secret = (!$enrolled && !$backup) ? (TwoFactor::pendingSecret($uid) ?? TwoFacto
 ?><!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Two-step sign-in — IQP Admin</title>
+<link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a0f0a;color:#e7f5ea;font-family:system-ui,sans-serif;padding:16px}
-.box{max-width:440px;width:100%;background:#0f1a10;border:1px solid #1f3a24;border-radius:14px;padding:24px}
-h1{font-size:20px;margin:0 0 8px}p{color:#b6c8b9;font-size:15px;line-height:1.5}
-label{display:block;font-size:14px;margin:14px 0 6px}input{width:100%;box-sizing:border-box;font-size:20px;letter-spacing:4px;padding:12px;border-radius:10px;border:1px solid #2c5a34;background:#071007;color:#fff}
-button{margin-top:14px;width:100%;padding:13px;font-size:16px;font-weight:600;border:0;border-radius:10px;background:#16a34a;color:#fff;cursor:pointer}
-button.link{background:none;color:#86efac;font-weight:500;margin-top:8px}
-.err{background:#3b0d0d;color:#fecaca;padding:10px;border-radius:8px}.ok{background:#0b2e17;color:#bbf7d0;padding:10px;border-radius:8px}
-code{font-size:15px;word-break:break-all;color:#fde68a}#qr{background:#fff;display:inline-block;padding:8px;border-radius:8px;margin:8px 0}
-ol{padding-left:18px;color:#b6c8b9}.codes{columns:2;font-family:monospace;font-size:16px;background:#071007;padding:12px;border-radius:8px}
-a{color:#86efac}
-</style></head><body><main class="box" data-email="<?= h($email) ?>">
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FFFFFF;color:#1B1D1A;font-family:system-ui,sans-serif;padding:16px}
+.box{max-width:440px;width:100%;background:#E2E6DF;border:1px solid #12633A;border-radius:14px;padding:24px}
+h1{font-size:20px;margin:0 0 8px}p{color:#5E655C;font-size:15px;line-height:1.5}
+label{display:block;font-size:14px;margin:14px 0 6px}input{width:100%;box-sizing:border-box;font-size:20px;letter-spacing:4px;padding:12px;border-radius:10px;border:1px solid #12633A;background:#F3F5F1;color:#fff}
+button{margin-top:14px;width:100%;padding:13px;font-size:16px;font-weight:600;border:0;border-radius:10px;background:#12633A;color:#fff;cursor:pointer}
+button.link{background:none;color:#0D4D2C;font-weight:500;margin-top:8px}
+.err{background:#E2E6DF;color:#0D4D2C;padding:10px;border-radius:8px}.ok{background:#E2E6DF;color:#0D4D2C;padding:10px;border-radius:8px}
+code{font-size:15px;word-break:break-all;color:#7A5A00}#qr{background:#fff;display:inline-block;padding:8px;border-radius:8px;margin:8px 0}
+ol{padding-left:18px;color:#5E655C}.codes{columns:2;font-family:monospace;font-size:16px;background:#F3F5F1;padding:12px;border-radius:8px}
+a{color:#0D4D2C}
+</style></head><body>
+<?php $adminTopMinimal = true; include __DIR__ . '/partials/top.php'; ?><main class="box" data-email="<?= h($email) ?>">
 <?php if ($backup): ?>
   <h1>Two-step sign-in is on</h1>
   <p>Save these backup codes somewhere safe (not on the same phone). Each works once if you lose your phone. They will not be shown again.</p>

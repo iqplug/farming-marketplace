@@ -80,16 +80,18 @@ $btn = static function (string $act, int $id, string $label, string $kind = '', 
 };
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Farm World moderation · IQP Admin</title>
+<link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
 <style>
-body{margin:0;font-family:system-ui,sans-serif;background:#08110b;color:#e3fcec}
-.w{max-width:1100px;margin:0 auto;padding:24px 16px 60px}a{color:#86efac}
-h1{margin:0 0 4px}h2{margin:28px 0 10px;color:#d1fae5}p.s{color:#86efac;margin:0 0 16px}
-.c{background:#06130c;border:1px solid #16442e;border-radius:14px;padding:14px;margin-bottom:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.c img{width:220px;max-width:100%;border-radius:8px;border:1px solid #16442e}.c .t{flex:1;min-width:200px}
-.btn{background:#16a34a;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}.btn.x{background:#b91c1c}
-.f{padding:10px 14px;border-radius:10px;margin-bottom:12px}.f.success{background:#14532d}.f.error{background:#7f1d1d}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #16442e;text-align:left}.m{color:#86efac}
-</style></head><body><div class="w">
+body{margin:0;font-family:system-ui,sans-serif;background:#F3F5F1;color:#0D4D2C}
+.w{max-width:1100px;margin:0 auto;padding:24px 16px 60px}a{color:#0D4D2C}
+h1{margin:0 0 4px}h2{margin:28px 0 10px;color:#1B1D1A}p.s{color:#0D4D2C;margin:0 0 16px}
+.c{background:#F3F5F1;border:1px solid #12633A;border-radius:14px;padding:14px;margin-bottom:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.c img{width:220px;max-width:100%;border-radius:8px;border:1px solid #12633A}.c .t{flex:1;min-width:200px}
+.btn{background:#12633A;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}.btn.x{background:#C8341C}
+.f{padding:10px 14px;border-radius:10px;margin-bottom:12px}.f.success{background:#E2E6DF}.f.error{background:#FBEAE6}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #12633A;text-align:left}.m{color:#0D4D2C}
+</style></head><body>
+<?php include __DIR__ . '/partials/top.php'; ?><div class="w">
 <a href="/admin/">← Admin</a>
 <h1>🌍 Farm World moderation</h1><p class="s">Seller images stay hidden in the world until approved. <a href="/world/" target="_blank" rel="noopener">Open Farm World</a></p>
 <?php foreach ($flashes as $f): ?><div class="f <?= h($f['type']) ?>"><?= h($f['msg']) ?></div><?php endforeach; ?>
@@ -100,15 +102,15 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 <div class="t"><b><?= h($r['headline']) ?></b><br><?= h((string)$r['body']) ?><br><span class="m"><?= h($r['seller']) ?> · <?= h($r['market']) ?> · board <?= (int)$r['slot'] + 1 ?> · <?= (int)$r['days'] ?> days · paid ₦<?= number_format((float)$r['price_total'], 2) ?> (<?= h((string)$r['paid_ref']) ?>)</span>
 <?php if ($r['image_status'] === 'pending'): ?><br><span class="m">Image also needs approval below.</span><?php endif; ?></div>
 <div><?= $btn('ad_approve', (int)$r['id'], 'Approve & go live') ?>
-<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="ad_reject"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><input name="reason" placeholder="Reason (shown to seller)" style="padding:7px;border-radius:8px;border:1px solid #16442e;background:#08110b;color:#e3fcec"> <button class="btn x">Reject & refund</button></form></div></div>
+<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="ad_reject"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><input name="reason" placeholder="Reason (shown to seller)" style="padding:7px;border-radius:8px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C"> <button class="btn x">Reject & refund</button></form></div></div>
 <?php endforeach; if (!$review) echo '<p class="m">Nothing waiting.</p>'; ?>
 
 <h2>Ad prices</h2>
 <form method="post" class="c" style="display:block"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="save_rates">
 <table><tr><th>Placement</th><th>₦ per day</th><th>On sale</th><th></th></tr>
-<?php foreach ($rates as $r): ?><tr><td><?= h($r['label']) ?></td><td><input name="price[<?= (int)$r['id'] ?>]" type="number" min="0" step="50" value="<?= h((string)$r['price_per_day']) ?>" style="width:110px;padding:6px;border-radius:8px;border:1px solid #16442e;background:#08110b;color:#e3fcec"></td>
+<?php foreach ($rates as $r): ?><tr><td><?= h($r['label']) ?></td><td><input name="price[<?= (int)$r['id'] ?>]" type="number" min="0" step="50" value="<?= h((string)$r['price_per_day']) ?>" style="width:110px;padding:6px;border-radius:8px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C"></td>
 <td><input type="checkbox" name="active[<?= (int)$r['id'] ?>]" <?= (int)$r['active'] ? 'checked' : '' ?>></td><td class="m"><?= (int)$r['is_placeholder'] ? 'provisional price (set by the installer)' : '' ?></td></tr><?php endforeach; ?>
-</table><p>VAT % added to ad prices: <input name="vat" type="number" min="0" max="50" step="0.5" value="<?= h((string)$vat) ?>" style="width:80px;padding:6px;border-radius:8px;border:1px solid #16442e;background:#08110b;color:#e3fcec"> <button class="btn">Save prices</button></p></form>
+</table><p>VAT % added to ad prices: <input name="vat" type="number" min="0" max="50" step="0.5" value="<?= h((string)$vat) ?>" style="width:80px;padding:6px;border-radius:8px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C"> <button class="btn">Save prices</button></p></form>
 
 <h2>Payments</h2>
 <p class="m">Webhook URLs to paste in the gateway dashboards: <b><?= h($site) ?>/api/webhooks/paystack.php</b> and <b><?= h($site) ?>/api/webhooks/flutterwave.php</b>.
@@ -137,7 +139,7 @@ Keys present: <?php foreach ($hasKeys as $k => $ok) echo h($k) . ' ' . ($ok ? '�
 <p class="m">Markets added in v3 come from a curated list and show "Name to be confirmed" in the world until you tick Verified. Rename any that are wrong; untick Active to hide one.</p>
 <table><tr><th>Country · state · city</th><th>Market name</th><th>Verified</th><th>Active</th><th></th></tr>
 <?php foreach ($unverified as $u): ?><tr><form method="post"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="market_save"><input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
-<td><?= h($u['country']) ?> · <?= h((string)$u['region']) ?> · <?= h($u['city']) ?></td><td><input name="name" value="<?= h($u['name']) ?>" style="width:100%;padding:6px;border-radius:8px;border:1px solid #16442e;background:#08110b;color:#e3fcec"></td>
+<td><?= h($u['country']) ?> · <?= h((string)$u['region']) ?> · <?= h($u['city']) ?></td><td><input name="name" value="<?= h($u['name']) ?>" style="width:100%;padding:6px;border-radius:8px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C"></td>
 <td><input type="checkbox" name="verified" <?= (int)$u['verified'] ? 'checked' : '' ?>></td><td><input type="checkbox" name="active" <?= (int)$u['active'] ? 'checked' : '' ?>></td><td><button class="btn">Save</button></td></form></tr><?php endforeach; ?>
 </table>
 

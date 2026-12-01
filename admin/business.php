@@ -81,24 +81,25 @@ $sopPending = $sopEnabled ? \DB::fetch('SELECT COUNT(*) AS n FROM sop_documents 
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Business OS — IQP Farms</title>
 <meta name="description" content="IQP Farms Business OS dashboard for marketplace performance, operations, finance, inventory and HR."/>
+<link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
 <style>
-  body{margin:0;font-family:Segoe UI,Arial,system-ui,sans-serif;background:#08110b;color:#e3fcec;}
+  body{margin:0;font-family:Segoe UI,Arial,system-ui,sans-serif;background:#F3F5F1;color:#0D4D2C;}
   .page-wrap{max-width:1260px;margin:0 auto;padding:28px 18px 60px;}
-  h1{margin:0;font-size:34px;color:#22c55e;}
-  h2{margin:0 0 14px;color:#a7f3d0;}
-  p{margin:0;color:#c7f9d1;line-height:1.8;}
+  h1{margin:0;font-size:34px;color:#12633A;}
+  h2{margin:0 0 14px;color:#0D4D2C;}
+  p{margin:0;color:#0D4D2C;line-height:1.8;}
   .intro{margin-bottom:28px;}
   .stats-grid,.module-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));}
-  .card{background:#06130c;border:1px solid #16442e;border-radius:20px;padding:22px;}
+  .card{background:#F3F5F1;border:1px solid #12633A;border-radius:20px;padding:22px;}
   .card-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;}
-  .stat-value{font-size:36px;font-weight:800;color:#22c55e;}
-  .stat-label{margin-top:8px;font-size:13px;color:#86efac;text-transform:uppercase;letter-spacing:1px;}
-  .module-title{font-size:18px;color:#d1fae5;margin-bottom:12px;}
-  .module-desc{color:#86efac;font-size:14px;line-height:1.7;}
-  .badge{display:inline-flex;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#0f2912;color:#a7f3d0;margin-top:12px;}
-  .btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:12px;background:#16a34a;color:#fff;font-weight:700;text-decoration:none;margin-top:16px;}
-  .status-ok{background:#12381f;color:#dcfce7;}
-  .status-missing{background:#422a0f;color:#f8d0d0;}
+  .stat-value{font-size:36px;font-weight:800;color:#12633A;}
+  .stat-label{margin-top:8px;font-size:13px;color:#0D4D2C;text-transform:uppercase;letter-spacing:1px;}
+  .module-title{font-size:18px;color:#1B1D1A;margin-bottom:12px;}
+  .module-desc{color:#0D4D2C;font-size:14px;line-height:1.7;}
+  .badge{display:inline-flex;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#E2E6DF;color:#0D4D2C;margin-top:12px;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:12px;background:#12633A;color:#fff;font-weight:700;text-decoration:none;margin-top:16px;}
+  .status-ok{background:#E2E6DF;color:#0D4D2C;}
+  .status-missing{background:#E2E6DF;color:#0D4D2C;}
   .section-row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;justify-content:space-between;margin-top:28px;}
   @media(max-width:960px){.section-row,.card-hero{flex-direction:column;}}
 /* ── responsive fit v2 (surgical: desktop untouched) ── */
@@ -116,6 +117,7 @@ img{max-width:100%;height:auto}
 }
 </style>
 </head><body>
+<?php include __DIR__ . '/partials/top.php'; ?>
 <?php include __DIR__ . '/../partials/header.php'; ?>
 <main class="page-wrap">
   <section class="intro">
@@ -229,7 +231,7 @@ img{max-width:100%;height:auto}
       <div class="badge <?= $marketplaceEnabled ? 'status-ok' : 'status-missing' ?>"><?= $marketplaceEnabled ? 'Enabled' : 'Not installed' ?></div>
       <?php if ($marketplaceEnabled): ?>
         <?php if (!empty($topViewedProducts)): ?>
-          <ul style="margin:16px 0 0 16px;padding:0;list-style:none;color:#c7f9d1;font-size:14px;">
+          <ul style="margin:16px 0 0 16px;padding:0;list-style:none;color:#0D4D2C;font-size:14px;">
             <?php foreach($topViewedProducts as $prod): ?>
               <li style="margin-bottom:8px;"><strong><?= h($prod['name']) ?></strong> — <?= h((string)$prod['views']) ?> views</li>
             <?php endforeach; ?>
@@ -250,9 +252,9 @@ img{max-width:100%;height:auto}
       <?php if ($aiInsightsEnabled && !empty($aiInsights)): ?>
         <div style="margin-top:16px;max-height:180px;overflow:auto;">
           <?php foreach ($aiInsights as $insight): ?>
-            <div style="margin-bottom:12px;padding:12px;border:1px solid #123423;border-radius:14px;background:#04120a;">
-              <div style="font-size:13px;color:#86efac;margin-bottom:8px;"><strong><?= h($insight['module'] ?: 'AI') ?></strong> · <?= h(date('d M Y',strtotime($insight['created_at']))) ?></div>
-              <div style="font-size:14px;line-height:1.6;color:#c7f9d1;"><?= h(mb_substr($insight['response'],0,180)) ?><?= mb_strlen($insight['response']) > 180 ? '…' : '' ?></div>
+            <div style="margin-bottom:12px;padding:12px;border:1px solid #E2E6DF;border-radius:14px;background:#F3F5F1;">
+              <div style="font-size:13px;color:#0D4D2C;margin-bottom:8px;"><strong><?= h($insight['module'] ?: 'AI') ?></strong> · <?= h(date('d M Y',strtotime($insight['created_at']))) ?></div>
+              <div style="font-size:14px;line-height:1.6;color:#0D4D2C;"><?= h(mb_substr($insight['response'],0,180)) ?><?= mb_strlen($insight['response']) > 180 ? '…' : '' ?></div>
             </div>
           <?php endforeach; ?>
         </div>
@@ -282,9 +284,9 @@ img{max-width:100%;height:auto}
       <div class="badge <?= $kpiEnabled ? 'status-ok' : 'status-missing' ?>"><?= $kpiEnabled ? 'Enabled' : 'Not installed' ?></div>
       <?php if ($kpiEnabled): ?>
         <?php if (!empty($topKpis)): ?>
-          <ul style="margin:16px 0 0 16px;padding:0;list-style:none;color:#c7f9d1;font-size:14px;">
+          <ul style="margin:16px 0 0 16px;padding:0;list-style:none;color:#0D4D2C;font-size:14px;">
             <?php foreach($topKpis as $kpi): ?>
-              <li style="margin-bottom:8px;"><strong><?= h($kpi['metric_name']) ?></strong> — <?= h($kpi['value']) ?><?= $kpi['target_decimal'] !== null ? ' / target ' . fmt((float)$kpi['target_decimal']) : '' ?> <span style="color:#6b7280;">(<?= h($kpi['period'] ?: 'current') ?>)</span></li>
+              <li style="margin-bottom:8px;"><strong><?= h($kpi['metric_name']) ?></strong> — <?= h($kpi['value']) ?><?= $kpi['target_decimal'] !== null ? ' / target ' . fmt((float)$kpi['target_decimal']) : '' ?> <span style="color:#5E655C;">(<?= h($kpi['period'] ?: 'current') ?>)</span></li>
             <?php endforeach; ?>
           </ul>
         <?php else: ?>

@@ -63,64 +63,63 @@ $flashes = getFlash();
   <meta name="robots" content="noindex,nofollow"/>
   <title>Admin Login — IQP Farms Limited</title>
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml"/><link rel="icon" href="/assets/images/favicon-32.png" sizes="32x32"/>
-  <style>
+  <link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
+<style>
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
     body{min-height:100vh;display:flex;align-items:center;justify-content:center;
-         background:#07110b;color:#e2f7e1;font-family:'Segoe UI',system-ui,sans-serif;padding:20px}
-    .shell{width:100%;max-width:420px;background:#0f1f0f;border:1px solid #164f25;
+         background:#F3F5F1;color:#0D4D2C;font-family:'Segoe UI',system-ui,sans-serif;padding:20px}
+    .shell{width:100%;max-width:420px;background:#FFFFFF;border:1px solid #12633A;
            border-radius:22px;box-shadow:0 24px 64px rgba(0,0,0,.6);overflow:hidden}
-    .top{background:linear-gradient(135deg,#052e16,#0a1a0a);padding:30px 32px 24px;
-         text-align:center;border-bottom:1px solid #166534}
+    .top{background:linear-gradient(135deg,#F3F5F1,#F3F5F1);padding:30px 32px 24px;
+         text-align:center;border-bottom:1px solid #E2E6DF}
     .top img{height:60px;object-fit:contain;margin:0 auto 14px;display:block;border-radius:10px}
-    .top h1{font-size:22px;font-weight:900;color:#22c55e;margin-bottom:3px}
-    .top p{font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:1.5px}
-    .dot-badge{display:inline-flex;align-items:center;gap:7px;background:rgba(34,197,94,.08);
-               border:1px solid #166534;border-radius:999px;padding:5px 14px;
-               font-size:11px;color:#22c55e;font-weight:700;margin-top:12px}
-    .dot{width:7px;height:7px;border-radius:50%;background:#22c55e;
+    .top h1{font-size:22px;font-weight:900;color:#12633A;margin-bottom:3px}
+    .top p{font-size:11px;color:#5E655C;text-transform:uppercase;letter-spacing:1.5px}
+    .dot-badge{display:inline-flex;align-items:center;gap:7px;background:rgba(18,99,58,.08);
+               border:1px solid #E2E6DF;border-radius:999px;padding:5px 14px;
+               font-size:11px;color:#12633A;font-weight:700;margin-top:12px}
+    .dot{width:7px;height:7px;border-radius:50%;background:#12633A;
          animation:pulse 2s ease-in-out infinite}
     @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
     .body{padding:28px 32px 32px}
     .flash{padding:12px 14px;border-radius:10px;font-size:13px;font-weight:600;margin-bottom:14px}
-    .flash-success{background:#052e16;border:1px solid #22c55e;color:#86efac}
-    .flash-error{background:#2f0707;border:1px solid #ef4444;color:#fecaca}
-    .err{background:#2f0707;border:1px solid #ef4444;color:#fecaca;
+    .flash-success{background:#F3F5F1;border:1px solid #12633A;color:#0D4D2C}
+    .flash-error{background:#E2E6DF;border:1px solid #C8341C;color:#0D4D2C}
+    .err{background:#E2E6DF;border:1px solid #C8341C;color:#0D4D2C;
          padding:12px 14px;border-radius:10px;font-size:13px;font-weight:600;margin-bottom:14px}
-    label{display:block;font-size:11px;font-weight:700;color:#86efac;
+    label{display:block;font-size:11px;font-weight:700;color:#0D4D2C;
           margin-bottom:5px;text-transform:uppercase;letter-spacing:.6px}
     .field{margin-bottom:16px}
     input[type=email],input[type=password],input[type=text]{
-      width:100%;padding:12px 14px;background:#052e16;border:1.5px solid #166534;
-      border-radius:12px;color:#f8fafc;font-size:14px;outline:none;
+      width:100%;padding:12px 14px;background:#F3F5F1;border:1.5px solid #E2E6DF;
+      border-radius:12px;color:#1B1D1A;font-size:14px;outline:none;
       transition:border-color .2s;font-family:inherit}
-    input:focus{border-color:#22c55e}
-    input::placeholder{color:#4b5563}
+    input:focus{border-color:#12633A}
+    input::placeholder{color:#5E655C}
     .pw-wrap{position:relative}
     .pw-wrap input{padding-right:44px}
     .pw-eye{position:absolute;right:12px;top:50%;transform:translateY(-50%);
-            background:none;border:none;color:#6b7280;cursor:pointer;font-size:14px}
+            background:none;border:none;color:#5E655C;cursor:pointer;font-size:14px}
     .btn{width:100%;padding:13px;border:none;border-radius:12px;
-         background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;
+         background:linear-gradient(135deg,#12633A,#0D4D2C);color:#fff;
          font-weight:700;font-size:15px;cursor:pointer;transition:all .2s;font-family:inherit}
-    .btn:hover{background:linear-gradient(135deg,#22c55e,#16a34a);transform:translateY(-1px);
-              box-shadow:0 8px 20px rgba(34,197,94,.3)}
+    .btn:hover{background:linear-gradient(135deg,#12633A,#12633A);transform:translateY(-1px);
+              box-shadow:0 8px 20px rgba(18,99,58,.3)}
     .btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
-    .foot{margin-top:18px;font-size:12px;color:#4b5563;text-align:center;line-height:1.9}
-    .foot a{color:#22c55e;text-decoration:none}
+    .foot{margin-top:18px;font-size:12px;color:#5E655C;text-align:center;line-height:1.9}
+    .foot a{color:#12633A;text-decoration:none}
     .sec{display:flex;align-items:center;justify-content:center;gap:6px;
-         margin-top:14px;font-size:11px;color:#374151}
+         margin-top:14px;font-size:11px;color:#5E655C}
   </style>
 </head>
 <body>
+<?php $adminTopMinimal = true; include __DIR__ . '/partials/top.php'; ?>
 <div class="shell">
   <div class="top">
     <img src="/assets/images/logo.svg" alt="IQP Farms"
          onerror="this.style.display='none'"/>
     <h1>IQP Farms Admin</h1>
     <p>Innovative Quality Production · Back Office</p>
-    <div class="dot-badge">
-      <span class="dot"></span> IQPBox OS v3.0 · AI Online
-    </div>
   </div>
   <div class="body">
     <?php foreach($flashes as $f): ?>
