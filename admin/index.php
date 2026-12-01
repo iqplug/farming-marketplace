@@ -7,7 +7,16 @@ require_once dirname(__DIR__) . '/config/helpers.php';
 
 requireAdmin('/admin/login.php');
 $advancedReady = hasAdvancedMarketplace();
-$logAdminOrderEvent = static function (int $orderId, string $eventType, ?string $oldStatus = null, ?string $newStatus = null, ?array $payload = null): void {
+$moneyStep = function (string $entity, string $from, string $to, string $back): void {
+        // Refuses changes the business does not allow; see app/Support/StateMachine.php
+        try { \IqpBox\Support\StateMachine::assert($entity, $from, $to); }
+        catch (\DomainException $e) { flash('error', $e->getMessage()); redirect($back); }
+    };
+    $inTx = function (callable $fn) {
+        $pdo = \DB::conn(); $pdo->beginTransaction();
+        try { $r = $fn(); $pdo->commit(); return $r; } catch (\Throwable $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } throw $e; }
+    };
+    $logAdminOrderEvent = static function (int $orderId, string $eventType, ?string $oldStatus = null, ?string $newStatus = null, ?array $payload = null): void {
     \DB::run(
         'INSERT INTO order_events (order_id,actor_id,event_type,old_status,new_status,payload_json)
          VALUES (?,?,?,?,?,?)',
@@ -136,12 +145,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($act === 'order_status') {
         $oid    = (int)$_POST['oid'];
-        $status = in_array($_POST['status'],['pending','processing','shipped','delivered','cancelled','refunded']) ? $_POST['status'] : 'processing';
-        $old = \DB::fetch('SELECT status FROM orders WHERE id=?', [$oid]);
-        \DB::run('UPDATE orders SET status=? WHERE id=?', [$status, $oid]);
-        if ($old) {
-            $logAdminOrderEvent($oid, 'order_status_changed', $old['status'], $status, ['source' => 'admin']);
+        $status = (string)($_POST['status'] ?? '');
+        $old = \DB::fetch('SELECT id,status,payment_status FROM orders WHERE id=?', [$oid]);
+        if (!$old) { flash('error', 'Order not found.'); redirect('/admin/?section=orders'); }
+        if (\IqpBox\Support\StateMachine::isNoop('order', $old['status'], $status)) { redirect('/admin/?section=orders'); }
+        $moneyStep('order', (string)$old['status'], $status, '/admin/?section=orders');
+        if (!\IqpBox\Support\StateMachine::orderStepAllowed((string)$old['status'], $status, (string)$old['payment_status'])) {
+            flash('error', 'This order is not paid yet, so it can only be cancelled.');
+            redirect('/admin/?section=orders');
         }
+        $inTx(function () use ($oid, $old, $status, $logAdminOrderEvent) {
+            if (in_array($status, ['cancelled', 'refunded'], true)) {
+                \IqpBox\Services\OrderLifecycleService::changeStatus($oid, $status, auth(), 'Changed by admin');
+            } else {
+                \DB::run('UPDATE orders SET status=? WHERE id=?', [$status, $oid]);
+            }
+            $logAdminOrderEvent($oid, 'order_status_changed', $old['status'], $status, ['source' => 'admin']);
+            audit('order.status', 'order', $oid, ['status' => $old['status']], ['status' => $status]);
+        });
         // Delivered orders feed the sellers' IQPScore
         if ($status === 'delivered') {
             foreach (\DB::fetchAll('SELECT DISTINCT seller_id FROM order_items WHERE order_id=? AND seller_id IS NOT NULL', [$oid]) as $r) {
@@ -393,13 +414,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($act === 'dispute_status') {
         $did = (int)($_POST['did'] ?? 0);
-        $status = in_array($_POST['status'] ?? '', ['open','in_review','resolved_buyer','resolved_seller','rejected'], true)
-            ? $_POST['status'] : 'in_review';
+        $status = (string)($_POST['status'] ?? '');
         $note = sanitize($_POST['resolution_note'] ?? '');
-        \DB::run(
-            'UPDATE disputes SET status=?, resolution_note=?, resolved_by=?, resolved_at=IF(? IN ("resolved_buyer","resolved_seller","rejected"), NOW(), resolved_at), updated_at=NOW() WHERE id=?',
-            [$status, $note ?: null, auth()['id'], $status, $did]
-        );
+        $d = \DB::fetch('SELECT * FROM disputes WHERE id=?', [$did]);
+        if (!$d) { flash('error', 'Dispute not found.'); redirect('/admin/?section=disputes'); }
+        if (!\IqpBox\Support\StateMachine::isNoop('dispute', $d['status'], $status)) { $moneyStep('dispute', (string)$d['status'], $status, '/admin/?section=disputes'); }
+        $inTx(function () use ($did, $d, $status, $note) {
+            \DB::run(
+                'UPDATE disputes SET status=?, resolution_note=?, resolved_by=?, resolved_at=IF(? IN ("resolved_buyer","resolved_seller","rejected"), NOW(), resolved_at), updated_at=NOW() WHERE id=?',
+                [$status, $note ?: null, auth()['id'], $status, $did]
+            );
+            audit('dispute.update', 'dispute', $did, ['status' => $d['status']], ['status' => $status, 'note' => $note]);
+        });
         flash('success', 'Dispute updated.');
         redirect('/admin/?section=disputes');
     }
@@ -424,59 +450,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($act === 'payout_status') {
         $pid = (int)($_POST['pid'] ?? 0);
-        $status = in_array($_POST['status'] ?? '', ['requested','processing','paid','rejected'], true)
-            ? $_POST['status'] : 'processing';
+        $status = (string)($_POST['status'] ?? '');
         $ref = sanitize($_POST['reference'] ?? '');
-        \DB::run(
-            'UPDATE seller_payouts SET status=?, reference=?, processed_by=?, processed_at=NOW() WHERE id=?',
-            [$status, $ref ?: null, auth()['id'], $pid]
-        );
+        $p = \DB::fetch('SELECT * FROM seller_payouts WHERE id=?', [$pid]);
+        if (!$p) { flash('error', 'Payout request not found.'); redirect('/admin/?section=payouts'); }
+        $moneyStep('payout', (string)$p['status'], $status, '/admin/?section=payouts');
+        $inTx(function () use ($pid, $p, $status, $ref) {
+            \DB::run(
+                'UPDATE seller_payouts SET status=?, reference=?, processed_by=?, processed_at=NOW() WHERE id=?',
+                [$status, $ref ?: ($p['reference'] ?? null), auth()['id'], $pid]
+            );
+            audit('payout.update', 'payout', $pid, ['status' => $p['status'], 'reference' => $p['reference'] ?? null], ['status' => $status, 'reference' => $ref ?: ($p['reference'] ?? null)]);
+        });
         flash('success', 'Payout request updated.');
         redirect('/admin/?section=payouts');
     }
 
     if ($act === 'escrow_milestone_status') {
         $mid = (int)($_POST['mid'] ?? 0);
-        $status = in_array($_POST['status'] ?? '', ['pending','approved','released','rejected'], true) ? $_POST['status'] : 'pending';
+        $status = (string)($_POST['status'] ?? '');
         $milestone = \DB::fetch('SELECT * FROM escrow_milestones WHERE id=?', [$mid]);
         if (!$milestone) {
             flash('error', 'Escrow milestone not found.');
             redirect('/admin/?section=escrow');
         }
-        \DB::run('UPDATE escrow_milestones SET status=?, approved_by=?, approved_at=NOW() WHERE id=?', [$status, auth()['id'], $mid]);
-        if ($status === 'released') {
-            $wallet = \DB::fetch('SELECT * FROM escrow_wallets WHERE id=?', [$milestone['escrow_wallet_id']]);
-            if ($wallet) {
-                $newReleased = (float)$wallet['amount_released'] + (float)$milestone['amount'];
-                $newHeld = max(0, (float)$wallet['amount_total'] - $newReleased);
-                $newStatus = $newHeld > 0 ? 'partial_release' : 'released';
-                \DB::run(
-                    'UPDATE escrow_wallets SET amount_released=?, amount_held=?, status=?, updated_at=NOW() WHERE id=?',
-                    [$newReleased, $newHeld, $newStatus, $wallet['id']]
-                );
-                $logAdminOrderEvent((int)$wallet['order_id'], 'escrow_milestone_released', 'holding', $newStatus, ['milestone_id' => $mid, 'amount' => $milestone['amount']]);
+        $moneyStep('milestone', (string)$milestone['status'], $status, '/admin/?section=escrow');
+        $inTx(function () use ($mid, $milestone, $status, $logAdminOrderEvent) {
+            if ($status === 'released') {
+                \IqpBox\Services\EscrowService::releaseMilestone($mid, (int)auth()['id']);
+            } else {
+                \DB::run('UPDATE escrow_milestones SET status=?, approved_by=?, approved_at=NOW() WHERE id=?', [$status, auth()['id'], $mid]);
             }
-        }
+            audit('escrow.milestone', 'escrow_milestone', $mid, ['status' => $milestone['status']], ['status' => $status]);
+        });
         flash('success', 'Escrow milestone updated.');
         redirect('/admin/?section=escrow');
     }
 
     if ($act === 'escrow_wallet_status') {
         $wid = (int)($_POST['wid'] ?? 0);
-        $status = in_array($_POST['status'] ?? '', ['holding','partial_release','released','refunded','disputed'], true) ? $_POST['status'] : 'holding';
+        $status = (string)($_POST['status'] ?? '');
         $wallet = \DB::fetch('SELECT * FROM escrow_wallets WHERE id=?', [$wid]);
         if (!$wallet) {
             flash('error', 'Escrow wallet not found.');
             redirect('/admin/?section=escrow');
         }
-        $released = (float)$wallet['amount_released'];
-        $held = (float)$wallet['amount_held'];
-        if ($status === 'refunded') {
-            $released = 0.00;
-            $held = 0.00;
-        }
-        \DB::run('UPDATE escrow_wallets SET status=?, amount_released=?, amount_held=?, updated_at=NOW() WHERE id=?', [$status, $released, $held, $wid]);
-        $logAdminOrderEvent((int)$wallet['order_id'], 'escrow_wallet_status_changed', $wallet['status'], $status, ['wallet_id' => $wid]);
+        $moneyStep('escrow', (string)$wallet['status'], $status, '/admin/?section=escrow');
+        $inTx(function () use ($wid, $wallet, $status, $logAdminOrderEvent) {
+            $released = (float)$wallet['amount_released'];
+            $held = (float)$wallet['amount_held'];
+            if ($status === 'released') { $released = (float)$wallet['amount_total']; $held = 0.0; }
+            if ($status === 'refunded') { $held = 0.0; }   // what was already released stays released
+            \DB::run('UPDATE escrow_wallets SET status=?, amount_released=?, amount_held=?, updated_at=NOW() WHERE id=?', [$status, $released, $held, $wid]);
+            $logAdminOrderEvent((int)$wallet['order_id'], 'escrow_wallet_status_changed', $wallet['status'], $status, ['wallet_id' => $wid]);
+            audit('escrow.update', 'escrow_wallet', $wid, ['status' => $wallet['status'], 'released' => $wallet['amount_released']], ['status' => $status, 'released' => $released]);
+        });
         flash('success', 'Escrow wallet updated.');
         redirect('/admin/?section=escrow');
     }
@@ -1205,7 +1233,7 @@ $adminNav = [
               <form method="POST" style="display:flex;gap:3px;align-items:center">
                 <?=csrfField()?><input type="hidden" name="act" value="order_status"/><input type="hidden" name="oid" value="<?=$o['id']?>"/>
                 <select name="status" class="form-input" style="margin:0;padding:4px 6px;width:110px;font-size:11px">
-                  <?php foreach(['pending','processing','shipped','delivered','cancelled','refunded'] as $s): ?>
+                  <?php foreach(array_merge([$o['status']], \IqpBox\Support\StateMachine::allowed('order', (string)$o['status'])) as $s): ?>
                     <option value="<?=$s?>" <?=$o['status']===$s?'selected':''?>><?=ucfirst($s)?></option>
                   <?php endforeach; ?>
                 </select>
@@ -1527,7 +1555,7 @@ $adminNav = [
           <tr>
             <td style="color:#22c55e"><?=h($d['order_ref'])?></td><td><?=h($d['opened_name'])?></td><td><?=h($d['against_name']??'N/A')?></td>
             <td><?=h($d['category'])?></td><td style="max-width:220px"><?=h($d['subject'])?></td><td><span class="badge badge-yellow"><?=h($d['status'])?></span></td>
-            <td><form method="POST" style="display:grid;grid-template-columns:1fr auto;gap:4px;align-items:center"><?=csrfField()?><input type="hidden" name="act" value="dispute_status"/><input type="hidden" name="did" value="<?=$d['id']?>"/><select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:11px"><?php foreach(['open','in_review','resolved_buyer','resolved_seller','rejected'] as $s): ?><option value="<?=$s?>" <?=$d['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select><button class="btn btn-blue btn-sm">Save</button><input name="resolution_note" class="form-input" placeholder="Resolution note" style="grid-column:1/-1;margin:0" value="<?=h($d['resolution_note']??'')?>"/></form></td>
+            <td><form method="POST" style="display:grid;grid-template-columns:1fr auto;gap:4px;align-items:center"><?=csrfField()?><input type="hidden" name="act" value="dispute_status"/><input type="hidden" name="did" value="<?=$d['id']?>"/><select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:11px"><?php foreach(array_merge([$d['status']], \IqpBox\Support\StateMachine::allowed('dispute', (string)$d['status'])) as $s): ?><option value="<?=$s?>" <?=$d['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select><button class="btn btn-blue btn-sm">Save</button><input name="resolution_note" class="form-input" placeholder="Resolution note" style="grid-column:1/-1;margin:0" value="<?=h($d['resolution_note']??'')?>"/></form></td>
           </tr>
         <?php endforeach; ?>
         </tbody>
@@ -1554,7 +1582,7 @@ $adminNav = [
             <td><span class="badge badge-blue"><?=h($w['status'])?></span></td>
             <td>
               <form method="POST" style="display:flex;gap:4px;align-items:center"><?=csrfField()?><input type="hidden" name="act" value="escrow_wallet_status"/><input type="hidden" name="wid" value="<?=$w['id']?>"/>
-                <select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:11px;width:130px"><?php foreach(['holding','partial_release','released','refunded','disputed'] as $s): ?><option value="<?=$s?>" <?=$w['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
+                <select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:11px;width:130px"><?php foreach(array_merge([$w['status']], \IqpBox\Support\StateMachine::allowed('escrow', (string)$w['status'])) as $s): ?><option value="<?=$s?>" <?=$w['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
                 <button class="btn btn-blue btn-sm">Save</button>
               </form>
             </td>
@@ -1573,7 +1601,7 @@ $adminNav = [
             <td><span class="badge badge-yellow"><?=h($m['status'])?></span></td>
             <td>
               <form method="POST" style="display:flex;gap:4px;align-items:center"><?=csrfField()?><input type="hidden" name="act" value="escrow_milestone_status"/><input type="hidden" name="mid" value="<?=$m['id']?>"/>
-                <select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:11px;width:120px"><?php foreach(['pending','approved','released','rejected'] as $s): ?><option value="<?=$s?>" <?=$m['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
+                <select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:11px;width:120px"><?php foreach(array_merge([$m['status']], \IqpBox\Support\StateMachine::allowed('milestone', (string)$m['status'])) as $s): ?><option value="<?=$s?>" <?=$m['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
                 <button class="btn btn-blue btn-sm">Save</button>
               </form>
             </td>
@@ -1624,7 +1652,7 @@ $adminNav = [
             <td><?=h($p['seller_name'])?></td><td style="color:#22c55e;font-weight:700">₦<?=number_format($p['amount'],2)?></td>
             <td><?=h($p['bank_name']??'—')?></td><td><?=h($p['account_name']??'')?> (<?=h($p['account_number']??'')?>)</td>
             <td><span class="badge badge-blue"><?=h($p['status'])?></span></td><td><?=h($p['reference']??'—')?></td>
-            <td><form method="POST" style="display:grid;grid-template-columns:1fr auto;gap:4px;align-items:center"><?=csrfField()?><input type="hidden" name="act" value="payout_status"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:11px"><?php foreach(['requested','processing','paid','rejected'] as $s): ?><option value="<?=$s?>" <?=$p['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select><button class="btn btn-blue btn-sm">Save</button><input name="reference" class="form-input" style="grid-column:1/-1;margin:0" placeholder="Transaction reference" value="<?=h($p['reference']??'')?>"/></form></td>
+            <td><form method="POST" style="display:grid;grid-template-columns:1fr auto;gap:4px;align-items:center"><?=csrfField()?><input type="hidden" name="act" value="payout_status"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:11px"><?php foreach(array_merge([$p['status']], \IqpBox\Support\StateMachine::allowed('payout', (string)$p['status'])) as $s): ?><option value="<?=$s?>" <?=$p['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select><button class="btn btn-blue btn-sm">Save</button><input name="reference" class="form-input" style="grid-column:1/-1;margin:0" placeholder="Transaction reference" value="<?=h($p['reference']??'')?>"/></form></td>
           </tr>
         <?php endforeach; ?>
         </tbody>
