@@ -2,6 +2,15 @@
   "name": "iqp-build",
   "private": true,
   "description": "Build tools for IQP Farms (run on a developer machine; the site itself needs no Node).",
-  "scripts": { "build": "node build.mjs" },
-  "devDependencies": { "esbuild": "0.24.2", "react": "18.3.1", "react-dom": "18.3.1" }
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@pmndrs/assets": "^1.7.0",
+    "esbuild": "0.24.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "three": "^0.187.0"
+  }
 }
