@@ -186,17 +186,23 @@ final class MarketplaceService
         }
         $cert = $row['cert'] ?? $row['certification'] ?? '';
         $certs = $cert ? array_map('trim', explode(',', (string)$cert)) : [];
+        $nafdacOk = ($row['nafdac_status'] ?? 'none') === 'approved';
+        // A NAFDAC claim typed by a seller is not shown until an admin has checked the number.
+        $certs = array_values(array_filter($certs, fn($c) => $c !== '' && ($nafdacOk || stripos($c, 'nafdac') === false)));
+        $reviews = (int)($row['reviews_count'] ?? 0);
         $out = [
             'id' => (int)$row['id'],
             'name' => $row['name'],
-            'seller' => $row['seller_name'] ?? 'Verified Seller',
+            'seller' => $row['seller_name'] ?? 'Seller',
             'price' => (float)$row['price'],
             'unit' => $row['unit'] ?? 'MT',
             'moq' => (float)($row['moq'] ?? 1),
             'origin' => $row['origin'] ?? 'Nigeria',
             'cert' => $certs[0] ?? '',
-            'rating' => (float)($row['rating'] ?? 4.5),
-            'reviews' => (int)($row['reviews_count'] ?? 0),
+            'rating' => ($reviews > 0 && $row['rating'] !== null) ? (float)$row['rating'] : null,   // no reviews, no rating
+            'reviews' => $reviews,
+            'nafdac_badge' => $nafdacOk,
+            'nafdac_no' => $nafdacOk ? ($row['nafdac_no'] ?? null) : null,
             'badge' => $row['badge'] ?? '',
             'emoji' => $emoji,
             'listing_type' => $row['listing_type'] ?? 'company',

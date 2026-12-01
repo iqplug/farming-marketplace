@@ -34,6 +34,15 @@ with sync_playwright() as p:
     for tab in ['lend', 'farmpass', 'cropchain', 'insurance']:
         pg.goto(B + '/index.html?tab=' + tab); pg.wait_for_timeout(800)
         check('?tab=%s does not open a page for an unbuilt feature' % tab, 'GlobalExport' not in pg.inner_text('body'))
+    # a price older than 7 days shows "last updated"
+    import subprocess
+    db = [l.split('=', 1)[1].strip() for l in open('/home/claude/.env') if l.startswith('DB_NAME=')][0]
+    subprocess.run(['mysql', db, '-e', "INSERT INTO market_prices (crop,price,trend,source,recorded_at) VALUES ('Zz Test Yam',900,'stable','Test survey',NOW() - INTERVAL 8 DAY)"])
+    subprocess.run(['php', '-r', 'require "config/helpers.php"; \\IqpBox\\Repositories\\MarketReadRepository::bustCache();'], cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+    pg.goto(B + '/index.html'); pg.wait_for_timeout(1800)
+    card = pg.locator('.stale', has_text='Zz Test Yam')
+    check('stale price is marked with "last updated" and its source', card.count() > 0 and 'last updated' in card.first.inner_text() and 'Test survey' in card.first.inner_text())
+    subprocess.run(['mysql', db, '-e', "DELETE FROM market_prices WHERE crop='Zz Test Yam'"])
     check('no page errors', not errs, errs)
     b.close()
 print('\n%d failed' % len(fails) if fails else '\nall passed'); sys.exit(1 if fails else 0)

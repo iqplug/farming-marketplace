@@ -279,17 +279,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=enquiries');
     }
 
+    if ($act === 'product_nafdac') {
+        try {
+            \IqpBox\Services\VerificationService::setNafdac((int)($_POST['pid'] ?? 0), (string)($_POST['nafdac_no'] ?? ''), (string)($_POST['nafdac_status'] ?? 'none'), auth() ?? []);
+            flash('success', 'NAFDAC check saved.');
+        } catch (\Throwable $e) {
+            flash('error', $e instanceof \PDOException ? 'Could not save. Nothing changed.' : $e->getMessage());
+        }
+        redirect('/admin/?section=verifications');
+    }
+
     if ($act === 'update_market') {
         $crop    = sanitize($_POST['crop']   ?? '');
         $price   = (float)($_POST['price']   ?? 0);
         $change  = (float)($_POST['change_amt'] ?? 0);
         $trend   = in_array($_POST['trend'],['up','down','stable']) ? $_POST['trend'] : 'stable';
         $volume  = sanitize($_POST['volume'] ?? '');
+        $source  = mb_substr(sanitize($_POST['source'] ?? ''), 0, 120);
         if (!$crop || $price <= 0) { flash('error','Invalid data.'); redirect('/admin/?section=market'); }
+        if ($source === '') { flash('error','Say where this price comes from (for example: Bodija market, phone survey).'); redirect('/admin/?section=market'); }
         $before = \DB::fetch('SELECT crop,price,change_amt,trend,volume FROM market_prices WHERE crop=? ORDER BY recorded_at DESC LIMIT 1', [$crop]);
-        \DB::run('INSERT INTO market_prices(crop,price,change_amt,trend,volume) VALUES(?,?,?,?,?)',
-            [$crop, $price, $change, $trend, $volume]);
-        $after = ['crop' => $crop, 'price' => $price, 'change_amt' => $change, 'trend' => $trend, 'volume' => $volume];
+        \DB::run('INSERT INTO market_prices(crop,price,change_amt,trend,volume,source) VALUES(?,?,?,?,?,?)',
+            [$crop, $price, $change, $trend, $volume, $source]);
+        $after = ['crop' => $crop, 'price' => $price, 'change_amt' => $change, 'trend' => $trend, 'volume' => $volume, 'source' => $source];
         audit('price.change', 'market_price', $crop, $before, $after);
         \IqpBox\Repositories\MarketReadRepository::bustCache();
         logActivity('admin_market_update', "$crop = ₦$price");
@@ -1375,7 +1387,8 @@ $adminNav = [
           <label class="form-label">Change Amount (₦)</label><input class="form-input" type="number" name="change_amt" step="0.01" value="0"/>
           <label class="form-label">Trend</label>
           <select class="form-input" name="trend"><option value="up">▲ Up</option><option value="down">▼ Down</option><option value="stable">— Stable</option></select>
-          <label class="form-label">Volume (e.g. 12,400 MT)</label><input class="form-input" name="volume" placeholder="12,400 MT"/>
+          <label class="form-label">Volume (optional)</label><input class="form-input" name="volume" placeholder="e.g. 40 MT"/>
+          <label class="form-label">Source *</label><input class="form-input" name="source" required placeholder="e.g. Bodija market, 1 Dec visit"/>
           <button class="btn btn-green" style="width:100%;padding:12px">Update →</button>
         </form>
       </div>
@@ -1607,6 +1620,23 @@ $adminNav = [
       $verifications = \DB::fetchAll('SELECT sv.*,u.name,u.email,u.role FROM seller_verification sv JOIN users u ON u.id=sv.seller_id ORDER BY sv.updated_at DESC LIMIT 120');
     ?>
     <div class="page-title">✅ Seller Verifications</div>
+    <?php $nafdacRows = \DB::fetchAll("SELECT p.id,p.name,p.nafdac_no,p.nafdac_status,u.name AS seller FROM products p JOIN users u ON u.id=p.seller_id WHERE p.status='active' ORDER BY FIELD(p.nafdac_status,'pending','none','rejected','approved'), p.name LIMIT 300"); ?>
+    <div class="card" style="overflow-x:auto;margin-bottom:20px">
+      <h3 style="margin:0 0 6px">NAFDAC numbers</h3>
+      <p style="color:#9ca3af;font-size:13px;margin:0 0 12px">A product shows "NAFDAC approved" only after you check its number on the NAFDAC register and approve it here.</p>
+      <table>
+        <thead><tr><th>Product</th><th>Seller</th><th>Status</th><th>NAFDAC number and decision</th></tr></thead>
+        <tbody>
+        <?php foreach ($nafdacRows as $np): ?>
+          <tr><td><?= h($np['name']) ?></td><td><?= h($np['seller']) ?></td><td><?= h($np['nafdac_status']) ?></td>
+            <td><form method="POST" style="display:flex;gap:6px;flex-wrap:wrap;margin:0"><?= csrfField() ?><input type="hidden" name="act" value="product_nafdac"/><input type="hidden" name="pid" value="<?= (int)$np['id'] ?>"/>
+              <input name="nafdac_no" class="form-input" aria-label="NAFDAC number for <?= h($np['name']) ?>" value="<?= h((string)$np['nafdac_no']) ?>" placeholder="e.g. A1-1234" style="margin:0;width:120px;font-size:12px"/>
+              <select name="nafdac_status" class="form-input" aria-label="Decision" style="margin:0;width:120px;font-size:12px"><?php foreach (\IqpBox\Services\VerificationService::NAFDAC_STATUSES as $ns): ?><option value="<?= $ns ?>" <?= $np['nafdac_status'] === $ns ? 'selected' : '' ?>><?= ucfirst($ns) ?></option><?php endforeach; ?></select>
+              <button class="btn btn-blue btn-sm">Save</button></form></td></tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
     <div class="card" style="overflow-x:auto">
       <table>
         <thead><tr><th>Seller</th><th>Role</th><th>Company</th><th>CAC</th><th>Tax ID</th><th>Level</th><th>Action</th></tr></thead>

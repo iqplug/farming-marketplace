@@ -11,7 +11,7 @@ if ($action === 'latest') {
     try {
         // Latest row per crop from the real market_prices table
         $rows = \DB::fetchAll(
-            'SELECT m1.crop, m1.price, m1.change_amt, m1.trend, m1.volume, m1.recorded_at
+            'SELECT m1.crop, m1.price, m1.change_amt, m1.trend, m1.volume, m1.recorded_at, m1.source
              FROM market_prices m1
              INNER JOIN (SELECT crop, MAX(id) AS mid FROM market_prices GROUP BY crop) m2
                ON m1.crop = m2.crop AND m1.id = m2.mid
@@ -30,6 +30,8 @@ if ($action === 'latest') {
                 'volume'    => $r['volume'],
                 'recorded_at' => $r['recorded_at'],
                 'age_hours' => $ts ? round((time() - $ts) / 3600, 1) : null,
+                'source'    => $r['source'] ?? null,                       // where the admin got this price
+                'stale'     => $ts ? (time() - $ts) > 7 * 86400 : true,     // older than 7 days
             ];
         }
         $ageHours = $newest ? (time() - $newest) / 3600 : null;

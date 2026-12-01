@@ -32,13 +32,19 @@ final class MarketReadRepository
         if (!dbTableExists('market_prices')) {
             return [];
         }
-        return \DB::fetchAll(
-            'SELECT m1.crop, m1.price, m1.change_amt AS `change`, m1.trend, m1.volume, m1.recorded_at
+        $rows = \DB::fetchAll(
+            'SELECT m1.crop, m1.price, m1.change_amt AS `change`, m1.trend, m1.volume, m1.recorded_at, m1.source
              FROM market_prices m1
              INNER JOIN (SELECT crop, MAX(id) AS mid FROM market_prices GROUP BY crop) m2 ON m1.id = m2.mid
              ORDER BY m1.crop ASC
              LIMIT 120'
         );
+        // Every price says where it came from and when; older than 7 days is marked stale.
+        $cut = time() - 7 * 86400;
+        foreach ($rows as &$r) {
+            $r['stale'] = strtotime((string)$r['recorded_at']) < $cut;
+        }
+        return $rows;
     }
 
     public function crops(): array
