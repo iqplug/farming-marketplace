@@ -413,15 +413,13 @@ function audit(string $action, string $entityType, int|string|null $entityId, mi
 
 // ---- Rate limiting (simple, DB-free) ----
 function rateLimit(string $key, int $max = 5, int $window = 60): bool {
-    $sKey = 'rl_' . $key;
-    if (!isset($_SESSION[$sKey])) {
-        $_SESSION[$sKey] = ['count' => 0, 'reset' => time() + $window];
+    // Stored in the database (not the session), so clients that drop cookies are still limited.
+    try {
+        return \IqpBox\Security\RateLimiter::hit('legacy', $key, $max, $window);
+    } catch (\Throwable $e) {
+        error_log('rateLimit fallback: ' . $e->getMessage());
+        return true;
     }
-    if (time() > $_SESSION[$sKey]['reset']) {
-        $_SESSION[$sKey] = ['count' => 0, 'reset' => time() + $window];
-    }
-    $_SESSION[$sKey]['count']++;
-    return $_SESSION[$sKey]['count'] <= $max;
 }
 
 // ---- Current tab ----

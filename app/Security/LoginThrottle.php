@@ -2,35 +2,43 @@
 
 namespace IqpBox\Security;
 
+/**
+ * Sign-in limits, stored in the database: 5 failed attempts per email and 20 per IP address in 15 minutes.
+ * Used by the customer login and the admin login.
+ */
 final class LoginThrottle
 {
+    public const WINDOW = 900;
+    public const MAX_PER_EMAIL = 5;
+    public const MAX_PER_IP = 20;
+
+    private static function emailKey(string $email): string { return strtolower(trim($email)); }
+
     public static function attempt(string $scope, int $max = 10, int $window = 300): bool
     {
-        $key = $scope . '_' . ClientIp::get();
-        return rateLimit($key, $max, $window);
+        return RateLimiter::hit('attempt_' . $scope, ClientIp::get(), $max, $window);
     }
 
     public static function recordFailure(string $email): void
     {
-        $key = 'login_fail_' . md5(strtolower(trim($email)) . '|' . ClientIp::get());
-        $_SESSION[$key] = ($_SESSION[$key] ?? 0) + 1;
-        $_SESSION[$key . '_at'] = time();
+        RateLimiter::hit('login_fail_email', self::emailKey($email), PHP_INT_MAX, self::WINDOW);
+        RateLimiter::hit('login_fail_ip', ClientIp::get(), PHP_INT_MAX, self::WINDOW);
     }
 
-    public static function isLocked(string $email, int $maxFailures = 5, int $lockMinutes = 15): bool
+    public static function isLocked(string $email, int $maxFailures = self::MAX_PER_EMAIL, int $lockMinutes = 15): bool
     {
-        $key = 'login_fail_' . md5(strtolower(trim($email)) . '|' . ClientIp::get());
-        $count = (int)($_SESSION[$key] ?? 0);
-        $at = (int)($_SESSION[$key . '_at'] ?? 0);
-        if ($count < $maxFailures) {
-            return false;
-        }
-        return (time() - $at) < ($lockMinutes * 60);
+        return RateLimiter::count('login_fail_email', self::emailKey($email), $lockMinutes * 60) >= $maxFailures
+            || RateLimiter::count('login_fail_ip', ClientIp::get(), self::WINDOW) >= self::MAX_PER_IP;
+    }
+
+    /** Minutes until the lock ends (at least 1). */
+    public static function minutesLeft(): int
+    {
+        return max(1, (int)ceil(RateLimiter::retryAfter('login_fail_email', '', self::WINDOW) / 60));
     }
 
     public static function clearFailures(string $email): void
     {
-        $key = 'login_fail_' . md5(strtolower(trim($email)) . '|' . ClientIp::get());
-        unset($_SESSION[$key], $_SESSION[$key . '_at']);
+        RateLimiter::clear('login_fail_email', self::emailKey($email));
     }
 }

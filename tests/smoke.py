@@ -33,6 +33,13 @@ s, _, h = req(g, '/api/ai.php'); check('wrong method -> 405', s == 405 and 'POST
 s, _, _ = req(g, '/api/claude.php', {'x': '1'}); check('open AI relay removed', s == 404, s)
 ga = opener(); _, bb, _ = req(ga, '/api/world.php?action=bootstrap'); tok = (json.loads(bb or b'{}') or {}).get('csrf_token', '')
 s, _, _ = req(ga, '/api/ai.php?action=chat', {'action': 'chat', 'prompt': 'hello', 'csrf_token': tok}); check('AI chat needs sign-in', s == 401, s)
+# Sign-in limits hold even when the client drops cookies (fresh session on every try)
+lock_email = 'nobody%d@test.local' % __import__('random').randint(10**6, 10**7)
+last = b''
+for i in range(6):
+    o = opener(); _, bb, _ = req(o, '/api/world.php?action=bootstrap'); t = (json.loads(bb or b'{}') or {}).get('csrf_token', '')
+    _, last, _ = req(o, '/api/auth.php', {'action': 'login', 'email': lock_email, 'password': 'wrong-password', 'csrf_token': t})
+check('login locks after 5 failures without cookies', b'Too many attempts' in last, last[:120])
 s, b, _ = req(g, '/api/market.php?action=latest'); check('market latest', s == 200 and json.loads(b).get('success'), s)
 s, b, _ = req(g, '/api/world.php?action=cities'); check('world cities', s == 200, s)
 s, b, _ = req(g, '/api/world.php?action=search&q=tomato'); check('world search', s == 200 and json.loads(b).get('success'), s)
@@ -57,4 +64,7 @@ if email and pw:
 else:
     print('SKIP authenticated checks (set SMOKE_EMAIL / SMOKE_PASSWORD)')
 
+import os, subprocess
+if ('127.0.0.1' in BASE or 'localhost' in BASE) and os.path.exists(os.path.join(os.path.dirname(__file__), 'clear_rate_limits.php')):
+    subprocess.run(['php', os.path.join(os.path.dirname(__file__), 'clear_rate_limits.php')], capture_output=True)  # local runs only
 print('\n%d failed' % len(fails) if fails else '\nall passed'); sys.exit(1 if fails else 0)

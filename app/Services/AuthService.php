@@ -31,10 +31,10 @@ final class AuthService
 
         $email = strtolower(trim($input['email']));
         if (LoginThrottle::isLocked($email)) {
-            throw new \RuntimeException('Too many failed attempts. Try again in 15 minutes.');
+            throw new \RuntimeException('Too many attempts. Try again in ' . LoginThrottle::minutesLeft() . ' minutes.');
         }
-        if (!LoginThrottle::attempt('login', 10, 300)) {
-            throw new \RuntimeException('Too many attempts. Wait 5 minutes.');
+        if (!LoginThrottle::attempt('login', 30, 300)) {
+            throw new \RuntimeException('Too many attempts. Try again in 5 minutes.');
         }
 
         $user = $this->users->findByEmail($email);
@@ -63,6 +63,9 @@ final class AuthService
             throw new \InvalidArgumentException($error);
         }
 
+        if (!LoginThrottle::attempt('register', 10, 3600)) {
+            throw new \RuntimeException('Too many sign-ups from this connection. Try again in an hour.');
+        }
         $name = sanitize($input['name']);
         $email = strtolower(trim($input['email']));
         $role = AuthValidator::registerRole($input);
@@ -95,6 +98,9 @@ final class AuthService
         }
 
         $email = strtolower(trim($input['email']));
+        if (!LoginThrottle::attempt('forgot', 5, 3600) || !\IqpBox\Security\RateLimiter::hit('forgot_email', $email, 3, 3600)) {
+            throw new \RuntimeException('Too many reset requests. Try again in an hour.');
+        }
         $user = $this->users->findByEmail($email);
         if ($user && dbTableExists('password_resets')) {
             $token = bin2hex(random_bytes(24));

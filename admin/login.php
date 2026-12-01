@@ -19,15 +19,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pass  = $_POST['password'] ?? '';
         if (empty($email) || empty($pass)) {
             $error = 'Please enter your email and password.';
-        } elseif (!rateLimit('admin_login_' . \IqpBox\Security\ClientIp::get(), 5, 600)) {
-            $error = 'Too many attempts. Wait 10 minutes.';
+        } elseif (\IqpBox\Security\LoginThrottle::isLocked($email)) {
+            $error = 'Too many attempts. Try again in ' . \IqpBox\Security\LoginThrottle::minutesLeft() . ' minutes.';
         } else {
             $user = \DB::fetch('SELECT * FROM users WHERE email=? AND LOWER(status)="active"', [$email]);
             if (!$user || !password_verify($pass, $user['password'])) {
+                \IqpBox\Security\LoginThrottle::recordFailure($email);
                 $error = 'Invalid email or password.';
             } elseif (!in_array($user['role'], ['admin', 'superadmin'], true)) {
                 $error = 'Administrator access required.';
             } else {
+                \IqpBox\Security\LoginThrottle::clearFailures($email);
                 session_regenerate_id(true);
                 $_SESSION['user'] = [
                     'id'     => $user['id'],
