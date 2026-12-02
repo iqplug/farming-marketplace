@@ -31,6 +31,10 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(B + '/'); check('seller signs in', pg.evaluate(LOGIN, ['t-sellera@test.local', 'LocalTestPass123!']))
+    # the "List Product" quick action on the overview opens the form, not the shop
+    pg.goto(B + '/dashboard', wait_until='networkidle'); pg.wait_for_selector('text=Quick Actions', timeout=15000)
+    pg.click('button:has-text("List Product")'); pg.wait_for_timeout(500)
+    check('List Product quick action opens the listing form', pg.query_selector('form input[name=name]') is not None and pg.evaluate('location.pathname') == '/dashboard', pg.evaluate('location.pathname'))
     pg.goto(B + '/dashboard#products', wait_until='networkidle'); pg.wait_for_selector('form input[name=name]', timeout=15000)
     name = 'Test listing yellow garri %d' % random.randint(10000, 99999)
     img = os.path.join(tempfile.mkdtemp(), 'garri.png'); png(img)
@@ -63,6 +67,10 @@ with sync_playwright() as p:
     ctx = b.new_context(); pg = ctx.new_page(); pg.goto(B + '/'); pg.evaluate(LOGIN, ['t-buyer@test.local', 'LocalTestPass123!'])
     pg.goto(B + '/dashboard', wait_until='networkidle'); pg.wait_for_timeout(500)
     check('buyers get no "My products" tab', 'My products' not in pg.inner_text('body'))
+    check('buyers get no "List Product" quick action', pg.query_selector('button:has-text("List Product")') is None)
+    import urllib.request
+    cc = urllib.request.urlopen(B + '/').headers.get('Cache-Control', '')
+    check('HTML pages are private (a CDN must not keep an old copy)', 'private' in cc and 'no-cache' in cc, cc)
     ctx.close()
 
     # ── B: the Farm World prompt on a phone and on a desktop ──

@@ -41,7 +41,7 @@ const DashboardPage = ({ user, setNav }) => {
     ] : [];
     const scoreComponents = iqpScore && iqpScore.breakdown ? iqpScore.breakdown.map(b => ({ l: b.label, pct: b.pct, pts: b.pts, max: b.max })) : [];
     const quickActions = [
-        {l:"List Product",i:"🌿",n:"shop"},{l:"Post RFQ",i:"📝",n:"marketplace"},
+        {l:"List Product",i:"🌿",tab:"products"},{l:"Post RFQ",i:"📝",n:"marketplace"},
         {l:"AI Advisor",i:"🤖",n:"ai"},{l:"Farm Journey",i:"🎬",n:"journey"},
         {l:"Apply Loan",i:"🏦",n:"contact"},{l:"Get Insured",i:"🛡️",n:"contact"},
         {l:"Export Hub",i:"🌍",n:"export"},{l:"Track Order",i:"📦",n:"order-detail"},
@@ -95,7 +95,7 @@ const DashboardPage = ({ user, setNav }) => {
                     React.createElement("div", { className: "card", style: { padding: 20 } },
                         React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 14, fontSize: 14, fontWeight: 700 } }, "🚀 Quick actions"),
                         React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } },
-                            quickActions.map(a => React.createElement("button", { key: a.l, onClick: () => setNav(a.n),
+                            quickActions.filter(a => !a.tab || (user && SELLER_ROLES.includes(user.role))).map(a => React.createElement("button", { key: a.l, onClick: () => a.tab ? (setActiveTab(a.tab), window.scrollTo && window.scrollTo({ top: 0, behavior: "smooth" })) : setNav(a.n),
                                 style: { padding: "11px 8px", background: "var(--field)", border: "1px solid var(--line)", borderRadius: 10, color: "var(--ink)", cursor: "pointer", fontSize: 14, fontWeight: 600, textAlign: "center", fontFamily: "inherit", transition: "all .2s" } },
                                 React.createElement("div", { style: { fontSize: 18, marginBottom: 4 } }, a.i), a.l
                             ))

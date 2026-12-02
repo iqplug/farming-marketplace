@@ -18,5 +18,7 @@ if ($shell === false) {
 }
 http_response_code($page['status']);
 header('Content-Type: text/html; charset=UTF-8');
-header('Cache-Control: no-cache');
+// private: a CDN (Cloudflare "Cache Everything") must not keep a copy of the HTML; browsers check back on every visit,
+// so a new deploy shows at once. Assets are cached for a year by their hashed names instead.
+header('Cache-Control: private, no-cache, must-revalidate');
 echo $renderer->render($page, $shell);

@@ -101,7 +101,7 @@ RewriteRule ^ page.php [L]
         Header set Cache-Control "public, max-age=604800"
     </FilesMatch>
     <FilesMatch "\.(html|php)$">
-        Header set Cache-Control "no-cache, must-revalidate"
+        Header set Cache-Control "private, no-cache, must-revalidate"
     </FilesMatch>
     # Built app files have a content hash in their name (app.<hash>.js), so they can be cached for a year.
     <FilesMatch "^app\.[0-9a-f]{10}\.(js|css)$">
