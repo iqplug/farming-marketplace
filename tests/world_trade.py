@@ -38,7 +38,10 @@ with sync_playwright() as p:
     pg.evaluate("() => FW.trade.refresh()")   # a live refresh must not wipe what the buyer typed
     check('a live refresh keeps a half-filled form', pg.input_value('.tdform input[aria-label="What you need"]') == title)
     pg.click('.tdform button[type=submit]')
-    pg.wait_for_timeout(2500)
+    # software GL draws the real Ibadan map at about 1 frame a second, which delays the page's own JavaScript;
+    # the API answers in milliseconds, so wait for the list rather than a fixed time
+    try: pg.wait_for_function('(t) => (document.querySelector(".tdpanel") || {}).innerText?.includes(t)', arg=title, timeout=30000)
+    except Exception: pass
     mine = pg.inner_text('.tdpanel')
     toast = pg.evaluate("() => [...document.querySelectorAll('.toast, #toast, .toasts *')].map(e => e.textContent).join(' | ')")
     check('a signed-in buyer posts a request from the world and sees it', title in mine, (toast, mine[:200]))
