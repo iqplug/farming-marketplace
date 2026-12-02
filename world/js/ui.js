@@ -49,7 +49,8 @@ UI.openStall = async (pick) => {
   if (!d) {
     const title = h('input', { maxlength: 60, placeholder: 'Shop name (optional)' });
     FW.openSide(h('h3', null, 'Open stall'), h('div', { class: 'sub' }, (mk ? mk.name : '') + ' · stall ' + (pick.slot + 1)),
-      FW.isSeller() ? h('div', null, h('p', null, 'List your produce here. You need at least one active product in the marketplace. After opening, you can brand your shop with a name, tagline, colours, a banner and billboards.'), title, ' ',
+      FW.isSeller() ? h('div', null, h('p', null, 'List your produce here. You need at least one active product in the marketplace. After opening, you can brand your shop with a name, tagline, colours, a banner and billboards.'),
+        h('p', null, 'No product yet? ', h('a', { href: '/dashboard#products', target: '_blank', rel: 'noopener' }, 'List a product'), ' in your dashboard. IQP staff approve it, then come back and claim the stall.'), title, ' ',
         h('button', { class: 'pri', onclick: async () => { try { await api(FW.API, { action: 'stall_claim', market_id: pick.marketId, slot: pick.slot, title: title.value }); toast('Stall opened! Customise it in 🏪 My shop.'); await FW.hooks.reload(); } catch (e) { toast(e.message, 4500); } } }, 'Claim this stall'))
       : h('p', null, 'Registered sellers can open a stall here to sell real produce. ', S.user ? 'Your account is a buyer account.' : '', ' ', h('a', { href: FW.BASE + '?tab=register' }, 'Register as a seller')));
     return;

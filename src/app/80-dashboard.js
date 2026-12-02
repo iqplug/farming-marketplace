@@ -1,6 +1,8 @@
 // ── ENHANCED DASHBOARD ─────────────────────────────────────
+const SELLER_ROLES = ["farmer", "wholesaler", "seller", "admin", "superadmin"];
 const DashboardPage = ({ user, setNav }) => {
-    const [activeTab, setActiveTab] = React.useState("overview");
+    // /dashboard#products opens the seller's listings (Farm World links here when a stall needs a product)
+    const [activeTab, setActiveTab] = React.useState(() => (window.location.hash === "#products" ? "products" : "overview"));
     const [walletTx, setWalletTx] = React.useState([]);
     const [sellerBal, setSellerBal] = React.useState(0);
     const passportCrops = [];
@@ -61,7 +63,7 @@ const DashboardPage = ({ user, setNav }) => {
 
         // Tab bar
         React.createElement("div", { className: "tab-bar", style: { marginBottom: 22 } },
-            [["overview","📊 Overview"],["orders","📦 Orders"],["wallet","👛 Wallet"],["score","⭐ IQPScore™"],["alerts","🔔 Alerts"]].concat(((window.__iqpSettings || {}).features || []).includes("farmpass") ? [["passport","🪪 Farm passport"]] : []).map(([t,l]) =>
+            [["overview","📊 Overview"]].concat(user && SELLER_ROLES.includes(user.role) ? [["products","🌾 My products"]] : []).concat([["orders","📦 Orders"]]).concat([["wallet","👛 Wallet"],["score","⭐ IQPScore™"],["alerts","🔔 Alerts"]]).concat(((window.__iqpSettings || {}).features || []).includes("farmpass") ? [["passport","🪪 Farm passport"]] : []).map(([t,l]) =>
                 React.createElement("button", { key: t, className: `tab${activeTab===t?" act":""}`, onClick: () => setActiveTab(t) }, l)
             )
         ),
@@ -104,6 +106,7 @@ const DashboardPage = ({ user, setNav }) => {
         ),
 
         // Orders tab
+        activeTab === "products" && React.createElement(SellerProducts, { user }),
         activeTab === "orders" && React.createElement("div", { className: "card", style: { padding: 22 } },
             React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 14, fontSize: 14, fontWeight: 700 } }, "📦 All orders"),
             React.createElement("div",{style:{overflowX:"auto"}},
@@ -283,3 +286,64 @@ const TrackingPage = ({ setNav }) => {
 };
 
 const AdminPrompt = () => React.createElement("div", { style: { maxWidth: 500, margin: "80px auto", textAlign: "center" }, className: "afade" }, React.createElement("div", { style: { fontSize: 48, marginBottom: 16 } }, "⚙️"), React.createElement("h2", { style: { color: "var(--ink)", marginBottom: 8 } }, "Admin panel"), React.createElement("p", { style: { color: "var(--muted)", marginBottom: 24, lineHeight: 1.7 } }, "The admin panel is available at a separate secure URL. Access it via your cPanel or the PHP admin interface."), React.createElement("div", { style: { display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" } }, React.createElement("a", { href: "/admin/", className: "btn btn-gold btn-lg" }, "⚙️ Go to Admin Panel →"), React.createElement("a", { href: "/admin/index.php", className: "btn btn-g btn-lg" }, "📋 PHP Admin →")), React.createElement("p", { style: { color: "var(--muted)", fontSize: 14, marginTop: 20 } }, "Admin Panel: iqpbox.com/admin/ · Secured with session authentication"));
+
+// ── Sellers list their own produce: saved as pending, staff approve it in Admin → Products ──
+const SellerProducts = ({ user }) => {
+    const [list, setList] = React.useState(null);
+    const [cats, setCats] = React.useState([]);
+    const [busy, setBusy] = React.useState(false);
+    const [msg, setMsg] = React.useState(null);
+    const [preview, setPreview] = React.useState(null);
+    const formRef = React.useRef(null);
+    const load = async () => {
+        const { data } = await getJsonEndpoint("api/seller_products.php", { action: "mine" });
+        setList(data && data.success ? data.products : []);
+    };
+    React.useEffect(() => { load(); getJsonEndpoint("api/seller_products.php", { action: "categories" }).then(({ data }) => setCats((data && data.categories) || [])); }, []);
+    const submit = async (e) => {
+        e.preventDefault(); if (busy) return;
+        const fd = new FormData(formRef.current); fd.append("action", "create"); fd.append("csrf_token", getCsrfToken());
+        setBusy(true); setMsg(null);
+        try {
+            const res = await fetch("api/seller_products.php", { method: "POST", body: fd, credentials: "same-origin" });
+            const j = await res.json().catch(() => ({ success: false, message: "Something went wrong. Please try again." }));
+            setMsg({ ok: !!j.success, text: j.message });
+            if (j.success) { formRef.current.reset(); setPreview(null); load(); }
+        } catch (_) { setMsg({ ok: false, text: "No connection. Check your internet and try again." }); }
+        setBusy(false);
+    };
+    const label = (text, input) => React.createElement("label", { style: { display: "block", fontWeight: 600, fontSize: 14, marginBottom: 12 } }, text, input);
+    const field = (name, props) => React.createElement("input", Object.assign({ name, className: "inp", style: { display: "block", width: "100%", marginTop: 6, minHeight: 44 } }, props));
+    const statusText = { pending: "Waiting for review", active: "Live in the shop", rejected: "Not approved", inactive: "Hidden" };
+    return React.createElement("div", { className: "gr2", style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 } },
+        React.createElement("div", { className: "card", style: { padding: 22 } },
+            React.createElement("h3", { style: { marginTop: 0 } }, "List a product"),
+            React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", marginTop: 0 } }, "IQP staff check every new listing before it goes live. Once one of your products is live you can open a stall in Farm World."),
+            React.createElement("form", { ref: formRef, onSubmit: submit, encType: "multipart/form-data" },
+                label("Product name", field("name", { required: true, minLength: 3, maxLength: 120, placeholder: "e.g. White garri, 50 kg bag" })),
+                label("Category", React.createElement("select", { name: "category_id", required: true, className: "inp", style: { display: "block", width: "100%", marginTop: 6, minHeight: 44 }, defaultValue: "" },
+                    React.createElement("option", { value: "", disabled: true }, "Pick a category"),
+                    cats.map(c => React.createElement("option", { key: c.id, value: c.id }, c.name)))),
+                React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 } },
+                    label("Price per unit (₦)", field("price", { required: true, type: "number", min: 1, step: "any", inputMode: "decimal" })),
+                    label("Unit", field("unit", { required: true, maxLength: 20, placeholder: "bag, kg, tuber…" })),
+                    label("Minimum order (units)", field("moq", { required: true, type: "number", min: 1, step: "any", defaultValue: 1 })),
+                    label("In stock (units)", field("stock", { required: true, type: "number", min: 0, step: 1, inputMode: "numeric" }))),
+                label("Where it comes from", field("origin", { required: true, maxLength: 80, placeholder: "e.g. Ibadan, Oyo" })),
+                label("Description", React.createElement("textarea", { name: "description", maxLength: 2000, rows: 4, className: "inp", style: { display: "block", width: "100%", marginTop: 6 }, placeholder: "Grade, packing, how it is stored, delivery…" })),
+                label("Photo of the produce (JPG, PNG or WebP, up to 5 MB)", field("photo", { required: true, type: "file", accept: "image/jpeg,image/png,image/webp",
+                    onChange: (e) => { const f = e.target.files && e.target.files[0]; setPreview(f ? URL.createObjectURL(f) : null); } })),
+                preview && React.createElement("img", { src: preview, alt: "Photo you chose", style: { maxWidth: "100%", maxHeight: 180, borderRadius: 8, marginBottom: 12 } }),
+                msg && React.createElement("p", { role: "status", style: { fontWeight: 600, color: msg.ok ? "var(--green)" : "#B42318" } }, msg.text),
+                React.createElement("button", { type: "submit", className: "btn btn-p btn-lg", disabled: busy, style: { width: "100%" } }, busy ? "Sending…" : "Submit for review"))),
+        React.createElement("div", { className: "card", style: { padding: 22 } },
+            React.createElement("h3", { style: { marginTop: 0 } }, "Your products"),
+            list === null ? React.createElement("p", null, "Loading…")
+            : !list.length ? React.createElement("p", { style: { color: "var(--muted)" } }, "You have not listed anything yet.")
+            : list.map(p => React.createElement("div", { key: p.id, style: { display: "flex", gap: 12, alignItems: "center", padding: "10px 0", borderBottom: "1px solid var(--line, #e5e5e5)" } },
+                p.image_path && React.createElement("img", { src: "/" + String(p.image_path).replace(/^\//, ""), alt: "", style: { width: 56, height: 56, objectFit: "cover", borderRadius: 6 } }),
+                React.createElement("div", { style: { flex: 1, minWidth: 0 } },
+                    React.createElement("div", { style: { fontWeight: 700 } }, p.status === "active" ? React.createElement("a", { href: "/product/" + encodeURIComponent(p.slug) }, p.name) : p.name),
+                    React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, "₦" + Number(p.price).toLocaleString() + " per " + p.unit + " · " + (p.category || "") + " · stock " + p.stock)),
+                React.createElement("span", { className: "badge", style: { fontSize: 14, whiteSpace: "nowrap" } }, statusText[p.status] || p.status)))));
+};

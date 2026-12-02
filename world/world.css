@@ -32,7 +32,7 @@ body.nohud #top,body.nohud #chat,body.nohud #mini,body.nohud #where,body.nohud #
 #log,#feed{height:120px;overflow:auto;font-size:13px;display:flex;flex-direction:column;gap:2px}#log .t{color:var(--mut)}#log .m{color:var(--warn)}#feed .sale{color:#86efac}
 #chat form{display:flex;gap:6px}#chat input{flex:1;min-width:0}
 #emotes{display:flex;justify-content:space-between;gap:2px}#emotes button{border:0;background:transparent;font-size:19px;padding:2px 6px;border-radius:8px}#emotes button:hover{background:rgba(255,255,255,.08)}
-#prompt{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:6px 14px;display:none;z-index:4;font-weight:600;border-color:var(--gold)}#prompt.on{display:block}
+#prompt{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:6px 14px;display:none;z-index:4;font:inherit;font-weight:600;color:inherit;border-color:var(--gold);cursor:pointer;min-height:44px}#prompt.on{display:block}
 #tip{position:fixed;pointer-events:none;background:rgba(0,0,0,.8);color:#fff;padding:4px 9px;border-radius:7px;font-size:13px;display:none;z-index:6}#tip.on{display:block}
 #side{position:fixed;top:60px;right:8px;width:min(400px,calc(100% - 16px));max-height:calc(100% - 244px);overflow:auto;padding:12px;display:none;z-index:6}#side.on{display:block}
 #side .x{position:absolute;top:8px;right:8px;z-index:2}#side h3{margin:0 0 2px;padding-right:34px}#side h4{margin:14px 0 6px}.sub{color:var(--mut);margin-bottom:8px}.tag{color:#fde68a;margin-bottom:4px}.note{color:var(--mut);font-size:12px}

@@ -2,6 +2,8 @@
 (() => {
 'use strict';
 const FW = window.FW, S = FW.S, $ = FW.$, h = FW.h, api = FW.api, toast = FW.toast, UI = FW.ui, A = FW.avatar, T = FW.tex;
+// A phone has no F key: prompts say "tap" there (see the prompt button below)
+const TOUCH = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && Math.min(innerWidth, innerHeight) < 820);
 if (typeof THREE === 'undefined') { $('nogl').style.display = 'grid'; return; }
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('nogl').style.display = 'grid'; return; }
@@ -192,6 +194,8 @@ function clickAt(x, y) {
   if (hit) { const pk = pickInfo(hit); if (pk.dist > 22 && pk.type !== 'landmark') { UI.setGoto({ x: pk.x, z: pk.z, label: pk.name, auto: true }); S.goto.auto = true; return toast('Walking there… tap again when you arrive.'); } return open(pk); }
   const pt = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt) && pt.distanceTo(camera.position) < 140) { S.walkTo = { x: FW.clamp(pt.x, BOUND.x0, BOUND.x1), z: FW.clamp(pt.z, BOUND.z0, BOUND.z1) }; if (S.goto) S.goto.auto = false; tapRing.position.set(S.walkTo.x, 0.15, S.walkTo.z); tapRing.visible = true; } }
 function nearestPick() { let best = null, bd = 9; for (const o of S.pickables) { const p = o.userData.pick; if (!o.userData.wp) { const v = new THREE.Vector3(); o.getWorldPosition(v); o.userData.wp = p.type === 'stall' ? frontOf(o) : { x: v.x, z: v.z, cx: v.x, cz: v.z }; } const w = o.userData.wp, d = Math.hypot(w.x - S.me.x, w.z - S.me.z); if (d < bd && p.type !== 'landmark') { bd = d; best = o; } } return best; }
+// On a phone there is no F key: the prompt itself is a button, and its text says to tap (the 👆 Interact button does the same)
+$('prompt').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); interact(); });
 function interact() { const o = nearestPick(); if (!o) return toast('Nothing to interact with nearby. Walk up to a stall or billboard.'); open(pickInfo({ object: o, parent: o.parent })); }
 function emote(i) { S.emote = i; A.setEmote(meG.g, i); FW.sky.pop(); }
 function toggleCam() { cam.first = !cam.first; cam.pitch = cam.first ? 0 : 0.42; if (meG.g) meG.g.visible = !cam.first; $('bCam').textContent = cam.first ? '👁 First person' : '🎥 Third person'; }
@@ -240,7 +244,7 @@ function frame(now) {
   rtSend(now); FW.sky.update(dt, S.me); if (FW.look) FW.look.update(dt); if (FW.stream) FW.stream.update(S.me, camera.far);
   for (const fn of FW.build.anim) fn(t, dt);
   if (S.goto) { beacon.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.2); const d = Math.hypot(S.goto.x - S.me.x, S.goto.z - S.me.z); if (d < 3.5 && !S.goto.auto) { S.goto = null; gotoChanged(); toast('You have arrived.'); } else { $('gotoTxt').textContent = (S.goto.label || 'Destination') + ' · ' + Math.round(d) + ' m'; const ang = Math.atan2(S.goto.x - S.me.x, S.goto.z - S.me.z) - cam.yaw + Math.PI; $('gotoArrow').style.transform = 'rotate(' + (-ang * 180 / Math.PI + 180) + 'deg)'; } }
-  if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? 'F · ' + (pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
+  if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? (TOUCH ? '👆 Tap here · ' : 'F · ') + (pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
   if (frames % 4 === 0) UI.drawMini();
   // honest ad metrics: a billboard counts as viewed after 1.2 s on screen within 60 m
   camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);

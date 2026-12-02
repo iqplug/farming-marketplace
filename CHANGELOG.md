@@ -2,6 +2,14 @@
 
 ## v11 · Real street maps and search fixes
 
+### Sellers list their own products
+- Dashboard → 🌾 My products: a seller fills in name, category, price per unit, unit, minimum order, stock, origin, description and a photo. The listing is saved as pending and appears for staff in Admin (the pending products list on the dashboard, and Products), where staff set it active. The seller sees each listing's status. New: `api/seller_products.php`, `app/Services/SellerProductService.php`.
+- The status, owner and listing type are set by the server, never by the form. At most 30 listings per seller can wait for review, and 20 can be sent an hour.
+- Farm World's "Open stall" panel links to the form when the seller has no live product yet.
+
+### Farm World on phones
+- The interaction prompt ("F · Claim or inspect stall", "F · View ad") is now a button. On a phone it reads "👆 Tap here · …" and a tap does what F does, so sellers can claim a stall or book a billboard without a keyboard. The 👆 Interact button still works too.
+
 ### Search (from the December 2026 SEO audit)
 - Category pages: `/shop/<category>` for each category that has something on sale, with the listings in the HTML, a breadcrumb and its own title. Empty categories answer with noindex and stay out of the sitemap. Products are matched by category id, so "Fruits" no longer pulls in "Vegetables & Fruits".
 - `/faq` replaces `/faq.php` (301): ten questions answered from the terms, the escrow and price guides and the contact details, with FAQPage data. The footer links to it.
