@@ -71,8 +71,10 @@ RewriteRule ^sitemap\.xml$ sitemap.php [L]
 RewriteRule ^$ page.php [L]
 RewriteRule ^index\.html$ page.php [L]
 
-# Public content pages live in pages/ but keep their classic URLs (/terms.php, /faq.php ...)
-RewriteRule ^(marketplace|products|orders|dashboard|faq|blog|careers|contact|support|terms|privacy|categories|buyer-registration|seller-registration|ai-agent|ai-farming|import-services|export-services)\.php$ pages/$1.php [L]
+# Public content pages live in pages/ but keep their classic URLs (/terms.php ...)
+# The FAQ moved to /faq (server-rendered with FAQPage data); keep old links working
+RewriteRule ^faq\.php$ /faq [R=301,L]
+RewriteRule ^(marketplace|products|orders|dashboard|blog|careers|contact|support|terms|privacy|categories|buyer-registration|seller-registration|ai-agent|ai-farming|import-services|export-services)\.php$ pages/$1.php [L]
 
 # Real files and directories pass through
 RewriteCond %{REQUEST_FILENAME} -f [OR]

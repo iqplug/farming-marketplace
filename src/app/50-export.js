@@ -3,12 +3,12 @@ const GlobalExportPage = () => {
   const [country, setCountry] = React.useState("eu");
   const reqs = {
     eu: {
-      list: ["EUDR Compliance Certificate","Phytosanitary Certificate (NAFDAC)","EU Organic Certification (if applicable)","Certificate of Origin","Fumigation Certificate","Packing List + Commercial Invoice"],
-      note: "EU Deforestation Regulation (EUDR) requires farm-level traceability from Dec 2024."
+      list: ["EUDR plot location data for the buyer's due diligence statement (cocoa, palm oil and other covered goods)","Phytosanitary Certificate (NAQS)","EU Organic Certification (if applicable)","Certificate of Origin","Fumigation Certificate","Packing List + Commercial Invoice"],
+      note: "The EU Deforestation Regulation (EUDR) needs plot-level location data for covered goods such as cocoa and palm oil. Check the current start date with your buyer."
     },
     usa: {
       list: ["FSMA Prior Notice (FDA)","Phytosanitary Certificate","FDA Food Facility Registration","Certificate of Origin","Bill of Lading","Customs Bond"],
-      note: "FDA FSMA: File prior notice 2-5 days before vessel arrival at US port."
+      note: "Send FDA prior notice before the shipment arrives: for sea freight, at least 8 hours before arrival."
     },
     gulf: {
       list: ["Halal Certification (processed food)","Certificate of Origin","Phytosanitary Certificate","SASO Certificate (Saudi Arabia)","Health Certificate","Commercial Invoice"],

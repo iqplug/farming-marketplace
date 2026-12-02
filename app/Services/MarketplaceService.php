@@ -24,6 +24,12 @@ final class MarketplaceService
         return array_map([$this, 'formatProduct'], $rows);
     }
 
+    /** @return list<array> active products of one category, exact match on the category id */
+    public function listProductsInCategory(int $categoryId, int $limit = 200): array
+    {
+        return array_map([$this, 'formatProduct'], $this->products->listActiveInCategory($categoryId, $limit));
+    }
+
     public function getProduct(int $id): ?array
     {
         $row = $this->products->findDetail($id);

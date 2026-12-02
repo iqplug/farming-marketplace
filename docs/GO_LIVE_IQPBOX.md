@@ -140,6 +140,8 @@ In a browser: home page and product images; **register a test buyer**, add to ca
 2. Extract the zip over the site. The new files are `world/tiles/*.json` (102 towns, about 83 MB in all, so check your disk quota) and migration 023.
 3. Run `cd ~/public_html && php scripts/install_db.php`. It applies migration 023, which moves 37 markets to their real OpenStreetMap positions and gives six of them their real names. It is safe to run twice.
 4. Open `/world/#lagos` and `/world/#nairobi`. You should see real streets and "Streets © OpenStreetMap contributors" in the corner.
+5. Get the site into Google: verify iqpbox.com in Google Search Console (a DNS TXT record at Namecheap or Cloudflare is easiest), submit `https://iqpbox.com/sitemap.xml`, and request indexing for /, /shop, /b2b, /faq and /farm-world. Do the same in Bing Webmaster Tools, which can import from Search Console.
+6. Check that `/faq.php` now redirects to `/faq` and that `/shop/tubers` (or another category with produce on sale) shows its listings.
 
 If you are coming from v9, do the v10 steps below first.
 

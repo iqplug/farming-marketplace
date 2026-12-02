@@ -1,12 +1,13 @@
 // ── ADDRESSES ──────────────────────────────────────────────
 // Same map as app/Http/PageRenderer.php: /shop, /b2b, /product/<slug>, /rfq/<id>, /blog/<slug>, /orders/<ref>, /farm-world, /<tab>.
-const APP_TABS = ["shop","ai","journey","export","farmpass","iqpscore","cropchain","weather","insurance","lend","farmstore","farmwork","community","login","forgot","reset","register","dashboard","contact","cart","privacy","terms","blog","tracking","notifications","messages"];
-const PAGE_TITLES = { home: "Farm produce from Nigeria, paid through escrow", shop: "Shop farm produce", marketplace: "Bulk buying", blog: "Blog", ai: "AI farm advisor", journey: "Our story", export: "Export hub", login: "Sign in", register: "Create an account", dashboard: "Your account", contact: "Contact us", cart: "Your cart", privacy: "Privacy policy", terms: "Terms of use", tracking: "Track an order", notifications: "Notifications", messages: "Messages", "order-detail": "Your order", world3d: "Farm World", notfound: "Page not found" };
+const APP_TABS = ["shop","faq","ai","journey","export","farmpass","iqpscore","cropchain","weather","insurance","lend","farmstore","farmwork","community","login","forgot","reset","register","dashboard","contact","cart","privacy","terms","blog","tracking","notifications","messages"];
+const PAGE_TITLES = { home: "Farm produce from Nigeria, paid through escrow", shop: "Shop farm produce", marketplace: "Bulk buying", blog: "Blog", ai: "AI farm advisor", journey: "Our story", export: "Export hub", login: "Sign in", register: "Create an account", dashboard: "Your account", contact: "Contact us", faq: "Questions and answers", cart: "Your cart", privacy: "Privacy policy", terms: "Terms of use", tracking: "Track an order", notifications: "Notifications", messages: "Messages", "order-detail": "Your order", world3d: "Farm World", notfound: "Page not found" };
 function routeFromPath(pathname) {
     const seg = String(pathname || "/").replace(/^\/+|\/+$/g, "").split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch (_) { return x; } });
     if (!seg.length) return { tab: "home", arg: null };
     const [a, b] = seg;
     if (seg.length === 1 && a === "b2b") return { tab: "marketplace", arg: null };
+    if (seg.length === 2 && a === "shop") return { tab: "shop", arg: b };
     if (seg.length === 2 && a === "rfq") return { tab: "marketplace", arg: b };
     if (seg.length === 2 && a === "product") return { tab: "product", arg: b };
     if (seg.length <= 2 && a === "blog") return { tab: "blog", arg: b || null };
@@ -20,6 +21,7 @@ function pathForRoute(tab, arg) {
     if (tab === "home") return "/";
     if (tab === "marketplace") return arg ? "/rfq/" + e(arg) : "/b2b";
     if (tab === "product") return "/product/" + e(arg || "");
+    if (tab === "shop") return arg ? "/shop/" + e(arg) : "/shop";
     if (tab === "blog") return arg ? "/blog/" + e(arg) : "/blog";
     if (tab === "order-detail") return arg ? "/orders/" + e(arg) : "/orders";
     if (tab === "world3d") return "/farm-world";
@@ -42,6 +44,8 @@ function IQPBoxUltra() {
     const nav = route.tab, navArg = route.arg;
     const setNav = useCallback((tab, arg) => {
         if (tab === "admin") { window.location.href = "/admin/"; return; }
+        // The FAQ and category pages take their content from the server page, so open them as a full page load
+        if (tab === "faq" || (tab === "shop" && arg)) { window.location.href = pathForRoute(tab, arg == null ? null : String(arg)); return; }
         const next = { tab, arg: arg == null ? null : String(arg) };
         setRoute(next);
         try {
@@ -156,7 +160,8 @@ function IQPBoxUltra() {
     }, [user, refreshCart]);
     const pages = {
         home: React.createElement(HomePage, { setNav, onAddCart: addToCart, products }),
-        shop: React.createElement(ShopPage, { onAddCart: addToCart, setNav, products , globalSearch}),
+        shop: React.createElement(ShopPage, { onAddCart: addToCart, setNav, products , globalSearch, initialCat: (navArg && window.__iqpData && window.__iqpData.category && window.__iqpData.category.slug === navArg) ? window.__iqpData.category.name : null }),
+        faq: React.createElement(FaqPage, { setNav }),
         marketplace: React.createElement(MarketplacePage, { user, setNav }),
         ai: React.createElement(AIPage, { user, setNav }),
         journey: React.createElement("div", { className: "afade", style: { maxWidth: 1400, margin: "0 auto" } }, React.createElement(JourneySection)),

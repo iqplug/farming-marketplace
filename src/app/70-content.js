@@ -33,7 +33,7 @@ const TermsPage = () => React.createElement("div",{className:"afade",style:{maxW
             ["7. Intellectual property","The IQP Farms name, logo and site content belong to IQP Farms Limited. Unauthorized use is prohibited."],
             ["8. Limitation of liability","IQP Farms Limited is not liable for: crop quality disputes beyond our escrow policy; shipping delays caused by third-party logistics; force majeure events (floods, government policy changes, pandemics)."],
             ["9. Governing law","These Terms are governed by Nigerian law. Disputes shall be resolved in Oyo State courts or via the Lagos Court of Arbitration, at IQP Farms' discretion."],
-            ["10. Contact","IQP Farms Limited · RC No. 1234567 · Ibadan, Oyo State, Nigeria · legal@iqpbox.com"],
+            ["10. Contact","IQP Farms Limited · Ibadan, Oyo State, Nigeria · legal@iqpbox.com"],
         ].map(([h,b])=>React.createElement("div",{key:h,style:{marginBottom:24}},
             React.createElement("h3",{style:{color:"var(--green)",marginBottom:8,fontSize:15,fontWeight:700}},h),
             React.createElement("p",{style:{color:"var(--green-dark)",lineHeight:1.8,fontSize: 15}},b)
@@ -85,3 +85,17 @@ const BlogPage = ({ setNav, slug }) => {
                     p.excerpt ? React.createElement("p", { style: { color: "var(--muted)", lineHeight: 1.6 } }, p.excerpt) : null))));
 };
 
+
+// FAQ: the questions come from the server page (app/Http/SiteContent.php) so the page and its FAQPage data match.
+const FaqPage = ({ setNav }) => {
+    const qa = (window.__iqpData && Array.isArray(window.__iqpData.faq)) ? window.__iqpData.faq : [];
+    return React.createElement("div", { className: "afade", style: { maxWidth: 760, margin: "0 auto" } },
+        React.createElement(SH, { title: "Questions and answers", sub: "Payments, escrow, bulk buying and selling on IQP Farms" }),
+        React.createElement("div", { className: "card", style: { padding: 28 } },
+            qa.length ? qa.map(([q, a], i) => React.createElement("div", { key: i, style: { marginBottom: 20 } },
+                React.createElement("h2", { style: { fontSize: 18, margin: "0 0 6px" } }, q),
+                React.createElement("p", { style: { margin: 0, lineHeight: 1.7, color: "var(--green-dark)" } }, a)))
+              : React.createElement("p", null, "Loading…"),
+            React.createElement("p", { style: { marginTop: 12 } }, "Still stuck? ",
+                React.createElement("a", { href: "/contact", onClick: (e) => { e.preventDefault(); setNav("contact"); } }, "Contact us"), ".")));
+};

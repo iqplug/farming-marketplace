@@ -66,6 +66,8 @@ final class PageRenderer
 
         if ($n === 0) return $this->home();
         if ($n === 1 && $first === 'shop') return $this->shop((string)($query['q'] ?? ''));
+        if ($n === 2 && $first === 'shop') return $this->category($seg[1]);
+        if ($n === 1 && $first === 'faq') return $this->faq();
         if ($n === 2 && $first === 'product') return $this->product($seg[1]);
         if ($n === 1 && $first === 'b2b') return $this->b2b();
         if ($n === 2 && $first === 'rfq') return $this->rfq($seg[1]);
@@ -102,9 +104,83 @@ final class PageRenderer
             . '<p>Buy Nigerian farm produce from IQP Farms and other sellers. Your money is held in escrow until you confirm delivery.</p>'
             . '<h2>Fresh from our sellers</h2>' . $this->productList($items)
             . '<p><a href="/shop">See everything in the shop</a> · <a href="/b2b">Buy in bulk</a> · <a href="/farm-world">Visit Farm World</a></p></section>';
-        return $this->page('IQP Farms Marketplace: farm produce from Nigeria, paid through escrow',
+        return $this->page('Buy Nigerian Farm Produce, Paid by Escrow | IQP Farms',
             'Buy cassava, yam, pepper, plantain, cocoa and more from IQP Farms in Ibadan and other Nigerian sellers. Payment is held in escrow until you confirm delivery.',
             '/', $html, ['tab' => 'home']);
+    }
+
+    /** Active categories that have at least one active product: [slug, name, count]. */
+    private function liveCategories(): array
+    {
+        try {
+            return \DB::fetchAll('SELECT c.id, c.slug, c.name, COUNT(p.id) AS n FROM categories c
+                JOIN products p ON p.category_id = c.id AND p.status = "active"
+                WHERE c.active = 1 GROUP BY c.id ORDER BY c.sort_order, c.name');
+        } catch (\Throwable $e) {
+            error_log('page categories: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    private function categoryBy(string $field, string $value): ?array
+    {
+        if (!in_array($field, ['slug', 'name'], true)) return null;
+        try {
+            return \DB::fetch('SELECT id, slug, name FROM categories WHERE active = 1 AND ' . $field . ' = ? LIMIT 1', [$value]) ?: null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function breadcrumbs(array $trail): array
+    {
+        $items = [];
+        foreach (array_values($trail) as $i => [$name, $path]) {
+            $items[] = ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $name, 'item' => $this->siteUrl . $path];
+        }
+        return ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $items];
+    }
+
+    private function category(string $slug): array
+    {
+        $c = preg_match('/^[a-z0-9-]{1,60}$/', $slug) ? $this->categoryBy('slug', $slug) : null;
+        if (!$c) return $this->notFound();
+        $items = $this->market->listProductsInCategory((int)$c['id'], 120);
+        $name = $c['name'];
+        $sample = implode(', ', array_slice(array_unique(array_map(fn($p) => $p['name'], $items)), 0, 4));
+        $html = '<section class="ssr"><h1>' . $this->e($name) . '</h1>'
+            . ($items
+                ? '<p>' . count($items) . ' ' . (count($items) === 1 ? 'listing' : 'listings') . ' from Nigerian sellers. Each shows its price per unit, minimum order and where it comes from. Payment is held in escrow until you confirm delivery.</p>'
+                  . $this->productList($items)
+                : '<p>Nothing is listed in this category right now.</p>')
+            . '<p><a href="/shop">All categories</a> · <a href="/b2b">Need a large quantity? Post a bulk request</a></p></section>';
+        $desc = $items
+            ? 'Buy ' . mb_strtolower($name) . ' from Nigerian sellers on IQP Farms: ' . $sample . '. Price per unit and minimum order on each listing; pay through escrow.'
+            : $name . ' on IQP Farms Marketplace. Nothing is listed right now; post a bulk request and sellers will quote.';
+        $r = $this->page($name . ' for Sale in Nigeria | IQP Farms', $desc, '/shop/' . $c['slug'], $html, ['tab' => 'shop', 'arg' => $c['slug']]);
+        $r['data'] = ['category' => ['slug' => $c['slug'], 'name' => $name]];
+        $r['jsonld'] = [$this->breadcrumbs([['Home', '/'], ['Shop', '/shop'], [$name, '/shop/' . $c['slug']]])];
+        if (!$items) $r['noindex'] = true;   // an empty category is a thin page
+        return $r;
+    }
+
+    private function faq(): array
+    {
+        $qa = SiteContent::faq();
+        $body = '';
+        $entities = [];
+        foreach ($qa as [$q, $a]) {
+            $body .= '<h2>' . $this->e($q) . '</h2><p>' . $this->e($a) . '</p>';
+            $entities[] = ['@type' => 'Question', 'name' => $q, 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $a]];
+        }
+        $html = '<section class="ssr"><h1>Questions and answers</h1>' . $body
+            . '<p>More on payments: <a href="/blog/how-escrow-works-on-iqp-farms">how escrow works</a>. Still stuck? <a href="/contact">Contact us</a>.</p></section>';
+        $r = $this->page('FAQ: Escrow, Payments and Selling | IQP Farms',
+            'How escrow payments work on IQP Farms, when sellers are paid, what to do if an order goes wrong, bulk buying, fees and how to sell.',
+            '/faq', $html, ['tab' => 'faq']);
+        $r['jsonld'] = [['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $entities]];
+        $r['data'] = ['faq' => $qa];
+        return $r;
     }
 
     private function shop(string $q): array
@@ -112,10 +188,15 @@ final class PageRenderer
         $q = mb_substr(trim($q), 0, 80);
         $items = $this->market->listProducts($q !== '' ? $q : null, null, 60);
         $h1 = $q !== '' ? 'Shop: results for “' . $this->e($q) . '”' : 'Shop farm produce';
+        $cats = '';
+        foreach ($this->liveCategories() as $c) {
+            $cats .= '<li><a href="/shop/' . $this->e($c['slug']) . '">' . $this->e($c['name']) . '</a> (' . (int)$c['n'] . ')</li>';
+        }
         $html = '<section class="ssr"><h1>' . $h1 . '</h1>'
+            . ($q === '' && $cats ? '<h2>Categories</h2><ul class="ssr-list">' . $cats . '</ul>' : '')
             . '<p>' . count($items) . ' products listed. Prices are per unit; each listing shows its minimum order.</p>'
             . ($items ? $this->productList($items) : '<p>No products match yet.</p>') . '</section>';
-        $r = $this->page('Shop farm produce | IQP Farms', 'Farm produce from Nigerian sellers with prices per unit, minimum order and origin. Pay through escrow on IQP Farms.', '/shop', $html, ['tab' => 'shop']);
+        $r = $this->page('Buy Farm Produce Online: Gari, Yam, Palm Oil | IQP Farms', 'Buy Nigerian farm produce online: gari, yam, cassava, palm oil, pepper, grains and more. Price per unit and minimum order on each listing; pay by escrow.', '/shop', $html, ['tab' => 'shop']);
         if ($q !== '') $r['noindex'] = true;
         return $r;
     }
@@ -138,11 +219,12 @@ final class PageRenderer
         if ($p['reviews'] > 0 && $p['rating'] !== null) $facts['Rating'] = number_format((float)$p['rating'], 1) . ' from ' . (int)$p['reviews'] . ' reviews';
         $dl = '';
         foreach ($facts as $k => $v) $dl .= '<dt>' . $k . '</dt><dd>' . $v . '</dd>';
+        $cat = $p['cat'] ? $this->categoryBy('name', (string)$p['cat']) : null;
         $html = '<article class="ssr ssr-product">'
             . ($img ? '<img src="' . $this->e($img) . '" alt="' . $this->e($p['name']) . '" width="800" height="600">' : '')
             . '<div><h1>' . $this->e($p['name']) . '</h1><dl>' . $dl . '</dl>'
             . ($p['description'] !== '' ? '<p>' . nl2br($this->e($p['description'])) . '</p>' : '')
-            . '<p><a href="/shop">Back to the shop</a></p></div></article>';
+            . '<p><a href="/shop">Back to the shop</a>' . ($cat ? ' · <a href="/shop/' . $this->e($cat['slug']) . '">More ' . $this->e(mb_strtolower($cat['name'])) . '</a>' : '') . '</p></div></article>';
         $desc = $p['name'] . ' from ' . $p['seller'] . ', ' . $p['origin'] . '. ₦' . number_format((float)$p['price']) . ' per ' . $p['unit'] . ', minimum order ' . $this->num($p['moq']) . ' ' . $p['unit'] . '. Pay through escrow on IQP Farms.';
         $ld = ['@context' => 'https://schema.org', '@type' => 'Product', 'name' => $p['name'],
             'description' => $p['description'] ?: $desc, 'category' => $p['cat'],
@@ -151,8 +233,14 @@ final class PageRenderer
                 'url' => $this->siteUrl . '/product/' . $p['slug'], 'seller' => ['@type' => 'Organization', 'name' => $p['seller']]]];
         if ($img) $ld['image'] = $this->siteUrl . $img;
         if ($p['reviews'] > 0 && $p['rating'] !== null) $ld['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => (string)$p['rating'], 'reviewCount' => (string)$p['reviews']];
-        $r = $this->page($p['name'] . ' | IQP Farms', $desc, '/product/' . $p['slug'], $html, ['tab' => 'product', 'arg' => $p['slug']], $img);
-        $r['jsonld'] = $ld;
+        $ld['brand'] = ['@type' => 'Brand', 'name' => $p['seller']];
+        $trail = [['Home', '/'], ['Shop', '/shop']];
+        if ($cat) $trail[] = [$cat['name'], '/shop/' . $cat['slug']];
+        $trail[] = [$p['name'], '/product/' . $p['slug']];
+        $title = $p['name'] . ', per ' . $p['unit'] . ($p['origin'] ? ' from ' . $p['origin'] : '');
+        if (mb_strlen($title) > 56) $title = $p['name'] . ', per ' . $p['unit'];
+        $r = $this->page($title . ' | IQP Farms', $desc, '/product/' . $p['slug'], $html, ['tab' => 'product', 'arg' => $p['slug']], $img);
+        $r['jsonld'] = [$ld, $this->breadcrumbs($trail)];
         return $r;
     }
 
@@ -218,10 +306,12 @@ final class PageRenderer
             . ($date ? '<p><small>' . $date . ' · ' . $this->e($p['category']) . '</small></p>' : '') . $paras
             . '<p><a href="/blog">All posts</a></p></article>';
         $r = $this->page($p['title'] . ' | IQP Farms', $p['excerpt'] ?: mb_substr(strip_tags((string)$p['body']), 0, 155), '/blog/' . $p['slug'], $html, ['tab' => 'blog', 'arg' => $p['slug']]);
-        $r['jsonld'] = ['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $p['title'],
+        $r['jsonld'] = [array_filter(['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $p['title'],
             'datePublished' => $p['published_at'] ? date('c', strtotime($p['published_at'])) : null,
             'dateModified' => $p['updated_at'] ? date('c', strtotime($p['updated_at'])) : null,
-            'publisher' => ['@type' => 'Organization', 'name' => 'IQP Farms Limited']];
+            'author' => ['@type' => 'Organization', 'name' => 'IQP Farms Limited'],
+            'publisher' => ['@type' => 'Organization', 'name' => 'IQP Farms Limited']], fn($v) => $v !== null),
+            $this->breadcrumbs([['Home', '/'], ['Blog', '/blog'], [$p['title'], '/blog/' . $p['slug']]])];
         return $r;
     }
 
@@ -237,6 +327,13 @@ final class PageRenderer
 
     private function shell(string $title, bool $noindex, array $route, string $path): array
     {
+        $copy = SiteContent::pages()[ltrim($path, '/')] ?? null;
+        if ($copy) {
+            [$t, $d, $body] = $copy;
+            $r = $this->page($t . ' | IQP Farms', $d, $path, '<section class="ssr">' . $body . '</section>', $route);
+            $r['noindex'] = $noindex;
+            return $r;
+        }
         $r = $this->page($title . ' | IQP Farms', $title . ' on IQP Farms Marketplace, the Nigerian farm produce marketplace with escrow payments.', $path,
             '<section class="ssr"><h1>' . $this->e($title) . '</h1><p>Loading…</p></section>', $route);
         $r['noindex'] = $noindex;
@@ -272,7 +369,13 @@ final class PageRenderer
             . '  <meta property="og:image" content="' . $e($image) . "\"/>\n"
             . "  <meta name=\"twitter:card\" content=\"summary_large_image\"/>\n";
         if (!empty($page['jsonld'])) {
-            $head .= '  <script type="application/ld+json">' . json_encode(array_filter($page['jsonld'], fn($v) => $v !== null), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . "</script>\n";
+            $blocks = array_is_list($page['jsonld']) ? $page['jsonld'] : [$page['jsonld']];
+            foreach ($blocks as $ld) {
+                $head .= '  <script type="application/ld+json">' . json_encode(array_filter($ld, fn($v) => $v !== null), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . "</script>\n";
+            }
+        }
+        if (!empty($page['data'])) {
+            $head .= '  <script>window.__iqpData=' . json_encode($page['data'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ";</script>\n";
         }
         $head .= '  <script>window.__iqpRoute=' . json_encode($page['route'] ?? ['tab' => 'home'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ";</script>\n";
 

@@ -1,6 +1,16 @@
 # Changelog
 
-## v11 · Real street maps
+## v11 · Real street maps and search fixes
+
+### Search (from the December 2026 SEO audit)
+- Category pages: `/shop/<category>` for each category that has something on sale, with the listings in the HTML, a breadcrumb and its own title. Empty categories answer with noindex and stay out of the sitemap. Products are matched by category id, so "Fruits" no longer pulls in "Vegetables & Fruits".
+- `/faq` replaces `/faq.php` (301): ten questions answered from the terms, the escrow and price guides and the contact details, with FAQPage data. The footer links to it.
+- Real text in the HTML of /journey, /export, /contact, /terms, /privacy and /ai, each with its own description. Before, they printed a heading and "Loading…".
+- Shorter titles that fit in search results (home, shop, products with their unit), breadcrumbs on products and blog posts, the seller as the product brand, and an Organization record with the Ibadan address, phone and social profiles.
+- Sitemap: /faq and the category pages added, /world/ dropped (it now points to /farm-world as its main page), and every URL carries a date.
+- Wrong or placeholder facts removed: "RC No. 1234567" on the terms page, "Phytosanitary Certificate (NAFDAC)" (NAQS issues it), "FDA prior notice 2–5 days before arrival" (for sea freight it is at least 8 hours) and "EUDR from Dec 2024".
+- New test: `tests/seo_v11.py`.
+
 Every one of the 102 Farm World towns now has real streets and building outlines from OpenStreetMap: 38 in Nigeria (33 state capitals, Abuja, Lagos, Onitsha, Aba and Potiskum; Umuahia, Ikeja and Damaturu are not Farm World towns yet) and 64 across the rest of Africa. Each map covers up to 1.3 km around its centre, which is as far as a visitor can go, and shows "Streets © OpenStreetMap contributors". A town added later without a map still gets the generated layout.
 
 37 markets were found on OpenStreetMap under the same name within 6 km of the town, so they now sit at their real position and no longer say "name to be confirmed". Six of them had placeholder names such as "Lilongwe Main Market" and now carry the real name (Lilongwe Central Market). Three matches were rejected by hand: Windhoek (a wood market), Bujumbura (the old central market, which no longer runs) and Akure (too weak a match). Where no market matched, the map is centred on the city centre and the names keep their "to be confirmed" note. Migration 023 sets the 37 markets on existing sites; `seed_world.php` sets them on new installs.

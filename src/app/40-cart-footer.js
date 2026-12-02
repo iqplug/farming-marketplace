@@ -233,7 +233,7 @@ const Footer = ({ setNav }) => {
         { title: "Buy", links: [["shop", "Browse produce"], ["marketplace", "Bulk buying (RFQ)"], ["tracking", "Track an order"], ["cart", "Cart and checkout"]] },
         { title: "Sell", links: [["register", "Create a seller account"], ["dashboard", "Seller dashboard"], ["export", "Export hub"]] },
         { title: "Company", links: [["journey", "Our story"], ["blog", "Blog"], ["contact", "Contact and help"], ["ai", "AI advisor"]] },
-        { title: "Legal", links: [["terms", "Terms and conditions"], ["privacy", "Privacy policy"]] },
+        { title: "Legal", links: [["faq", "Questions and answers"], ["terms", "Terms and conditions"], ["privacy", "Privacy policy"]] },
     ];
     const socials = [{ n: "Instagram", h: BRAND.igUrl, bg: "#C13584", svg: "instagram" }, { n: "WhatsApp", h: `https://wa.me/${BRAND.whatsapp}`, bg: "#25D366", svg: "whatsapp" }, { n: "Telegram", h: BRAND.telegram, bg: "#229ED9", svg: "telegram" }, { n: "TikTok", h: BRAND.tiktok, bg: "#010101", svg: "tiktok" }, { n: "YouTube", h: BRAND.youtube, bg: "#ff0000", svg: "youtube" }];
     return React.createElement("footer", { style: { borderTop: "1px solid var(--line)", padding: "36px 0 28px", marginTop: 48, background: "var(--field)" } },

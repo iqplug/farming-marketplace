@@ -40,6 +40,25 @@ final class ProductRepository
         }
     }
 
+    /** Active products in one category, matched by id (a name LIKE would put "Vegetables & Fruits" under "Fruits"). */
+    public function listActiveInCategory(int $categoryId, int $limit = 200): array
+    {
+        try {
+            return \DB::fetchAll(
+                'SELECT p.*, u.name AS seller_name, c.name AS category_name
+                 FROM products p
+                 JOIN users u ON u.id = p.seller_id
+                 LEFT JOIN categories c ON c.id = p.category_id
+                 WHERE p.status = "active" AND p.category_id = ?
+                 ORDER BY p.created_at DESC
+                 LIMIT ?',
+                [$categoryId, $limit]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
     public function findDetail(int $productId): ?array
     {
         try {
