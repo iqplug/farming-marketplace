@@ -8,7 +8,7 @@
 - Real text in the HTML of /journey, /export, /contact, /terms, /privacy and /ai, each with its own description. Before, they printed a heading and "Loading…".
 - Shorter titles that fit in search results (home, shop, products with their unit), breadcrumbs on products and blog posts, the seller as the product brand, and an Organization record with the Ibadan address, phone and social profiles.
 - Sitemap: /faq and the category pages added, /world/ dropped (it now points to /farm-world as its main page), and every URL carries a date.
-- Wrong or placeholder facts removed: "RC No. 1234567" on the terms page, "Phytosanitary Certificate (NAFDAC)" (NAQS issues it), "FDA prior notice 2–5 days before arrival" (for sea freight it is at least 8 hours) and "EUDR from Dec 2024".
+- Wrong or placeholder facts replaced: the placeholder "RC No. 1234567" on the terms page is now the real CAC number, RC 7644514 (also in the Organization data), "Phytosanitary Certificate (NAFDAC)" (NAQS issues it), "FDA prior notice 2–5 days before arrival" (for sea freight it is at least 8 hours) and "EUDR from Dec 2024".
 - New test: `tests/seo_v11.py`.
 
 Every one of the 102 Farm World towns now has real streets and building outlines from OpenStreetMap: 38 in Nigeria (33 state capitals, Abuja, Lagos, Onitsha, Aba and Potiskum; Umuahia, Ikeja and Damaturu are not Farm World towns yet) and 64 across the rest of Africa. Each map covers up to 1.3 km around its centre, which is as far as a visitor can go, and shows "Streets © OpenStreetMap contributors". A town added later without a map still gets the generated layout.

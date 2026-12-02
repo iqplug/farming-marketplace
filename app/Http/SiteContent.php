@@ -10,6 +10,7 @@ namespace IqpBox\Http;
 final class SiteContent
 {
     public const ADDRESS = ['street' => 'Olofa Village Area, Badeku', 'locality' => 'Ibadan', 'area' => 'Ona-Ara LCDA', 'region' => 'Oyo State', 'country' => 'NG'];
+    public const RC = '7644514';   // CAC registration number, given by the owner on 2 December 2026
     public const PHONE = '+234 814 855 9017';
     public const EMAIL = 'info@iqpbox.com';        // the site's main contact address (src/app/00-core.js)
     public const DATA_EMAIL = 'admin@iqpbox.com';   // data requests, as the privacy policy says
@@ -44,7 +45,7 @@ final class SiteContent
             'terms' => ['Terms of use',
                 'Terms for buyers and sellers on IQP Farms Marketplace: escrow payments, release after 7 days, disputes, seller duties, no platform fee, Nigerian law.',
                 '<h1>Terms of use</h1>'
-                . '<p>These terms apply to buyers, sellers and visitors on IQP Farms Marketplace (iqpbox.com), run by IQP Farms Limited, Ibadan, Oyo State. The full terms load below; this is a summary.</p>'
+                . '<p>These terms apply to buyers, sellers and visitors on IQP Farms Marketplace (iqpbox.com), run by IQP Farms Limited (RC 7644514), Ibadan, Oyo State. The full terms load below; this is a summary.</p>'
                 . '<ul><li>Every payment is held in escrow until the buyer confirms delivery. Each seller’s share of an order is held separately.</li>'
                 . '<li>If the buyer has not confirmed delivery 7 days after the order ships, the seller’s share is released, unless IQP Farms has put it on hold because of a dispute.</li>'
                 . '<li>Disputes must be filed within 14 days of delivery. IQP staff review the evidence from both sides within 5 business days, and the money stays in escrow meanwhile.</li>'

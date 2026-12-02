@@ -94,6 +94,8 @@ for path in ['/journey', '/export', '/contact', '/terms', '/privacy', '/ai']:
 check('content descriptions unique', len(set(seen.values())) == len(seen), seen)
 s, b, _ = get('/terms')
 check('no placeholder company number on terms', '1234567' not in b)
+check('terms show the real RC number', 'RC 7644514' in root(b), root(b)[:200])
+check('Organization carries the RC number', '7644514' in json.dumps(o), o.get('identifier'))
 bundles = ['/' + x for x in re.findall(r'src="(assets/app/[^"]+\.js)"', b)]
 check('no placeholder company number in the app bundle', bundles and all('1234567' not in get(x)[1] for x in bundles), bundles)
 

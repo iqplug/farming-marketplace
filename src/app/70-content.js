@@ -33,7 +33,7 @@ const TermsPage = () => React.createElement("div",{className:"afade",style:{maxW
             ["7. Intellectual property","The IQP Farms name, logo and site content belong to IQP Farms Limited. Unauthorized use is prohibited."],
             ["8. Limitation of liability","IQP Farms Limited is not liable for: crop quality disputes beyond our escrow policy; shipping delays caused by third-party logistics; force majeure events (floods, government policy changes, pandemics)."],
             ["9. Governing law","These Terms are governed by Nigerian law. Disputes shall be resolved in Oyo State courts or via the Lagos Court of Arbitration, at IQP Farms' discretion."],
-            ["10. Contact","IQP Farms Limited · Ibadan, Oyo State, Nigeria · legal@iqpbox.com"],
+            ["10. Contact","IQP Farms Limited (RC 7644514) · Ibadan, Oyo State, Nigeria · legal@iqpbox.com"],
         ].map(([h,b])=>React.createElement("div",{key:h,style:{marginBottom:24}},
             React.createElement("h3",{style:{color:"var(--green)",marginBottom:8,fontSize:15,fontWeight:700}},h),
             React.createElement("p",{style:{color:"var(--green-dark)",lineHeight:1.8,fontSize: 15}},b)

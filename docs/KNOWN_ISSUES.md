@@ -6,7 +6,6 @@ Tested here on PHP 8.3, MariaDB 10.11, Apache 2.4 and headless Chromium: every n
 Not tested:
 - A real phone. Farm World frame rate was only measured with software rendering (a few frames per second, which says nothing about a phone). Please try Low on a mid-range Android before you announce driving.
 - Safari, Firefox and LiteSpeed. The `.htaccess` rules were checked on Apache only.
-- The terms page no longer shows a company registration number: the one there was a placeholder (RC No. 1234567). Add the real CAC number to the footer of the terms in `src/app/70-content.js` and rebuild.
 - There are no price pages or market pages yet. The price board has no recorded prices, and those pages should only go live once staff have recorded real prices for a few weeks (see the SEO audit).
 - The site is not in Google yet. After deploying, verify iqpbox.com in Google Search Console and submit /sitemap.xml.
 - Real OpenStreetMap tiles ship for all 102 towns. They were downloaded on 1 December 2026 through a browser, because the build machine cannot reach OpenStreetMap. `tests/world_real_tiles.py` opens the densest one (Sokoto, 42,308 buildings), Lagos and the sparsest (Dutse) in headless Chromium. It has not been tried on a phone with a real tile; the biggest tile is about 4 MB before compression, and all tiles together are 83 MB on disk.
