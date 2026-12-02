@@ -54,8 +54,10 @@ with sync_playwright() as p:
         check('the photo file is on disk', os.path.isfile(os.path.join(ROOT, db[2])), db[2])
         pid = sql("SELECT id FROM products WHERE name='%s'" % name.replace("'", "''"))
         subprocess.run(['php', '-r', 'require "config/helpers.php"; \\DB::run("DELETE FROM products WHERE id=?", [%d]);' % int(pid)], cwd=ROOT)
-        try: os.remove(os.path.join(ROOT, db[2]))
-        except OSError: pass
+        import glob
+        for f in [os.path.join(ROOT, db[2])] + glob.glob(os.path.join(ROOT, os.path.splitext(db[2])[0] + '-*.webp')):
+            try: os.remove(f)   # the photo and the WebP sizes made from it
+            except OSError: pass
     check('no script errors on the dashboard', not errs, errs[:3])
     ctx.close()
     ctx = b.new_context(); pg = ctx.new_page(); pg.goto(B + '/'); pg.evaluate(LOGIN, ['t-buyer@test.local', 'LocalTestPass123!'])
