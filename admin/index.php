@@ -606,7 +606,7 @@ $adminNav = [
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="robots" content="noindex, nofollow"/>
-  <title>Admin — IQP Farms Admin</title>
+  <title>Admin — IQP Farms Limited</title>
   <meta name="site-url" content="<?= SITE_URL ?>" />
   <link rel="icon" href="../assets/images/favicon-32.png" sizes="32x32"/>
   <link rel="stylesheet" href="../assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">

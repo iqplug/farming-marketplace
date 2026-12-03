@@ -214,9 +214,10 @@ small{font-size:13px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* Phones: header on one row, wide tables scroll inside their box, long words wrap (S2-7) */
-.admin-top{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.admin-top{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 .admin-top a,.admin-top button{white-space:nowrap}
 @media (max-width:600px){.admin-top a:not(.brand)[target],.admin-top a[href="/admin/world.php"]{display:none}}
+@media (max-width:600px){.admin-top .brand{font-size:14px;gap:8px;flex-shrink:0;white-space:nowrap}.admin-top .brand img{width:30px;height:auto}.admin-top{gap:6px;padding:8px 12px}.admin-top a,.admin-top button{padding:0 8px}}
 table{display:block;max-width:100%;overflow-x:auto}
 table thead,table tbody{display:table;width:100%}
 img,video,input,select,textarea{max-width:100%}

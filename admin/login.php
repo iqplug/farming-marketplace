@@ -120,8 +120,8 @@ $flashes = getFlash();
   <div class="top">
     <img src="/assets/images/logo-160.webp" srcset="/assets/images/logo-160.webp 2x" alt="IQP Farms"
          onerror="this.style.display='none'"/>
-    <h1>IQP Farms Admin</h1>
-    <p>Innovative Quality Production · Back Office</p>
+    <h1>IQP Farms Limited</h1>
+    <p>Innovative Quality Productions · Admin</p>
   </div>
   <div class="body">
     <?php foreach($flashes as $f): ?>
@@ -134,7 +134,7 @@ $flashes = getFlash();
       <div class="field">
         <label for="email">Email Address</label>
         <input id="email" type="email" name="email"
-               placeholder="admin@iqpbox.com"
+               placeholder="you@example.com"
                value="<?=h($_POST['email']??'')?>"
                required autocomplete="email" autofocus/>
       </div>
