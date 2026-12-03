@@ -60,8 +60,8 @@
     <div class="card" style="padding:18px;margin-bottom:20px;background:#F3F5F1;border:1px solid #E2E6DF">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
         <div style="display:flex;flex-direction:column;gap:6px">
-          <span style="font-weight:700;color:#1B1D1A">Phase 18 Business OS Summary</span>
-          <span style="color:#0D4D2C;font-size:13px;max-width:680px">The same owner business dashboard metrics are now surfaced in admin so the executive team can see orders, revenue, CRM and operations status directly from the admin home screen.</span>
+          <span style="font-weight:700;color:#1B1D1A">Business summary</span>
+          <span style="color:#0D4D2C;font-size:13px;max-width:680px">Orders, money and sales leads at a glance.</span>
         </div>
         <?php if ((auth()['role'] ?? '') === 'superadmin'): ?><a href="business.php" class="btn btn-blue btn-sm">Open Business OS</a><?php endif; ?>
       </div>
@@ -87,24 +87,6 @@
             <div class="stat-lbl"><?=h($lbl)?></div>
           </div>
         <?php endforeach; ?>
-      </div>
-    </div>
-
-    <div class="card" style="padding:18px;margin-bottom:20px;background:#F3F5F1;border:1px solid #1F5FA8">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
-        <div>
-          <span style="font-weight:700;color:#1B1D1A">Phase 19 — SEO, Security & Performance</span>
-          <div style="color:#1B1D1A;font-size:13px;line-height:1.6;max-width:700px;margin-top:8px">Prepare the next phase by auditing metadata, Open Graph tags, robots/sitemap coverage, session security, CSRF protection, XSS/SQL hardening, file validation, and front-end caching.</div>
-        </div>
-        <span class="badge badge-blue">Next up</span>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
-        <span class="badge badge-green">Meta titles & descriptions</span>
-        <span class="badge badge-green">Open Graph & Twitter cards</span>
-        <span class="badge badge-yellow">CSRF / XSS hardening</span>
-        <span class="badge badge-yellow">Secure sessions & auth</span>
-        <span class="badge badge-blue">Image/CSS/JS optimization</span>
-        <span class="badge badge-blue">Query / cache review</span>
       </div>
     </div>
 
@@ -136,7 +118,7 @@
       <div style="color:#0D4D2C;font-size:13px;line-height:1.5">
         <?= $aiReady
             ? 'Claude is configured and ready to generate marketplace copy and seller strategy.'
-            : 'Claude AI is not currently available. Check CLAUDE_API_KEY and ensure the PHP cURL extension is enabled.' ?>
+            : 'Claude AI is not currently available. Add ANTHROPIC_API_KEY to the .env file outside public_html and make sure the PHP cURL extension is on.' ?>
       </div>
     </div>
 

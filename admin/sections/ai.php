@@ -1,7 +1,7 @@
 <?php
 // Admin section: ai (included by admin/index.php; shares its variables)
       $aiEnabled = function_exists('isClaudeConfigured') && isClaudeConfigured();
-      $aiHint = $aiEnabled ? 'Claude is configured and ready.' : 'Claude is not configured. Set CLAUDE_API_KEY and ensure cURL is enabled.';
+      $aiHint = $aiEnabled ? 'Claude is configured and ready.' : 'Claude is not configured. Add ANTHROPIC_API_KEY to the .env file outside public_html and make sure the PHP cURL extension is on.';
     ?>
     <div class="page-title">🤖 AI Tools</div>
     <div class="card" style="margin-bottom:20px">
