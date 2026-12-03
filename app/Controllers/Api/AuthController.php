@@ -19,10 +19,23 @@ final class AuthController
         if ($action === '') {
             JsonResponse::failure('Action is required.', 400, [], ApiErrorCode::VALIDATION_FAILED);
         }
+        // Security audit (December 2026): every POST here needs the session's token, so another site cannot sign a
+        // visitor in to its own account (login CSRF) or send forms in their name. "me" hands out the token.
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $action !== 'me') {
+            verifyCsrf();
+        }
 
         try {
             match ($action) {
                 'login' => $this->login(),
+                'login_code' => $this->loginCode(),
+                'login_code_resend' => $this->loginCodeResend(),
+                'countries' => JsonResponse::success(['countries' => \IqpBox\Support\Phone::countries()]),
+                'phone_state' => $this->phoneState(),
+                'phone_change' => $this->phoneChange(),
+                'phone_send' => $this->phoneSend(),
+                'phone_verify' => $this->phoneVerify(),
+                'sms_2fa' => $this->smsTwoFactor(),
                 'register' => $this->register(),
                 'logout' => $this->logout(),
                 'forgot', 'forgot_password' => $this->forgot(),
@@ -31,6 +44,10 @@ final class AuthController
                 'contact' => $this->contact(),
                 default => JsonResponse::failure('Unknown action.', 400, [], ApiErrorCode::UNKNOWN_ACTION),
             };
+        } catch (\IqpBox\Services\NeedsCodeException $e) {
+            JsonResponse::success(['need_code' => true, 'sent_to' => $e->sentTo, 'message' => $e->getMessage(), 'csrf_token' => csrfToken()]);
+        } catch (\DomainException $e) {
+            JsonResponse::failure($e->getMessage(), 400, [], ApiErrorCode::VALIDATION_FAILED);
         } catch (\InvalidArgumentException $e) {
             $http = 400;
             $code = ApiErrorCode::VALIDATION_FAILED;
@@ -58,13 +75,67 @@ final class AuthController
     private function login(): void
     {
         $session = $this->auth->login($_POST);
-        JsonResponse::success(['user' => $session->toArray(), 'csrf_token' => csrfToken()]);
+        JsonResponse::success(['user' => $session->toArray(), 'phone' => $this->auth->phoneState($session->id), 'csrf_token' => csrfToken()]);
+    }
+
+    private function loginCode(): void
+    {
+        $session = $this->auth->loginWithCode($_POST);
+        JsonResponse::success(['user' => $session->toArray(), 'phone' => $this->auth->phoneState($session->id), 'csrf_token' => csrfToken()]);
+    }
+
+    private function loginCodeResend(): void
+    {
+        $sent = $this->auth->resendLoginCode((string)($_POST['channel'] ?? 'sms'));
+        JsonResponse::success(['sent_to' => $sent['to'], 'channel' => $sent['channel'], 'message' => 'New code sent to ' . $sent['to'] . '.']);
     }
 
     private function register(): void
     {
         $session = $this->auth->register($_POST);
-        JsonResponse::success(['user' => $session->toArray(), 'csrf_token' => csrfToken()]);
+        JsonResponse::success(['user' => $session->toArray(), 'phone' => $this->auth->phoneState($session->id), 'csrf_token' => csrfToken()]);
+    }
+
+    private function signedIn(): array
+    {
+        $u = isLoggedIn() ? auth() : null;
+        if (!$u) JsonResponse::failure('Sign in first.', 401, [], ApiErrorCode::AUTH_REQUIRED);
+        return $u;
+    }
+
+    private function phoneState(): void
+    {
+        $u = $this->signedIn();
+        JsonResponse::success(['phone' => $this->auth->phoneState((int)$u['id']), 'countries' => \IqpBox\Support\Phone::countries()]);
+    }
+
+    private function phoneChange(): void
+    {
+        $u = $this->signedIn();
+        $r = $this->auth->changePhone((int)$u['id'], $_POST);
+        JsonResponse::success(['phone' => $this->auth->phoneState((int)$u['id']), 'message' => !empty($r['already']) ? 'That number is already confirmed.' : 'Code sent to ' . $r['to'] . '.']);
+    }
+
+    private function phoneSend(): void
+    {
+        $u = $this->signedIn();
+        $r = $this->auth->sendVerifyCode((int)$u['id']);
+        JsonResponse::success(['message' => 'Code sent to ' . $r['to'] . '.']);
+    }
+
+    private function phoneVerify(): void
+    {
+        $u = $this->signedIn();
+        $this->auth->confirmPhone((int)$u['id'], (string)($_POST['code'] ?? ''), (string)($u['role'] ?? ''));
+        JsonResponse::success(['phone' => $this->auth->phoneState((int)$u['id']), 'message' => 'Phone number confirmed.']);
+    }
+
+    private function smsTwoFactor(): void
+    {
+        $u = $this->signedIn();
+        $on = in_array((string)($_POST['on'] ?? ''), ['1', 'true', 'on'], true);
+        $this->auth->setSmsTwoFactor((int)$u['id'], $on);
+        JsonResponse::success(['phone' => $this->auth->phoneState((int)$u['id']), 'message' => $on ? 'Sign-in codes are on.' : 'Sign-in codes are off.']);
     }
 
     private function logout(): void
@@ -96,6 +167,7 @@ final class AuthController
         if ($user) {
             JsonResponse::success([
                 'user' => $user->toArray(),
+                'phone' => $this->auth->phoneState($user->id),
                 'csrf_token' => csrfToken(),
             ]);
         }

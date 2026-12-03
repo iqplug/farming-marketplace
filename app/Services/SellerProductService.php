@@ -15,6 +15,7 @@ final class SellerProductService
     /** @return int the new product id */
     public static function create(int $sellerId, string $role, array $in, ?string $imagePath): int
     {
+        if ($why = AuthService::phoneNotConfirmed($sellerId)) throw new \DomainException($why);
         if (!in_array($role, self::SELLER_ROLES, true)) throw new \DomainException('Only seller accounts can list products. Register as a farmer or wholesaler.');
         $name = trim(preg_replace('/\s+/', ' ', (string)($in['name'] ?? '')));
         if (mb_strlen($name) < 3 || mb_strlen($name) > 120) throw new \DomainException('Give the product a name of 3 to 120 characters.');

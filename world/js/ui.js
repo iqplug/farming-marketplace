@@ -16,10 +16,24 @@ UI.accountMenu = () => FW.modal(h('h3', null, S.user.name), h('div', { class: 's
 UI.openLogin = (msg) => {
   const em = h('input', { type: 'email', placeholder: 'Email', autocomplete: 'username' }), pw = h('input', { type: 'password', placeholder: 'Password', autocomplete: 'current-password' }), err = h('div', { class: 'err' }, typeof msg === 'string' ? msg : '');
   const go = h('button', { class: 'pri', onclick: async () => { go.disabled = true; S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 50));
-    try { await api(FW.AUTH, { action: 'login', email: em.value.trim(), password: pw.value }); await FW.hooks.refreshSession(); FW.closeModal(); toast('Welcome, ' + S.user.name.split(' ')[0]); } catch (e) { err.textContent = e.message; go.disabled = false; } finally { S.pause = false; } } }, 'Sign in');
+    try { const r = await api(FW.AUTH, { action: 'login', email: em.value.trim(), password: pw.value });
+      if (r && r.need_code) { S.pause = false; UI.openLoginCode(r.sent_to); return; }
+      await FW.hooks.refreshSession(); FW.closeModal(); toast('Welcome, ' + S.user.name.split(' ')[0]); } catch (e) { err.textContent = e.message; go.disabled = false; } finally { S.pause = false; } } }, 'Sign in');
   pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
   FW.modal(h('h3', null, 'Sign in'), em, pw, err, go, h('small', null, 'New here? ', h('a', { href: FW.BASE + '?tab=register' }, 'Create an account'), ' then come back.'));
   setTimeout(() => em.focus(), 50);
+};
+// Second sign-in step for accounts with sign-in codes on (v11.3)
+UI.openLoginCode = (sentTo) => {
+  const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', placeholder: '6-digit code', 'aria-label': '6-digit code' });
+  const err = h('div', { class: 'err' }), note = h('small', null, 'We sent a code to ' + sentTo + '.');
+  const go = h('button', { class: 'pri', onclick: async () => { go.disabled = true; S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 50));
+    try { await api(FW.AUTH, { action: 'login_code', code: code.value.replace(/\D/g, '') }); await FW.hooks.refreshSession(); FW.closeModal(); toast('Welcome, ' + S.user.name.split(' ')[0]); }
+    catch (e) { err.textContent = e.message; go.disabled = false; } finally { S.pause = false; } } }, 'Sign in');
+  const again = (channel) => async () => { err.textContent = ''; try { const r = await api(FW.AUTH, { action: 'login_code_resend', channel }); note.textContent = r.message; } catch (e) { err.textContent = e.message; } };
+  code.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
+  FW.modal(h('h3', null, 'Enter your code'), note, code, err, go, h('button', { onclick: again('sms') }, 'Text me a new code'), h('button', { onclick: again('email') }, 'Email me a code instead'));
+  setTimeout(() => code.focus(), 50);
 };
 UI.openAvatar = () => {
   const a = Object.assign({}, S.avatar), A = FW.avatar;

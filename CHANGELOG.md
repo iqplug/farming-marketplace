@@ -1,5 +1,17 @@
 # Changelog
 
+## v11.3 · Phones in every country, phone confirmation and sign-in codes
+
+- Phone numbers are read with the user's country (all 54 African countries plus the UK, US, EU, Gulf, China, India and other trading partners) and saved in international form (+254712345678). Before, only Nigerian local numbers could be texted. Unclear numbers are refused rather than guessed.
+- Registration asks for country and mobile number. When SMS is set up, a 6-digit code is texted to confirm it; buying and listing products wait until the number is confirmed. Without SMS settings nothing is blocked.
+- Sign-in codes: each user can switch on a texted code at sign-in (Dashboard → 📱 Account). Sellers get it on when they confirm their number. "Email me a code instead" is always offered, and if a text fails the code is emailed, so nobody is locked out. Farm World's sign-in box asks for the code too.
+- Codes: only an HMAC is stored, 10 minutes, 5 tries, a new code replaces the old one; at most 3 codes per account per 15 minutes, 5 per number per hour, 10 per visitor per hour.
+- Texts go to the account's confirmed number; numbers typed at checkout are read with the account's country.
+- Security: the sign-in, registration, password reset and contact API now needs the page's security token (stops another site signing a visitor in to an account it controls). Pages left open past their session fetch a fresh token and retry once.
+- `config/database.php` no longer has fallback database values; the database name, user and password come only from `.env`.
+- Database migration 024 (`php scripts/install_db.php`).
+- Tests: `tests/php/PhoneTest.php`, `tests/phone_flow.py`, `tests/phone_ui.py`.
+
 ## v11.2 · SMS through Twilio
 
 - SMS works with Twilio (also Termii, Africa's Talking, Vonage). Numbers typed as 0803 123 4567 are sent as +2348031234567; before, every text to a Nigerian number would have failed.

@@ -49,7 +49,7 @@ const setCsrfToken = (token) => {
     if (!meta) { meta = document.createElement('meta'); meta.name = 'csrf-token'; document.head.appendChild(meta); }
     meta.setAttribute('content', token);
 };
-const postJsonEndpoint = async (endpoint, data) => {
+const postJsonEndpoint = async (endpoint, data, retried) => {
     const fd = new FormData();
     Object.entries(data).forEach(([k, v]) => fd.append(k, v));
     const token = getCsrfToken();
@@ -58,6 +58,13 @@ const postJsonEndpoint = async (endpoint, data) => {
     const text = await res.text();
     let parsed = null;
     try { parsed = JSON.parse(text); } catch (_) {}
+    // A page left open past the session's life holds an old security token: fetch a fresh one and try once more.
+    if (res.status === 403 && !retried && parsed && /csrf|session expired/i.test(parsed.message || '')) {
+        try {
+            const me = await (await fetch('api/auth.php?action=me', { credentials: 'same-origin' })).json();
+            if (me && me.csrf_token) { setCsrfToken(me.csrf_token); return postJsonEndpoint(endpoint, data, true); }
+        } catch (_) {}
+    }
     return { res, text, data: parsed };
 };
 const startOrderPayment = async (orderRef, gateway) => {

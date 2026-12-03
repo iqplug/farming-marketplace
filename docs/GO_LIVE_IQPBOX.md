@@ -135,6 +135,13 @@ In a browser: home page and product images; **register a test buyer**, add to ca
 - The AI advisor now needs a signed-in account (20 questions per person per hour).
 - **Two-step sign-in for admins:** add `APP_KEY=` to your `.env` with a long random value (`php -r 'echo bin2hex(random_bytes(32));'`). At the next admin sign-in each admin scans a QR code with an authenticator app and saves 10 backup codes. Lost phone and codes: `php scripts/reset_2fa.php their@email`. Without `APP_KEY` the dashboard shows a red warning and two-step sign-in stays off.
 
+## Upgrading to v11.3 (phones in every country, SMS codes)
+1. Database password: make sure `DB_NAME`, `DB_USER` and `DB_PASS` are in the `.env` above `public_html` and the site works, **before** `config/database.php` loses its fallback values. Change the database user's password in cPanel first if it was ever written into a file.
+2. Extract the update over `public_html` (it replaces only the files listed in the changelog).
+3. `cd ~/public_html && php scripts/install_db.php` (applies migration 024: country, phone confirmation, sign-in codes; safe to re-run).
+4. SMS: in `.env` set `SMS_PROVIDER=twilio`, `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM`. Admin → Settings → SMS shows what is missing and has a test button. Until these are set, phone numbers are saved but not confirmed, and nothing is blocked.
+5. Check: register a test account with your own number, confirm the texted code, then Dashboard → 📱 Account.
+
 ## Upgrading to v11 (real street maps)
 1. Back up `public_html`.
 2. Extract the zip over the site. The new files are `world/tiles/*.json` (102 towns, about 83 MB in all, so check your disk quota) and migration 023.

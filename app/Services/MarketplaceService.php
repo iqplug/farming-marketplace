@@ -123,6 +123,9 @@ final class MarketplaceService
     /** @param array<string,string> $shipping */
     public function checkout(int $userId, array $shipping, string $gateway = 'wallet'): array
     {
+        if ($why = AuthService::phoneNotConfirmed($userId)) {
+            throw new \InvalidArgumentException($why);
+        }
         $result = $this->orders->createFromCart($userId, $shipping, $gateway);
         \IqpBox\Services\LoggerService::get()->purchase((string)$result['order_ref'], [
             'order_id' => $result['order_id'],
@@ -134,7 +137,7 @@ final class MarketplaceService
         // ── Order-placed notifications: email + in-app + SMS ──
         try {
             $buyerEmail = trim((string)($shipping['email'] ?? ''));
-            $buyerPhone = trim((string)($shipping['phone'] ?? ''));
+            $buyerPhone = userSmsPhone($userId, (string)($shipping['phone'] ?? ''));
             $ref = (string)$result['order_ref'];
             $total = number_format((float)$result['total'], 2);
             if (function_exists('createNotification')) {

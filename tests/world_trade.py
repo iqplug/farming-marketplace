@@ -27,7 +27,7 @@ with sync_playwright() as p:
     check('board shows real open requests', (t0 in board) if t0 else ('No open requests' in board), (t0, board[:200]))
     pg.click('.tdtabs button:has-text("Post a request")'); pg.wait_for_timeout(500)
     check('guests are asked to sign in to post', 'Sign in to post' in pg.inner_text('.tdpanel'))
-    pg.evaluate("""async () => { const r = await fetch('/api/auth.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'me' }) }); const j = await r.json(); FW.S.csrf = j.csrf_token; }""")
+    pg.evaluate("""async () => { const r = await fetch('/api/auth.php?action=me', { credentials: 'same-origin' }); const j = await r.json(); FW.S.csrf = j.csrf_token; }""")
     pg.evaluate("""async () => { const fd = new FormData(); fd.append('action', 'login'); fd.append('email', 't-buyer@test.local'); fd.append('password', 'LocalTestPass123!'); fd.append('csrf_token', FW.S.csrf);
         const j = await (await fetch('/api/auth.php', { method: 'POST', body: fd, credentials: 'same-origin' })).json(); if (j.csrf_token) FW.S.csrf = j.csrf_token; FW.S.user = j.user || { id: 1 }; }""")
     pg.evaluate("async () => { const j = await (await fetch('/api/world.php?action=bootstrap', { credentials: 'same-origin' })).json(); if (j.csrf_token) FW.S.csrf = j.csrf_token; }")

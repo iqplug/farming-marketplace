@@ -4,6 +4,11 @@ namespace IqpBox\Repositories;
 
 final class UserRepository
 {
+    public function findById(int $id): ?array
+    {
+        return \DB::fetch('SELECT * FROM users WHERE id=? LIMIT 1', [$id]);
+    }
+
     public function findByEmail(string $email): ?array
     {
         return \DB::fetch('SELECT * FROM users WHERE email=?', [$email]);

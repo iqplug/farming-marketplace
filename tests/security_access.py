@@ -97,7 +97,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(B + '/', wait_until='networkidle')
-    pg.evaluate("""async ([e, pw]) => { const me = await (await fetch('/api/auth.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'me' }) })).json();
+    pg.evaluate("""async ([e, pw]) => { const me = await (await fetch('/api/auth.php?action=me', { credentials: 'same-origin' })).json();
       const fd = new FormData(); fd.append('action', 'login'); fd.append('email', e); fd.append('password', pw); fd.append('csrf_token', me.csrf_token || '');
       return (await (await fetch('/api/auth.php', { method: 'POST', body: fd, credentials: 'same-origin' })).json()).success; }""", ['t-buyer@test.local', PW])
     pg.goto(B + '/shop', wait_until='networkidle')

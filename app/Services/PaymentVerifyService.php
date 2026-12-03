@@ -174,7 +174,7 @@ final class PaymentVerifyService
             // Email + SMS the buyer on payment confirmation
             try {
                 $bEmail = trim((string)($order['shipping_email'] ?? ''));
-                $bPhone = trim((string)($order['shipping_phone'] ?? ''));
+                $bPhone = userSmsPhone((int)$order['buyer_id'], (string)($order['shipping_phone'] ?? ''));
                 $ordTotal = number_format((float)$order['total'], 2);
                 if ($bEmail !== '' && function_exists('sendEmail')) {
                     $body = '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#0f1f0f;color:#d1fae5;padding:24px;border-radius:12px">'
@@ -279,8 +279,8 @@ final class PaymentVerifyService
     public static function textSellerPaid(string $orderRef, int $sellerId, float $amount): void
     {
         try {
-            $phone = (string)(\DB::fetch('SELECT phone FROM users WHERE id=?', [$sellerId])['phone'] ?? '');
-            if (trim($phone) === '' || !function_exists('sendSms')) {
+            $phone = userSmsPhone($sellerId);
+            if ($phone === '' || !function_exists('sendSms')) {
                 return;
             }
             sendSms($phone, "iQP Farms: order {$orderRef} is paid. Your share NGN " . number_format($amount, 2)

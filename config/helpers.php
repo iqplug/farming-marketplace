@@ -623,15 +623,28 @@ function notifySecurityAlert(string $subject, string $message): void {
 }
 
 /**
- * A phone number in the international form SMS providers need, or '' if it cannot be one.
- * Nigerian numbers are stored as typed (0803 123 4567); they become +2348031234567.
+ * A phone number in the international form SMS providers need, or '' if it cannot be read with confidence.
+ * $country is the ISO code of the user's country (default Nigeria); numbers typed with their +code keep it.
  */
-function smsNumber(string $raw): string {
-    $d = preg_replace('/\D+/', '', $raw) ?? '';
-    if ($d === '') return '';
-    if (strlen($d) === 11 && $d[0] === '0') $d = '234' . substr($d, 1);      // Nigerian local form
-    elseif (strlen($d) === 10 && $d[0] !== '0' && !str_starts_with(trim($raw), '+')) $d = '234' . $d; // 803 123 4567
-    return (strlen($d) >= 11 && strlen($d) <= 15) ? '+' . $d : '';
+function smsNumber(string $raw, ?string $country = null): string {
+    return \IqpBox\Support\Phone::e164($raw, $country ?: 'NG');
+}
+
+/**
+ * The number to text a user on: their account number when it is saved in international form, otherwise $fallback
+ * (a number typed at checkout) read with the account's country. '' when there is nothing usable.
+ */
+function userSmsPhone(int $userId, string $fallback = ''): string {
+    try {
+        $u = \DB::fetch('SELECT phone, country FROM users WHERE id=?', [$userId]);
+    } catch (\Throwable $e) { $u = null; }
+    $own = (string)($u['phone'] ?? '');
+    if (str_starts_with($own, '+')) return $own;
+    $country = (string)($u['country'] ?? '') ?: 'NG';
+    foreach ([$fallback, $own] as $raw) {
+        if (trim($raw) !== '' && ($n = smsNumber($raw, $country)) !== '') return $n;
+    }
+    return '';
 }
 
 /**

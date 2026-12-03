@@ -1,5 +1,12 @@
 # Known issues
 
+## v11.3 phones and SMS codes
+- Tested against a stand-in for Twilio, not the real service. The first real test is Admin → Settings → SMS → Send test SMS.
+- Twilio's rules for the sender (a number or a registered sender name) differ by country; some countries need the sender name registered with Twilio first. Failures show Twilio's reason in Admin → Settings → SMS.
+- The delivery phone at checkout is a plain box (no country picker); texts go to the confirmed account number, and a checkout number is read with the account's country.
+- Accounts created before v11.3 have no country and may have a local number; they see "Confirm number" in Dashboard → Account once SMS is on.
+- Number lengths per country follow the national numbering plans; if a real number is refused, typing it with + and the country code always works.
+
 ## v11.1 security audit
 - The Content Security Policy still allows inline scripts (`'unsafe-inline'`): pages embed their data and some admin buttons use inline handlers. Moving to per-request nonces is a separate piece of work.
 - `npm audit` in `tools/build` reports 4 moderate advisories in `glob`/`minimatch` inside `@gltf-transform/cli`. It runs only on a developer machine to prepare 3D models; npm's fix downgrades the tool.
