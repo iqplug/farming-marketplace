@@ -1,5 +1,14 @@
 # Changelog
 
+## v11.2 · SMS through Twilio
+
+- SMS works with Twilio (also Termii, Africa's Talking, Vonage). Numbers typed as 0803 123 4567 are sent as +2348031234567; before, every text to a Nigerian number would have failed.
+- Termii requests follow its current API (key and channel in the body). Every provider gives up after 10 seconds, so a slow SMS service cannot hold up checkout.
+- Sellers get a text when their part of an order is paid (if their account has a phone number). Texts say NGN instead of ₦, so each fits in one SMS.
+- Admin → Settings → SMS: shows whether SMS is set up and which .env settings are missing (never their values), a "Send test SMS" button, and the last 12 texts with the provider's reason for any failure.
+- .env: a later line with a value now fills an earlier empty line for the same name (copying .env.example left "APP_KEY=" above the real key, so the key was ignored).
+- Tests: `tests/php/SmsTest.php`, `tests/php/EnvTest.php`, `tests/sms_admin.py`.
+
 ## v11.1 · Security audit and the original logo
 
 Full report: `docs/SECURITY_AUDIT_2026-12.md` (what was wrong, how it was fixed, how it is tested, and what to do on the server).

@@ -33,6 +33,7 @@ if ($lines === false) {
     return;
 }
 
+$envSetHere = [];
 foreach ($lines as $line) {
     $line = trim($line);
     if ($line === '' || str_starts_with($line, '#')) {
@@ -53,9 +54,13 @@ foreach ($lines as $line) {
     ) {
         $value = substr($value, 1, -1);
     }
-    if (getenv($key) !== false || array_key_exists($key, $_ENV)) {
+    // Server values always win. Within this file the first value wins, except that a later line with a value
+    // fills an earlier empty one (copying .env.example leaves lines like "APP_KEY=" above the real one).
+    $fromThisFile = isset($envSetHere[$key]);
+    if ((getenv($key) !== false || array_key_exists($key, $_ENV)) && !($fromThisFile && $envSetHere[$key] === '' && $value !== '')) {
         continue;
     }
     putenv("$key=$value");
     $_ENV[$key] = $value;
+    $envSetHere[$key] = $value;
 }

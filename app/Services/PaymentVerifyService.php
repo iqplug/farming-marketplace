@@ -185,7 +185,7 @@ final class PaymentVerifyService
                     sendEmail($bEmail, "Payment confirmed — order {$order['order_ref']}", $body, true);
                 }
                 if ($bPhone !== '' && function_exists('sendSms')) {
-                    sendSms($bPhone, "iQP Farms: payment confirmed for order {$order['order_ref']} (₦{$ordTotal}). Funds in escrow. Seller notified.");
+                    sendSms($bPhone, "iQP Farms: payment confirmed for order {$order['order_ref']} (NGN {$ordTotal}). Funds held in escrow. Seller notified.");
                 }
             } catch (\Throwable $e) { error_log('payment email: ' . $e->getMessage()); }
 
@@ -195,6 +195,7 @@ final class PaymentVerifyService
                     if (function_exists('ledgerEntry')) {
                         ledgerEntry('HOLD', (int)$order['id'], (int)$order['buyer_id'], $part['seller_id'], (float)$part['amount'], 'Payment confirmed via ' . $gateway . ' ' . $order['order_ref']);
                     }
+                    self::textSellerPaid((string)$order['order_ref'], (int)$part['seller_id'], (float)$part['amount']);
                     if (function_exists('createNotification')) {
                         createNotification($part['seller_id'], 'order', 'New paid order',
                             'Order ' . $order['order_ref'] . ' is paid. Your share (₦' . number_format((float)$part['amount'], 2) . ') is held in escrow. Start processing now.', '/?tab=dashboard');
@@ -272,5 +273,20 @@ final class PaymentVerifyService
 
         // forgelayer / nowpayments / anything else: no verifier implemented, so never auto-accept.
         return false;
+    }
+
+    /** Text a seller that their part of an order is paid (needs a phone number on their account and SMS set up). */
+    public static function textSellerPaid(string $orderRef, int $sellerId, float $amount): void
+    {
+        try {
+            $phone = (string)(\DB::fetch('SELECT phone FROM users WHERE id=?', [$sellerId])['phone'] ?? '');
+            if (trim($phone) === '' || !function_exists('sendSms')) {
+                return;
+            }
+            sendSms($phone, "iQP Farms: order {$orderRef} is paid. Your share NGN " . number_format($amount, 2)
+                . ' is held in escrow. Please dispatch and add the waybill: iqpbox.com/dashboard');
+        } catch (\Throwable $e) {
+            error_log('seller paid sms: ' . $e->getMessage());
+        }
     }
 }

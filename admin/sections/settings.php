@@ -117,6 +117,47 @@
         </table>
       <?php endif; ?>
     </div>
+    <?php
+      // SMS: shows whether each setting is present (never the values), a test button and the last 12 texts
+      $smsProv = strtolower((string)(getenv('SMS_PROVIDER') ?: 'twilio'));
+      $smsNeeds = ['twilio' => ['TWILIO_SID', 'TWILIO_TOKEN', 'TWILIO_FROM'], 'termii' => ['TERMII_API_KEY', 'TERMII_FROM'],
+                   'africastalking' => ['AT_USERNAME', 'AT_API_KEY'], 'vonage' => ['VONAGE_API_KEY', 'VONAGE_API_SECRET']][$smsProv] ?? [];
+      $smsMissing = array_values(array_filter($smsNeeds, fn($k) => (string)getenv($k) === ''));
+      $slog = dbTableExists('sms_log') ? \DB::fetchAll('SELECT to_phone, body, status, error, created_at FROM sms_log ORDER BY id DESC LIMIT 12') : [];
+    ?>
+    <div class="card" style="padding:22px;margin-bottom:18px">
+      <h3 style="color:#1B1D1A;font-weight:700;margin-bottom:12px;font-size:15px">📱 SMS (<?= h(ucfirst($smsProv)) ?>)</h3>
+      <?php if (!$smsNeeds): ?>
+        <div class="flash flash-error" style="font-size:13px">SMS_PROVIDER in .env is "<?= h($smsProv) ?>", which is not supported. Use twilio, termii, africastalking or vonage.</div>
+      <?php elseif ($smsMissing): ?>
+        <div class="flash flash-info" style="font-size:13px">SMS is off. Add these to the .env file outside public_html: <strong><?= h(implode(', ', $smsMissing)) ?></strong>.</div>
+      <?php else: ?>
+        <div style="color:#12633A;font-size:13px;margin-bottom:10px">✅ Set up. Buyers get a text when they order and when they pay; sellers when their part is paid (if their account has a phone number).</div>
+      <?php endif; ?>
+      <form method="POST" style="display:flex;gap:8px;align-items:center;margin:12px 0 14px;flex-wrap:wrap">
+        <?= csrfField() ?>
+        <input type="hidden" name="act" value="sms_test"/>
+        <input type="tel" name="test_phone" placeholder="0803 123 4567" class="admin-input" style="min-width:200px" required/>
+        <button class="btn btn-green btn-sm" type="submit">📱 Send test SMS</button>
+      </form>
+      <?php if (!$slog): ?>
+        <div style="color:#5E655C;font-size:12px">No texts sent yet. Each one will be listed here with its result.</div>
+      <?php else: ?>
+        <table style="width:100%;font-size:12px">
+          <thead><tr><th style="text-align:left;color:#0D4D2C;padding:6px 8px">When</th><th style="text-align:left;color:#0D4D2C;padding:6px 8px">To</th><th style="text-align:left;color:#0D4D2C;padding:6px 8px">Message</th><th style="text-align:left;color:#0D4D2C;padding:6px 8px">Result</th></tr></thead>
+          <tbody>
+          <?php foreach ($slog as $sl): ?>
+            <tr style="border-top:1px solid rgba(22,67,52,.4)">
+              <td style="padding:6px 8px;color:#5E655C;white-space:nowrap"><?= date('d M H:i', strtotime($sl['created_at'])) ?></td>
+              <td style="padding:6px 8px;color:#1B1D1A;white-space:nowrap"><?= h($sl['to_phone']) ?></td>
+              <td style="padding:6px 8px;color:#1B1D1A;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= h($sl['body']) ?></td>
+              <td style="padding:6px 8px"><?php if ($sl['status'] === 'sent'): ?><span class="badge badge-green">sent</span><?php else: ?><span class="badge badge-red">failed</span> <span style="color:#8A220F"><?= h((string)$sl['error']) ?></span><?php endif; ?></td>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table>
+      <?php endif; ?>
+    </div>
     <?php endif; ?>
     <div class="card" style="padding:22px;margin-top:18px">
       <h3 style="color:#1B1D1A;font-weight:700;margin-bottom:12px;font-size:15px">ℹ️ System Information</h3>

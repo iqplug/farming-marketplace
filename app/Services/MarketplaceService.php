@@ -154,7 +154,7 @@ final class MarketplaceService
                 sendEmail($buyerEmail, "Order {$ref} received — iQP Farms", $body, true);
             }
             if ($buyerPhone !== '' && function_exists('sendSms')) {
-                sendSms($buyerPhone, "iQP Farms: order {$ref} received (₦{$total}). Complete payment to begin processing. Track: iqpbox.com");
+                sendSms($buyerPhone, "iQP Farms: order {$ref} received (NGN {$total}). Complete payment to begin processing. Track: iqpbox.com");
             }
         } catch (\Throwable $e) { error_log('order notify: ' . $e->getMessage()); }
 

@@ -72,6 +72,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=settings');
     }
 
+    if ($act === 'sms_test') {
+        if ((auth()['role'] ?? '') !== 'superadmin') {
+            flash('error', 'Only the CEO account can send test texts.');
+            redirect('/admin/?section=settings');
+        }
+        $num = smsNumber((string)($_POST['test_phone'] ?? ''));
+        if ($num === '') {
+            flash('error', 'Enter a phone number for the test, like 0803 123 4567.');
+        } elseif (sendSms($num, 'iQP Farms test: SMS works. Sent ' . date('d M H:i') . '.')) {
+            flash('success', '✅ Test SMS sent to ' . h($num) . '. It should arrive within a minute.');
+        } else {
+            $last = dbTableExists('sms_log') ? \DB::fetch('SELECT error FROM sms_log ORDER BY id DESC LIMIT 1') : null;
+            flash('error', '❌ SMS failed: ' . h((string)($last['error'] ?? 'unknown')));
+        }
+        redirect('/admin/?section=settings');
+    }
+
     if ($act === 'email_test') {
         if ((auth()['role'] ?? '') !== 'superadmin') {
             flash('error', 'Only the CEO account can send test emails.');
