@@ -33,7 +33,7 @@ const PhoneField = ({ country, phone, onCountry, onPhone, label }) => {
                 list.map(c => React.createElement("option", { key: c.iso, value: c.iso }, c.flag + " " + c.name + " +" + c.dial))),
             React.createElement("input", { id: "phone-number", className: "fi", type: "tel", inputMode: "tel", autoComplete: "tel-national", placeholder: cur && cur.iso === "NG" ? "0803 123 4567" : "Your number",
                 value: phone, onChange: e => onPhone(e.target.value), required: true, style: { flex: 1, minWidth: 0 } })),
-        React.createElement("div", { style: { fontSize: 13, color: "var(--muted)", marginTop: 4 } },
+        React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", marginTop: 4 } },
             "Type it the way you dial it at home" + (cur ? " in " + cur.name : "") + ", or start with + and the country code."));
 };
 
@@ -151,5 +151,5 @@ const AccountPhone = () => {
         React.createElement("label", { style: { display: "flex", alignItems: "center", gap: 10, cursor: st.verified && st.sms_ready ? "pointer" : "not-allowed" } },
             React.createElement("input", { type: "checkbox", checked: !!st.sms_2fa, disabled: !st.sms_2fa && !(st.verified && st.sms_ready), onChange: toggle, style: { width: 20, height: 20 } }),
             React.createElement("span", null, st.sms_2fa ? "On" : "Off"),
-            !st.sms_2fa && !(st.verified && st.sms_ready) && React.createElement("span", { style: { color: "var(--muted)", fontSize: 13 } }, "(confirm your number first)")));
+            !st.sms_2fa && !(st.verified && st.sms_ready) && React.createElement("span", { style: { color: "var(--muted)", fontSize: 14 } }, "(confirm your number first)")));
 };
