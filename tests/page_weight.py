@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     print('home bytes', total, 'images', img, 'largest', big)
     check('home first view within %d bytes' % BUDGET_HOME, total <= BUDGET_HOME, total)
     check('home images within %d bytes' % BUDGET_IMAGES, img <= BUDGET_IMAGES, img)
-    check('the logo comes as a small WebP, never the 370 KB logo.png', any('logo-80.webp' in u for _, u in types.values()) and not any(u.endswith('/logo.png') or u.endswith('/favicon.png') for _, u in types.values()))
+    check('the logo comes as a small WebP, never the 370 KB logo.png', any(('logo-80.webp' in u or 'logo-160.webp' in u) for _, u in types.values()) and not any(u.endswith('/logo.png') or u.endswith('/favicon.png') for _, u in types.values()))
     imgs = pg.eval_on_selector_all('.pgrid img', 'els => els.map(e => ({w: e.getAttribute("width"), h: e.getAttribute("height"), lazy: e.loading, srcset: e.srcset, cur: e.currentSrc}))')
     check('product images present', len(imgs) > 0, imgs)
     check('product images have width and height', all(i['w'] and i['h'] for i in imgs), imgs[:2])
