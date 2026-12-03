@@ -25,7 +25,7 @@ const Header = ({ nav, setNav, cart, user, setUser, notifCount, globalSearch, se
         React.createElement("div", { className: "wrapx", style: { display: "flex", alignItems: "center", gap: 18, minHeight: 64 } },
             React.createElement("button", { onClick: () => go("home"), "aria-label": "IQP Farms home", style: { display: "flex", alignItems: "center", gap: 10, background: "none", border: 0, cursor: "pointer", padding: 0, flexShrink: 0 } },
                 React.createElement(Logo, { size: 36 }),
-                React.createElement("span", { style: { textAlign: "left", lineHeight: 1.1 } }, React.createElement("span", { style: { display: "block", fontFamily: "var(--display)", fontSize: 19, color: "var(--green)" } }, "IQP Farms"), React.createElement("span", { style: { display: "block", fontSize: 14, color: "var(--muted)" } }, "Ibadan, Nigeria"))),
+                React.createElement("span", { style: { textAlign: "left", lineHeight: 1.1 } }, React.createElement("span", { style: { display: "block", fontFamily: "var(--display)", fontSize: 19, color: "var(--green)" } }, "IQP Farms"), React.createElement("span", { style: { display: "block", fontSize: 12, color: "var(--muted)" } }, "Innovative Quality Productions"), React.createElement("span", { style: { display: "block", fontSize: 12, color: "var(--muted)" } }, "Ibadan, Nigeria"))),
             React.createElement("nav", { className: "hm", "aria-label": "Main", style: { display: "flex", gap: 20, alignItems: "center" } },
                 main.map(n => React.createElement("button", { key: n.id, onClick: () => go(n.id), "aria-current": nav === n.id ? "page" : undefined, style: linkStyle(nav === n.id) }, n.l)),
                 React.createElement("div", { style: { position: "relative" } },
