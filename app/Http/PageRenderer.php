@@ -90,6 +90,11 @@ final class PageRenderer
         if ($page === 'products' && !empty($query['slug']) && preg_match('/^[a-z0-9-]{1,160}$/', (string)$query['slug'])) {
             return ['status' => 301, 'location' => '/product/' . $query['slug']];
         }
+        if ($page === 'products' && isset($query['p']) && ctype_digit((string)$query['p'])) {
+            // admin "View" links (/products.php?p=<id>); only live products have a public page
+            $row = \DB::fetch("SELECT slug FROM products WHERE id=? AND status='active' AND slug<>''", [(int)$query['p']]);
+            if ($row && preg_match('/^[a-z0-9-]{1,160}$/', (string)$row['slug'])) return ['status' => 301, 'location' => '/product/' . $row['slug']];
+        }
         if ($page === 'blog') return ['status' => 301, 'location' => '/blog'];
         if ($page === 'marketplace') return ['status' => 301, 'location' => '/b2b'];
         return ['status' => 301, 'location' => '/shop'];
@@ -361,6 +366,7 @@ final class PageRenderer
             . '  <meta name="description" content="' . $e($page['description']) . "\"/>\n"
             . (!empty($page['canonical']) ? '  <link rel="canonical" href="' . $e($this->siteUrl . ($page['canonical'] === '/' ? '/' : $page['canonical'])) . "\"/>\n" : '')
             . (!empty($page['noindex']) ? "  <meta name=\"robots\" content=\"noindex\"/>\n" : '')
+            . '  <meta name="csrf-token" content="' . $e(csrfToken()) . "\"/>\n"
             . '  <meta property="og:site_name" content="IQP Farms Marketplace"/>' . "\n"
             . '  <meta property="og:type" content="' . (($page['route']['tab'] ?? '') === 'product' ? 'product' : 'website') . "\"/>\n"
             . '  <meta property="og:title" content="' . $e($page['title']) . "\"/>\n"

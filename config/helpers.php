@@ -144,8 +144,8 @@ function csrfField(): string {
 }
 
 function verifyCsrf(): void {
-    $token = $_POST['csrf_token'] ?? '';
-    if (!hash_equals(csrfToken(), $token)) {
+    $token = (string)($_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+    if ($token === '' || !hash_equals(csrfToken(), $token)) {
         $uri = $_SERVER['REQUEST_URI'] ?? '';
         $wantsJson = str_contains($uri, '/api/')
             || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
@@ -536,6 +536,10 @@ function hasAdvancedMarketplace(): bool {
 
 // ---- Communications: Email, SMS, Telegram ----
 function sendEmail(string $to, string $subject, string $body, bool $isHtml = false, ?string $from = null): bool {
+    // Security audit (December 2026): a line break in an address or the subject could add mail headers (Bcc: …)
+    // or SMTP commands. Contact-form subjects come from visitors, so strip them here for every caller.
+    [$to, $subject] = [str_replace(["\r", "\n"], '', $to), str_replace(["\r", "\n"], ' ', $subject)];
+    if ($from !== null) { $from = str_replace(["\r", "\n"], '', $from); }
     $host = parse_url(SITE_URL ?? '', PHP_URL_HOST) ?: ($_SERVER['HTTP_HOST'] ?? 'localhost');
 
     // SMTP settings from app_settings (admin-configurable), env as fallback

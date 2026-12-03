@@ -87,9 +87,12 @@ final class ImportActionService
                     [
                         sanitize($data['name'] ?? 'Imported User'),
                         sanitize($data['email']),
-                        password_hash($data['password'] ?? bin2hex(random_bytes(4)), PASSWORD_DEFAULT),
-                        sanitize($data['role'] ?? 'buyer'),
-                        sanitize($data['status'] ?? 'active'),
+                        // Security audit (December 2026): imported accounts get an unguessable password (they use
+                        // "Forgot password" to set their own) and only customer roles. Admin roles are given one by one
+                        // in Users, where the rules on who may promote whom apply; a CSV must not get around them.
+                        \IqpBox\Security\PasswordPolicy::hash(bin2hex(random_bytes(16))),
+                        in_array($data['role'] ?? '', ['buyer', 'farmer', 'wholesaler'], true) ? $data['role'] : 'buyer',
+                        in_array(strtolower($data['status'] ?? ''), ['active', 'suspended'], true) ? strtolower($data['status']) : 'active',
                         sanitize($data['phone'] ?? ''),
                     ]
                 );

@@ -1,5 +1,34 @@
 # Changelog
 
+## v11.1 · Security audit and the original logo
+
+Full report: `docs/SECURITY_AUDIT_2026-12.md` (what was wrong, how it was fixed, how it is tested, and what to do on the server).
+
+### Fixed
+- Signed-in POSTs to the shop, AI and payment APIs need the session's CSRF token (form field or `X-CSRF-Token` header). Pages carry it in a `csrf-token` meta tag.
+- Sellers see only their own lines of an order shared with other sellers, and their own part's total (order list and order page).
+- An admin can no longer create staff accounts through the CSV import; imported accounts get only customer roles and an unguessable password.
+- Password-reset tokens are stored as SHA-256 hashes, and the database clock alone sets and checks their expiry (it was off by the PHP/MySQL time-zone gap).
+- Sign-in takes the same time for unknown emails and upgrades older password hashes to bcrypt cost 12.
+- Database error text no longer reaches visitors from the shop, auth and AI APIs.
+- Contact form: 5 messages an hour per visitor, 3 per sender. Line breaks are stripped from email subjects and addresses.
+- `src/`, `tools/`, `admin/sections/` and `admin/partials/` cannot be downloaded or requested.
+- Headers: `X-XSS-Protection: 0`, HSTS behind Cloudflare, no `X-Powered-By`; the CSP no longer lists cdnjs or api.anthropic.com.
+- Admin "View" on a product opens that product (it opened the shop).
+
+### Dependencies
+- Realtime server: `ws` 8.18.0 → 8.23.1 (high-severity advisories). Build: `esbuild` 0.24.2 → 0.25.12.
+- Chart.js 4.4.1 is served from `assets/vendor/` instead of a CDN.
+
+### Logo
+- Back to the original IQP Farms shield (`logo.png`), served as 80 and 160 px WebP. The SVG redraw and its favicon are removed; the touch icon is 7 KB (was 42 KB).
+
+### Removed
+- Unused pages `pages/faq.php`, `marketplace.php`, `products.php`, `categories.php`, `blog.php` (their old addresses still redirect) and three one-off scripts in `tools/`.
+
+### Tests
+- New: `tests/security_exposure.py`, `tests/security_access.py`, `tests/php/AuthSecurityTest.php`.
+
 ## v11 · Real street maps and search fixes
 
 ### Sellers list their own products

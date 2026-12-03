@@ -17,7 +17,6 @@ final class ProcessController
         'add_to_cart',
         'toggle_wishlist',
         'submit_offer',
-        'import_excel_csv',
     ];
 
     public function __construct(
@@ -55,7 +54,6 @@ final class ProcessController
             'add_to_cart' => $this->marketplace->addToCart($post),
             'toggle_wishlist' => $this->marketplace->toggleWishlist($post),
             'submit_offer' => $this->marketplace->submitOffer($post),
-            'import_excel_csv' => $this->import->importCsv($post, $files),
             default => null,
         };
     }
@@ -63,6 +61,7 @@ final class ProcessController
     private function dispatchAdmin(string $action, array $post, array $files): void
     {
         match ($action) {
+            'import_excel_csv' => $this->import->importCsv($post, $files),
             'create_crm_contact' => $this->crm->createContact($post),
             'add_crm_followup' => $this->crm->addFollowup($post),
             'add_crm_note' => $this->crm->addNote($post),

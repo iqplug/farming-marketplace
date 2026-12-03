@@ -23,7 +23,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Too many attempts. Try again in ' . \IqpBox\Security\LoginThrottle::minutesLeft() . ' minutes.';
         } else {
             $user = \DB::fetch('SELECT * FROM users WHERE email=? AND LOWER(status)="active"', [$email]);
-            if (!$user || !password_verify($pass, $user['password'])) {
+            // same bcrypt work for unknown emails, so timing does not reveal which accounts exist
+            $passOk = password_verify($pass, $user ? (string)$user['password'] : '$2y$12$0lO.2qyn/XUu9W8EhDJ8LeZQvAEu.11wbaJvgyMQ.ohgHAyeHCfmC');
+            if (!$user || !$passOk) {
                 \IqpBox\Security\LoginThrottle::recordFailure($email);
                 $error = 'Email or password is wrong, or this account is not an admin.';
                 \IqpBox\Services\LoggerService::get()->failedLogin($email, 'admin_login_bad_password');
@@ -62,7 +64,7 @@ $flashes = getFlash();
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
   <meta name="robots" content="noindex,nofollow"/>
   <title>Admin Login — IQP Farms Limited</title>
-  <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml"/><link rel="icon" href="/assets/images/favicon-32.png" sizes="32x32"/>
+  <link rel="icon" href="/assets/images/favicon-32.png" sizes="32x32"/>
   <link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
 <style>
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -116,7 +118,7 @@ $flashes = getFlash();
 <?php $adminTopMinimal = true; include __DIR__ . '/partials/top.php'; ?>
 <div class="shell">
   <div class="top">
-    <img src="/assets/images/logo.svg" alt="IQP Farms"
+    <img src="/assets/images/logo-160.webp" srcset="/assets/images/logo-160.webp 2x" alt="IQP Farms"
          onerror="this.style.display='none'"/>
     <h1>IQP Farms Admin</h1>
     <p>Innovative Quality Production · Back Office</p>

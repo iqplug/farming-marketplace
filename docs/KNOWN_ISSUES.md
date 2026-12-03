@@ -1,5 +1,12 @@
 # Known issues
 
+## v11.1 security audit
+- The Content Security Policy still allows inline scripts (`'unsafe-inline'`): pages embed their data and some admin buttons use inline handlers. Moving to per-request nonces is a separate piece of work.
+- `npm audit` in `tools/build` reports 4 moderate advisories in `glob`/`minimatch` inside `@gltf-transform/cli`. It runs only on a developer machine to prepare 3D models; npm's fix downgrades the tool.
+- React stays on 18.3.1: React 19 no longer ships the single-file (UMD) build the site loads.
+- Reset links emailed before this update stop working once it is uploaded (they are stored as hashes now). They expire within an hour anyway.
+- Not tested here: LiteSpeed's handling of the new `.htaccess` deny files (Apache was used). After uploading, check that https://iqpbox.com/tools/build/build.mjs and https://iqpbox.com/admin/sections/users.php answer 403.
+
 ## v10 stages 2 and 3
 Tested here on PHP 8.3, MariaDB 10.11, Apache 2.4 and headless Chromium: every new address and redirect, guest cart, crash screen, page weight, accessibility on 12 pages at 390 and 1280 px, admin on 36 pages at 390 px, the whole Trade Desk flow with the simulated payment gateway, and Farm World with models on and blocked, driving, looks per tier and weather, 2 km streaming with a synthetic tile, sound, and budgets.
 

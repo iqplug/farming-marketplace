@@ -23,6 +23,9 @@ final class AuthService
     ) {
     }
 
+    /** bcrypt (cost 12) of a random string nobody knows; only used to spend the same time on unknown emails. */
+    private const DUMMY_HASH = '$2y$12$0lO.2qyn/XUu9W8EhDJ8LeZQvAEu.11wbaJvgyMQ.ohgHAyeHCfmC';
+
     public function login(array $input): UserSession
     {
         if ($error = AuthValidator::loginCredentials($input)) {
@@ -38,7 +41,17 @@ final class AuthService
         }
 
         $user = $this->users->findByEmail($email);
-        if (!$user || !password_verify((string)$input['password'], (string)$user['password'])) {
+        // Security audit (December 2026): always run one bcrypt check, even for an unknown email, so the response
+        // time does not reveal which emails have accounts. Old hashes (lower cost) are upgraded on a good sign-in.
+        $stored = $user ? (string)$user['password'] : '';
+        $ok = $user && $stored !== '' ? PasswordPolicy::verifyAndRehash((string)$input['password'], $stored) : null;
+        if (!$user || $stored === '') {
+            password_verify((string)$input['password'], self::DUMMY_HASH);
+        }
+        if ($ok !== null && $ok !== $stored) {
+            $this->users->updatePassword((int)$user['id'], $ok);
+        }
+        if ($ok === null) {
             LoginThrottle::recordFailure($email);
             LoggerService::get()->failedLogin($email, 'invalid_credentials');
             throw new \InvalidArgumentException('Invalid email or password.');
@@ -104,9 +117,8 @@ final class AuthService
         $user = $this->users->findByEmail($email);
         if ($user && dbTableExists('password_resets')) {
             $token = bin2hex(random_bytes(24));
-            $expires = date('Y-m-d H:i:s', time() + 3600);
             $this->resets->deleteForUser((int)$user['id']);
-            $this->resets->create((int)$user['id'], $token, $expires);
+            $this->resets->create((int)$user['id'], $token, 3600);
             $resetUrl = rtrim(SITE_URL, '/') . '/?reset_token=' . rawurlencode($token);
             sendEmail(
                 $user['email'],
@@ -125,7 +137,7 @@ final class AuthService
             throw new \RuntimeException('Password reset is unavailable.');
         }
 
-        $token = sanitize($input['token'] ?? '');
+        $token = strtolower(trim((string)($input['token'] ?? '')));
         $reset = $this->resets->findValid($token);
         if (!$reset) {
             throw new \InvalidArgumentException('Reset link is invalid or expired.');
@@ -160,6 +172,10 @@ final class AuthService
     {
         if ($error = ContactValidator::enquiry($input)) {
             throw new \InvalidArgumentException($error);
+        }
+        // Security audit (December 2026): each enquiry e-mails the office, so cap it per visitor (IP) and per sender.
+        if (!LoginThrottle::attempt('contact', 5, 3600) || !\IqpBox\Security\RateLimiter::hit('contact_email', strtolower(trim((string)($input['email'] ?? $input['c_email'] ?? ''))), 3, 3600)) {
+            throw new \RuntimeException('Too many messages from you in the last hour. Please try again later or call us.');
         }
         $data = ContactValidator::normalized($input);
         $this->enquiries->create($data['name'], $data['email'], $data['subject'], $data['message']);

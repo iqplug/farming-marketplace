@@ -79,7 +79,7 @@ a{color:#0D4D2C}
   <div id="qr" aria-label="QR code for your authenticator app"></div>
   <p>Key: <code id="secret"><?= h($secret) ?></code></p>
   <script src="/world/vendor/qrcode.min.js"></script>
-  <script>(function(){try{var q=qrcode(0,'M');q.addData(<?= json_encode(Totp::uri($secret, $email), JSON_UNESCAPED_SLASHES) ?>);q.make();document.getElementById('qr').innerHTML=q.createSvgTag(4,0);}catch(e){}})();</script>
+  <script>(function(){try{var q=qrcode(0,'M');q.addData(<?= json_encode(Totp::uri($secret, $email), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>);q.make();document.getElementById('qr').innerHTML=q.createSvgTag(4,0);}catch(e){}})();</script>
 <?php else: ?>
   <h1>Enter your sign-in code</h1>
   <p>Open your authenticator app and enter the 6-digit code for IQP Farms. You can also use a backup code.</p>

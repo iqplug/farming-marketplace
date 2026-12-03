@@ -54,7 +54,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('success', 'Stall removed.');
         }
     } catch (\Throwable $e) {
-        flash('error', $e->getMessage());
+        if ($e instanceof \PDOException) error_log('admin world: ' . $e->getMessage());
+        flash('error', $e instanceof \PDOException ? 'Could not save. Nothing changed.' : $e->getMessage());
     }
     redirect('/admin/world.php');
 }

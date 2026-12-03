@@ -174,8 +174,21 @@ final class MarketplaceService
         if (!$order) {
             return null;
         }
-        $items = \DB::fetchAll('SELECT * FROM order_items WHERE order_id=?', [(int)$order['id']]);
+        // Security audit (December 2026): a seller on a shared order sees only their own lines, never what the
+        // buyer bought from other sellers or what they paid for it. The buyer and staff see every line.
+        $isBuyer = (int)$order['buyer_id'] === $userId;
+        $items = ($isAdmin || $isBuyer)
+            ? \DB::fetchAll('SELECT * FROM order_items WHERE order_id=?', [(int)$order['id']])
+            : \DB::fetchAll('SELECT * FROM order_items WHERE order_id=? AND seller_id=?', [(int)$order['id'], $userId]);
         $formatted = $this->formatOrder($order);
+        if (!$isAdmin && !$isBuyer) {
+            // the summary line and total cover this seller's part only
+            $formatted['total'] = (float)array_sum(array_map(static fn(array $i): float => (float)$i['subtotal'], $items));
+            if ($items) {
+                $formatted['product'] = $items[0]['product_name'];
+                $formatted['qty'] = $items[0]['qty'] . ' ' . ($items[0]['unit'] ?? '');
+            }
+        }
         $formatted['items'] = array_map(static function (array $item): array {
             return [
                 'product_name' => $item['product_name'],
@@ -260,17 +273,16 @@ final class MarketplaceService
     /** @param array<string,mixed> $row */
     private function formatOrder(array $row): array
     {
-        $items = \DB::fetchAll(
-            'SELECT product_name, qty, unit FROM order_items WHERE order_id=? LIMIT 1',
-            [(int)$row['id']]
-        );
+        $items = isset($row['seller_first_item'])
+            ? \DB::fetchAll('SELECT product_name, qty, unit FROM order_items WHERE id=?', [(int)$row['seller_first_item']])
+            : \DB::fetchAll('SELECT product_name, qty, unit FROM order_items WHERE order_id=? ORDER BY id LIMIT 1', [(int)$row['id']]);
         $first = $items[0] ?? null;
         return [
             'id' => $row['order_ref'] ?? ('ORD-' . $row['id']),
             'order_ref' => $row['order_ref'] ?? ('ORD-' . $row['id']),
             'product' => $first['product_name'] ?? 'Order items',
             'qty' => isset($first['qty']) ? $first['qty'] . ' ' . ($first['unit'] ?? '') : '',
-            'total' => (float)($row['total'] ?? 0),
+            'total' => (float)($row['seller_total'] ?? $row['total'] ?? 0),
             'status' => $row['status'] ?? 'processing',
             'payment_status' => $row['payment_status'] ?? 'unpaid',
             'date' => isset($row['created_at']) ? date('M j', strtotime((string)$row['created_at'])) : '',

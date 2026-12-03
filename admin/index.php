@@ -608,9 +608,9 @@ $adminNav = [
   <meta name="robots" content="noindex, nofollow"/>
   <title>Admin — IQP Farms Admin</title>
   <meta name="site-url" content="<?= SITE_URL ?>" />
-  <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml"/><link rel="icon" href="../assets/images/favicon-32.png" sizes="32x32"/>
+  <link rel="icon" href="../assets/images/favicon-32.png" sizes="32x32"/>
   <link rel="stylesheet" href="../assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+  <script src="/assets/vendor/chart-4.4.1.umd.min.js" defer></script>
   <meta name="csrf" content="<?= csrfToken() ?>"/>
 </head>
 <body>
@@ -623,7 +623,7 @@ $adminNav = [
 <!-- Topbar -->
 <div class="topbar">
   <div style="display:flex;align-items:center;gap:12px">
-    <img src="../assets/images/logo.svg" alt="IQP Admin" style="height:28px;object-fit:contain;margin-right:8px"/>
+    <img src="../assets/images/logo-80.webp" srcset="../assets/images/logo-80.webp 1x, ../assets/images/logo-160.webp 2x" alt="IQP Admin" width="31" height="28" style="height:28px;object-fit:contain;margin-right:8px"/>
     <span style="color:#12633A;font-weight:900;font-size:16px">IQP Admin</span>
     <span style="color:#E2E6DF;font-size:13px">|</span>
     <span style="color:#5E655C;font-size:13px"><?= date('D, d M Y H:i') ?></span>

@@ -39,6 +39,11 @@ final class AuthController
                 $code = ApiErrorCode::AUTH_INVALID;
             }
             JsonResponse::failure($e->getMessage(), $http, [], $code);
+        } catch (\PDOException $e) {
+            // Security audit (December 2026): PDOException is a RuntimeException; its text names tables and SQL, so log it
+            // and show a plain message instead of passing it on like the user-facing RuntimeExceptions below.
+            error_log(static::class . ': ' . $e->getMessage());
+            JsonResponse::failure('Something went wrong. Please try again.', 500, [], ApiErrorCode::SERVICE_UNAVAILABLE);
         } catch (\RuntimeException $e) {
             $http = str_contains($e->getMessage(), 'Too many') ? 429 : 403;
             $code = $http === 429 ? ApiErrorCode::RATE_LIMITED : ApiErrorCode::AUTH_FORBIDDEN;

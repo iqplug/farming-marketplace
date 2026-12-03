@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     print('home bytes', total, 'images', img, 'largest', big)
     check('home first view within %d bytes' % BUDGET_HOME, total <= BUDGET_HOME, total)
     check('home images within %d bytes' % BUDGET_IMAGES, img <= BUDGET_IMAGES, img)
-    check('no PNG logo or favicon fetched', not any('logo.png' in u or 'favicon.png' in u for _, u in types.values()))
+    check('the logo comes as a small WebP, never the 370 KB logo.png', any('logo-80.webp' in u for _, u in types.values()) and not any(u.endswith('/logo.png') or u.endswith('/favicon.png') for _, u in types.values()))
     imgs = pg.eval_on_selector_all('.pgrid img', 'els => els.map(e => ({w: e.getAttribute("width"), h: e.getAttribute("height"), lazy: e.loading, srcset: e.srcset, cur: e.currentSrc}))')
     check('product images present', len(imgs) > 0, imgs)
     check('product images have width and height', all(i['w'] and i['h'] for i in imgs), imgs[:2])
@@ -34,12 +34,12 @@ with sync_playwright() as pw:
     withset = [i for i in imgs if i['srcset']]
     check('converted photos use WebP srcset', withset and all('.webp' in i['cur'] for i in withset), imgs[:3])
     icons = pg.eval_on_selector_all('link[rel~=icon], link[rel=apple-touch-icon]', 'els => els.map(e => e.href)')
-    check('favicon set linked', any(u.endswith('favicon.svg') for u in icons) and any('apple-touch-icon' in u for u in icons), icons)
+    check('favicon set linked', any(u.endswith('favicon-32.png') for u in icons) and any('apple-touch-icon' in u for u in icons), icons)
     br.close()
 
 import urllib.request
 tot = 0
-for f in ['favicon.svg', 'favicon-32.png', 'apple-touch-icon.png']:
+for f in ['favicon-32.png', 'apple-touch-icon.png']:
     tot += len(urllib.request.urlopen(B + '/assets/images/' + f).read())
 check('favicon set under 10 KB', tot < 10_240, tot)
 print('\n%s' % ('all passed' if not fails else '%d failed: %s' % (len(fails), ', '.join(fails))))

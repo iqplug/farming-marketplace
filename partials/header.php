@@ -8,7 +8,7 @@ $currentUser = auth();
 <a href="#main" class="skip-link">Skip to content</a>
 <header class="site-header" role="banner">
   <a href="/" class="site-header__brand">
-    <img src="/assets/images/logo.svg" alt="" width="36" height="36" loading="lazy" decoding="async" style="border-radius:8px;object-fit:contain" onerror="this.style.display='none'"/>
+    <img src="/assets/images/logo-80.webp" srcset="/assets/images/logo-80.webp 1x, /assets/images/logo-160.webp 2x" alt="" width="40" height="36" loading="lazy" decoding="async" style="border-radius:8px;object-fit:contain" onerror="this.style.display='none'"/>
     <span>IQP Farms Limited</span>
   </a>
   <nav class="site-header__nav" aria-label="Main navigation">
