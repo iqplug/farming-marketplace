@@ -73,17 +73,8 @@ final class ProductRepository
             if (!$product) {
                 return null;
             }
-            $reviews = dbTableExists('reviews')
-                ? \DB::fetchAll(
-                    'SELECT r.rating, r.comment, r.created_at, u.name AS reviewer
-                     FROM reviews r
-                     JOIN users u ON u.id = r.user_id
-                     WHERE r.product_id = ?
-                     ORDER BY r.created_at DESC
-                     LIMIT 20',
-                    [$productId]
-                )
-                : [];
+            // v12: visible, verified reviews only, reviewer's first name only, with the seller's reply
+            $reviews = dbTableExists('reviews') ? \IqpBox\Services\ReviewService::forProduct($productId) : [];
             $product['reviews'] = $reviews;
             return $product;
         } catch (\Throwable) {

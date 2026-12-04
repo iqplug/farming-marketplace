@@ -2,10 +2,10 @@
 const SELLER_ROLES = ["farmer", "wholesaler", "seller", "admin", "superadmin"];
 const DashboardPage = ({ user, setNav }) => {
     // /dashboard#products opens the seller's listings (Farm World links here when a stall needs a product)
-    const [activeTab, setActiveTab] = React.useState(() => (window.location.hash === "#products" ? "products" : window.location.hash === "#account" ? "account" : "overview"));
+    const [activeTab, setActiveTab] = React.useState(() => (window.location.hash === "#products" ? "products" : window.location.hash === "#reviews" ? "reviews" : window.location.hash === "#account" ? "account" : "overview"));
     // Links like /dashboard#account also work when the dashboard is already open
     React.useEffect(() => {
-        const follow = () => { const t = (window.location.hash || "").slice(1); if (["products", "account", "orders", "wallet", "overview"].includes(t)) setActiveTab(t); };
+        const follow = () => { const t = (window.location.hash || "").slice(1); if (["products", "reviews", "account", "orders", "wallet", "overview"].includes(t)) setActiveTab(t); };
         window.addEventListener("hashchange", follow);
         return () => window.removeEventListener("hashchange", follow);
     }, []);
@@ -69,13 +69,14 @@ const DashboardPage = ({ user, setNav }) => {
 
         // Tab bar
         React.createElement("div", { className: "tab-bar", style: { marginBottom: 22 } },
-            [["overview","📊 Overview"]].concat(user && SELLER_ROLES.includes(user.role) ? [["products","🌾 My products"]] : []).concat([["orders","📦 Orders"]]).concat([["wallet","👛 Wallet"],["score","⭐ IQPScore™"],["alerts","🔔 Alerts"],["account","📱 Account"]]).concat(((window.__iqpSettings || {}).features || []).includes("farmpass") ? [["passport","🪪 Farm passport"]] : []).map(([t,l]) =>
+            [["overview","📊 Overview"]].concat(user && SELLER_ROLES.includes(user.role) ? [["products","🌾 My products"],["reviews","💬 Reviews"]] : []).concat([["orders","📦 Orders"]]).concat([["wallet","👛 Wallet"],["score","⭐ IQPScore™"],["alerts","🔔 Alerts"],["account","📱 Account"]]).concat(((window.__iqpSettings || {}).features || []).includes("farmpass") ? [["passport","🪪 Farm passport"]] : []).map(([t,l]) =>
                 React.createElement("button", { key: t, className: `tab${activeTab===t?" act":""}`, onClick: () => setActiveTab(t) }, l)
             )
         ),
 
         // Overview tab
         activeTab === "overview" && React.createElement("div", null,
+            React.createElement(ToReview, null),
             React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }, className: "gr2" },
                 // Recent orders
                 React.createElement("div", { className: "card", style: { padding: 22 } },
@@ -113,6 +114,7 @@ const DashboardPage = ({ user, setNav }) => {
 
         // Orders tab
         activeTab === "products" && React.createElement(SellerProducts, { user }),
+        activeTab === "reviews" && React.createElement(SellerReviews, null),
         activeTab === "account" && React.createElement(AccountPhone, null),
         activeTab === "orders" && React.createElement("div", { className: "card", style: { padding: 22 } },
             React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 14, fontSize: 14, fontWeight: 700 } }, "📦 All orders"),

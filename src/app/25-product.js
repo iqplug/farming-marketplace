@@ -51,8 +51,11 @@ const ProductPage = ({ slug, onAddCart, setNav }) => {
         (p.reviews_list || []).length ? React.createElement("section", { style: { marginTop: 32 } },
             React.createElement("h2", { style: { fontSize: 22, marginBottom: 12 } }, "Reviews"),
             p.reviews_list.map((r, i) => React.createElement("div", { key: i, className: "card", style: { padding: 14, marginBottom: 10 } },
-                React.createElement("p", { style: { fontWeight: 700 } }, "★ " + Number(r.rating).toFixed(0) + " · " + (r.reviewer || "Buyer")),
-                r.comment ? React.createElement("p", { style: { color: "var(--muted)" } }, r.comment) : null))) : null);
+                React.createElement("p", { style: { fontWeight: 700 } }, React.createElement("span", { "aria-label": Number(r.rating).toFixed(0) + " out of 5 stars", style: { color: "#C98A00" } }, "★".repeat(Math.max(0, Math.min(5, Number(r.rating) || 0)))),
+                    " " + (r.reviewer || "Buyer") + (r.verified ? " · verified purchase" : "")),
+                r.comment ? React.createElement("p", { style: { color: "var(--muted)" } }, r.comment) : null,
+                r.photo_path ? React.createElement("img", { src: "/" + String(r.photo_path).replace(/^\//, ""), alt: "Photo from the buyer", loading: "lazy", style: { maxWidth: 220, borderRadius: 8, marginTop: 6 } }) : null,
+                r.seller_reply ? React.createElement("p", { style: { borderLeft: "3px solid var(--green)", paddingLeft: 10, marginTop: 8, fontSize: 14 } }, React.createElement("b", null, "Seller's reply: "), r.seller_reply) : null))) : null);
 };
 
 // ── FARM WORLD (/farm-world) ───────────────────────────────

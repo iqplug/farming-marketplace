@@ -64,6 +64,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
             sub:(display.order_ref || display.id)+" · "+(display.date || ""),
             action:React.createElement("button",{className:"btn btn-g btn-sm",onClick:()=>setNav("dashboard")},"← My Dashboard")}),
         payMsg && React.createElement("div",{className:"card",style:{padding:14,marginBottom:16,borderColor:"var(--green)",color:"var(--ink)"}},payMsg),
+        user && order && order.order_ref && (order.status === "delivered") && React.createElement(ToReview, { orderRef: order.order_ref }),
         cancelledOrder && React.createElement("div",{className:"card",style:{padding:18,marginBottom:20}}, String(order.status).toLowerCase()==="refunded" ? "This order was refunded." : "This order was cancelled" + (order.payment_status==="unpaid" ? " because it was not paid within 24 hours. Your items went back on sale; place a new order to buy them." : ".")),
         unpaid && React.createElement("div",{className:"card",style:{padding:18,marginBottom:20,borderColor:"var(--plantain)"}},
             React.createElement("div",{style:{fontWeight:800,color:"var(--plantain-ink)",marginBottom:8}},"💳 Pay ₦"+Number(order.total||0).toLocaleString()+" to start processing"),

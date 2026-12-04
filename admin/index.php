@@ -150,6 +150,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=products');
     }
 
+    if ($act === 'review_visibility') {
+        try {
+            \IqpBox\Services\ReviewService::setHidden((int)($_POST['rid'] ?? 0), ($_POST['hide'] ?? '') === '1', (string)($_POST['reason'] ?? ''), (int)(auth()['id'] ?? 0));
+            flash('success', ($_POST['hide'] ?? '') === '1' ? 'Review hidden.' : 'Review shown again.');
+        } catch (\DomainException $e) {
+            flash('error', $e->getMessage());
+        }
+        redirect('/admin/?section=reviews');
+    }
+
     if ($act === 'product_changes') {
         try {
             \IqpBox\Services\SellerProductService::decideChanges((int)($_POST['pid'] ?? 0), ($_POST['decision'] ?? '') === 'approve', (int)(auth()['id'] ?? 0));
@@ -628,6 +638,7 @@ $adminNav = [
     'alerts'     => ['🔔', 'Price Alerts'.($stats['alerts']>0?' ('.$stats['alerts'].')':'')],
     'rfqs'       => ['🧾', 'RFQs'.($stats['rfqs_open']>0?' ('.$stats['rfqs_open'].')':'')],
     'offers'     => ['🤝', 'Offers'],
+    'reviews'    => ['⭐', 'Reviews'],
     'disputes'   => ['⚖️', 'Disputes'.($stats['disputes']>0?' ('.$stats['disputes'].')':'')],
     'escrow'     => ['🔐', 'Escrow'.($stats['escrow_open']>0?' ('.$stats['escrow_open'].')':'')],
     'verifications' => ['✅', 'Verifications'],
@@ -706,7 +717,7 @@ $adminNav = [
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Marketing</div>
-    <?php foreach(['newsletter','alerts','rfqs','offers','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
+    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">System</div>
@@ -809,6 +820,8 @@ $adminNav = [
     // ═══════════════════════════════════════════════
     elseif ($section === 'enquiries'):
       include __DIR__ . '/sections/enquiries.php';
+    elseif ($section === 'reviews'):
+      include __DIR__ . '/sections/reviews.php';
     // ═══════════════════════════════════════════════
     // INVENTORY
     // ═══════════════════════════════════════════════
