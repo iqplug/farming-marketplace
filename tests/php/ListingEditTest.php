@@ -10,7 +10,9 @@ $fresh = function (int $seller, string $status) use ($cat): int {
         VALUES (?, "company", ?, "Test edit garri", ?, "Old words", 40000, "bag", 2, 30, "Ibadan, Oyo", "", "uploads/products/t-old.jpg", ?)', [$seller, $cat(), $slug, $status]);
 };
 $row = fn(int $id) => \DB::fetch('SELECT * FROM products WHERE id=?', [$id]);
+$purge = fn() => \DB::run("DELETE FROM products WHERE slug LIKE 't-edit-%'");
 return [
+    '(setup) remove test listings left by an earlier interrupted run' => function () use ($purge) { $purge(); t_assert(true, ''); },
     'price, stock, MOQ and unit change at once on a live listing' => function () use ($fresh, $row) {
         $f = t_db_reset_fixture(); $id = $fresh($f['sellerA'], 'active');
         $r = SP::update($f['sellerA'], 'farmer', $id, ['price' => '42,500', 'stock' => '12', 'moq' => '3', 'unit' => 'bag'], null);
@@ -73,5 +75,8 @@ return [
         $f = t_db_reset_fixture(); $id = $fresh($f['sellerA'], 'active');
         t_equal($thrown(fn() => SP::update($f['sellerA'], 'farmer', $id, [], null)), 'Nothing to change.', 'refused');
         \DB::run('DELETE FROM products WHERE id=?', [$id]);
+    },
+    '(cleanup) no test listing is left on the shop' => function () use ($purge) {
+        $purge(); t_equal((int)\DB::fetch("SELECT COUNT(*) n FROM products WHERE slug LIKE 't-edit-%'")['n'], 0, 'none left');
     },
 ];

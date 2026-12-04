@@ -1,5 +1,18 @@
 # Changelog
 
+## v12 · "Now" phase: listing edits, reviews, go-live checklist, Farm World speed, health watch
+
+- **Sellers edit their own listings** (Dashboard → My listings → Edit). Price, stock, minimum order and unit change at once. Name, description, category, origin and photo changes on a live listing wait for staff approval (Admin → Products → "Changes waiting"), and the old version stays on sale until then. The seller is told when changes are approved or rejected.
+- **Pending products need a price before they go live**: Admin → Products → Pending has a ₦ box and an Approve button on each row; a product at ₦0 can no longer be made active.
+- **Reviews from real buyers only**: a buyer can review each item once its order is delivered and paid, with 1 to 5 stars, a comment and an optional photo. Reviews show "verified purchase" and the buyer's first name only. Sellers can reply once (Dashboard → 💬 Reviews). Staff can hide a review with a reason (Admin → Reviews); hidden reviews stop counting towards the rating and the IQP score.
+- **Admin → 🚦 Go-live checklist**: checks security settings, the database, payment keys (live or test, never shown), webhooks, SMS, email, scheduled jobs, backups, upload folder and the catalogue, and says how to fix each one. Every scheduled job now records when it last ran.
+- **Admin → 📱 Farm World speed**: each visit sends one anonymous report (device kind, system, browser, graphics chip, frames per second) about a minute in, so you can see how real phones run Farm World. No names, accounts or IP addresses are kept; at most 3 reports an hour per visitor.
+- **Health watch** (`cron/health.php`, every 10 minutes): website answering, payments failing to start, bad payment-notice signatures, paid payments not updating their order, error spikes, stale backups and stopped scheduled jobs. The admin gets one email (and a text if SMS is set up) when a check starts failing and one when it is fixed. If the database itself is down, one email an hour.
+- **Backups you can trust**: `scripts/restore_test.sh` loads the newest backup into a throw-away database, counts the key tables, unpacks the files and cleans up, without touching the live site.
+- **Automatic tests on GitHub**: every push builds a fresh database from the migrations (twice, to prove they re-run safely), runs all PHP tests, checks every PHP and Farm World file parses, and builds the web app.
+- Database migration 025 (`php scripts/install_db.php`).
+- Tests: `tests/php/ListingEditTest.php`, `ReviewTest.php`, `GoLiveTest.php`, `WorldPerfTest.php`, `HealthTest.php`; browser checks `tests/listing_edit_ui.py`, `tests/reviews_ui.py`, `tests/golive_perf_ui.py`; full local suite `tests/run_all.sh`.
+
 ## v11.3 · Phones in every country, phone confirmation and sign-in codes
 
 - Phone numbers are read with the user's country (all 54 African countries plus the UK, US, EU, Gulf, China, India and other trading partners) and saved in international form (+254712345678). Before, only Nigerian local numbers could be texted. Unclear numbers are refused rather than guessed.

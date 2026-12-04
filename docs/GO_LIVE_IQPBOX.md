@@ -76,8 +76,9 @@ cPanel → *Email Accounts*: create `noreply@iqpbox.com`. *Email Deliverability*
 | `0 3 * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/daily.php >> /home/iqpbjclg/logs/cron.log 2>&1` |
 | `*/10 * * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/reconcile_payments.php >> /home/iqpbjclg/logs/cron.log 2>&1` (payments + ad holds) |
 | `*/5 * * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/world_cleanup.php >> /home/iqpbjclg/logs/cron.log 2>&1` (ephemeral chat) |
+| `*/10 * * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/health.php >> /home/iqpbjclg/logs/cron.log 2>&1` (health watch: alerts you once when something breaks, once when fixed) |
 | `15 2 * * *` | `/home/iqpbjclg/public_html/scripts/backup.sh /home/iqpbjclg/iqp-backups >> /home/iqpbjclg/logs/backup.log 2>&1` |
-`chmod +x scripts/backup.sh restore.sh`. Download a backup off-server weekly (cPanel backups on the same account are not a disaster plan).
+`chmod +x scripts/backup.sh scripts/restore.sh scripts/restore_test.sh`. Once a month run `scripts/restore_test.sh` to prove the newest backup restores (see the v12 upgrade notes). Download a backup off-server weekly (cPanel backups on the same account are not a disaster plan).
 
 ## 11. Smoke test (do all of it, on the live domain)
 ```bash
@@ -134,6 +135,17 @@ In a browser: home page and product images; **register a test buyer**, add to ca
 - **Anthropic key:** v9 and earlier shipped `api/claude.php`, which let anyone use your Anthropic key. It is deleted in this package; also delete it from the server if an old copy remains. If `ANTHROPIC_API_KEY` or `CLAUDE_API` was set in your `.env`, open console.anthropic.com → Usage, look for spending you do not recognise, and create a new key.
 - The AI advisor now needs a signed-in account (20 questions per person per hour).
 - **Two-step sign-in for admins:** add `APP_KEY=` to your `.env` with a long random value (`php -r 'echo bin2hex(random_bytes(32));'`). At the next admin sign-in each admin scans a QR code with an authenticator app and saves 10 backup codes. Lost phone and codes: `php scripts/reset_2fa.php their@email`. Without `APP_KEY` the dashboard shows a red warning and two-step sign-in stays off.
+
+## Upgrading to v12 ("Now" phase)
+This package also contains everything in v11.3. If you never installed v11.3, do its step 1 (database settings in `.env`) first.
+1. Back up first: cPanel → Backup, or `bash ~/public_html/scripts/backup.sh ~/iqp-backups`.
+2. Extract the update over `public_html`. It does not contain `config/database.php` or `.env`, so your settings stay as they are.
+3. Terminal: `cd ~/public_html && php scripts/install_db.php` (applies migrations 024 and 025; safe to re-run; "skipped" lines are normal).
+4. Cron jobs: add the health watch (`*/10 * * * *` … `cron/health.php`, see section 10) and, if it is not there yet, the nightly backup (`15 2 * * *` … `scripts/backup.sh`). Put your email in `.env` as `ADMIN_EMAIL=` so alerts reach you, and `SUPPORT_PHONE=+234…` for text alerts.
+5. Restore test: cPanel → MySQL Databases → create a database named `<your database name>_restoretest` and add your database user to it with all privileges. Then `chmod +x scripts/*.sh && scripts/restore_test.sh`. It should end with "PASS".
+6. Open Admin → 🚦 Go-live checklist and fix every ❌ from the top down. Refresh after each fix. The ⚠️ lines can wait.
+7. Admin → Products → Pending: type a price and press Approve for each product you want on sale.
+8. If you edited `assets/app/app.*.js` by hand on the server, those edits are replaced by the new bundle. Tell me what you changed and I will put it in the source.
 
 ## Upgrading to v11.3 (phones in every country, SMS codes)
 1. Database password: make sure `DB_NAME`, `DB_USER` and `DB_PASS` are in the `.env` above `public_html` and the site works, **before** `config/database.php` loses its fallback values. Change the database user's password in cPanel first if it was ever written into a file.

@@ -86,7 +86,9 @@ with sync_playwright() as p:
         txt = pg.inner_text('#prompt')
         if label == 'phone':
             check('phone prompt says to tap', txt.startswith('👆 Tap here'), txt)
-            pg.tap('#prompt'); pg.wait_for_timeout(1200)
+            pg.tap('#prompt')
+            try: pg.wait_for_function("() => /stall/i.test((document.querySelector('#side') || document.body).innerText)", timeout=15000)
+            except Exception: pass
             side = pg.evaluate("() => (document.querySelector('#side') || document.body).innerText")
             check('tapping the prompt opens the stall panel', 'Open stall' in side or 'stall' in side.lower(), side[:200])
             check('the stall panel links to the listing form', pg.query_selector('a[href="/dashboard#products"]') is not None)

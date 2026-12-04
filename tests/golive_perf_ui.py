@@ -3,7 +3,7 @@ import sys, os, subprocess, time
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from admin_login import admin_login, ROOT
-BASE = os.environ.get('BASE', 'http://127.0.0.1:8110')
+BASE = (sys.argv[1] if len(sys.argv) > 1 else os.environ.get('BASE', 'http://127.0.0.1:8110')).rstrip('/')
 def q(sql): return subprocess.run(['php', '-r', 'require "config/helpers.php"; echo json_encode(\\DB::fetchAll($argv[1]));', sql], capture_output=True, text=True, cwd=ROOT).stdout
 ok = True
 def check(c, m):
