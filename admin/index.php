@@ -639,6 +639,8 @@ $adminNav = [
     'rfqs'       => ['🧾', 'RFQs'.($stats['rfqs_open']>0?' ('.$stats['rfqs_open'].')':'')],
     'offers'     => ['🤝', 'Offers'],
     'reviews'    => ['⭐', 'Reviews'],
+    'golive'     => ['🚦', 'Go-live checklist'],
+    'worldperf'  => ['📱', 'Farm World speed'],
     'disputes'   => ['⚖️', 'Disputes'.($stats['disputes']>0?' ('.$stats['disputes'].')':'')],
     'escrow'     => ['🔐', 'Escrow'.($stats['escrow_open']>0?' ('.$stats['escrow_open'].')':'')],
     'verifications' => ['✅', 'Verifications'],
@@ -721,7 +723,7 @@ $adminNav = [
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">System</div>
-    <?php foreach(['logs'] as $id): ?>
+    <?php foreach(['golive','worldperf','logs'] as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Business OS</div>
@@ -822,6 +824,10 @@ $adminNav = [
       include __DIR__ . '/sections/enquiries.php';
     elseif ($section === 'reviews'):
       include __DIR__ . '/sections/reviews.php';
+    elseif ($section === 'golive'):
+      include __DIR__ . '/sections/golive.php';
+    elseif ($section === 'worldperf'):
+      include __DIR__ . '/sections/worldperf.php';
     // ═══════════════════════════════════════════════
     // INVENTORY
     // ═══════════════════════════════════════════════

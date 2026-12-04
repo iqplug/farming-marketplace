@@ -215,7 +215,28 @@ function collide(p) {
 }
 function camFree(x, y, z) { if (y > 5.2) return true; for (const q of S.solids) { if (q.cx !== undefined) continue; if (x > q.x0 - 0.9 && x < q.x1 + 0.9 && z > q.z0 - 0.9 && z < q.z1 + 0.9) { if (q.x1 - q.x0 > 8 || q.z1 - q.z0 > 8) { if (y < 12) return false; } else if (y < 4.9) return false; } } return true; }
 let last = performance.now(), frames = 0, stepAcc = 0, vx = 0, vz = 0, fpsAcc = 0, fpsN = 0, lowStreak = 0;
+// v12: one anonymous frame-rate report per visit, measured 15 to 45 s after the world starts, only while it is
+// visible and not paused, so staff can see how real phones run it (Admin → Farm World speed). No personal data.
+const PERF = { t0: 0, d: [], sent: (() => { try { return sessionStorage.getItem('fw_perf') === '1'; } catch (_) { return true; } })(),
+  // shorter windows only for automated tests on a local machine (?perftest)
+  w: /[?&]perftest\b/.test(location.search) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? [1000, 4000, 5] : [15000, 45000, 60] };
+function perfSample(ms) {
+  if (PERF.sent || document.hidden || S.pause || !S.city || ms <= 0 || ms > 1000) { if (document.hidden) PERF.t0 = 0; return; }
+  const now = performance.now(); if (!PERF.t0) { PERF.t0 = now; PERF.d = []; return; }
+  const el = now - PERF.t0; if (el > PERF.w[0]) PERF.d.push(ms);
+  if (el < PERF.w[1] || PERF.d.length < PERF.w[2]) return;
+  PERF.sent = true; try { sessionStorage.setItem('fw_perf', '1'); } catch (_) {}
+  const d = PERF.d.slice().sort((a, b) => a - b), at = (q) => d[Math.min(d.length - 1, Math.floor(q * d.length))];
+  const ua = navigator.userAgent || '';
+  const device = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ? 'tablet' : /Mobi|Android|iPhone|iPod/i.test(ua) ? 'phone' : 'desktop';
+  const os = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) ? 'ios' : /Windows/i.test(ua) ? 'windows' : /Mac OS X|Macintosh/i.test(ua) ? 'mac' : /Linux/i.test(ua) ? 'linux' : 'other';
+  const browser = /SamsungBrowser/i.test(ua) ? 'samsung' : /Edg\//i.test(ua) ? 'edge' : /Firefox|FxiOS/i.test(ua) ? 'firefox' : /Chrome|CriOS/i.test(ua) ? 'chrome' : /Safari/i.test(ua) ? 'safari' : 'other';
+  let gpu = ''; try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).slice(0, 80); } catch (_) {}
+  api(FW.API, { action: 'perf', device, os, browser, gpu, cores: navigator.hardwareConcurrency || 0, memory_gb: navigator.deviceMemory || 0,
+    quality: S.tier, fps_median: (1000 / at(0.5)).toFixed(1), fps_low: (1000 / at(0.95)).toFixed(1), seconds: Math.max(10, Math.round((now - PERF.t0 - PERF.w[0]) / 1000)) }).catch(() => {});
+}
 function frame(now) {
+  perfSample(now - last);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; frames++; const t = now / 1000;
   fpsN++; if (!fpsAcc) fpsAcc = now; if (now - fpsAcc > 3000) { const avg = (now - fpsAcc) / 1000 / fpsN; S.fps = Math.round(1 / avg); if ($('fps')) $('fps').textContent = S.fps + ' fps · ' + S.tier; if (S.quality === 'auto' && !S.autoLow) { lowStreak = avg > 0.034 ? lowStreak + 1 : 0; if (lowStreak >= 2) { lowStreak = 0; if (S.autoTier === 'high') S.autoTier = 'medium'; else S.autoLow = true; setQuality('auto'); toast('Switched to lighter graphics for smoother movement (Menu → Graphics).'); } } fpsAcc = now; fpsN = 0; }
   let ix = (S.keys.KeyD || S.keys.ArrowRight ? 1 : 0) - (S.keys.KeyA || S.keys.ArrowLeft ? 1 : 0) + S.joy.x, iz = (S.keys.KeyS || S.keys.ArrowDown ? 1 : 0) - (S.keys.KeyW || S.keys.ArrowUp ? 1 : 0) + S.joy.y;

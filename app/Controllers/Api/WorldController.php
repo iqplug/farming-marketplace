@@ -48,6 +48,7 @@ final class WorldController
                 'weather'     => JsonResponse::success(['weather' => \IqpBox\Services\WeatherService::forCity((int)($_GET['city_id'] ?? 0))]),
                 'insights'    => JsonResponse::success($this->world->insights($this->requireLogin())),
                 'offer'       => $this->offer(),
+                'perf'        => $this->perf(),
                 'admin_pending' => $this->adminPending(),
                 'admin_moderate' => $this->adminModerate(),
                 'admin_ad_review' => $this->adminAdReview(),
@@ -230,6 +231,15 @@ final class WorldController
         $r = ChatService::sendDm($u, (int)($_POST['to'] ?? 0), (string)($_POST['body'] ?? ''), (int)($_POST['stall_id'] ?? 0) ?: null);
         RealtimeService::publishUser((int)($_POST['to'] ?? 0), ['t' => 'dm']);
         JsonResponse::success($r);
+    }
+
+    /** One anonymous frame-rate report per visit (v12, WorldPerfService). Signed-in or not. */
+    private function perf(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') JsonResponse::failure('Use POST.', 405, [], ApiErrorCode::VALIDATION_FAILED);
+        verifyCsrf();
+        \IqpBox\Services\WorldPerfService::record($_POST);
+        JsonResponse::success(['ok' => true]);
     }
 
     private function report(): void

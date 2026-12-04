@@ -622,6 +622,14 @@ function notifySecurityAlert(string $subject, string $message): void {
     }
 }
 
+/** Record that a scheduled job ran (Admin → Go-live checklist shows it). Never throws. */
+function cronMark(string $job): void {
+    try {
+        \DB::run('INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)',
+            ['cron_last_' . preg_replace('/[^a-z_]/', '', $job), date('Y-m-d H:i:s')]);
+    } catch (\Throwable $e) { error_log('cronMark: ' . $e->getMessage()); }
+}
+
 /**
  * A phone number in the international form SMS providers need, or '' if it cannot be read with confidence.
  * $country is the ISO code of the user's country (default Nigeria); numbers typed with their +code keep it.
