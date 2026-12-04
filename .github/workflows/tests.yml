@@ -1,0 +1,71 @@
+# Runs on every push and pull request: builds a fresh database from the migrations, runs the PHP tests,
+# checks every PHP and JavaScript file parses, and checks the web app bundle builds. (v12)
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: iqp_ci
+          MARIADB_USER: ci
+          MARIADB_PASSWORD: ci
+          MARIADB_ROOT_PASSWORD: ci-root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      APP_ENV: local
+      IQP_ENV_FILE: /nonexistent
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_NAME: iqp_ci
+      DB_USER: ci
+      DB_PASS: ci
+      SITE_URL: http://127.0.0.1
+      PAYMENTS_FAKE_GATEWAY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, curl, gd, sodium, intl, zip
+          coverage: none
+      - name: Test key and a mail stub (emails are written to a folder, never sent)
+        run: |
+          echo "APP_KEY=$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+          printf '#!/bin/sh\nmkdir -p /tmp/test-mail; cat > /tmp/test-mail/$(date +%%s%%N).eml\n' | sudo tee /usr/sbin/sendmail >/dev/null
+          sudo chmod +x /usr/sbin/sendmail
+      - name: Every PHP file parses
+        run: |
+          bad=0
+          while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "Parse error: $f"; bad=1; }; done \
+            < <(find . -name '*.php' -not -path './vendor/*' -not -path '*/node_modules/*' -print0)
+          exit $bad
+      - name: Build the database from schema and migrations (twice, to prove they re-run safely)
+        run: |
+          php scripts/install_db.php --seed
+          php scripts/install_db.php
+          php scripts/seed_world.php
+      - name: PHP tests
+        run: php tests/php/run.php
+  js:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Farm World scripts parse
+        run: for f in world/js/*.js; do node --check "$f" || exit 1; done
+      - name: Web app bundle builds
+        run: cd tools/build && npm ci && node build.mjs

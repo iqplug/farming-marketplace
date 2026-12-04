@@ -28,6 +28,21 @@ foreach ($glChecks as $c) $glGroups[$c['group']][] = $c;
     </table>
   </div>
 <?php endforeach; ?>
+<?php $glHealth = \IqpBox\Services\HealthService::all(); ?>
+<div class="card" style="padding:18px;margin-bottom:16px">
+  <h3 style="margin:0 0 4px;font-size:15px;color:#1B1D1A">Health watch (every 10 minutes)</h3>
+  <?php if (!$glHealth): ?>
+    <p style="color:#5E655C;font-size:13px;margin:0">Not running yet. Add the cron job: <code>*/10 * * * * php <?= h(dirname(__DIR__, 2)) ?>/cron/health.php</code></p>
+  <?php else: ?>
+  <p style="color:#5E655C;font-size:12px;margin:0 0 8px">You get one email (and a text if SMS is set up) when a check starts failing, and one when it is fixed.</p>
+  <table><tbody>
+  <?php foreach ($glHealth as $hc): ?>
+    <tr><td style="width:28px"><?= $glIcon[$hc['status']] ?? '' ?></td><td style="width:200px;font-weight:600"><?= h($hc['check_key']) ?></td>
+        <td style="font-size:13px;white-space:normal"><?= h($hc['detail']) ?></td><td style="font-size:12px;color:#5E655C"><?= h($hc['updated_at']) ?></td></tr>
+  <?php endforeach; ?>
+  </tbody></table>
+  <?php endif; ?>
+</div>
 <div class="card" style="padding:18px">
   <h3 style="margin:0 0 8px;font-size:15px;color:#1B1D1A">Done by hand (this page cannot check them)</h3>
   <ol style="margin:0;padding-left:20px;font-size:13px;color:#1B1D1A;line-height:1.8">
