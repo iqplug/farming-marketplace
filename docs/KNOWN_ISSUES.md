@@ -1,6 +1,7 @@
 # Known issues
 
 ## v12 "Now" phase
+- `.env`: a value that really contains a space followed by `#` (for example a password `abc #12`) must now be put in quotes: `DB_PASS="abc #12"`. Without quotes everything from ` #` on is treated as a comment.
 - Farm World speed numbers from this test machine are not meaningful (it draws 3D without a graphics card, about 1.4 fps). Real numbers arrive once visitors open Farm World on the live site.
 - Graphics-chip names come from the browser; Safari and Firefox often report only a generic name such as "Apple GPU".
 - The health watch checks the site by loading its own home page from the server. If Cloudflare blocks the server's own address, the "site" check fails; allow the server IP in Cloudflare → Security → WAF tools.

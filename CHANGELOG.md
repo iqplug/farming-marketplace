@@ -10,6 +10,7 @@
 - **Health watch** (`cron/health.php`, every 10 minutes): website answering, payments failing to start, bad payment-notice signatures, paid payments not updating their order, error spikes, stale backups and stopped scheduled jobs. The admin gets one email (and a text if SMS is set up) when a check starts failing and one when it is fixed. If the database itself is down, one email an hour.
 - **Backups you can trust**: `scripts/restore_test.sh` loads the newest backup into a throw-away database, counts the key tables, unpacks the files and cleans up, without touching the live site.
 - **Automatic tests on GitHub**: every push builds a fresh database from the migrations (twice, to prove they re-run safely), runs all PHP tests, checks every PHP and Farm World file parses, and builds the web app.
+- **Settings file fix**: a comment after a value in `.env` (as in `.env.example`: `APP_ENV=production   # production | local`) was read as part of the value, so such a line gave APP_ENV "production   # production | local", and `FLW_SECRET_HASH=   # …` gave Flutterwave's webhook check the comment as its secret. A `#` after a space now starts a comment; a `#` inside a value (`ab#cd`) and anything in quotes are kept.
 - Database migration 025 (`php scripts/install_db.php`).
 - Tests: `tests/php/ListingEditTest.php`, `ReviewTest.php`, `GoLiveTest.php`, `WorldPerfTest.php`, `HealthTest.php`; browser checks `tests/listing_edit_ui.py`, `tests/reviews_ui.py`, `tests/golive_perf_ui.py`; full local suite `tests/run_all.sh`.
 

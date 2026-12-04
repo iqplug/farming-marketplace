@@ -21,4 +21,8 @@ return [
         t_equal($run("T_KEY=fromfile\n", ['T_KEY' => 'fromserver'], 'T_KEY'), "T_KEY='fromserver';", 'server wins');
         t_equal($run("T_KEY=fromfile\n", ['T_KEY' => ''], 'T_KEY'), "T_KEY='';", 'even an empty server value');
     },
+    'a comment after an unquoted value is not part of the value' => function () use ($run) {
+        $out = $run("T_ENV=production                 # production | local\nT_HASH=                   # the secret hash\nT_PW=ab#cd\nT_P2=#abc\nT_Q=\"x # y\"  # note\nT_S='p #q'\n", [], 'T_ENV,T_HASH,T_PW,T_P2,T_Q,T_S');
+        t_equal($out, "T_ENV='production';T_HASH='';T_PW='ab#cd';T_P2='#abc';T_Q='x # y';T_S='p #q';", 'comments stripped, # inside a value or quotes kept');
+    },
 ];
