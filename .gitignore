@@ -12,3 +12,9 @@ realtime/node_modules/
 .superpowers/
 __pycache__/
 tools/build/node_modules/
+
+# test photos and customer review photos never go in the repository (v12)
+uploads/products/t-*
+uploads/reviews/*
+!uploads/reviews/.htaccess
+!uploads/reviews/index.html

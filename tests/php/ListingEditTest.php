@@ -10,7 +10,7 @@ $fresh = function (int $seller, string $status) use ($cat): int {
         VALUES (?, "company", ?, "Test edit garri", ?, "Old words", 40000, "bag", 2, 30, "Ibadan, Oyo", "", "uploads/products/t-old.jpg", ?)', [$seller, $cat(), $slug, $status]);
 };
 $row = fn(int $id) => \DB::fetch('SELECT * FROM products WHERE id=?', [$id]);
-$purge = fn() => \DB::run("DELETE FROM products WHERE slug LIKE 't-edit-%'");
+$purge = function () { \DB::run("DELETE FROM products WHERE slug LIKE 't-edit-%'"); foreach (glob(dirname(__DIR__, 2) . '/uploads/products/t-reject-*') ?: [] as $f) @unlink($f); };
 return [
     '(setup) remove test listings left by an earlier interrupted run' => function () use ($purge) { $purge(); t_assert(true, ''); },
     'price, stock, MOQ and unit change at once on a live listing' => function () use ($fresh, $row) {
@@ -78,5 +78,6 @@ return [
     },
     '(cleanup) no test listing is left on the shop' => function () use ($purge) {
         $purge(); t_equal((int)\DB::fetch("SELECT COUNT(*) n FROM products WHERE slug LIKE 't-edit-%'")['n'], 0, 'none left');
+        t_equal(glob(dirname(__DIR__, 2) . '/uploads/products/t-reject-*') ?: [], [], 'no test photo left');
     },
 ];
