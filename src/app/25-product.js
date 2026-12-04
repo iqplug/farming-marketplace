@@ -33,7 +33,7 @@ const ProductPage = ({ slug, onAddCart, setNav }) => {
             React.createElement("div", null,
                 React.createElement("h1", { style: { fontFamily: "var(--display)", fontWeight: 400, fontSize: 34, lineHeight: 1.1, marginBottom: 8 } }, p.name),
                 React.createElement("p", { style: { color: "var(--muted)", marginBottom: 14 } }, [p.seller, p.origin].filter(Boolean).join(" · ")),
-                React.createElement("p", { style: { marginBottom: 16 } }, React.createElement("span", { style: { fontFamily: "var(--display)", fontSize: 32, color: "var(--pepper)" } }, "₦" + Number(p.price).toLocaleString()), React.createElement("span", { style: { color: "var(--muted)" } }, " per " + (p.unit || "unit"))),
+                React.createElement("p", { style: { marginBottom: 16 } }, React.createElement("span", { style: { fontFamily: "var(--display)", fontSize: 32, color: "var(--pepper)" } }, "₦" + Number(p.price).toLocaleString()), altPrice(p.price) ? React.createElement("span", { style: { fontSize: 15, color: "var(--muted)", marginLeft: 8 } }, altPrice(p.price)) : null, React.createElement("span", { style: { color: "var(--muted)" } }, " per " + (p.unit || "unit"))),
                 React.createElement("dl", { style: { display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 16, marginBottom: 16 } },
                     fact("Minimum order", moq + " " + (p.unit || "")),
                     fact("In stock", p.stock > 0 ? Number(p.stock).toLocaleString() + " " + (p.unit || "") : "Out of stock"),

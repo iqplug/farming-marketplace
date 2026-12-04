@@ -19,11 +19,25 @@ final class PayController
                 'return'   => $this->returned(),
                 'status'   => $this->status(),
                 'fake_pay' => $this->fakePay(),
+                'momo_quote' => $this->momoQuote(),
                 default    => JsonResponse::failure('Unknown action.', 400, [], ApiErrorCode::UNKNOWN_ACTION),
             };
         } catch (\InvalidArgumentException $e) {
             JsonResponse::validationFailure($e->getMessage());
         }
+    }
+
+    /** v12: what a mobile-money payment of this order will cost in the buyer's currency (same sum the payment page charges). */
+    private function momoQuote(): void
+    {
+        $u = $this->user();
+        $cur = strtoupper((string)($_GET['currency'] ?? ''));
+        if (!isset(\IqpBox\Services\CurrencyService::momoCurrencies()[$cur])) throw new \InvalidArgumentException('Mobile money is not available for that currency.');
+        $o = \DB::fetch('SELECT total FROM orders WHERE order_ref=? AND buyer_id=?', [(string)($_GET['order_ref'] ?? ''), (int)$u['id']]);
+        $naira = $o ? (float)$o['total'] : (float)($_GET['amount'] ?? 0);
+        if ($naira <= 0) throw new \InvalidArgumentException('Nothing to pay.');
+        $r = \IqpBox\Services\CurrencyService::rates()[$cur];
+        JsonResponse::success(['currency' => $cur, 'amount' => \IqpBox\Services\CurrencyService::momoCharge($naira, $cur), 'naira' => $naira, 'rate' => $r['rate'], 'rate_date' => $r['date']]);
     }
 
     private function user(): array
@@ -44,7 +58,7 @@ final class PayController
             $o = \DB::fetch('SELECT id FROM orders WHERE order_ref=? AND buyer_id=?', [(string)$_POST['order_ref'], (int)$u['id']]);
             $target = (int)($o['id'] ?? 0);
         }
-        JsonResponse::success($this->pay->start($u, $purpose, $target, (string)($_POST['gateway'] ?? ''), (float)($_POST['amount'] ?? 0), (string)($_POST['return_to'] ?? '')));
+        JsonResponse::success($this->pay->start($u, $purpose, $target, (string)($_POST['gateway'] ?? ''), (float)($_POST['amount'] ?? 0), (string)($_POST['return_to'] ?? ''), (string)($_POST['currency'] ?? 'NGN')));
     }
 
     /** The buyer's browser lands here from Paystack (?reference=) or Flutterwave (?tx_ref=&transaction_id=&status=). */

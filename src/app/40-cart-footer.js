@@ -42,7 +42,16 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
             } catch (_) {}
         })();
     }, []);
+    // v12 mobile money: only when the server lists currencies for it
+    const momoList = ((window.__iqpSettings || {}).mobile_money) || {};
+    const [momoCur, setMomoCur] = useState("");
+    const [momoQuote, setMomoQuote] = useState(null);
+    React.useEffect(() => {
+        if (method !== "momo" || !momoCur || !(cart.total > 0)) { setMomoQuote(null); return; }
+        getJsonEndpoint("api/pay.php", { action: "momo_quote", currency: momoCur, amount: cart.total }).then(({ data }) => setMomoQuote(data && data.success ? data : null)).catch(() => setMomoQuote(null));
+    }, [method, momoCur, cart.total]);
     const enabled = gateways.filter(g => {
+        if (g.id === "momo") return Object.keys(momoList).length > 0;
         if (!gwSettings) return g.enabled;
         // Map gateway id to settings key; unknown ids stay as-is.
         const key = g.id === "crypto" || g.id === "usdt" ? "forgelayer" : g.id;
@@ -65,6 +74,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
         if (!user) { setNav("login"); return; }
         if (!cart.items.length) { setMsg("Your cart is empty."); return; }
         if (!shipping.name || !shipping.email || !shipping.address) { setMsg("Please complete shipping details."); return; }
+        if (method === "momo" && !momoCur) { setMsg("Choose the currency of your mobile money account."); return; }
         setPaying(true); setMsg("");
         try {
             const { data } = await postJsonEndpoint("api/marketplace.php", Object.assign({ action: "checkout", gateway: method || "wallet" }, shipping));
@@ -73,8 +83,8 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                 if (setOrderId) setOrderId(data.order.order_ref);
                 try { localStorage.setItem("iqp_last_order", data.order.order_ref); } catch (_) {}
                 const g = method || "wallet";
-                if (["paystack", "flutterwave", "wallet"].indexOf(g) !== -1) {
-                    const pr = await startOrderPayment(data.order.order_ref, g);
+                if (["paystack", "flutterwave", "wallet", "momo"].indexOf(g) !== -1) {
+                    const pr = await startOrderPayment(data.order.order_ref, g, g === "momo" ? momoCur : "NGN");
                     if (pr.redirected) return;
                     if (pr.error) setMsg("Order " + data.order.order_ref + " was placed. " + pr.error + " You can pay from the order page.");
                 }
@@ -131,8 +141,15 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                                 ))
                             )
                         );
-                    })
-                )
+                    }),
+                    method === "momo" && React.createElement("div", { style: { display: "grid", gap: 8, marginTop: 4 } },
+                        React.createElement("label", { htmlFor: "momo-cur", style: { fontWeight: 700, fontSize: 14 } }, "Your mobile money currency"),
+                        React.createElement("select", { id: "momo-cur", value: momoCur, onChange: e => setMomoCur(e.target.value), style: { padding: "10px 12px", fontSize: 16, borderRadius: 8, border: "1px solid var(--line)", maxWidth: 320 } },
+                            React.createElement("option", { value: "" }, "Choose…"),
+                            Object.entries(momoList).map(([c, x]) => React.createElement("option", { key: c, value: c }, x.name + " (" + c + ")"))),
+                        momoQuote && React.createElement("p", { role: "status", style: { margin: 0, fontSize: 14 } },
+                            "You will pay about ", React.createElement("b", null, momoQuote.currency + " " + Number(momoQuote.amount).toLocaleString()),
+                            " for ₦" + Number(momoQuote.naira).toLocaleString() + " (₦" + momoQuote.rate + " per " + momoQuote.currency + ", rate of " + momoQuote.rate_date + ", plus conversion costs). The exact sum is on the Flutterwave page.")))
             ),
             React.createElement("div", null,
                 React.createElement("div", { className: "card", style: { padding: 22 } },
@@ -242,6 +259,11 @@ const Footer = ({ setNav }) => {
                 React.createElement("div", null,
                     React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 10 } }, React.createElement(Logo, { size: 32 }), React.createElement("span", { style: { fontFamily: "var(--display)", color: "var(--green)", fontSize: 17 } }, "IQP Farms")),
                     React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", maxWidth: "34ch" } }, "Farm produce marketplace from Ibadan, Oyo State, with escrow-protected payments."),
+                    Object.keys(((window.__iqpSettings || {}).currencies) || {}).length ? React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14, color: "var(--muted)", marginTop: 10, maxWidth: 240 } }, "Show prices also in",
+                        React.createElement("select", { value: displayCurrency(), onChange: e => { try { localStorage.setItem("iqp.cur", e.target.value); } catch (_) {} window.location.reload(); }, style: { padding: "8px", borderRadius: 8, fontSize: 15 } },
+                            React.createElement("option", { value: "NGN" }, "Naira only"),
+                            Object.entries(window.__iqpSettings.currencies).map(([c, x]) => React.createElement("option", { key: c, value: c }, x.name + " (" + c + ")"))),
+                        React.createElement("span", { style: { fontSize: 13 } }, "A guide only: you always pay in naira.")) : null,
                     React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" } }, socials.map(x => React.createElement("a", { key: x.n, href: x.h, target: "_blank", rel: "noopener noreferrer", "aria-label": x.n, style: { width: 40, height: 40, background: x.bg, borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center" } }, React.createElement(SocialIcon, { name: x.svg }))))),
                 cols.map(c => React.createElement("nav", { key: c.title, "aria-label": c.title }, React.createElement("h2", { style: { fontFamily: "var(--body)", fontWeight: 800, fontSize: 15, marginBottom: 8 } }, c.title),
                     c.links.map(([n, l]) => React.createElement("button", { key: l, onClick: () => { setNav(n); window.scrollTo(0, 0); }, style: { background: "none", border: 0, color: "var(--muted)", fontSize: 15, display: "block", minHeight: 36, cursor: "pointer", textAlign: "left", fontFamily: "inherit", padding: 0 } }, l))))),

@@ -150,6 +150,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=products');
     }
 
+    if ($act === 'fx_rate') {
+        try {
+            \IqpBox\Services\CurrencyService::setRate((string)($_POST['code'] ?? ''), (float)str_replace(',', '', (string)($_POST['rate'] ?? '')), (string)($_POST['source'] ?? ''), (int)(auth()['id'] ?? 0));
+            flash('success', 'Rate saved.');
+        } catch (\InvalidArgumentException $e) { flash('error', $e->getMessage()); }
+        redirect('/admin/?section=currencies');
+    }
+
     if ($act === 'price_check') {
         $pid = (int)($_POST['pid'] ?? 0); $price = (float)str_replace(',', '', (string)($_POST['price'] ?? '0'));
         try {
@@ -658,6 +666,7 @@ $adminNav = [
     'reviews'    => ['⭐', 'Reviews'],
     'golive'     => ['🚦', 'Go-live checklist'],
     'prices'     => ['🏷️', 'Market prices'],
+    'currencies' => ['💱', 'Currencies'],
     'worldperf'  => ['📱', 'Farm World speed'],
     'disputes'   => ['⚖️', 'Disputes'.($stats['disputes']>0?' ('.$stats['disputes'].')':'')],
     'escrow'     => ['🔐', 'Escrow'.($stats['escrow_open']>0?' ('.$stats['escrow_open'].')':'')],
@@ -737,7 +746,7 @@ $adminNav = [
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Marketing</div>
-    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
+    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">System</div>
@@ -842,6 +851,8 @@ $adminNav = [
       include __DIR__ . '/sections/enquiries.php';
     elseif ($section === 'reviews'):
       include __DIR__ . '/sections/reviews.php';
+    elseif ($section === 'currencies'):
+      include __DIR__ . '/sections/currencies.php';
     elseif ($section === 'prices'):
       include __DIR__ . '/sections/prices.php';
     elseif ($section === 'golive'):

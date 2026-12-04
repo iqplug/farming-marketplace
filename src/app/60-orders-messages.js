@@ -57,7 +57,9 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
     const [payBusy, setPayBusy] = React.useState(false);
     const cancelledOrder = !!order && ["cancelled","refunded"].includes(String(order.status || "").toLowerCase());
     const unpaid = !!order && !cancelledOrder && String(order.payment_status || "").toLowerCase() === "unpaid";
-    const payWith = async (g) => { setPayBusy(true); setPayMsg(""); try { const r = await startOrderPayment(order.order_ref, g); if (r.paid) { setPayMsg("✅ " + (r.message || "Paid.")); loadOrder(); } else if (r.error) setPayMsg(r.error); } catch (_) { setPayMsg("Payment could not start. Please try again."); } finally { setPayBusy(false); } };
+    const momoList = ((window.__iqpSettings || {}).mobile_money) || {};
+    const [momoCur, setMomoCur] = React.useState("");
+    const payWith = async (g) => { if (g === "momo" && !momoCur) { setPayMsg("Choose your mobile money currency first."); return; } setPayBusy(true); setPayMsg(""); try { const r = await startOrderPayment(order.order_ref, g, g === "momo" ? momoCur : "NGN"); if (r.paid) { setPayMsg("✅ " + (r.message || "Paid.")); loadOrder(); } else if (r.error) setPayMsg(r.error); } catch (_) { setPayMsg("Payment could not start. Please try again."); } finally { setPayBusy(false); } };
 
     return React.createElement("div", {className:"afade", style:{maxWidth:820,margin:"0 auto"}},
         React.createElement(SH, {title:"📦 Order Details & Tracking",
@@ -70,7 +72,12 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
             React.createElement("div",{style:{fontWeight:800,color:"var(--plantain-ink)",marginBottom:8}},"💳 Pay ₦"+Number(order.total||0).toLocaleString()+" to start processing"),
             React.createElement("div",{style:{fontSize: 14,color:"var(--green-dark)",marginBottom:12}},"Card, bank transfer and USSD open Paystack or Flutterwave's secure page. Your money is held in escrow until delivery."),
             React.createElement("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},
-                [["paystack","💳 Paystack"],["flutterwave","🦋 Flutterwave"],["wallet","👛 IQP Wallet"]].map(([g,l])=>React.createElement("button",{key:g,className:"btn "+(g==="paystack"?"btn-p":"btn-g"),disabled:payBusy,onClick:()=>payWith(g)},l)))),
+                [["paystack","💳 Paystack"],["flutterwave","🦋 Flutterwave"],["wallet","👛 IQP Wallet"]].map(([g,l])=>React.createElement("button",{key:g,className:"btn "+(g==="paystack"?"btn-p":"btn-g"),disabled:payBusy,onClick:()=>payWith(g)},l)),
+                Object.keys(momoList).length ? React.createElement("span",{style:{display:"inline-flex",gap:6,alignItems:"center"}},
+                    React.createElement("select",{"aria-label":"Mobile money currency",value:momoCur,onChange:e=>setMomoCur(e.target.value),style:{padding:"8px",borderRadius:8}},
+                        React.createElement("option",{value:""},"Mobile money: currency"),
+                        Object.entries(momoList).map(([c,x])=>React.createElement("option",{key:c,value:c},x.name+" ("+c+")"))),
+                    React.createElement("button",{className:"btn btn-g",disabled:payBusy,onClick:()=>payWith("momo")},"📱 Mobile money")) : null)),
 
         // Progress bar
         React.createElement("div",{className:"card",style:{padding:22,marginBottom:20}},

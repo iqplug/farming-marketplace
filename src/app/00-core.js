@@ -67,8 +67,8 @@ const postJsonEndpoint = async (endpoint, data, retried) => {
     }
     return { res, text, data: parsed };
 };
-const startOrderPayment = async (orderRef, gateway) => {
-    const { data } = await postJsonEndpoint("api/pay.php", { action: "start", purpose: "order", order_ref: orderRef, gateway: gateway, return_to: "/orders/" + encodeURIComponent(orderRef) });
+const startOrderPayment = async (orderRef, gateway, currency) => {
+    const { data } = await postJsonEndpoint("api/pay.php", { action: "start", purpose: "order", order_ref: orderRef, gateway: gateway, currency: currency || "NGN", return_to: "/orders/" + encodeURIComponent(orderRef) });
     if (data && data.redirect) { window.location.href = data.redirect; return { redirected: true }; }
     if (data && data.success && data.paid) return { paid: true, message: data.message };
     return { error: (data && data.message) || "Payment could not start. Please try again." };
@@ -129,9 +129,19 @@ const FARM_VIDEOS = [
 ];
 const GATEWAYS = [
     { id: "paystack", name: "Paystack", type: "fiat", desc: "Cards, Bank Transfer, USSD", icon: "💳", cur: ["NGN"], enabled: true, fee: "1.5%+₦100", test: false },
-    { id: "flutterwave", name: "Flutterwave", type: "fiat", desc: "Multi-currency, Mobile Money, M-Pesa", icon: "🦋", cur: ["NGN", "USD", "GBP", "EUR", "KES"], enabled: true, fee: "1.4%", test: false },
+    { id: "flutterwave", name: "Flutterwave", type: "fiat", desc: "Cards, bank transfer, USSD (charged in naira)", icon: "🦋", cur: ["NGN"], enabled: true, fee: "1.4%", test: false },
     { id: "wallet", name: "IQP wallet", type: "wallet", desc: "Instant pay from platform balance", icon: "👛", cur: ["NGN"], enabled: true, fee: "0%", test: false },
+    // v12: shown only when the server lists mobile-money currencies (MOBILE_MONEY=1, Flutterwave set up, a rate set)
+    { id: "momo", name: "Mobile money", type: "fiat", desc: "Pay in your own currency: Ghana, Kenya, Uganda, CFA and more", icon: "📱", cur: [], enabled: true, fee: "1.4%", test: false },
 ];
+// v12: approximate prices in the buyer's chosen currency. Shop prices and payments stay in naira.
+const displayCurrency = () => { try { return localStorage.getItem("iqp.cur") || "NGN"; } catch (_) { return "NGN"; } };
+const altPrice = (naira) => {
+    const c = displayCurrency(); const all = (window.__iqpSettings || {}).currencies || {}; const x = all[c];
+    if (c === "NGN" || !x || !(x.rate > 0) || !(Number(naira) > 0)) return "";
+    const v = Number(naira) / x.rate;
+    return "≈ " + x.symbol + v.toLocaleString("en-US", { minimumFractionDigits: x.decimals, maximumFractionDigits: x.decimals });
+};
 // ── Helpers ────────────────────────────────────────────────
 const css = `
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}

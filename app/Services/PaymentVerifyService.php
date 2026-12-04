@@ -241,11 +241,11 @@ final class PaymentVerifyService
     }
 
     /** Flutterwave: successful + NGN + amount covers the order total. */
-    public static function acceptFlutterwave(?array $resp, float $total): bool
+    public static function acceptFlutterwave(?array $resp, float $total, string $currency = 'NGN'): bool
     {
         $d = $resp['data'] ?? null;
         if (!is_array($d) || ($d['status'] ?? '') !== 'successful') { return false; }
-        if (strcasecmp((string)($d['currency'] ?? ''), 'NGN') !== 0) { return false; }
+        if (strcasecmp((string)($d['currency'] ?? ''), $currency) !== 0) { return false; }
         return round((float)($d['amount'] ?? 0), 2) >= round($total, 2);
     }
 
