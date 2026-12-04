@@ -70,6 +70,11 @@ final class GoLive
                 $env('FLW_SECRET_HASH') !== '' ? 'Set.' : 'Missing: Flutterwave payment confirmations will be refused.',
                 'Type a secret in Flutterwave → Settings → Webhooks and the same text in FLW_SECRET_HASH.');
         }
+        $autoPay = $env('PAYOUTS_AUTO') === '1';
+        $add('payouts', 'Payments', 'Seller payouts', $autoPay && $ps === '' ? 'fail' : ($autoPay ? 'ok' : 'warn'),
+            $autoPay ? ($ps === '' ? 'PAYOUTS_AUTO=1 but no Paystack key, so nothing can be sent.' : 'Automatic: cron/payouts.php sends them through Paystack Transfers.')
+                     : 'Manual: staff pay each request and mark it Paid in Admin → Payouts.',
+            'For automatic payouts ask Paystack to enable Transfers, then set PAYOUTS_AUTO=1 and add the cron job: 15 * * * * php ' . $root . '/cron/payouts.php');
         $fake = strtolower($env('PAYMENTS_FAKE_GATEWAY'));
         $add('fake_gateway', 'Payments', 'Test payment gateway is off', in_array($fake, ['1', 'true', 'on', 'yes'], true) ? 'fail' : 'ok',
             in_array($fake, ['1', 'true', 'on', 'yes'], true) ? 'PAYMENTS_FAKE_GATEWAY is on.' : 'Off.', 'Remove PAYMENTS_FAKE_GATEWAY from .env.');

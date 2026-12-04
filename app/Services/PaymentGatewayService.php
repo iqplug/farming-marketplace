@@ -190,6 +190,8 @@ final class PaymentGatewayService
         $result = 'ignored';
         $isCharge = ($gateway === 'paystack' && $event === 'charge.success') || ($gateway === 'flutterwave' && $event === 'charge.completed');
         if ($isCharge && $ref !== '') { $r = $this->confirm($ref, (string)($d['id'] ?? ''), 'webhook'); $result = $r['status']; }
+        // v12: seller payouts sent through Paystack Transfers (PayoutService)
+        if ($gateway === 'paystack' && in_array($event, ['transfer.success', 'transfer.failed', 'transfer.reversed'], true)) $result = PayoutService::onTransferEvent($event, $d);
         \DB::run('UPDATE payment_events SET result=? WHERE gateway=? AND event_key=?', [$result, $gateway, $key]);
         return [200, $result];
     }
