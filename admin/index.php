@@ -150,6 +150,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=products');
     }
 
+    if ($act === 'price_check') {
+        $pid = (int)($_POST['pid'] ?? 0); $price = (float)str_replace(',', '', (string)($_POST['price'] ?? '0'));
+        try {
+            \IqpBox\Services\PriceRecordService::recordCheck($pid, $price, (string)($_POST['basis'] ?? ''), (string)($_POST['region'] ?? ''), (int)(auth()['id'] ?? 0), trim((string)($_POST['url'] ?? '')));
+            if (($_POST['apply'] ?? '') === '1') {
+                \DB::run('UPDATE products SET price = ? WHERE id = ?', [round($price, 2), $pid]);
+                audit('price_check_applied', 'product', $pid, null, ['price' => $price]);
+                flash('success', 'Price check saved and the shop price is now ₦' . number_format($price) . '.');
+            } else {
+                flash('success', 'Price check saved. The shop price was not changed.');
+            }
+        } catch (\InvalidArgumentException $e) {
+            flash('error', $e->getMessage());
+        }
+        redirect('/admin/?section=prices' . (($_POST['only'] ?? '') !== '' ? '&only=' . urlencode((string)$_POST['only']) : ''));
+    }
+
     if ($act === 'review_visibility') {
         try {
             \IqpBox\Services\ReviewService::setHidden((int)($_POST['rid'] ?? 0), ($_POST['hide'] ?? '') === '1', (string)($_POST['reason'] ?? ''), (int)(auth()['id'] ?? 0));
@@ -640,6 +657,7 @@ $adminNav = [
     'offers'     => ['🤝', 'Offers'],
     'reviews'    => ['⭐', 'Reviews'],
     'golive'     => ['🚦', 'Go-live checklist'],
+    'prices'     => ['🏷️', 'Market prices'],
     'worldperf'  => ['📱', 'Farm World speed'],
     'disputes'   => ['⚖️', 'Disputes'.($stats['disputes']>0?' ('.$stats['disputes'].')':'')],
     'escrow'     => ['🔐', 'Escrow'.($stats['escrow_open']>0?' ('.$stats['escrow_open'].')':'')],
@@ -719,7 +737,7 @@ $adminNav = [
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Marketing</div>
-    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
+    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">System</div>
@@ -824,6 +842,8 @@ $adminNav = [
       include __DIR__ . '/sections/enquiries.php';
     elseif ($section === 'reviews'):
       include __DIR__ . '/sections/reviews.php';
+    elseif ($section === 'prices'):
+      include __DIR__ . '/sections/prices.php';
     elseif ($section === 'golive'):
       include __DIR__ . '/sections/golive.php';
     elseif ($section === 'worldperf'):

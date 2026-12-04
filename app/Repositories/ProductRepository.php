@@ -76,6 +76,10 @@ final class ProductRepository
             // v12: visible, verified reviews only, reviewer's first name only, with the seller's reply
             $reviews = dbTableExists('reviews') ? \IqpBox\Services\ReviewService::forProduct($productId) : [];
             $product['reviews'] = $reviews;
+            // v12: the latest researched or staff-checked market price, with its source (estimates are not shown)
+            try { $mp = dbTableExists('price_records') ? \IqpBox\Services\PriceRecordService::latest(false, $productId) : []; } catch (\Throwable $e) { $mp = []; }
+            $product['market_price'] = $mp ? ['price' => (float)$mp[0]['market_price'], 'unit' => $mp[0]['unit'], 'source' => $mp[0]['source_title'] ?: $mp[0]['basis'],
+                'url' => $mp[0]['source_url'], 'date' => $mp[0]['source_date'], 'confidence' => $mp[0]['confidence']] : null;
             return $product;
         } catch (\Throwable) {
             return null;

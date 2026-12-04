@@ -1,0 +1,1134 @@
+{
+ "_note": "Nigerian market prices per catalogue unit, researched 4 December 2026. confidence: quoted = the source names this product at this unit; derived = worked out from a bag, basket or tonne price (assumption in basis); listing = an online seller's current price; estimate = no direct source found, check before relying on it. Apply with: php scripts/apply_prices.php",
+ "researched": "2026-12-04",
+ "currency": "NGN",
+ "fx_usd": 1358,
+ "sources": {
+  "nm_nov": {
+   "title": "Nairametrics: Food prices across five Lagos markets in November 2026",
+   "url": "https://nairametrics.com/2026/11/22/food-prices-across-five-lagos-markets-in-november-2026-where-staples-are-cheaper-and-where-shoppers-pay-more/",
+   "date": "2026-11-22"
+  },
+  "fl_food": {
+   "title": "Finelib: Food & Groceries prices in Nigeria (checked November 2026)",
+   "url": "https://www.finelib.com/knowledge/prices/food-groceries/",
+   "date": "2026-11-01"
+  },
+  "fl_palm": {
+   "title": "Finelib: Palm oil prices in Nigeria (Lagos and Ibadan, 25 litres)",
+   "url": "https://www.finelib.com/knowledge/prices/products/Finelib-Prices-Palm-Oil-Nigeria-Reference-v1.html",
+   "date": "2026-11-01"
+  },
+  "fl_maize": {
+   "title": "Finelib: Maize prices in Nigeria (100kg bag, northern/Ibadan markets)",
+   "url": "https://www.finelib.com/knowledge/prices/products/Finelib-Prices-Maize-Nigeria-Reference-v1.html",
+   "date": "2026-10-01"
+  },
+  "mansa": {
+   "title": "Mansa Markets: Food and grain prices in Nigeria today (AFEX exchange spot and WFP retail)",
+   "url": "https://www.mansamarkets.com/blog/food-prices-in-nigeria-today",
+   "date": "2026-12-03"
+  },
+  "fl_sesame": {
+   "title": "Finelib: Sesame seed prices in Nigeria (exchange spot ₦2,300/kg Sep-Oct 2026)",
+   "url": "https://www.finelib.com/knowledge/prices/products/Finelib-Prices-Sesame-Nigeria-Reference-v1.html",
+   "date": "2026-10-01"
+  },
+  "mansa_cocoa": {
+   "title": "Mansa Markets: West Africa cocoa price gap (Nigerian cocoa $5,380/t on 24 Nov 2026)",
+   "url": "https://www.mansamarkets.com/reports/west-africa-cocoa-price-gap",
+   "date": "2026-11-24"
+  },
+  "cashew": {
+   "title": "Vanguard: Cashew price hits ₦1.8m per tonne (NCAN)",
+   "url": "https://www.vanguardngr.com/?p=2849710",
+   "date": "2026-03-27"
+  },
+  "bd_ginger": {
+   "title": "BusinessDay: dry split ginger ₦13,000/kg in 2026; fresh ginger ₦280,000-₦400,000 per 50kg",
+   "url": "https://businessday.ng/agriculture/article/seedbank-project-fuel-ginger-price-rally-three-years-after-blight/",
+   "date": "2026-06-01"
+  },
+  "nbs_apr": {
+   "title": "NBS Selected Food Price Watch, April 2026 (reported by AllAfrica)",
+   "url": "https://allafrica.com/stories/202606020374.html",
+   "date": "2026-04-30"
+  },
+  "incsan": {
+   "title": "INCSAN Q3 2026 cassava market price review",
+   "url": "https://ng.linkedin.com/in/tony-duru-420299113",
+   "date": "2026-09-30"
+  },
+  "dawanau": {
+   "title": "Daily Trust: Amidst harvest, prices of rice, maize, sorghum rise (Dawanau market, Kano)",
+   "url": "https://dailytrust.com/?p=1978794",
+   "date": "2026-10-15"
+  },
+  "plantain": {
+   "title": "MSME Africa: Lagos food prices, August 2026 (plantain bunches)",
+   "url": "https://msmeafricaonline.com/?p=75646",
+   "date": "2026-08-31"
+  },
+  "awajis": {
+   "title": "Awajis: Prices of food in Nigeria 2026 (latest market rates)",
+   "url": "https://awajis.com/?p=53102",
+   "date": "2026-05-16"
+  },
+  "ns_list": {
+   "title": "NaijaSabi local market prices (pure honey, shea butter per kg)",
+   "url": "https://naijasabi.com.ng/prices/?pg=18",
+   "date": "2026-06-03"
+  },
+  "ns_pflour": {
+   "title": "NaijaSabi: Plantain flour 5kg across 20 local markets",
+   "url": "https://naijasabi.com.ng/prices/plantain-flour-5kg/",
+   "date": "2026-06-03"
+  },
+  "h24": {
+   "title": "24hoursmarket: Food prices in Nigeria, March 2026 (stockfish per 30kg bag)",
+   "url": "https://24hoursmarket.com/?p=27154",
+   "date": "2026-03-31"
+  },
+  "jiji_catfish": {
+   "title": "Jiji.ng listing: Smoked/Dried catfish 1kg, Lagos (₦15,000-₦16,000)",
+   "url": "https://jiji.ng/alimosho/meals-and-drinks/smoked-dried-catfish-1kg-rPPITF6NAWMS4aX8crrRfgXe.html",
+   "date": "2026-12-03"
+  },
+  "jiji_fruit": {
+   "title": "Jiji.ng listings: fresh fruits, Lagos (FeedMe)",
+   "url": "https://jiji.ng/lagos/287-fruits/fresh",
+   "date": "2026-12-03"
+  },
+  "jiji_veg": {
+   "title": "Jiji.ng listings: fresh vegetables (cabbage, sweet corn)",
+   "url": "https://jiji.ng/abuja/287-vegetables/farm",
+   "date": "2026-12-03"
+  },
+  "jiji_spice": {
+   "title": "Jiji.ng listings: uziza seed, black pepper seed, clove seed per 1kg",
+   "url": "https://jiji.ng/port-harcourt/287-spices",
+   "date": "2026-12-03"
+  },
+  "jiji_uziza": {
+   "title": "Jiji.ng listing: Uziza seed 1kg",
+   "url": "https://jiji.ng/287-peppers/black",
+   "date": "2026-12-03"
+  },
+  "iru": {
+   "title": "Selina Wamucii: locust beans retail price in Nigeria (Abuja and Lagos)",
+   "url": "https://www.selinawamucii.com/insights/prices/nigeria/locust-beans/",
+   "date": "2026-12-01"
+  },
+  "tiger": {
+   "title": "Tridge: Tiger nuts Nigeria, sampled transaction 2026-08-28 at $1.65/kg",
+   "url": "https://www.tridge.com/market-overview/tiger-nuts/NG",
+   "date": "2026-08-28"
+  },
+  "zobo": {
+   "title": "Freshdi: Dried hibiscus (zobo) Grade A, $2,200 per tonne FOB Lagos",
+   "url": "https://freshdi.com/product/Dried-Hibiscus-Sabdariffa-Flowers-Grade-A-Deep-Red",
+   "date": "2026-12-01"
+  },
+  "gnoil": {
+   "title": "Legit.ng: Dealers quote new prices (groundnut oil 25 litres ≈ ₦70,000)",
+   "url": "https://www.legit.ng/business-economy/economy/1692368-dealers-quote-prices-rice-garri-yam-food-items-cooking-oils-rise",
+   "date": "2026-01-15"
+  },
+  "bambara": {
+   "title": "Neptune Prime: Prices of grains at Dawasa market, Yobe (Bambara nuts ₦80,000-₦82,000 per bag)",
+   "url": "https://neptuneprime.com.ng/?p=233458",
+   "date": "2026-11-01"
+  },
+  "fx": {
+   "title": "NaijaSabi Price Index: official dollar rate (NFEM) ₦1,358 per $1",
+   "url": "https://naijasabi.com.ng/prices/plantain-flour-5kg/",
+   "date": "2026-12-04"
+  }
+ },
+ "prices": [
+  {
+   "slug": "fresh-cassava-root",
+   "unit": "kg",
+   "price": 40,
+   "confidence": "derived",
+   "source": "incsan",
+   "basis": "Oyo State fresh tubers ₦40,000 per tonne (Sept 2026) = ₦40/kg. The old ₦650/kg was far above market."
+  },
+  {
+   "slug": "cassava-flour",
+   "unit": "kg",
+   "price": 1000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No published HQCF price found; INCSAN says HQCF ended Q3 slightly above July. Set below fufu flour (₦1,450/kg)."
+  },
+  {
+   "slug": "plantain-flour",
+   "unit": "kg",
+   "price": 1500,
+   "confidence": "listing",
+   "source": "ns_pflour",
+   "basis": "5kg pack ₦6,650-₦8,300 across 20 markets = about ₦1,500/kg."
+  },
+  {
+   "slug": "sweet-potatoes",
+   "unit": "kg",
+   "price": 480,
+   "confidence": "derived",
+   "source": "nm_nov",
+   "basis": "Big bag ₦45,000-₦50,000 (Mile 12, Ile-Epo), big bag taken as about 100kg."
+  },
+  {
+   "slug": "dried-crayfish",
+   "unit": "kg",
+   "price": 15000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Premium Times (May 2026): \"original Oron crayfish not less than ₦15,000\", measure not stated."
+  },
+  {
+   "slug": "ripe-plantain",
+   "unit": "bunch",
+   "price": 7000,
+   "confidence": "quoted",
+   "source": "plantain",
+   "basis": "Medium bunch ₦7,000 in Lagos (Aug 2026); big ₦10,500, small ₦3,500."
+  },
+  {
+   "slug": "green-plantain",
+   "unit": "bunch",
+   "price": 7000,
+   "confidence": "quoted",
+   "source": "plantain",
+   "basis": "Medium bunch ₦7,000 in Lagos (Aug 2026)."
+  },
+  {
+   "slug": "fresh-ginger",
+   "unit": "kg",
+   "price": 5600,
+   "confidence": "quoted",
+   "source": "nbs_apr",
+   "basis": "NBS national average ₦5,581.82/kg (April 2026); BusinessDay: ₦280,000-₦400,000 per 50kg."
+  },
+  {
+   "slug": "fresh-carrots",
+   "unit": "kg",
+   "price": 1200,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 per-kg price found; previous catalogue price kept."
+  },
+  {
+   "slug": "watermelon",
+   "unit": "piece",
+   "price": 4500,
+   "confidence": "listing",
+   "source": "jiji_fruit",
+   "basis": "Watermelon ₦4,500 each (FeedMe, Lagos, retail)."
+  },
+  {
+   "slug": "white-yam",
+   "unit": "kg",
+   "price": 1300,
+   "confidence": "derived",
+   "source": "fl_food",
+   "basis": "Medium tuber ₦2,500-₦4,000 (Nov 2026), a medium tuber taken as about 2.5kg."
+  },
+  {
+   "slug": "water-yam",
+   "unit": "kg",
+   "price": 1100,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Set a little below white yam (₦1,300/kg); water yam usually sells for less."
+  },
+  {
+   "slug": "yellow-yam",
+   "unit": "kg",
+   "price": 1400,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Set a little above white yam (₦1,300/kg); yellow yam is scarcer."
+  },
+  {
+   "slug": "cocoyam-taro",
+   "unit": "kg",
+   "price": 1000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 published price found."
+  },
+  {
+   "slug": "irish-potato",
+   "unit": "kg",
+   "price": 1500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No per-kg 2026 price found (only \"big basket\" quotes without a weight)."
+  },
+  {
+   "slug": "orange-fleshed-sweet-potato",
+   "unit": "kg",
+   "price": 600,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Set above ordinary sweet potato (₦480/kg); specialty variety."
+  },
+  {
+   "slug": "gari-white",
+   "unit": "kg",
+   "price": 480,
+   "confidence": "derived",
+   "source": "nm_nov",
+   "basis": "50kg bag: Mile 12, Daleko, Ile-Epo ₦24,000; Oyingbo ₦28,000; Mushin ₦30,000. Median ₦24,000 / 50kg."
+  },
+  {
+   "slug": "gari-yellow",
+   "unit": "kg",
+   "price": 460,
+   "confidence": "derived",
+   "source": "nm_nov",
+   "basis": "50kg bag: ₦21,000-₦26,000 across five markets, median ₦23,000 / 50kg."
+  },
+  {
+   "slug": "fufu-flour",
+   "unit": "kg",
+   "price": 1450,
+   "confidence": "quoted",
+   "source": "incsan",
+   "basis": "Fufu flour midpoint ₦1.45 million per tonne (Sept 2026)."
+  },
+  {
+   "slug": "lafun-cassava-flour",
+   "unit": "kg",
+   "price": 1300,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Set a little below fufu flour (₦1,450/kg); similar fermented cassava product."
+  },
+  {
+   "slug": "yam-flour-elubo",
+   "unit": "kg",
+   "price": 1550,
+   "confidence": "derived",
+   "source": "awajis",
+   "basis": "50kg bag ₦70,000-₦85,000 (May 2026) = about ₦1,550/kg."
+  },
+  {
+   "slug": "cassava-chips-dried",
+   "unit": "kg",
+   "price": 175,
+   "confidence": "quoted",
+   "source": "incsan",
+   "basis": "Peeled dried cassava midpoint ₦175,000 per tonne (Sept 2026)."
+  },
+  {
+   "slug": "tapioca",
+   "unit": "kg",
+   "price": 1600,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 Nigerian market price found."
+  },
+  {
+   "slug": "cassava-starch",
+   "unit": "kg",
+   "price": 900,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "INCSAN reports food-grade starch steady in Q3 but gives no figure here."
+  },
+  {
+   "slug": "fresh-turmeric-root",
+   "unit": "kg",
+   "price": 2500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 published price found."
+  },
+  {
+   "slug": "plantain-chips-unsalted",
+   "unit": "kg",
+   "price": 4500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No bulk price found."
+  },
+  {
+   "slug": "dried-plantain-slices",
+   "unit": "kg",
+   "price": 3000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No bulk price found; set between plantain flour and chips."
+  },
+  {
+   "slug": "unripe-plantain-flour",
+   "unit": "kg",
+   "price": 1500,
+   "confidence": "listing",
+   "source": "ns_pflour",
+   "basis": "5kg pack ₦6,650-₦8,300 = about ₦1,500/kg."
+  },
+  {
+   "slug": "plantain-bunch-medium",
+   "unit": "bunch",
+   "price": 7000,
+   "confidence": "quoted",
+   "source": "plantain",
+   "basis": "Medium bunch ₦7,000 in Lagos (Aug 2026)."
+  },
+  {
+   "slug": "plantain-bunch-large",
+   "unit": "bunch",
+   "price": 10500,
+   "confidence": "quoted",
+   "source": "plantain",
+   "basis": "Big bunch ₦10,500 in Lagos (Aug 2026)."
+  },
+  {
+   "slug": "fresh-tomatoes",
+   "unit": "kg",
+   "price": 1000,
+   "confidence": "derived",
+   "source": "nm_nov",
+   "basis": "Round tomatoes, big basket: Mile 12 ₦40,000, Ile-Epo ₦50,000, Mushin ₦70,000. Median ₦50,000, basket taken as about 50kg."
+  },
+  {
+   "slug": "tatashe-red-bell-pepper",
+   "unit": "kg",
+   "price": 2150,
+   "confidence": "quoted",
+   "source": "awajis",
+   "basis": "Tatashe ₦1,800-₦2,500 per kg (May 2026)."
+  },
+  {
+   "slug": "atarodo-scotch-bonnet",
+   "unit": "kg",
+   "price": 2000,
+   "confidence": "derived",
+   "source": "nm_nov",
+   "basis": "Medium bag: Mile 12 ₦40,000, Ile-Epo ₦50,000, Mushin ₦75,000. Median ₦50,000, medium bag taken as 25kg (ColdHubs quotes a 25kg bag at ₦40,000-₦50,000)."
+  },
+  {
+   "slug": "shombo-cayenne-pepper",
+   "unit": "kg",
+   "price": 2000,
+   "confidence": "derived",
+   "source": "fl_food",
+   "basis": "Fresh pepper (rodo, tatashe, shombo) ₦30,000-₦70,000 per bag; midpoint ₦50,000, bag taken as 25kg."
+  },
+  {
+   "slug": "onions-red",
+   "unit": "kg",
+   "price": 2000,
+   "confidence": "derived",
+   "source": "fl_food",
+   "basis": "₦150,000-₦250,000 per big bag (about 100kg), Nov 2026."
+  },
+  {
+   "slug": "okra-fresh",
+   "unit": "kg",
+   "price": 1500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 per-kg price found."
+  },
+  {
+   "slug": "fluted-pumpkin-leaves-ugu",
+   "unit": "bunch",
+   "price": 800,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 bunch price found."
+  },
+  {
+   "slug": "waterleaf",
+   "unit": "bunch",
+   "price": 500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 bunch price found."
+  },
+  {
+   "slug": "bitter-leaf",
+   "unit": "bunch",
+   "price": 700,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 bunch price found."
+  },
+  {
+   "slug": "spinach-efo-tete",
+   "unit": "bunch",
+   "price": 700,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 bunch price found."
+  },
+  {
+   "slug": "cabbage",
+   "unit": "piece",
+   "price": 2700,
+   "confidence": "listing",
+   "source": "jiji_veg",
+   "basis": "Fresh cabbage ₦2,700 (FeedMe, Lagos, retail)."
+  },
+  {
+   "slug": "cucumber",
+   "unit": "kg",
+   "price": 1000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 per-kg price found."
+  },
+  {
+   "slug": "green-beans",
+   "unit": "kg",
+   "price": 2000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 per-kg price found."
+  },
+  {
+   "slug": "garden-egg",
+   "unit": "kg",
+   "price": 1500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 per-kg price found."
+  },
+  {
+   "slug": "pumpkin",
+   "unit": "piece",
+   "price": 3000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "lettuce",
+   "unit": "piece",
+   "price": 1500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "sweet-corn-fresh",
+   "unit": "piece",
+   "price": 800,
+   "confidence": "listing",
+   "source": "jiji_veg",
+   "basis": "Fresh sweet corn from farm ₦800 (Ogun State listing)."
+  },
+  {
+   "slug": "zucchini",
+   "unit": "kg",
+   "price": 3000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "aloe-vera-leaf",
+   "unit": "kg",
+   "price": 1500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "scent-leaf-efirin",
+   "unit": "bunch",
+   "price": 500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 bunch price found."
+  },
+  {
+   "slug": "pineapple",
+   "unit": "piece",
+   "price": 2500,
+   "confidence": "listing",
+   "source": "jiji_fruit",
+   "basis": "Cotonou pineapple ₦2,500 each (Lagos, retail)."
+  },
+  {
+   "slug": "banana",
+   "unit": "bunch",
+   "price": 3500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 bunch price found."
+  },
+  {
+   "slug": "orange",
+   "unit": "kg",
+   "price": 800,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 per-kg price found."
+  },
+  {
+   "slug": "mango",
+   "unit": "kg",
+   "price": 1200,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 per-kg price found."
+  },
+  {
+   "slug": "pawpaw-papaya",
+   "unit": "piece",
+   "price": 3500,
+   "confidence": "listing",
+   "source": "jiji_fruit",
+   "basis": "Pawpaw ₦3,500 each (FeedMe, Lagos, retail)."
+  },
+  {
+   "slug": "avocado",
+   "unit": "kg",
+   "price": 4000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Lagos retail listing ₦5,500 is per piece/pack, not per kg; per-kg price not found."
+  },
+  {
+   "slug": "coconut-fresh",
+   "unit": "piece",
+   "price": 1800,
+   "confidence": "listing",
+   "source": "jiji_fruit",
+   "basis": "Fresh coconut ₦1,800 each (FeedMe, Lagos, retail)."
+  },
+  {
+   "slug": "guava",
+   "unit": "kg",
+   "price": 1500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "lemon",
+   "unit": "kg",
+   "price": 2500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "lime",
+   "unit": "kg",
+   "price": 2000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "grapefruit",
+   "unit": "kg",
+   "price": 800,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "tangerine",
+   "unit": "kg",
+   "price": 1200,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "soursop",
+   "unit": "piece",
+   "price": 3000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "african-pear-ube",
+   "unit": "kg",
+   "price": 3000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "cashew-apple",
+   "unit": "kg",
+   "price": 500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "dried-ginger-whole",
+   "unit": "kg",
+   "price": 13000,
+   "confidence": "quoted",
+   "source": "bd_ginger",
+   "basis": "Dry split ginger ₦13,000/kg in 2026 (export grade ₦13-17 million per tonne)."
+  },
+  {
+   "slug": "ginger-powder",
+   "unit": "kg",
+   "price": 16000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Set above dried split ginger (₦13,000/kg) for milling and packing."
+  },
+  {
+   "slug": "garlic",
+   "unit": "kg",
+   "price": 4500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 Nigerian market price found."
+  },
+  {
+   "slug": "turmeric-powder",
+   "unit": "kg",
+   "price": 6000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "dried-turmeric-fingers",
+   "unit": "kg",
+   "price": 4000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "dried-chili-pepper",
+   "unit": "kg",
+   "price": 6000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "ground-pepper",
+   "unit": "kg",
+   "price": 7000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "uziza-seeds",
+   "unit": "kg",
+   "price": 20000,
+   "confidence": "listing",
+   "source": "jiji_uziza",
+   "basis": "Uziza seed 1kg ₦20,000 (retail listing)."
+  },
+  {
+   "slug": "ehuru-calabash-nutmeg",
+   "unit": "kg",
+   "price": 15000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "dried-thyme",
+   "unit": "kg",
+   "price": 10000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No reliable 2026 price found."
+  },
+  {
+   "slug": "curry-leaf",
+   "unit": "kg",
+   "price": 8000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No reliable 2026 price found."
+  },
+  {
+   "slug": "cloves",
+   "unit": "kg",
+   "price": 38000,
+   "confidence": "listing",
+   "source": "jiji_spice",
+   "basis": "Clove seed 1kg ₦38,000 (Port Harcourt retail listing)."
+  },
+  {
+   "slug": "black-pepper-whole",
+   "unit": "kg",
+   "price": 30000,
+   "confidence": "listing",
+   "source": "jiji_spice",
+   "basis": "Black pepper seed 1kg ₦30,000 (Port Harcourt retail listing)."
+  },
+  {
+   "slug": "hibiscus-zobo-calyx",
+   "unit": "kg",
+   "price": 3000,
+   "confidence": "derived",
+   "source": "zobo",
+   "basis": "$2,200 per tonne FOB Lagos × ₦1,358/$ (4 Dec 2026) = about ₦3,000/kg."
+  },
+  {
+   "slug": "locust-bean-iru",
+   "unit": "kg",
+   "price": 3600,
+   "confidence": "quoted",
+   "source": "iru",
+   "basis": "Retail ₦3,130-₦4,024 per kg in Abuja and Lagos."
+  },
+  {
+   "slug": "ogiri",
+   "unit": "kg",
+   "price": 6000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "smoked-catfish",
+   "unit": "kg",
+   "price": 16000,
+   "confidence": "listing",
+   "source": "jiji_catfish",
+   "basis": "Smoked/dried catfish 1kg ₦16,000, ₦15,000 for 5 or more (Lagos)."
+  },
+  {
+   "slug": "stockfish-panla",
+   "unit": "kg",
+   "price": 29000,
+   "confidence": "derived",
+   "source": "h24",
+   "basis": "Stockfish cutlet ₦800,000-₦950,000 per 30kg bag (Mar 2026) = about ₦29,000/kg."
+  },
+  {
+   "slug": "dried-tilapia",
+   "unit": "kg",
+   "price": 9000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "smoked-mackerel-titus",
+   "unit": "kg",
+   "price": 13000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Frozen Titus was ₦9,000/kg in Lagos (Oct 2026, Nairametrics); smoked weighs less, so priced higher."
+  },
+  {
+   "slug": "dried-shrimp",
+   "unit": "kg",
+   "price": 18000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 bulk price found."
+  },
+  {
+   "slug": "periwinkle-dried",
+   "unit": "kg",
+   "price": 8000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "maize-yellow",
+   "unit": "kg",
+   "price": 590,
+   "confidence": "derived",
+   "source": "fl_maize",
+   "basis": "100kg bag ₦55,000-₦62,000 in northern/Ibadan markets (Oct 2026). Lagos 50kg bags were ₦50,000-₦60,000 in Nov."
+  },
+  {
+   "slug": "maize-white",
+   "unit": "kg",
+   "price": 590,
+   "confidence": "derived",
+   "source": "fl_maize",
+   "basis": "100kg bag ₦55,000-₦62,000 in northern/Ibadan markets (Oct 2026)."
+  },
+  {
+   "slug": "local-rice-paddy",
+   "unit": "kg",
+   "price": 720,
+   "confidence": "quoted",
+   "source": "mansa",
+   "basis": "Rice (paddy) exchange spot ₦721.74/kg on 3 Dec 2026."
+  },
+  {
+   "slug": "parboiled-rice",
+   "unit": "kg",
+   "price": 1140,
+   "confidence": "derived",
+   "source": "nm_nov",
+   "basis": "Royal Stallion short-grain 50kg: ₦54,000-₦65,000 across five markets, median ₦57,000."
+  },
+  {
+   "slug": "sorghum-red",
+   "unit": "kg",
+   "price": 430,
+   "confidence": "quoted",
+   "source": "mansa",
+   "basis": "Sorghum retail ₦425.93/kg (WFP, 15 Nov 2026); exchange spot ₦361.38 on 3 Dec."
+  },
+  {
+   "slug": "sorghum-white",
+   "unit": "kg",
+   "price": 430,
+   "confidence": "quoted",
+   "source": "mansa",
+   "basis": "Sorghum retail ₦425.93/kg (WFP, 15 Nov 2026)."
+  },
+  {
+   "slug": "millet-pearl",
+   "unit": "kg",
+   "price": 430,
+   "confidence": "derived",
+   "source": "dawanau",
+   "basis": "Millet ₦42,500 per 100kg bag at Dawanau."
+  },
+  {
+   "slug": "guinea-corn-flour",
+   "unit": "kg",
+   "price": 900,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Guinea corn grain is about ₦430/kg; flour priced for milling. No flour price found."
+  },
+  {
+   "slug": "pap-ogi-dry",
+   "unit": "kg",
+   "price": 1500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "oats-local",
+   "unit": "kg",
+   "price": 2500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "wheat-grain",
+   "unit": "kg",
+   "price": 850,
+   "confidence": "derived",
+   "source": "dawanau",
+   "basis": "Locally produced wheat ₦85,000 per 100kg at Dawanau."
+  },
+  {
+   "slug": "brown-beans-oloyin",
+   "unit": "kg",
+   "price": 1740,
+   "confidence": "derived",
+   "source": "nm_nov",
+   "basis": "Oloyin 50kg: ₦85,000-₦95,000 across five markets, median ₦87,000."
+  },
+  {
+   "slug": "white-beans",
+   "unit": "kg",
+   "price": 1560,
+   "confidence": "derived",
+   "source": "nm_nov",
+   "basis": "White beans 50kg: ₦75,000-₦80,000, median ₦78,000."
+  },
+  {
+   "slug": "black-eyed-peas",
+   "unit": "kg",
+   "price": 1560,
+   "confidence": "derived",
+   "source": "nm_nov",
+   "basis": "Priced as white beans (same cowpea family), 50kg median ₦78,000."
+  },
+  {
+   "slug": "groundnut-shelled",
+   "unit": "kg",
+   "price": 2000,
+   "confidence": "derived",
+   "source": "awajis",
+   "basis": "Shelled groundnut 50kg ₦90,000-₦110,000 (May 2026)."
+  },
+  {
+   "slug": "groundnut-unshelled",
+   "unit": "kg",
+   "price": 1200,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Set at about 60% of shelled (₦2,000/kg) by weight of kernel."
+  },
+  {
+   "slug": "soybeans",
+   "unit": "kg",
+   "price": 690,
+   "confidence": "quoted",
+   "source": "mansa",
+   "basis": "Soybean exchange spot ₦690.37/kg on 3 Dec 2026."
+  },
+  {
+   "slug": "bambara-nuts",
+   "unit": "kg",
+   "price": 810,
+   "confidence": "derived",
+   "source": "bambara",
+   "basis": "₦80,000-₦82,000 per bag at Dawasa market; bag taken as 100kg."
+  },
+  {
+   "slug": "pigeon-peas",
+   "unit": "kg",
+   "price": 1500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "cashew-nuts-raw",
+   "unit": "kg",
+   "price": 1800,
+   "confidence": "quoted",
+   "source": "cashew",
+   "basis": "Raw cashew ₦1.8 million per tonne (NCAN, March 2026)."
+  },
+  {
+   "slug": "sesame-seeds",
+   "unit": "kg",
+   "price": 2300,
+   "confidence": "quoted",
+   "source": "fl_sesame",
+   "basis": "Exchange spot ₦2,300/kg through September and October 2026."
+  },
+  {
+   "slug": "melon-seeds-egusi",
+   "unit": "kg",
+   "price": 5000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Lagos big bag ₦470,000-₦520,000 (Nov 2026) but the bag weight is not stated."
+  },
+  {
+   "slug": "tiger-nuts",
+   "unit": "kg",
+   "price": 2240,
+   "confidence": "derived",
+   "source": "tiger",
+   "basis": "$1.65/kg (Aug 2026 transaction) × ₦1,358/$."
+  },
+  {
+   "slug": "kola-nut",
+   "unit": "kg",
+   "price": 1500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Only 2024 wholesale data found (₦1,150/kg)."
+  },
+  {
+   "slug": "cocoa-beans-dried",
+   "unit": "kg",
+   "price": 7300,
+   "confidence": "derived",
+   "source": "mansa_cocoa",
+   "basis": "Nigerian cocoa $5,380 per tonne (24 Nov 2026) × ₦1,358/$."
+  },
+  {
+   "slug": "ginger-garlic-paste",
+   "unit": "kg",
+   "price": 6000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "palm-oil-red",
+   "unit": "litre",
+   "price": 1940,
+   "confidence": "derived",
+   "source": "fl_palm",
+   "basis": "25 litres ₦47,000-₦50,000 Lagos, ₦45,000-₦52,000 Ibadan (Nov 2026)."
+  },
+  {
+   "slug": "palm-kernel-oil",
+   "unit": "litre",
+   "price": 3000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 price found."
+  },
+  {
+   "slug": "groundnut-oil",
+   "unit": "litre",
+   "price": 2800,
+   "confidence": "derived",
+   "source": "gnoil",
+   "basis": "25 litres about ₦70,000 (Jan 2026)."
+  },
+  {
+   "slug": "coconut-oil",
+   "unit": "litre",
+   "price": 7000,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 bulk price found."
+  },
+  {
+   "slug": "shea-butter-raw",
+   "unit": "kg",
+   "price": 4100,
+   "confidence": "quoted",
+   "source": "ns_list",
+   "basis": "Pure shea butter ₦3,900-₦4,350 per kg (June 2026)."
+  },
+  {
+   "slug": "honey-raw",
+   "unit": "litre",
+   "price": 11000,
+   "confidence": "derived",
+   "source": "ns_list",
+   "basis": "Pure honey ₦7,000-₦8,700 per kg (June 2026); 1 litre of honey weighs about 1.4kg."
+  },
+  {
+   "slug": "locust-bean-powder",
+   "unit": "kg",
+   "price": 4500,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Set above whole iru (₦3,600/kg) for drying and milling."
+  },
+  {
+   "slug": "palm-kernel-cake",
+   "unit": "kg",
+   "price": 300,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 feed-ingredient price found."
+  },
+  {
+   "slug": "cassava-peels-animal-feed",
+   "unit": "kg",
+   "price": 60,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "Set just above fresh cassava (₦40/kg)."
+  },
+  {
+   "slug": "maize-bran",
+   "unit": "kg",
+   "price": 250,
+   "confidence": "estimate",
+   "source": null,
+   "basis": "No 2026 feed-ingredient price found."
+  }
+ ]
+}

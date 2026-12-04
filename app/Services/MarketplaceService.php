@@ -244,6 +244,7 @@ final class MarketplaceService
         if ($detail) {
             $out['delivery_days'] = (int)($row['delivery_days'] ?? 7);
             $out['reviews_list'] = $row['reviews'] ?? [];
+            $out['market_price'] = $row['market_price'] ?? null;
         }
         return $out;
     }

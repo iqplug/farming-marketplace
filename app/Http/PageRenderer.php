@@ -68,6 +68,7 @@ final class PageRenderer
         if ($n === 1 && $first === 'shop') return $this->shop((string)($query['q'] ?? ''));
         if ($n === 2 && $first === 'shop') return $this->category($seg[1]);
         if ($n === 1 && $first === 'faq') return $this->faq();
+        if ($n === 1 && $first === 'prices') return $this->prices();
         if ($n === 2 && $first === 'product') return $this->product($seg[1]);
         if ($n === 1 && $first === 'b2b') return $this->b2b();
         if ($n === 2 && $first === 'rfq') return $this->rfq($seg[1]);
@@ -390,6 +391,31 @@ final class PageRenderer
     }
 
     // ── Helpers ────────────────────────────────────────────
+
+    /** v12: researched market prices with their sources (estimates are not shown). */
+    private function prices(): array
+    {
+        try { $rows = \IqpBox\Services\PriceRecordService::latest(false); } catch (\Throwable $e) { error_log('page prices: ' . $e->getMessage()); $rows = []; }
+        $how = ['quoted' => 'as published', 'derived' => 'worked out from a bag or tonne price', 'listing' => 'seller listing', 'checked' => 'checked by IQP staff'];
+        $tr = ''; $data = [];
+        foreach ($rows as $r) {
+            $name = $r['status'] === 'active' ? '<a href="/product/' . $this->e($r['slug']) . '">' . $this->e($r['name']) . '</a>' : $this->e($r['name']);
+            $src = $r['source_url'] ? '<a href="' . $this->e($r['source_url']) . '" rel="nofollow noopener" target="_blank">' . $this->e($r['source_title'] ?: 'source') . '</a>' : $this->e($r['basis']);
+            $date = $r['source_date'] ? date('j M Y', strtotime($r['source_date'])) : '';
+            $tr .= '<tr><td>' . $name . '</td><td>₦' . $this->num($r['market_price']) . ' per ' . $this->e($r['unit']) . '</td><td>' . $src
+                . ($date ? ' (' . $this->e($date) . ')' : '') . ' · ' . $this->e($how[$r['confidence']] ?? $r['confidence']) . '</td></tr>';
+            $data[] = ['name' => $r['name'], 'slug' => $r['slug'], 'live' => $r['status'] === 'active', 'category' => $r['category'], 'price' => (float)$r['market_price'],
+                       'unit' => $r['unit'], 'confidence' => $r['confidence'], 'basis' => $r['basis'], 'source' => $r['source_title'], 'url' => $r['source_url'], 'date' => $r['source_date']];
+        }
+        $html = '<section class="ssr"><h1>Farm produce prices in Nigeria</h1>'
+            . '<p>Market prices we checked for each product, with where each price came from and when. Prices move every week; this is a guide, not an offer.</p>'
+            . ($tr ? '<table><thead><tr><th>Product</th><th>Market price</th><th>Source</th></tr></thead><tbody>' . $tr . '</tbody></table>' : '<p>No prices recorded yet.</p>')
+            . '</section>';
+        $r = $this->page('Farm Produce Prices in Nigeria Today: Garri, Beans, Yam, Pepper | IQP Farms',
+            'Current Nigerian market prices for garri, beans, maize, yam, pepper, palm oil and more, each with its source and date.', '/prices', $html, ['tab' => 'prices']);
+        $r['data'] = ['prices' => $data];
+        return $r;
+    }
 
     private function page(string $title, string $desc, string $canonical, string $html, array $route, ?string $image = null): array
     {
