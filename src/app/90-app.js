@@ -1,0 +1,210 @@
+// ── ADDRESSES ──────────────────────────────────────────────
+// Same map as app/Http/PageRenderer.php: /shop, /b2b, /product/<slug>, /rfq/<id>, /blog/<slug>, /orders/<ref>, /farm-world, /<tab>.
+const APP_TABS = ["shop","faq","prices","ai","journey","export","farmpass","iqpscore","cropchain","weather","insurance","lend","farmstore","farmwork","community","login","forgot","reset","register","dashboard","contact","cart","privacy","terms","blog","tracking","notifications","messages"];
+const PAGE_TITLES = { home: "Farm produce from Nigeria, paid through escrow", shop: "Shop farm produce", prices: "Farm produce prices in Nigeria", marketplace: "Bulk buying", blog: "Blog", ai: "AI farm advisor", journey: "Our story", export: "Export hub", login: "Sign in", register: "Create an account", dashboard: "Your account", contact: "Contact us", faq: "Questions and answers", cart: "Your cart", privacy: "Privacy policy", terms: "Terms of use", tracking: "Track an order", notifications: "Notifications", messages: "Messages", "order-detail": "Your order", world3d: "Farm World", notfound: "Page not found" };
+function routeFromPath(pathname) {
+    const seg = String(pathname || "/").replace(/^\/+|\/+$/g, "").split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch (_) { return x; } });
+    if (!seg.length) return { tab: "home", arg: null };
+    const [a, b] = seg;
+    if (seg.length === 1 && a === "b2b") return { tab: "marketplace", arg: null };
+    if (seg.length === 2 && a === "shop") return { tab: "shop", arg: b };
+    if (seg.length === 2 && a === "rfq") return { tab: "marketplace", arg: b };
+    if (seg.length === 2 && a === "product") return { tab: "product", arg: b };
+    if (seg.length <= 2 && a === "blog") return { tab: "blog", arg: b || null };
+    if (seg.length <= 2 && a === "orders") return { tab: "order-detail", arg: b || null };
+    if (seg.length === 1 && a === "farm-world") return { tab: "world3d", arg: null };
+    if (seg.length === 1 && APP_TABS.includes(a)) return { tab: a, arg: null };
+    return { tab: "notfound", arg: null };
+}
+function pathForRoute(tab, arg) {
+    const e = encodeURIComponent;
+    if (tab === "home") return "/";
+    if (tab === "marketplace") return arg ? "/rfq/" + e(arg) : "/b2b";
+    if (tab === "product") return "/product/" + e(arg || "");
+    if (tab === "shop") return arg ? "/shop/" + e(arg) : "/shop";
+    if (tab === "blog") return arg ? "/blog/" + e(arg) : "/blog";
+    if (tab === "order-detail") return arg ? "/orders/" + e(arg) : "/orders";
+    if (tab === "world3d") return "/farm-world";
+    if (tab === "notfound") return window.location.pathname;
+    return "/" + tab;
+}
+function isAppPath(p) {
+    if (/\.[a-z0-9]+$/i.test(p) || /^\/(world|admin|api|assets|uploads|errors)(\/|$)/.test(p)) return false;
+    return routeFromPath(p).tab !== "notfound";
+}
+
+// ── MAIN APP ───────────────────────────────────────────────
+function IQPBoxUltra() {
+    const [route, setRoute] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("reset_token")) return { tab: "reset", arg: null };
+        const r = window.__iqpRoute || routeFromPath(window.location.pathname);
+        return { tab: r.tab || "home", arg: r.arg || null };
+    });
+    const nav = route.tab, navArg = route.arg;
+    const setNav = useCallback((tab, arg) => {
+        if (tab === "admin") { window.location.href = "/admin/"; return; }
+        // The FAQ and category pages take their content from the server page, so open them as a full page load
+        if (tab === "faq" || tab === "prices" || (tab === "shop" && arg)) { window.location.href = pathForRoute(tab, arg == null ? null : String(arg)); return; }
+        const next = { tab, arg: arg == null ? null : String(arg) };
+        setRoute(next);
+        try {
+            const path = pathForRoute(next.tab, next.arg);
+            if (path !== window.location.pathname) window.history.pushState(next, "", path);
+            window.scrollTo(0, 0);
+            if (PAGE_TITLES[tab]) document.title = PAGE_TITLES[tab] + " | IQP Farms";
+        } catch (_) {}
+    }, []);
+    useEffect(() => {
+        const onPop = () => setRoute(routeFromPath(window.location.pathname));
+        // Same-site links (/shop, /product/x, /blog/y ...) move inside the app instead of reloading the page.
+        const onClick = (e) => {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            const a = e.target.closest ? e.target.closest("a[href]") : null;
+            if (!a || a.target || a.hasAttribute("download")) return;
+            // "#main" and other same-page anchors: with <base href="/"> they would point at the home page; move focus instead
+            const raw = a.getAttribute("href") || "";
+            if (raw.charAt(0) === "#") {
+                e.preventDefault();
+                const t = raw.length > 1 && document.getElementById(raw.slice(1));
+                if (t) { t.focus(); t.scrollIntoView(); }
+                return;
+            }
+            const url = new URL(a.href, window.location.href);
+            if (url.origin !== window.location.origin || !isAppPath(url.pathname)) return;
+            e.preventDefault();
+            const r = routeFromPath(url.pathname);
+            setNav(r.tab, r.arg);
+        };
+        window.addEventListener("popstate", onPop);
+        document.addEventListener("click", onClick);
+        return () => { window.removeEventListener("popstate", onPop); document.removeEventListener("click", onClick); };
+    }, [setNav]);
+    const [gateways, setGateways] = useState(GATEWAYS);
+    const [cart, setCart] = useState(0);
+    const [products, setProducts] = useState(PRODUCTS_FALLBACK);
+    const [user, setUser] = useState(null);
+    const [orderId, setOrderId] = useState(null);
+    const [notifCount, setNotifCount] = useState(0);
+    const [globalSearch, setGlobalSearch] = useState("");
+    const refreshCart = useCallback(async () => {
+        if (!user) { setCart(GuestCart.count()); return; }
+        try {
+            const { data } = await postJsonEndpoint("api/marketplace.php", { action: "cart" });
+            if (data && data.success && data.cart) setCart(data.cart.count || 0);
+        } catch (_) {}
+        try { window.dispatchEvent(new Event("iqp:cart")); } catch (_) {}
+    }, [user]);
+    const addToCart = useCallback(async (productId, qty = 1, info = null) => {
+        if (!user) {
+            const p = info || products.find(x => Number(x.id) === Number(productId));
+            if (!p) { setNav("login"); return; }
+            GuestCart.add(p, qty); setCart(GuestCart.count());
+            window.__iqpToast && window.__iqpToast("Added to cart", "info");
+            return;
+        }
+        try {
+            const { data } = await postJsonEndpoint("api/marketplace.php", { action: "cart_add", product_id: productId, qty });
+            if (data && data.success && data.cart) {
+                setCart(data.cart.count || 0);
+                window.__iqpToast && window.__iqpToast("Added to cart", "info");
+            } else if (data && data.message) {
+                window.__iqpToast && window.__iqpToast(data.message, "warn");
+            }
+        } catch (_) { window.__iqpToast && window.__iqpToast("Could not add to cart.", "warn"); }
+    }, [user, setNav, products]);
+    useEffect(() => {
+        (async () => {
+            try {
+                try { const sres = await getJsonEndpoint("api/settings.php", {}); if (sres && sres.data && sres.data.success && sres.data.settings) { window.__iqpSettings = Object.assign(window.__iqpSettings, sres.data.settings); } } catch(_) {}
+                const { data } = await getJsonEndpoint("api/marketplace.php", { action: "products", listing: "company" });
+                if (data && data.success && data.products && data.products.length) {
+                    setProducts(data.products.map(p => Object.assign({}, p, {
+                        id: Number(p.id), price: Number(p.price), moq: Number(p.moq || 1), stock: Number(p.stock || 0),
+                        rating: Number(p.rating || 0),
+                        emoji: p.emoji || "🌾",
+                        image_url: (p.image_path && p.image_path.length > 4) ? (p.image_path.startsWith("http") ? p.image_path : "/" + p.image_path.replace(/^\//, "")) : null,
+                        reviews: Number(p.reviews_count != null ? p.reviews_count : (p.reviews || 0)),
+                        seller: p.seller || p.seller_name || "IQP Farms Limited",
+                        cat: p.cat || p.category_name || "Farm Produce",
+                    })));
+                }
+            } catch (_) {}
+        })();
+    }, []);
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const { data } = await postJsonEndpoint("api/auth.php", { action: "me" });
+                if (!cancelled && data && data.success) {
+                    if (data.user) setUser(data.user);
+                    if (data.csrf_token) setCsrfToken(data.csrf_token);
+                }
+            } catch (_) {}
+        })();
+        return () => { cancelled = true; };
+    }, []);
+    useEffect(() => {
+        if (!user) { setCart(GuestCart.count()); setNotifCount(0); return; }
+        (async () => {
+            // Move what the guest put in the cart into their account, then show the account cart.
+            const guest = GuestCart.read();
+            if (guest.length) {
+                for (const it of guest) { try { await postJsonEndpoint("api/marketplace.php", { action: "cart_add", product_id: it.id, qty: it.qty }); } catch (_) {} }
+                GuestCart.clear();
+            }
+            refreshCart();
+            try { const n = await getJsonEndpoint("api/notifications.php", { action: "list" }); if (n && n.data && n.data.success) setNotifCount(n.data.unread || 0); } catch (_) {}
+        })();
+    }, [user, refreshCart]);
+    const pages = {
+        home: React.createElement(HomePage, { setNav, onAddCart: addToCart, products }),
+        shop: React.createElement(ShopPage, { onAddCart: addToCart, setNav, products , globalSearch, initialCat: (navArg && window.__iqpData && window.__iqpData.category && window.__iqpData.category.slug === navArg) ? window.__iqpData.category.name : null }),
+        faq: React.createElement(FaqPage, { setNav }),
+        prices: React.createElement(PricesPage, { setNav }),
+        marketplace: React.createElement(MarketplacePage, { user, setNav }),
+        ai: React.createElement(AIPage, { user, setNav }),
+        journey: React.createElement("div", { className: "afade", style: { maxWidth: 1400, margin: "0 auto" } }, React.createElement(JourneySection)),
+        export: React.createElement(GlobalExportPage),
+        farmpass: React.createElement(GlobalExportPage),
+        iqpscore: React.createElement(GlobalExportPage),
+        cropchain: React.createElement(GlobalExportPage),
+        weather: React.createElement(GlobalExportPage),
+        insurance: React.createElement(GlobalExportPage),
+        lend: React.createElement(GlobalExportPage),
+        farmstore: React.createElement(GlobalExportPage),
+        farmwork: React.createElement(GlobalExportPage),
+        community: React.createElement(GlobalExportPage),
+        login: React.createElement(LoginPage, { setNav, setUser }),
+        forgot: React.createElement(ForgotPage, { setNav }),
+        reset: React.createElement(ResetPage, { setNav }),
+        register: React.createElement(RegisterPage, { setNav, setUser }),
+        dashboard: React.createElement(DashboardPage, { user, setNav }),
+        contact: React.createElement(ContactPage, { user }),
+        cart: React.createElement(CartPage, { gateways, user, setNav, setOrderId, refreshCart }),
+        privacy: React.createElement(PrivacyPage),
+        terms: React.createElement(TermsPage),
+        blog: React.createElement(BlogPage, { setNav, slug: navArg }),
+        product: React.createElement(ProductPage, { slug: navArg, onAddCart: addToCart, setNav }),
+        world3d: React.createElement(FarmWorldPage),
+        notfound: React.createElement(NotFoundPage, { setNav }),
+        "order-detail": React.createElement(OrderDetailPage, { user, setNav, orderId: navArg || orderId }),
+        tracking: React.createElement(TrackingPage, { setNav }),
+        notifications: React.createElement(NotificationsPage, { user, setNav }),
+        messages: React.createElement(MessagesPage, { user, setNav }),
+        admin: React.createElement(AdminPrompt),
+    };
+    const isAdmin = nav === "admin";
+    const featureOff = ["farmpass","iqpscore","cropchain","weather","insurance","lend","farmstore","farmwork","community"].includes(nav) && !(((window.__iqpSettings || {}).features || []).includes(nav));
+    const content = (!featureOff && pages[nav]) || pages.notfound;
+    return React.createElement(React.Fragment, null, React.createElement("style", null, css), React.createElement("div", { style: { minHeight: "100vh", background: "var(--paper)" } }, React.createElement(Header, { nav, setNav, cart, user, setUser, notifCount, globalSearch, setGlobalSearch }), React.createElement("main", { id: "main", tabIndex: -1, className: "wrapx", style: { paddingTop: 24, paddingBottom: 60 } }, content), React.createElement(Footer, { setNav }), React.createElement(HelpButton, { setNav }), React.createElement(BottomBar, { nav, setNav, user })));
+}
+// Mount
+(function () {
+    var container = document.getElementById("root");
+    if (container && window.ReactDOM) {
+        var root = ReactDOM.createRoot(container);
+        root.render(React.createElement(IQPBoxUltra));
+    }
+})();

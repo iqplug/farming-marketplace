@@ -34,6 +34,11 @@ final class MarketplaceController
             };
         } catch (\InvalidArgumentException $e) {
             JsonResponse::validationFailure($e->getMessage());
+        } catch (\PDOException $e) {
+            // Security audit (December 2026): PDOException is a RuntimeException; its text names tables and SQL, so log it
+            // and show a plain message instead of passing it on like the user-facing RuntimeExceptions below.
+            error_log(static::class . ': ' . $e->getMessage());
+            JsonResponse::failure('Something went wrong. Please try again.', 500, [], ApiErrorCode::SERVICE_UNAVAILABLE);
         } catch (\RuntimeException $e) {
             JsonResponse::failure($e->getMessage(), 503, [], ApiErrorCode::SERVICE_UNAVAILABLE);
         }
@@ -56,11 +61,15 @@ final class MarketplaceController
 
     private function product(): void
     {
-        if ($error = MarketplaceValidator::productId($_GET + $_POST)) {
-            JsonResponse::validationFailure($error);
+        $slug = trim((string)($_GET['slug'] ?? $_POST['slug'] ?? ''));
+        if ($slug !== '') {
+            $product = preg_match('/^[a-z0-9-]{1,160}$/', $slug) ? $this->market->getProductBySlug($slug) : null;
+        } else {
+            if ($error = MarketplaceValidator::productId($_GET + $_POST)) {
+                JsonResponse::validationFailure($error);
+            }
+            $product = $this->market->getProduct((int)($_GET['id'] ?? $_POST['id'] ?? 0));
         }
-        $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
-        $product = $this->market->getProduct($id);
         if (!$product) {
             JsonResponse::failure('Product not found.', 404, [], ApiErrorCode::NOT_FOUND);
         }

@@ -23,6 +23,9 @@ final class AuthService
     ) {
     }
 
+    /** bcrypt (cost 12) of a random string nobody knows; only used to spend the same time on unknown emails. */
+    private const DUMMY_HASH = '$2y$12$0lO.2qyn/XUu9W8EhDJ8LeZQvAEu.11wbaJvgyMQ.ohgHAyeHCfmC';
+
     public function login(array $input): UserSession
     {
         if ($error = AuthValidator::loginCredentials($input)) {
@@ -38,7 +41,17 @@ final class AuthService
         }
 
         $user = $this->users->findByEmail($email);
-        if (!$user || !password_verify((string)$input['password'], (string)$user['password'])) {
+        // Security audit (December 2026): always run one bcrypt check, even for an unknown email, so the response
+        // time does not reveal which emails have accounts. Old hashes (lower cost) are upgraded on a good sign-in.
+        $stored = $user ? (string)$user['password'] : '';
+        $ok = $user && $stored !== '' ? PasswordPolicy::verifyAndRehash((string)$input['password'], $stored) : null;
+        if (!$user || $stored === '') {
+            password_verify((string)$input['password'], self::DUMMY_HASH);
+        }
+        if ($ok !== null && $ok !== $stored) {
+            $this->users->updatePassword((int)$user['id'], $ok);
+        }
+        if ($ok === null) {
             LoginThrottle::recordFailure($email);
             LoggerService::get()->failedLogin($email, 'invalid_credentials');
             throw new \InvalidArgumentException('Invalid email or password.');
@@ -47,14 +60,146 @@ final class AuthService
             throw new \RuntimeException('Account suspended. Contact support.');
         }
 
-        LoginThrottle::clearFailures($email);
+        // Accounts with sign-in codes switched on finish signing in with a texted code (see loginWithCode)
+        if ((int)($user['sms_2fa'] ?? 0) === 1 && !empty($user['phone_verified_at']) && PhoneCodeService::smsReady()) {
+            SessionManager::regenerate();
+            unset($_SESSION['user'], $_SESSION['2fa_ok']);
+            $_SESSION['login_pending'] = ['uid' => (int)$user['id'], 'at' => time()];
+            try {
+                $sent = PhoneCodeService::issue((int)$user['id'], 'login');
+            } catch (\DomainException $e) {
+                $sent = PhoneCodeService::issue((int)$user['id'], 'login', 'email');   // never locked out by a failed text
+            }
+            throw new NeedsCodeException($sent['to']);
+        }
 
+        LoginThrottle::clearFailures($email);
+        return $this->finishLogin($user);
+    }
+
+    /** Second sign-in step: the code texted (or emailed) after a correct password. */
+    public function loginWithCode(array $input): UserSession
+    {
+        $p = $_SESSION['login_pending'] ?? null;
+        if (!is_array($p) || (time() - (int)($p['at'] ?? 0)) > PhoneCodeService::TTL) {
+            unset($_SESSION['login_pending']);
+            throw new \InvalidArgumentException('Your sign-in timed out. Enter your email and password again.');
+        }
+        $user = $this->users->findById((int)$p['uid']);
+        if (!$user || strtolower((string)$user['status']) !== 'active') {
+            unset($_SESSION['login_pending']);
+            throw new \InvalidArgumentException('Your sign-in timed out. Enter your email and password again.');
+        }
+        if (!PhoneCodeService::verify((int)$user['id'], 'login', (string)($input['code'] ?? ''))) {
+            LoginThrottle::recordFailure((string)$user['email']);
+            throw new \InvalidArgumentException('That code is wrong or has expired. Check the latest message, or send a new code.');
+        }
+        unset($_SESSION['login_pending']);
+        LoginThrottle::clearFailures((string)$user['email']);
+        return $this->finishLogin($user);
+    }
+
+    /** Send the sign-in code again, by text or by email. */
+    public function resendLoginCode(string $channel): array
+    {
+        $p = $_SESSION['login_pending'] ?? null;
+        if (!is_array($p) || (time() - (int)($p['at'] ?? 0)) > PhoneCodeService::TTL) {
+            throw new \InvalidArgumentException('Your sign-in timed out. Enter your email and password again.');
+        }
+        return PhoneCodeService::issue((int)$p['uid'], 'login', $channel === 'email' ? 'email' : 'sms');
+    }
+
+    private function finishLogin(array $user): UserSession
+    {
         $session = UserSession::fromRow($user);
         $this->establishSession($session);
         logActivity('login', 'User: ' . $session->name);
         new UserLoggedIn($session->id, $session->email);
-
         return $session;
+    }
+
+    /** Phone and country from a form: [international number, ISO country]. */
+    public static function phoneFromInput(array $input): array
+    {
+        $country = strtoupper(trim((string)($input['country'] ?? 'NG')));
+        if (!\IqpBox\Support\Phone::known($country)) {
+            throw new \InvalidArgumentException('Choose your country for the phone number.');
+        }
+        $phone = \IqpBox\Support\Phone::e164((string)($input['phone'] ?? ''), $country);
+        if ($phone === '') {
+            throw new \InvalidArgumentException('Enter a valid phone number for the country you chose, or start it with + and the country code.');
+        }
+        return [$phone, $country];
+    }
+
+    /** Phone and sign-in code settings for the account page. */
+    public function phoneState(int $userId): array
+    {
+        $u = \DB::fetch('SELECT phone, country, phone_verified_at, sms_2fa FROM users WHERE id=?', [$userId]) ?: [];
+        $phone = (string)($u['phone'] ?? '');
+        $intl = str_starts_with($phone, '+');
+        return [
+            'masked' => $intl ? \IqpBox\Support\Phone::mask($phone) : ($phone !== '' ? 'saved without country code' : ''),
+            'country' => (string)($u['country'] ?? '') ?: ($intl ? \IqpBox\Support\Phone::countryOf($phone) : 'NG'),
+            'verified' => $intl && !empty($u['phone_verified_at']),
+            'sms_2fa' => (int)($u['sms_2fa'] ?? 0) === 1,
+            'sms_ready' => PhoneCodeService::smsReady(),
+        ];
+    }
+
+    /** Change the phone number (it then needs confirming again) and send a confirmation code. */
+    public function changePhone(int $userId, array $input): array
+    {
+        [$phone, $country] = self::phoneFromInput($input);
+        if (\DB::fetch('SELECT 1 x FROM users WHERE phone=? AND phone_verified_at IS NOT NULL AND id<>?', [$phone, $userId])) {
+            throw new \InvalidArgumentException('This phone number is already confirmed on another account.');
+        }
+        $same = \DB::fetch('SELECT 1 x FROM users WHERE id=? AND phone=? AND phone_verified_at IS NOT NULL', [$userId, $phone]);
+        if (!$same) {
+            \DB::run('UPDATE users SET phone=?, country=?, phone_verified_at=NULL, sms_2fa=0 WHERE id=?', [$phone, $country, $userId]);
+        }
+        return $same ? ['already' => true] : $this->sendVerifyCode($userId);
+    }
+
+    public function sendVerifyCode(int $userId): array
+    {
+        try {
+            return PhoneCodeService::issue($userId, 'verify');
+        } catch (\DomainException $e) {
+            throw new \InvalidArgumentException($e->getMessage());
+        }
+    }
+
+    /** Confirm the phone with the texted code. Sellers then get sign-in codes switched on by default. */
+    public function confirmPhone(int $userId, string $code, string $role): void
+    {
+        if (!PhoneCodeService::verify($userId, 'verify', $code)) {
+            throw new \InvalidArgumentException('That code is wrong or has expired. Check the latest message, or send a new code.');
+        }
+        $seller = in_array($role, ['farmer', 'wholesaler'], true);
+        \DB::run('UPDATE users SET phone_verified_at=NOW()' . ($seller ? ', sms_2fa=1' : '') . ' WHERE id=?', [$userId]);
+    }
+
+    /** Switch sign-in codes on or off. On needs a confirmed phone and working texts. */
+    public function setSmsTwoFactor(int $userId, bool $on): void
+    {
+        if ($on) {
+            $s = $this->phoneState($userId);
+            if (!$s['sms_ready']) throw new \InvalidArgumentException('Text messages are not set up on this site yet.');
+            if (!$s['verified']) throw new \InvalidArgumentException('Confirm your phone number first.');
+        }
+        \DB::run('UPDATE users SET sms_2fa=? WHERE id=?', [$on ? 1 : 0, $userId]);
+    }
+
+    /** Buying and listing need a confirmed phone once texts are set up, so order and payment messages reach a real person. */
+    public static function phoneNotConfirmed(int $userId): ?string
+    {
+        if (!PhoneCodeService::smsReady()) return null;
+        $u = \DB::fetch('SELECT phone, phone_verified_at FROM users WHERE id=?', [$userId]);
+        if (!$u || empty($u['phone_verified_at']) || !str_starts_with((string)$u['phone'], '+')) {
+            return 'Confirm your phone number first: Dashboard → Account → Phone.';
+        }
+        return null;
     }
 
     public function register(array $input): UserSession
@@ -73,9 +218,18 @@ final class AuthService
             throw new \InvalidArgumentException('An account with this email already exists.');
         }
 
+        [$phone, $country] = self::phoneFromInput($input);
+        if (\DB::fetch('SELECT 1 x FROM users WHERE phone=? AND phone_verified_at IS NOT NULL', [$phone])) {
+            throw new \InvalidArgumentException('This phone number is already confirmed on another account. Sign in to that account, or use a different number.');
+        }
+
         $hash = PasswordPolicy::hash((string)$input['password']);
         $avatar = AuthValidator::avatarForRole($role);
         $id = (int)$this->users->create($name, $email, $hash, $role, $avatar);
+        \DB::run('UPDATE users SET phone=?, country=? WHERE id=?', [$phone, $country, $id]);
+        if (PhoneCodeService::smsReady()) {
+            try { PhoneCodeService::issue($id, 'verify'); } catch (\DomainException $e) { /* the dashboard offers "Send the code again" */ }
+        }
 
         $session = new UserSession($id, $name, $email, $role, $avatar);
         $this->establishSession($session);
@@ -104,9 +258,8 @@ final class AuthService
         $user = $this->users->findByEmail($email);
         if ($user && dbTableExists('password_resets')) {
             $token = bin2hex(random_bytes(24));
-            $expires = date('Y-m-d H:i:s', time() + 3600);
             $this->resets->deleteForUser((int)$user['id']);
-            $this->resets->create((int)$user['id'], $token, $expires);
+            $this->resets->create((int)$user['id'], $token, 3600);
             $resetUrl = rtrim(SITE_URL, '/') . '/?reset_token=' . rawurlencode($token);
             sendEmail(
                 $user['email'],
@@ -125,7 +278,7 @@ final class AuthService
             throw new \RuntimeException('Password reset is unavailable.');
         }
 
-        $token = sanitize($input['token'] ?? '');
+        $token = strtolower(trim((string)($input['token'] ?? '')));
         $reset = $this->resets->findValid($token);
         if (!$reset) {
             throw new \InvalidArgumentException('Reset link is invalid or expired.');
@@ -160,6 +313,10 @@ final class AuthService
     {
         if ($error = ContactValidator::enquiry($input)) {
             throw new \InvalidArgumentException($error);
+        }
+        // Security audit (December 2026): each enquiry e-mails the office, so cap it per visitor (IP) and per sender.
+        if (!LoginThrottle::attempt('contact', 5, 3600) || !\IqpBox\Security\RateLimiter::hit('contact_email', strtolower(trim((string)($input['email'] ?? $input['c_email'] ?? ''))), 3, 3600)) {
+            throw new \RuntimeException('Too many messages from you in the last hour. Please try again later or call us.');
         }
         $data = ContactValidator::normalized($input);
         $this->enquiries->create($data['name'], $data['email'], $data['subject'], $data['message']);

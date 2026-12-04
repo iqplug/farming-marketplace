@@ -109,9 +109,26 @@ pid2 = sql("SELECT MAX(id) FROM seller_payouts WHERE seller_id=%s" % seller_id)
 sup2.go('/admin/?section=payouts', {'csrf_token': t, 'act': 'payout_status', 'pid': pid2, 'status': 'processing', 'reference': 'BANK-1'})
 check('payout change is audited', sql("SELECT COUNT(*) FROM audit_trail WHERE action='payout.update' AND entity_id=%s" % pid2) == '1')
 
-for sec in ['orders', 'payouts', 'escrow', 'disputes', 'users', 'settings', 'dashboard']:
+ALL_SECTIONS = ['dashboard', 'products', 'orders', 'users', 'categories', 'market', 'newsletter', 'alerts', 'rfqs', 'offers', 'disputes',
+                'escrow', 'verifications', 'payouts', 'enquiries', 'inventory', 'crm', 'finance', 'kpi', 'ai', 'settings', 'reports', 'analytics', 'logs', 'blog']
+for sec in ALL_SECTIONS:
     c, b, _ = sup2.go('/admin/?section=' + sec)
-    check('section %s renders cleanly' % sec, c == 200 and not re.search(r'(Warning|Fatal error|Notice|Deprecated|Uncaught)', b), c)
+    check('section %s renders cleanly' % sec, c == 200 and not re.search(r'(Warning|Fatal error|Notice|Deprecated|Uncaught|Parse error)', b) and '</html>' in b, c)
+    if os.environ.get('ADMIN_DUMP'):
+        open(os.path.join(os.environ['ADMIN_DUMP'], sec + '.html'), 'w').write(b)
+
+# Admin -> Blog: draft is hidden, published shows at /blog/<slug>, delete removes it
+slug = 't-post-%d' % random.randint(10**5, 10**6)
+t = sup2.token('/admin/?section=blog&new=1')
+sup2.go('/admin/?section=blog', {'csrf_token': t, 'act': 'blog_save', 'blog_id': '0', 'title': 'Test post ' + slug, 'slug': slug, 'excerpt': 'x', 'body': 'A test paragraph that is long enough to save.', 'category': 'Guides', 'status': 'draft'})
+bid = sql("SELECT id FROM blog_posts WHERE slug='%s'" % slug)
+check('blog draft saved', bool(bid))
+c, _, _ = C().go('/blog/' + slug); check('draft post not public', c == 404, c)
+sup2.go('/admin/?section=blog', {'csrf_token': t, 'act': 'blog_save', 'blog_id': bid, 'title': 'Test post ' + slug, 'slug': slug, 'excerpt': 'x', 'body': 'A test paragraph that is long enough to save.', 'category': 'Guides', 'status': 'published'})
+c, b, _ = C().go('/blog/' + slug); check('published post is public', c == 200 and ('Test post ' + slug) in b, c)
+sup2.go('/admin/?section=blog', {'csrf_token': t, 'act': 'blog_delete', 'blog_id': bid})
+check('blog post deleted', sql("SELECT COUNT(*) FROM blog_posts WHERE slug='%s'" % slug) == '0')
+c, _, _ = C().go('/blog/' + slug); check('deleted post gone', c == 404, c)
 
 # shop sign-out is POST + token only (a link cannot sign you out)
 sh = C(); _, bb, _ = sh.go('/api/world.php?action=bootstrap'); tok = json.loads(bb or '{}').get('csrf_token', '')

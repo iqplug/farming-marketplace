@@ -4,7 +4,7 @@
 # ============================================================
 Options -Indexes -MultiViews
 ServerSignature Off
-DirectoryIndex index.html index.php
+DirectoryIndex page.php index.html index.php
 
 # PHP limits: only applied when PHP runs as an Apache module (php_value would 500 under FPM)
 <IfModule mod_php.c>
@@ -54,7 +54,7 @@ RewriteRule ^ - [F,L]
 RewriteRule (^|/)\.(?!well-known) - [F,L]
 
 # Private code and data: never served, for any HTTP method
-RewriteRule ^(app|config|database|partials|logs|routes|storage|cron|scripts|tests|docs)(/|$) - [F,L]
+RewriteRule ^(app|config|database|partials|logs|routes|storage|cron|scripts|tests|docs|tools|src|realtime)(/|$) - [F,L]
 
 # Only actions/process.php is public inside actions/
 RewriteRule ^actions/process\.php$ - [L]
@@ -63,16 +63,26 @@ RewriteRule ^actions(/|$) - [F,L]
 # The API is public
 RewriteRule ^api/ - [L]
 
-# Public content pages live in pages/ but keep their classic URLs (/terms.php, /faq.php ...)
-RewriteRule ^(marketplace|products|orders|dashboard|faq|blog|careers|contact|support|terms|privacy|categories|buyer-registration|seller-registration|ai-agent|ai-farming|import-services|export-services)\.php$ pages/$1.php [L]
+# Old content addresses with a new home: 301 via page.php (/products.php?slug=x -> /product/x, /blog.php -> /blog)
+RewriteRule ^(products|categories|marketplace|blog)\.php$ page.php?legacy=$1 [QSA,L]
+
+# Home and the built shell go through page.php (title, description, server HTML; ?tab= links 301 to real addresses)
+RewriteRule ^sitemap\.xml$ sitemap.php [L]
+RewriteRule ^$ page.php [L]
+RewriteRule ^index\.html$ page.php [L]
+
+# Public content pages live in pages/ but keep their classic URLs (/terms.php ...)
+# The FAQ moved to /faq (server-rendered with FAQPage data); keep old links working
+RewriteRule ^faq\.php$ /faq [R=301,L]
+RewriteRule ^(marketplace|products|orders|dashboard|blog|careers|contact|support|terms|privacy|categories|buyer-registration|seller-registration|ai-agent|ai-farming|import-services|export-services)\.php$ pages/$1.php [L]
 
 # Real files and directories pass through
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
 
-# React SPA fallback (client-side routes such as /?tab=shop)
-RewriteRule ^ index.html [L]
+# Every other address: real pages (/shop, /product/<slug>, /blog/<slug> ...) or a 404, from page.php
+RewriteRule ^ page.php [L]
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -84,14 +94,18 @@ RewriteRule ^ index.html [L]
         Header always set Referrer-Policy "strict-origin-when-cross-origin"
         Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
         Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
-        Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://www.instagram.com; frame-src https://www.instagram.com https://checkout.paystack.com https://checkout.flutterwave.com;"
+        Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' blob: wss: https://www.instagram.com; frame-src https://www.instagram.com https://checkout.paystack.com https://checkout.flutterwave.com;"
     </FilesMatch>
     # CORS is handled in PHP (app/Middleware/CorsMiddleware.php), not here.
-    <FilesMatch "\.(css|js|woff2|webp|jpg|jpeg|png|svg|gif|ico)$">
+    <FilesMatch "\.(css|js|woff2|webp|jpg|jpeg|png|svg|gif|ico|glb|exr)$">
         Header set Cache-Control "public, max-age=604800"
     </FilesMatch>
     <FilesMatch "\.(html|php)$">
-        Header set Cache-Control "no-cache, must-revalidate"
+        Header set Cache-Control "private, no-cache, must-revalidate"
+    </FilesMatch>
+    # Built app files have a content hash in their name (app.<hash>.js), so they can be cached for a year.
+    <FilesMatch "^app\.[0-9a-f]{10}\.(js|css)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
 </IfModule>
 
@@ -111,8 +125,12 @@ RewriteRule ^ index.html [L]
     </IfModule>
 </FilesMatch>
 
+# Farm World 3D models and light maps
+AddType model/gltf-binary .glb
+AddType image/x-exr .exr
+
 <IfModule mod_deflate.c>
-    AddOutputFilterByType DEFLATE text/html text/css application/javascript text/plain application/json application/xml image/svg+xml
+    AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript text/plain application/json application/xml image/svg+xml model/gltf-binary image/x-exr
 </IfModule>
 
 <IfModule mod_expires.c>

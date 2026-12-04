@@ -16,10 +16,24 @@ UI.accountMenu = () => FW.modal(h('h3', null, S.user.name), h('div', { class: 's
 UI.openLogin = (msg) => {
   const em = h('input', { type: 'email', placeholder: 'Email', autocomplete: 'username' }), pw = h('input', { type: 'password', placeholder: 'Password', autocomplete: 'current-password' }), err = h('div', { class: 'err' }, typeof msg === 'string' ? msg : '');
   const go = h('button', { class: 'pri', onclick: async () => { go.disabled = true; S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 50));
-    try { await api(FW.AUTH, { action: 'login', email: em.value.trim(), password: pw.value }); await FW.hooks.refreshSession(); FW.closeModal(); toast('Welcome, ' + S.user.name.split(' ')[0]); } catch (e) { err.textContent = e.message; go.disabled = false; } finally { S.pause = false; } } }, 'Sign in');
+    try { const r = await api(FW.AUTH, { action: 'login', email: em.value.trim(), password: pw.value });
+      if (r && r.need_code) { S.pause = false; UI.openLoginCode(r.sent_to); return; }
+      await FW.hooks.refreshSession(); FW.closeModal(); toast('Welcome, ' + S.user.name.split(' ')[0]); } catch (e) { err.textContent = e.message; go.disabled = false; } finally { S.pause = false; } } }, 'Sign in');
   pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
   FW.modal(h('h3', null, 'Sign in'), em, pw, err, go, h('small', null, 'New here? ', h('a', { href: FW.BASE + '?tab=register' }, 'Create an account'), ' then come back.'));
   setTimeout(() => em.focus(), 50);
+};
+// Second sign-in step for accounts with sign-in codes on (v11.3)
+UI.openLoginCode = (sentTo) => {
+  const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', placeholder: '6-digit code', 'aria-label': '6-digit code' });
+  const err = h('div', { class: 'err' }), note = h('small', null, 'We sent a code to ' + sentTo + '.');
+  const go = h('button', { class: 'pri', onclick: async () => { go.disabled = true; S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 50));
+    try { await api(FW.AUTH, { action: 'login_code', code: code.value.replace(/\D/g, '') }); await FW.hooks.refreshSession(); FW.closeModal(); toast('Welcome, ' + S.user.name.split(' ')[0]); }
+    catch (e) { err.textContent = e.message; go.disabled = false; } finally { S.pause = false; } } }, 'Sign in');
+  const again = (channel) => async () => { err.textContent = ''; try { const r = await api(FW.AUTH, { action: 'login_code_resend', channel }); note.textContent = r.message; } catch (e) { err.textContent = e.message; } };
+  code.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
+  FW.modal(h('h3', null, 'Enter your code'), note, code, err, go, h('button', { onclick: again('sms') }, 'Text me a new code'), h('button', { onclick: again('email') }, 'Email me a code instead'));
+  setTimeout(() => code.focus(), 50);
 };
 UI.openAvatar = () => {
   const a = Object.assign({}, S.avatar), A = FW.avatar;
@@ -49,7 +63,8 @@ UI.openStall = async (pick) => {
   if (!d) {
     const title = h('input', { maxlength: 60, placeholder: 'Shop name (optional)' });
     FW.openSide(h('h3', null, 'Open stall'), h('div', { class: 'sub' }, (mk ? mk.name : '') + ' · stall ' + (pick.slot + 1)),
-      FW.isSeller() ? h('div', null, h('p', null, 'List your produce here. You need at least one active product in the marketplace. After opening, you can brand your shop with a name, tagline, colours, a banner and billboards.'), title, ' ',
+      FW.isSeller() ? h('div', null, h('p', null, 'List your produce here. You need at least one active product in the marketplace. After opening, you can brand your shop with a name, tagline, colours, a banner and billboards.'),
+        h('p', null, 'No product yet? ', h('a', { href: '/dashboard#products', target: '_blank', rel: 'noopener' }, 'List a product'), ' in your dashboard. IQP staff approve it, then come back and claim the stall.'), title, ' ',
         h('button', { class: 'pri', onclick: async () => { try { await api(FW.API, { action: 'stall_claim', market_id: pick.marketId, slot: pick.slot, title: title.value }); toast('Stall opened! Customise it in 🏪 My shop.'); await FW.hooks.reload(); } catch (e) { toast(e.message, 4500); } } }, 'Claim this stall'))
       : h('p', null, 'Registered sellers can open a stall here to sell real produce. ', S.user ? 'Your account is a buyer account.' : '', ' ', h('a', { href: FW.BASE + '?tab=register' }, 'Register as a seller')));
     return;

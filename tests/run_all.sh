@@ -1,0 +1,21 @@
+#!/bin/bash
+# Full local suite: every browser test, then the PHP tests. Local test machine only.
+#   ENV_FILE=/path/to/.env tests/run_all.sh [base_url]      Logs go to $OUT (default /tmp/iqp-suite).
+cd "$(dirname "$0")/.."
+ENV_FILE="${ENV_FILE:-$(cd .. && pwd)/.env}"; BASE="${1:-http://127.0.0.1:8110}"; O="${OUT:-/tmp/iqp-suite}"; mkdir -p "$O"
+[ -f "$ENV_FILE" ] && { set -a; . "$ENV_FILE"; set +a; }
+[ "${APP_ENV:-}" = local ] || { echo "Refusing: APP_ENV is not local"; exit 2; }
+export SELLER_EMAIL=t-sellera@test.local BUYER_EMAIL=t-buyer@test.local ADMIN_EMAIL=t-super@test.local
+export SELLER_PASSWORD='LocalTestPass123!' BUYER_PASSWORD='LocalTestPass123!' ADMIN_PASSWORD='LocalTestPass123!' BASE
+(pgrep mysqld >/dev/null || (mysqld_safe >/dev/null 2>&1 &)); (pgrep apache2 >/dev/null || apachectl -k start 2>/dev/null); sleep 3
+fail=0
+for t in security_exposure security_access sms_admin phone_flow phone_ui seller_listing listing_edit_ui reviews_ui golive_perf_ui prices_ui payouts_ui currency_ui \
+         seo_v11 smoke seo_urls guest_errors page_weight a11y_scan real_content admin_e2e admin_look payments_e2e trade_e2e \
+         world_assets world_models world_counts world_overlap world_drive world_look world_stream world_real_tiles world_sound world_trade world_budget; do
+  [ -f "tests/$t.py" ] || { echo "$t: MISSING"; fail=1; continue; }
+  php tests/clear_rate_limits.php >/dev/null 2>&1
+  timeout 1500 python3 "tests/$t.py" "$BASE" > "$O/$t.log" 2>&1 || fail=1
+  echo "$t: $(tail -1 "$O/$t.log")"
+done
+php tests/php/run.php > "$O/php.log" 2>&1 || fail=1; echo "php: $(tail -1 "$O/php.log")"
+exit $fail

@@ -59,27 +59,28 @@ if ($hasDocuments) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Documents — IQP Farms</title>
   <meta name="description" content="Document management for SOPs, policies, contracts, certificates, and invoices." />
-  <style>
-    body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#08110b;color:#e3fcec;}
+  <link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
+<style>
+    body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#F3F5F1;color:#0D4D2C;}
     .page-wrap{max-width:1380px;margin:0 auto;padding:28px 18px 60px;}
     .section-header{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px;}
-    .section-header h1{margin:0;font-size:32px;color:#d1fae5;}
-    .section-header p{margin:0;color:#86efac;max-width:760px;}
-    .card{background:#06130c;border:1px solid #16442e;border-radius:18px;padding:22px;margin-bottom:20px;}
+    .section-header h1{margin:0;font-size:32px;color:#1B1D1A;}
+    .section-header p{margin:0;color:#0D4D2C;max-width:760px;}
+    .card{background:#F3F5F1;border:1px solid #12633A;border-radius:18px;padding:22px;margin-bottom:20px;}
     .card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;}
-    .stat-value{font-size:32px;font-weight:800;color:#22c55e;}
-    .stat-label{margin-top:8px;font-size:13px;color:#86efac;text-transform:uppercase;letter-spacing:1px;}
+    .stat-value{font-size:32px;font-weight:800;color:#12633A;}
+    .stat-label{margin-top:8px;font-size:13px;color:#0D4D2C;text-transform:uppercase;letter-spacing:1px;}
     .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;}
-    .form-label{display:block;color:#86efac;font-size:13px;margin-bottom:6px;}
-    .form-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #16442e;background:#04120a;color:#e3fcec;font-size:13px;}
-    .select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #16442e;background:#04120a;color:#e3fcec;font-size:13px;}
-    .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:14px;background:#16a34a;color:#fff;font-weight:700;font-size:14px;border:none;cursor:pointer;text-decoration:none;}
-    .btn-secondary{background:#112f1f;color:#86efac;}
+    .form-label{display:block;color:#0D4D2C;font-size:13px;margin-bottom:6px;}
+    .form-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C;font-size:13px;}
+    .select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C;font-size:13px;}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:14px;background:#12633A;color:#fff;font-weight:700;font-size:14px;border:none;cursor:pointer;text-decoration:none;}
+    .btn-secondary{background:#E2E6DF;color:#0D4D2C;}
     table{width:100%;border-collapse:collapse;margin-top:20px;}
-    th,td{padding:14px 12px;border-bottom:1px solid #0b1d14;font-size:13px;}
-    th{color:#86efac;text-align:left;font-weight:700;}
-    tr:hover td{background:rgba(34,197,94,0.06);}
-    .alert{padding:18px;border-radius:16px;background:#10221a;border:1px solid #16442e;color:#c7f9d1;margin-bottom:20px;}
+    th,td{padding:14px 12px;border-bottom:1px solid #E2E6DF;font-size:13px;}
+    th{color:#0D4D2C;text-align:left;font-weight:700;}
+    tr:hover td{background:rgba(18,99,58,0.06);}
+    .alert{padding:18px;border-radius:16px;background:#E2E6DF;border:1px solid #12633A;color:#0D4D2C;margin-bottom:20px;}
     @media(max-width:900px){.section-header{align-items:flex-start;}.form-grid{grid-template-columns:1fr;}}
   
 /* ── responsive fit v2 (surgical: desktop untouched) ── */
@@ -96,6 +97,7 @@ img{max-width:100%;height:auto}
 </style>
 </head>
 <body>
+<?php include __DIR__ . '/partials/top.php'; ?>
 <?php include __DIR__ . '/../partials/header.php'; ?>
 <main class="page-wrap">
   <div class="section-header">
@@ -120,7 +122,7 @@ img{max-width:100%;height:auto}
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">Search & Filter Documents</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">Search & Filter Documents</h2>
     <form method="GET" action="documents.php" style="display:grid;grid-template-columns:1fr 1fr auto;gap:16px;align-items:end;">
       <div>
         <label class="form-label">Search by title, reference, description, file name or uploader</label>
@@ -142,12 +144,12 @@ img{max-width:100%;height:auto}
       </div>
     </form>
     <?php if ($searchQuery || $typeFilter !== 'all'): ?>
-      <p style="margin-top:12px;color:#a7f3d0;">Showing <?= h((string)count($documents)) ?> document<?= count($documents) === 1 ? '' : 's' ?><?= $typeFilter !== 'all' ? ' of type '.h($typeFilter) : '' ?><?= $searchQuery ? ' matching "'.h($searchQuery).'"' : '' ?>.</p>
+      <p style="margin-top:12px;color:#0D4D2C;">Showing <?= h((string)count($documents)) ?> document<?= count($documents) === 1 ? '' : 's' ?><?= $typeFilter !== 'all' ? ' of type '.h($typeFilter) : '' ?><?= $searchQuery ? ' matching "'.h($searchQuery).'"' : '' ?>.</p>
     <?php endif; ?>
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">Upload Document</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">Upload Document</h2>
     <form method="POST" action="/actions/process.php" enctype="multipart/form-data">
       <?= csrfField() ?>
       <input type="hidden" name="action" value="upload_document" />
@@ -189,14 +191,14 @@ img{max-width:100%;height:auto}
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">Uploaded Documents</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">Uploaded Documents</h2>
     <table>
       <thead>
         <tr><th>Title</th><th>Type</th><th>Reference</th><th>Uploaded by</th><th>Expires</th><th>File</th></tr>
       </thead>
       <tbody>
         <?php if (empty($documents)): ?>
-          <tr><td colspan="6" style="color:#6b7280;">No documents have been uploaded yet.</td></tr>
+          <tr><td colspan="6" style="color:#5E655C;">No documents have been uploaded yet.</td></tr>
         <?php else: foreach ($documents as $doc): ?>
           <tr>
             <td><?= h($doc['title']) ?></td>

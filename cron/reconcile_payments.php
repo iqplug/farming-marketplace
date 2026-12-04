@@ -13,3 +13,5 @@ try {
     $rel = \IqpBox\Services\OrderLifecycleService::autoReleaseDue();
     echo date('c') . ' ' . json_encode(['orders_expired' => $exp, 'milestones_auto_released' => $rel]) . "\n";
 } catch (\Throwable $e) { error_log('order lifecycle cron: ' . $e->getMessage()); echo "lifecycle error (see log)\n"; }
+
+cronMark('reconcile_payments');

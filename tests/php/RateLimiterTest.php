@@ -29,6 +29,8 @@ return [
     },
     'login locks after 5 failures for one email, whatever the session' => function () {
         $email = 'lock' . bin2hex(random_bytes(3)) . '@test.local';
+        // all command-line tests share one IP; earlier runs in the same 15 minutes must not trip the per-IP limit
+        RateLimiter::clear('login_fail_ip', \IqpBox\Security\ClientIp::get());
         for ($i = 0; $i < 5; $i++) { $_SESSION = []; LoginThrottle::recordFailure($email); }
         $_SESSION = [];
         t_assert(LoginThrottle::isLocked($email), 'locked');

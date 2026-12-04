@@ -39,6 +39,7 @@ const MODELS = {
     for (const z of [-0.8, 0.8]) part(li, SPH, 0xffffff, 3.28, 0.95, z, 0.13, 0.13, 0.13); return 6.8; },
 };
 const cache = new Map(); let bodyMat, lightMat;
+const VEH_MODELS = { car: ['car', 'taxi', 'car', 'car'], danfo: ['bus'] };   // keke, okada, lorry: no CC0 model, procedural
 function model(kind, variant) {
   const k = kind + variant; if (cache.has(k)) return cache.get(k);
   const l = [], li = [], len = MODELS[kind](l, li, variant / 10), merge = THREE.mergeGeometries;
@@ -47,8 +48,12 @@ function model(kind, variant) {
 function makeVehicle(kind, variant) {
   if (!bodyMat) { bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 }); bodyMat.userData.keep = true;
     lightMat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.3 }); lightMat.userData.keep = true; lightMat.userData.base = 3.2; }
-  const m = model(kind, variant), g = new THREE.Group(), b = new THREE.Mesh(m.body, bodyMat); b.castShadow = true; b.receiveShadow = true; g.add(b);
-  if (m.lights) g.add(new THREE.Mesh(m.lights, lightMat)); g.userData.len = m.len; return g;
+  const m = model(kind, variant), g = new THREE.Group();
+  // v4: CC0 model when loaded (world/models), else the v3 procedural one. Lights stay procedural (night glow).
+  const names = VEH_MODELS[kind], glb = names && FW.assets ? FW.assets.get(names[variant % names.length]) : null;
+  if (glb) g.add(glb);
+  else { const b = new THREE.Mesh(m.body, bodyMat); b.castShadow = true; b.receiveShadow = true; g.add(b); }
+  if (m.lights) g.add(new THREE.Mesh(m.lights, lightMat)); g.userData.len = (glb && glb.userData.len) || m.len; g.userData.glb = !!glb; g.userData.kind = kind; return g;
 }
 
 /* ───────────── lanes (right-hand traffic, as in Nigeria and most of Africa) ───────────── */
@@ -79,19 +84,47 @@ function buildCrowd(W, paths, n, seed) {
 function stepCrowd(C, t, dt, act) {
   const o = { x: 0, z: 0 }, o2 = { x: 0, z: 0 };
   for (let i = 0; i < C.n; i++) { const q = C.ppl[i];
-    if (i >= act) { M4.makeScale(0, 0, 0); for (const im of [C.torso, C.head, C.legL, C.legR, C.load]) im.setMatrixAt(i, M4); continue; }
+    if (i >= act) { q.on = false; M4.makeScale(0, 0, 0); for (const im of [C.torso, C.head, C.legL, C.legR, C.load]) im.setMatrixAt(i, M4); continue; }
     if (q.pause > 0) q.pause -= dt; else { q.s += q.dir * q.sp * dt; if (q.s < 0 || q.s > q.p.len) { q.dir *= -1; q.s = Math.max(0, Math.min(q.p.len, q.s)); if (Math.random() < 0.4) q.pause = 1 + Math.random() * 4; } else if (Math.random() < dt * 0.03) q.pause = 2 + Math.random() * 5; }
     q.p.at(q.s, o); q.p.at(Math.min(q.p.len, Math.max(0, q.s + q.dir * 0.5)), o2); const ang = Math.atan2(o2.x - o.x, o2.z - o.z) || 0, nx = Math.cos(ang), nz = -Math.sin(ang), x = o.x + nx * q.lat, z = o.z + nz * q.lat;
-    const walk = q.pause > 0 ? 0 : 1, sw = Math.sin(t * 7 * q.sp + q.ph) * 0.45 * walk, bob = Math.abs(Math.sin(t * 7 * q.sp + q.ph)) * 0.05 * walk, h = q.h;
+    const walk = q.pause > 0 ? 0 : 1; q.on = true; q.x = x; q.z = z; q.a = ang; q.w = walk;
+    const sw = Math.sin(t * 7 * q.sp + q.ph) * 0.45 * walk, bob = Math.abs(Math.sin(t * 7 * q.sp + q.ph)) * 0.05 * walk, h = q.h;
     E.set(0, ang, 0); Q.setFromEuler(E); M4.compose(V.set(x, 1.15 * h + bob, z), Q, SC.set(q.skirt ? 1.05 : 0.9, 0.95 * h, q.skirt ? 1.05 : 0.85)); C.torso.setMatrixAt(i, M4);
     M4.compose(V.set(x, 1.86 * h + bob, z), Q, SC.set(0.24, 0.27, 0.24)); C.head.setMatrixAt(i, M4);
     for (const [im, sgn] of [[C.legL, 1], [C.legR, -1]]) { E.set(sw * sgn, ang, 0, 'YXZ'); Q.setFromEuler(E); M4.compose(V.set(x + Math.cos(ang) * 0.14 * sgn, 0.36 * h, z - Math.sin(ang) * 0.14 * sgn), Q, SC.set(1, 0.72 * h, 1)); im.setMatrixAt(i, M4); }
     if (q.basin) { E.set(0, ang, 0); Q.setFromEuler(E); M4.compose(V.set(x, 2.2 * h + bob, z), Q, SC.set(1, 0.22, 1)); } else M4.makeScale(0, 0, 0); C.load.setMatrixAt(i, M4); }
+  nearPeople(C, dt);
   for (const im of [C.torso, C.head, C.legL, C.legR, C.load]) im.instanceMatrix.needsUpdate = true;
+}
+
+/* v4 LOD: the extras nearest to you are drawn with the CC0 animated people (no name tag, not clickable, never counted);
+   the rest stay as the cheap instanced figures. Pool size: Low 6, Medium 14, High 24. */
+const POOL = { list: [], W: null };
+function nearPeople(C, dt) {
+  const names = FW.avatar && FW.avatar.people ? FW.avatar.people() : [];
+  if (!names.length || !POOL.W) return;
+  const max = S.tier === 'low' ? 6 : S.tier === 'high' ? 24 : 14;
+  while (POOL.list.length < max) {
+    const i = POOL.list.length, obj = FW.assets.get(names[i % names.length]); if (!obj) break;
+    FW.avatar.dress(obj, 2 + (i % 4), (i * 3) % 8); obj.visible = false; obj.userData.extra = true; POOL.W.add(obj);
+    POOL.list.push({ obj, anim: FW.assets.animate(obj) });
+  }
+  const me = S.me, order = [];
+  for (let i = 0; i < C.n; i++) { const q = C.ppl[i]; if (q.on) order.push([(q.x - me.x) ** 2 + (q.z - me.z) ** 2, i]); }
+  order.sort((a, b) => a[0] - b[0]);
+  M4.makeScale(0, 0, 0);
+  POOL.list.forEach((p, k) => {
+    const hit = k < max && order[k] && order[k][0] < 70 * 70 ? order[k][1] : -1;
+    p.obj.visible = hit >= 0; if (hit < 0) return;
+    const q = C.ppl[hit]; p.obj.position.set(q.x, 0, q.z); p.obj.rotation.y = q.a;
+    p.anim.play(q.w ? 'Walk' : 'Idle'); p.anim.mixer.update(dt * (q.w ? q.sp * 0.9 : 1));
+    for (const im of [C.torso, C.head, C.legL, C.legR, C.load]) im.setMatrixAt(hit, M4);   // hide its cheap twin
+  });
 }
 
 /* ───────────── build per city ───────────── */
 L.build = (c, lay, W) => {
+  POOL.list = []; POOL.W = W; FW.build.lay = lay;
   L.cars = []; L.parked = []; L.lit = null; const r = rng(c.id * 911 + 7), ZM = lay.ZM, XE = lay.XE - 10;
   // traffic lanes
   const lanes = [laneX(ZM, 1, -XE, XE, 2.9, true), laneX(ZM, -1, -XE, XE, 2.9, true), laneX(lay.zBack, 1, -XE, XE, 2, false), laneX(lay.zBack, -1, -XE, XE, 2, false)];
@@ -100,12 +133,12 @@ L.build = (c, lay, W) => {
   const per = [9, 9, 4, 4]; lanes.forEach((ln, li) => { const n = li < 4 ? per[li] : 2; for (let i = 0; i < n; i++) { const kind = li >= 4 ? (i % 2 ? 'okada' : 'keke') : mix[(i * 5 + li * 3) % mix.length], v = makeVehicle(kind, Math.floor(r() * 10));
     v.userData.vehicle = true; W.add(v); L.cars.push({ g: v, ln, s: (i / n) * ln.len + r() * 8, sp: kind === 'okada' ? 9 + r() * 4 : kind === 'keke' ? 6 + r() * 2 : 7 + r() * 4, base: 0, pos: { x: 0, z: 0 }, ahead: { x: 0, z: 0 }, kind }); } });
   // parked: motor park (danfo rows) and okada/keke park
-  for (const p of lay.parks) { const w = p.x1 - p.x0, d = p.z1 - p.z0;
+  for (const p of lay.parks) { L.newPark(); const w = p.x1 - p.x0, d = p.z1 - p.z0;
     if (p.kind === 'motor') { const cols = Math.max(1, Math.floor(w / 2.8)), rowsN = Math.max(1, Math.floor(d / 6.5)); for (let rr = 0; rr < rowsN; rr++) for (let k = 0; k < cols; k++) { if (r() < 0.25) continue;
-        const v = makeVehicle(r() < 0.8 ? 'danfo' : 'car', Math.floor(r() * 10)), x = p.x0 + 1.4 + k * 2.8, z = p.z0 + 3.2 + rr * 6.5; v.position.set(x, 0, z); v.rotation.y = Math.PI / 2 + (rr % 2 ? Math.PI : 0); W.add(v); L.parked.push(v); S.solids.push({ x0: x - 1.1, x1: x + 1.1, z0: z - 2.7, z1: z + 2.7 }); } }
+        const v = makeVehicle(r() < 0.8 ? 'danfo' : 'car', Math.floor(r() * 10)), x = p.x0 + 1.4 + k * 2.8, z = p.z0 + 3.2 + rr * 6.5; v.position.set(x, 0, z); v.rotation.y = Math.PI / 2 + (rr % 2 ? Math.PI : 0); W.add(v); L.parked.push(v); park(v); const so = { x0: x - 1.1, x1: x + 1.1, z0: z - 2.7, z1: z + 2.7 }; S.solids.push(so); v.userData.solid = so; } }
     else { for (let k = 0; k < Math.floor(w / 1.6); k++) { if (r() < 0.3) continue; const kind = r() < 0.7 ? 'okada' : 'keke', v = makeVehicle(kind, Math.floor(r() * 10)), x = p.x0 + 1 + k * 1.6, z = p.z0 + 2 + (k % 3) * 0.3 + (kind === 'keke' ? 1 : 0);
-        v.position.set(x, 0, z); v.rotation.y = Math.PI / 2 + (r() - 0.5) * 0.3; W.add(v); L.parked.push(v); if (kind === 'keke') S.solids.push({ cx: x, cz: z, r: 1.1 }); }
-      for (let k = 0; k < Math.floor(w / 1.8); k++) { if (r() < 0.4) continue; const v = makeVehicle('okada', Math.floor(r() * 10)), x = p.x0 + 1 + k * 1.8, z = p.z1 - 2.5; v.position.set(x, 0, z); v.rotation.y = -Math.PI / 2 + (r() - 0.5) * 0.3; W.add(v); L.parked.push(v); } } }
+        v.position.set(x, 0, z); v.rotation.y = Math.PI / 2 + (r() - 0.5) * 0.3; W.add(v); L.parked.push(v); park(v); if (kind === 'keke') { const so = { cx: x, cz: z, r: 1.1 }; S.solids.push(so); v.userData.solid = so; } }
+      for (let k = 0; k < Math.floor(w / 1.8); k++) { if (r() < 0.4) continue; const v = makeVehicle('okada', Math.floor(r() * 10)), x = p.x0 + 1 + k * 1.8, z = p.z1 - 2.5; v.position.set(x, 0, z); v.rotation.y = -Math.PI / 2 + (r() - 0.5) * 0.3; W.add(v); L.parked.push(v); park(v); } } }
   // pedestrian paths: main-road sidewalks, market road, market aisles, forecourt walkways
   const paths = [], seg = (x0, z0, x1, z1, w) => { const len = Math.hypot(x1 - x0, z1 - z0); return { len, w, at(s, o) { const t = s / len; o.x = x0 + (x1 - x0) * t; o.z = z0 + (z1 - z0) * t; return o; } }; };
   const PX = Math.min(160, lay.XE - 10); paths.push(seg(-PX, ZM - 10.8, PX, ZM - 10.8, 2), seg(-PX, ZM + 10.8, PX, ZM + 10.8, 2), seg(lay.streetsX[0], lay.zFore + 6.2, lay.streetsX.at(-1), lay.zFore + 6.2, 1.6));
@@ -116,13 +149,28 @@ L.build = (c, lay, W) => {
   if (lightMat) FW.sky.emissive.push(lightMat);
   L.applyDensity();
 };
+L.makeVehicle = makeVehicle;
+/* v4: one car, danfo, keke and okada in each motor park can be driven. They are kept out of the static batcher
+   (userData.dynamic) so they can move; the rest stay merged for speed and are scenery. */
+let parkKinds = new Set();
+function park(v) { const k = v.userData.kind; if (parkKinds.has(k)) return; parkKinds.add(k); v.userData.dynamic = true; v.userData.drivable = true; }
+L.newPark = () => { parkKinds = new Set(); };
 L.setDensity = (d) => { L.density = d; L.applyDensity(); };
 L.applyDensity = () => { const n = L.cars.length; L.cars.forEach((q, i) => (q.g.visible = i < Math.ceil(n * L.density))); L.active = L.crowd ? Math.round(L.crowd.n * L.density) : 0; };
 L.update = (t, dt) => {
   const lit = FW.sky.night > 0.15 || FW.sky.elev < 4; if (lit !== L.lit) { L.lit = lit; for (const q of L.cars) if (q.g.children[1]) q.g.children[1].visible = lit; for (const v of L.parked || []) if (v.children && v.children[1]) v.children[1].visible = lit; }
-  for (const q of L.cars) { if (!q.g.visible) continue; q.s = (q.s + q.sp * dt) % q.ln.len; q.ln.at(q.s, q.pos); q.ln.at((q.s + 1.5) % q.ln.len, q.ahead);
+  const me = S.me, drv = FW.drive && FW.drive.on;
+  for (const q of L.cars) { if (!q.g.visible) continue;
+    // v4: traffic yields — slows and stops for you (walking on the road or driving) a few metres ahead in its lane
+    const fx = q.ahead.x - q.pos.x, fz = q.ahead.z - q.pos.z, fl = Math.hypot(fx, fz) || 1, dx = me.x - q.pos.x, dz = me.z - q.pos.z;
+    const along = (dx * fx + dz * fz) / fl, side = Math.abs((-dx * fz + dz * fx) / fl), gap = (q.g.userData.len || 4) / 2 + (drv ? 3.5 : 2);
+    const want = along > 0 && along < gap + 6 && side < (drv ? 2.4 : 1.6) ? Math.max(0, (along - gap) / 6) : 1;
+    q.k = (q.k == null ? 1 : q.k) + (want - (q.k == null ? 1 : q.k)) * Math.min(1, dt * 4);
+    q.s = (q.s + q.sp * q.k * dt) % q.ln.len; q.ln.at(q.s, q.pos); q.ln.at((q.s + 1.5) % q.ln.len, q.ahead);
     const ang = Math.atan2(q.ahead.x - q.pos.x, q.ahead.z - q.pos.z); q.g.position.set(q.pos.x, 0, q.pos.z); if (Math.abs(q.ahead.x - q.pos.x) + Math.abs(q.ahead.z - q.pos.z) < 3) q.g.rotation.y = ang - Math.PI / 2;
     if (q.kind === 'okada') q.g.rotation.z = Math.sin(t * 3 + q.s) * 0.03; }
-  if (L.crowd) stepCrowd(L.crowd, t, dt, L.active);
+  // One extra steps off the street for each real visitor here, so the street never looks busier than it is.
+  L.shown = Math.max(0, (L.active || 0) - (S.peers ? S.peers.size : 0));
+  if (L.crowd) stepCrowd(L.crowd, t, dt, L.shown);
 };
 })();

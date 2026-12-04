@@ -1,5 +1,49 @@
 # Known issues
 
+## v12 "Now" phase
+- `.env`: a value that really contains a space followed by `#` (for example a password `abc #12`) must now be put in quotes: `DB_PASS="abc #12"`. Without quotes everything from ` #` on is treated as a comment.
+- Farm World speed numbers from this test machine are not meaningful (it draws 3D without a graphics card, about 1.4 fps). Real numbers arrive once visitors open Farm World on the live site.
+- Graphics-chip names come from the browser; Safari and Firefox often report only a generic name such as "Apple GPU".
+- The health watch checks the site by loading its own home page from the server. If Cloudflare blocks the server's own address, the "site" check fails; allow the server IP in Cloudflare → Security → WAF tools.
+- The restore test needs a second database made in cPanel first (cPanel database users cannot create databases themselves). It prints how if the database is missing.
+- Reviews: a buyer can review a delivered item once and cannot edit it afterwards; staff can hide it. Sellers can reply once and cannot edit the reply.
+- If a seller saves again before staff decide, the new changes are added to the waiting ones (a field changed twice keeps the latest value, and a new photo replaces the waiting photo). Staff approve or reject the whole set together.
+- The GitHub test run uses MariaDB 10.11 and PHP 8.2; the live server runs PHP 8.4. Nothing PHP-8.4-only is used.
+
+## v11.3 phones and SMS codes
+- Tested against a stand-in for Twilio, not the real service. The first real test is Admin → Settings → SMS → Send test SMS.
+- Twilio's rules for the sender (a number or a registered sender name) differ by country; some countries need the sender name registered with Twilio first. Failures show Twilio's reason in Admin → Settings → SMS.
+- The delivery phone at checkout is a plain box (no country picker); texts go to the confirmed account number, and a checkout number is read with the account's country.
+- Accounts created before v11.3 have no country and may have a local number; they see "Confirm number" in Dashboard → Account once SMS is on.
+- Number lengths per country follow the national numbering plans; if a real number is refused, typing it with + and the country code always works.
+
+## v11.1 security audit
+- The Content Security Policy still allows inline scripts (`'unsafe-inline'`): pages embed their data and some admin buttons use inline handlers. Moving to per-request nonces is a separate piece of work.
+- `npm audit` in `tools/build` reports 4 moderate advisories in `glob`/`minimatch` inside `@gltf-transform/cli`. It runs only on a developer machine to prepare 3D models; npm's fix downgrades the tool.
+- React stays on 18.3.1: React 19 no longer ships the single-file (UMD) build the site loads.
+- Reset links emailed before this update stop working once it is uploaded (they are stored as hashes now). They expire within an hour anyway.
+- Not tested here: LiteSpeed's handling of the new `.htaccess` deny files (Apache was used). After uploading, check that https://iqpbox.com/tools/build/build.mjs and https://iqpbox.com/admin/sections/users.php answer 403.
+
+## v10 stages 2 and 3
+Tested here on PHP 8.3, MariaDB 10.11, Apache 2.4 and headless Chromium: every new address and redirect, guest cart, crash screen, page weight, accessibility on 12 pages at 390 and 1280 px, admin on 36 pages at 390 px, the whole Trade Desk flow with the simulated payment gateway, and Farm World with models on and blocked, driving, looks per tier and weather, 2 km streaming with a synthetic tile, sound, and budgets.
+
+Not tested:
+- A real phone. Farm World frame rate was only measured with software rendering (a few frames per second, which says nothing about a phone). Please try Low on a mid-range Android before you announce driving.
+- Safari, Firefox and LiteSpeed. The `.htaccess` rules were checked on Apache only.
+- Sellers cannot yet edit a listing after sending it (price, stock, photo). For now they ask IQP staff, who change it in Admin → Products.
+- There are no price pages or market pages yet. The price board has no recorded prices, and those pages should only go live once staff have recorded real prices for a few weeks (see the SEO audit).
+- The site is not in Google yet. After deploying, verify iqpbox.com in Google Search Console and submit /sitemap.xml.
+- Real OpenStreetMap tiles ship for all 102 towns. They were downloaded on 1 December 2026 through a browser, because the build machine cannot reach OpenStreetMap. `tests/world_real_tiles.py` opens the densest one (Sokoto, 42,308 buildings), Lagos and the sparsest (Dutse) in headless Chromium. It has not been tried on a phone with a real tile; the biggest tile is about 4 MB before compression, and all tiles together are 83 MB on disk.
+- The realtime server under load with vehicles (polling was tested; the WebSocket relay change was only checked for syntax).
+- Live Paystack/Flutterwave for Trade Desk orders (they use the same checkout as other orders, which stage 1 tested with the simulated gateway only).
+
+Limits to know about:
+- Only four vehicles per motor park can be driven; the rest are scenery merged for speed. Two visitors' cars can pass through each other.
+- There are no CC0 keke or okada models, so those stay the simpler built-in shapes.
+- Far buildings from a big tile are simple boxes.
+- The header logo is a new simple shield mark; the painted crest (`assets/images/logo.png`) is kept for search results only. Swap it back in `src/app/10-components.js` if you prefer it.
+- The blog starts with two posts. Write more in Admin → Blog.
+
 **Fixed in this package:** mock products and fake price ticker removed from the SPA; CSRF enforced on orders/messages/notifications/rfq APIs; wrong-method requests return 405; free "paid" orders; payment verification bypass; missing amount/currency/replay checks; oversell race; env loader ignoring above-webroot `.env`; cron missing helpers; hard-coded credentials; `[object Object]` and fake 5-star ratings on product cards.
 
 **Remaining**
@@ -20,7 +64,10 @@
 - With the WebSocket server on, visitors who are only on polling move in 2.5 s steps for socket users.
 - Frame rates not measured on real phones or GPUs; the 30 fps on Medium target needs a real-device check.
 - Ambient shoppers and traffic walk through each other and through the player (decoration only, no collision).
-- Cities without an OpenStreetMap tile use a generated town around the market.
+- A town added later without an OpenStreetMap tile uses a generated town around the market.
+- How much is mapped varies by town. Dutse has 16 roads and no building outlines on OpenStreetMap, and Uyo has 7 buildings, so those towns look empty around the market. Adding buildings on openstreetmap.org and re-running the script fixes that.
+- In towns where none of our market names matched OpenStreetMap, the map is centred on the city centre, not on the market. The market core is drawn there with its name marked "to be confirmed".
+- 63 market names are still "to be confirmed". Many are placeholders such as "Gaborone Main Market" where OpenStreetMap has no market of that name nearby. Confirm or rename them in Admin → 🌍 Farm World.
 - Not tested on real GPUs, phones, Safari/Firefox or a live cPanel host (headless Chromium with software WebGL only).
 - Inside-city street layouts and landmark models are stylised; only the Africa outlines, city coordinates and sun position are geographically accurate.
 - Without the optional WebSocket server, realtime is polling (about 1 request/second per visitor), fine for hundreds at once.

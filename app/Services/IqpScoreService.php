@@ -83,7 +83,7 @@ final class IqpScoreService
             $r = \DB::fetch(
                 "SELECT AVG(rv.rating) AS avg_r, COUNT(*) AS c
                  FROM reviews rv JOIN products p ON p.id = rv.product_id
-                 WHERE p.seller_id = ?",
+                 WHERE p.seller_id = ? AND rv.status = 'visible'",
                 [$userId]
             );
             $c = (int)($r['c'] ?? 0);

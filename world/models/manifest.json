@@ -1,0 +1,221 @@
+{
+ "generated": "2026-12-01",
+ "models": [
+  {
+   "name": "man_casual",
+   "file": "man_casual.glb",
+   "bytes": 116784,
+   "tier": "low",
+   "source": "Quaternius, Characters and Animals/Animated Men Characters - Feb 2019/FBX/Male_Casual.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "woman_casual",
+   "file": "woman_casual.glb",
+   "bytes": 135824,
+   "tier": "low",
+   "source": "Quaternius, Characters and Animals/Animated Women Characters - Feb 2019/FBX/Female_Casual.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "man_shirt",
+   "file": "man_shirt.glb",
+   "bytes": 122216,
+   "tier": "med",
+   "source": "Quaternius, Characters and Animals/Animated Men Characters - Feb 2019/FBX/Male_Shirt.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "woman_dress",
+   "file": "woman_dress.glb",
+   "bytes": 113988,
+   "tier": "med",
+   "source": "Quaternius, Characters and Animals/Animated Women Characters - Feb 2019/FBX/Female_Dress.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "car",
+   "file": "car.glb",
+   "bytes": 41768,
+   "tier": "low",
+   "source": "Quaternius, Vehicles/Basic Car Pack - Jan 2017/FBX/BasicCar.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "taxi",
+   "file": "taxi.glb",
+   "bytes": 38148,
+   "tier": "med",
+   "source": "Quaternius, Vehicles/Basic Car Pack - Jan 2017/FBX/Taxi.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "bus",
+   "file": "bus.glb",
+   "bytes": 30436,
+   "tier": "low",
+   "source": "Quaternius, Vehicles/Public Transport Pack - Feb 2017/FBX/Bus.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "bicycle",
+   "file": "bicycle.glb",
+   "bytes": 58328,
+   "tier": "med",
+   "source": "Quaternius, Vehicles/Public Transport Pack - Feb 2017/FBX/Bicycle.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "cone",
+   "file": "cone.glb",
+   "bytes": 5488,
+   "tier": "med",
+   "source": "Quaternius, Vehicles/Public Transport Pack - Feb 2017/FBX/TrafficCone.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "streetlight",
+   "file": "streetlight.glb",
+   "bytes": 20140,
+   "tier": "low",
+   "source": "Quaternius, Home and Buildings/Modular Street Pack - Mar 2018/FBX/Streetlight_Single.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "tree1",
+   "file": "tree1.glb",
+   "bytes": 11744,
+   "tier": "low",
+   "source": "Quaternius, Nature/.Nature Pack Essentials vol.3 - Dec 2016/FBX/Tree1.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "tree2",
+   "file": "tree2.glb",
+   "bytes": 13556,
+   "tier": "med",
+   "source": "Quaternius, Nature/.Nature Pack Essentials vol.3 - Dec 2016/FBX/Tree2.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "tree3",
+   "file": "tree3.glb",
+   "bytes": 9124,
+   "tier": "med",
+   "source": "Quaternius, Nature/.Nature Pack Essentials vol.3 - Dec 2016/FBX/Tree3.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "bush",
+   "file": "bush.glb",
+   "bytes": 5204,
+   "tier": "low",
+   "source": "Quaternius, Nature/.Nature Pack Essentials vol.3 - Dec 2016/FBX/Bush1.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "crate",
+   "file": "crate.glb",
+   "bytes": 38820,
+   "tier": "med",
+   "source": "Quaternius, Medieval/Updated Modular Dungeon - May 2019/FBX/Crate.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "cow",
+   "file": "cow.glb",
+   "bytes": 95504,
+   "tier": "med",
+   "source": "Quaternius, Characters and Animals/Farm Animals Animated  - Jun 2018/FBX/Cow.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "sheep",
+   "file": "sheep.glb",
+   "bytes": 36988,
+   "tier": "med",
+   "source": "Quaternius, Characters and Animals/Farm Animals Animated  - Jun 2018/FBX/Sheep.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "silo",
+   "file": "silo.glb",
+   "bytes": 27776,
+   "tier": "med",
+   "source": "Quaternius, Home and Buildings/Farm Buildings - Sept 2018/FBX/Silo.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "well",
+   "file": "well.glb",
+   "bytes": 56072,
+   "tier": "med",
+   "source": "Quaternius, Home and Buildings/Farm Buildings - Sept 2018/FBX/Well.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "watertower",
+   "file": "watertower.glb",
+   "bytes": 31748,
+   "tier": "med",
+   "source": "Quaternius, Home and Buildings/Farm Buildings - Sept 2018/FBX/WaterTower.fbx",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/quaternius-cc0.txt"
+  },
+  {
+   "name": "env_dawn",
+   "file": "../env/dawn.exr",
+   "bytes": 182198,
+   "tier": "med",
+   "source": "pmndrs/assets 1.7.0, hdri/dawn",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/pmndrs-assets-cc0.txt"
+  },
+  {
+   "name": "env_sky",
+   "file": "../env/sky.exr",
+   "bytes": 107757,
+   "tier": "med",
+   "source": "pmndrs/assets 1.7.0, hdri/sky",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/pmndrs-assets-cc0.txt"
+  },
+  {
+   "name": "env_sunset",
+   "file": "../env/sunset.exr",
+   "bytes": 148357,
+   "tier": "med",
+   "source": "pmndrs/assets 1.7.0, hdri/sunset",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/pmndrs-assets-cc0.txt"
+  },
+  {
+   "name": "env_night",
+   "file": "../env/night.exr",
+   "bytes": 154431,
+   "tier": "med",
+   "source": "pmndrs/assets 1.7.0, hdri/night",
+   "licence": "CC0 1.0",
+   "licence_file": "LICENSES/pmndrs-assets-cc0.txt"
+  }
+ ]
+}

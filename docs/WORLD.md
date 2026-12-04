@@ -1,8 +1,25 @@
-# Farm World v3 (3D shared African marketplace)
+# Farm World v4 (3D shared African marketplace)
 
-Open `/world/`. A browser 3D world of African market towns: every Nigerian state and the FCT, plus the capital and main trading city of every African country (102 cities, about 120 markets, 897 states/provinces on the map). People see each other, chat, walk the markets, open real sellers' stalls, message them, make offers and buy with escrow. **No game layer**: no points, quests, weapons, driving or in-world currency.
+Open `/world/`. A browser 3D world of African market towns: every Nigerian state and the FCT, plus the capital and main trading city of every African country (102 cities, about 120 markets, 897 states/provinces on the map). People see each other, chat, walk the markets, open real sellers' stalls, message them, make offers and buy with escrow. There is no game layer: no points, quests, weapons, damage, races or in-world currency. You can drive, but only to get around.
 
 Related: [PAYMENTS](PAYMENTS.md) (webhooks, paid ads), [REALTIME](REALTIME.md) (optional WebSocket server).
+
+## What is new in v4
+People are animated 3D characters (CC0, Quaternius) in the skin and outfit colours each visitor chose. Extras near you use the same characters without name tags and are never counted; one extra steps off the street for each real visitor. Farther extras stay as cheap instanced figures.
+
+Driving: walk up to a parked car, danfo, keke or okada in a motor park and press E or tap Drive. One of each kind per motor park can be driven. W/S or the joystick go and brake, A/D steer, E parks. Top speed is 40 km/h on streets and 15 km/h within 22 m of a market; market cores are walk-only. The vehicle stops at walls and kerbs and for anyone in front of it. Ambient traffic slows down for you. Your vehicle and speed are part of your presence, so others see you driving (WebSocket at about 10 updates a second, polling every 2 seconds without it).
+
+Look (Medium and High): light from a small CC0 light map for dawn, day, sunset or night; wet, reflective roads when the city's live weather says it is raining; CC0 street lights, trees and bushes that sway in the wind. Low keeps the plain light and fewer props. Photo mode (P or Menu → Photo mode) hides the interface, has a time-of-day slider, and saves the picture on a computer or opens the share sheet on a phone.
+
+Big towns: an OpenStreetMap tile of up to 2 km is split into 200 m chunks drawn at three levels of detail (full boxes within about 450 m, merged blocks farther out, low silhouettes at the edge). At most 90 chunks exist at once. A tile of 1 km or more opens the town to 1.2 km for walking and driving. Tiles for all 102 towns ship in `world/tiles/` (v11), cut to 1.3 km around the centre. To add or refresh towns, run `python3 scripts/world/fetch_osm.py https://iqpbox.com <slug>` on a computer with internet, upload `world/tiles/` (including `index.json`) and `database/osm_markets.json`, and run `php scripts/world/import_osm.php`. Towns without a tile are generated as before.
+
+Sound adds traffic near cars, a generator hum near markets (louder at night) and an engine note while driving, with a volume slider in the menu. The choice is remembered; nothing plays before your first tap or key press; Data saver keeps sound off.
+
+Trade Desk: a kiosk on every market forecourt for bulk buying. Tabs: Requests (real open requests, this town first), Post a request, My requests (compare quotes, message the seller, accept), Quote (sellers: requests that match their products), My orders (escrow stages, dispatch with waybill or photo, confirm delivery or report a problem) and Wholesalers (warehouse markers with directions). The API is `api/trade.php`; quotes and accepting use `api/rfq.php`, payment uses `api/pay.php`. Reporting a problem opens a dispute and holds the escrow until staff decide.
+
+Models and light maps live in `world/models/` and `world/env/`, listed with their source and licence in `world/models/manifest.json` (licence texts in `world/models/LICENSES/`, all CC0 1.0). Rebuild them with `scripts/world/assets/build_models.sh` on a developer machine; the host only serves the finished files. If a model fails to load, the world uses the v3 built-in models.
+
+Budgets measured locally: first view 638 KB on Low and 1.01 MB on Medium (limits 1.5 MB and 3 MB). Frame rate has not been measured on a real phone.
 
 ## What is in v3
 | Area | What it does |
@@ -48,7 +65,7 @@ Related: [PAYMENTS](PAYMENTS.md) (webhooks, paid ads), [REALTIME](REALTIME.md) (
 WASD/arrows move (Shift runs), drag to look, wheel/pinch zoom, tap the ground to walk, **F** open what is in front of you, **B** find produce, **M** map, **T** live market, **C** first/third person, **1–6** emotes, **/** chat, **H** hide interface. Deep links: `/world/#ibadan`, `/world/#ibadan/s12`.
 
 ## Tested (headless Chromium, software WebGL, local Apache + MariaDB)
-Loads with zero console errors at Low/Medium/High; day, dusk, night, rain; no HUD overlap at 360/390/768/1280/1920 px; seller shop, ads booking + payment + review + refund, featured/sponsored, wallet top-up, signed/duplicate/tampered webhooks and reconciliation (24-check `tests/payments_e2e.py` with the simulated gateway); in-world and marketplace checkout with Pay now; Africa map, state view, search, travel; real-street rendering with a synthetic test tile; two people via WebSocket and fallback when the server stops; 1,000-client socket load test; private messages, live seller marker, report, chat fading, offers, insights, 2D mode, languages, tour.
+Loads with zero console errors at Low/Medium/High; day, dusk, night, rain; no HUD overlap at 360/390/768/1280/1920 px; seller shop, ads booking + payment + review + refund, featured/sponsored, wallet top-up, signed/duplicate/tampered webhooks and reconciliation (24-check `tests/payments_e2e.py` with the simulated gateway); in-world and marketplace checkout with Pay now; Africa map, state view, search, travel; real-street rendering with a synthetic test tile and with the shipped tiles (`tests/world_real_tiles.py`); two people via WebSocket and fallback when the server stops; 1,000-client socket load test; private messages, live seller marker, report, chat fading, offers, insights, 2D mode, languages, tour.
 
 ## Not tested
-Real GPUs and phones (software rendering runs at 2–7 fps whatever the setting, so the 30 fps target on Medium needs a real-device check); Safari/Firefox; real Paystack/Flutterwave; a real OpenStreetMap download (blocked from the build machine, so `fetch_osm.py` has not run against Overpass); the socket server on your host; live Open-Meteo (blocked here; the world shows clear sky when weather cannot load); LiteSpeed; MySQL 8.
+Real GPUs and phones (software rendering runs at 2–7 fps whatever the setting, so the 30 fps target on Medium needs a real-device check); Safari/Firefox; real Paystack/Flutterwave; the socket server on your host; live Open-Meteo (blocked here; the world shows clear sky when weather cannot load); LiteSpeed; MySQL 8.

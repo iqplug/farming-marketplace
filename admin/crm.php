@@ -106,6 +106,7 @@ if ($contactId > 0) {
   <meta name="description" content="CRM dashboard for leads, buyers, clients, suppliers and communication tracking." />
   <link rel="stylesheet" href="<?= asset_url('../assets/css/main.min.css') ?>" />
   <link rel="stylesheet" href="<?= asset_url('../assets/css/admin-ui.css') ?>" />
+<link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
 <style>
 /* ── responsive fit v2 (surgical: desktop untouched) ── */
 img{max-width:100%;height:auto}
@@ -121,11 +122,12 @@ img{max-width:100%;height:auto}
 </style>
 </head>
 <body class="admin-module">
+<?php include __DIR__ . '/partials/top.php'; ?>
 <?php include __DIR__ . '/../partials/header.php'; ?>
 <?php include __DIR__ . '/../partials/flash.php'; ?>
 <main id="main" class="page-wrap">
   <?php if (!$crmAllowed): ?>
-    <div class="card" style="border-color:#7f1d1d;">
+    <div class="card" style="border-color:#FBEAE6;">
       <h2>CRM Access Restricted</h2>
       <p>Only platform staff and verified sellers can manage leads and client communications.</p>
       <p><a href="/index.html" class="btn btn-outline">Return to Marketplace</a></p>
@@ -134,7 +136,7 @@ img{max-width:100%;height:auto}
   <div class="section-header">
     <div>
       <h1>CRM Workspace</h1>
-      <p style="color:#86efac;max-width:720px;">Manage your lead pipeline, buyer and supplier relationships, follow-ups, notes, email tracking and WhatsApp communication in one place.</p>
+      <p style="color:#0D4D2C;max-width:720px;">Manage your lead pipeline, buyer and supplier relationships, follow-ups, notes, email tracking and WhatsApp communication in one place.</p>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:center;">
       <a href="#new-contact" class="btn btn-green">New Contact</a>
@@ -144,22 +146,22 @@ img{max-width:100%;height:auto}
   <div class="grid-4">
     <div class="card">
       <h2>Total CRM Contacts</h2>
-      <p style="font-size:36px;font-weight:800;color:#22c55e;"><?= h($summary['total'] ?? 0) ?></p>
+      <p style="font-size:36px;font-weight:800;color:#12633A;"><?= h($summary['total'] ?? 0) ?></p>
       <p>Leads, buyers, clients and suppliers in your pipeline.</p>
     </div>
     <div class="card">
       <h2>Active Leads</h2>
-      <p style="font-size:36px;font-weight:800;color:#22c55e;"><?= h($summary['leads'] ?? 0) ?></p>
+      <p style="font-size:36px;font-weight:800;color:#12633A;"><?= h($summary['leads'] ?? 0) ?></p>
       <p>Fresh opportunities to qualify and convert.</p>
     </div>
     <div class="card">
       <h2>Due Follow-ups</h2>
-      <p style="font-size:36px;font-weight:800;color:#22c55e;"><?= h($dueFollowups) ?></p>
+      <p style="font-size:36px;font-weight:800;color:#12633A;"><?= h($dueFollowups) ?></p>
       <p>Actions you need to complete today.</p>
     </div>
     <div class="card">
       <h2>Recent Activity</h2>
-      <p style="font-size:36px;font-weight:800;color:#22c55e;"><?= h(count($recentLogs)) ?></p>
+      <p style="font-size:36px;font-weight:800;color:#12633A;"><?= h(count($recentLogs)) ?></p>
       <p>Comm logged in the last sessions.</p>
     </div>
   </div>
@@ -246,12 +248,12 @@ img{max-width:100%;height:auto}
         <h2>Recent Activity</h2>
         <div class="note-box">
           <?php if (empty($recentLogs)): ?>
-            <p style="color:#6b7280;">No communication logged yet.</p>
+            <p style="color:#5E655C;">No communication logged yet.</p>
           <?php else: ?>
             <?php foreach ($recentLogs as $log): ?>
               <div class="note-row">
                 <strong><?= h($log['contact_name']) ?> · <?= strtoupper(h($log['channel'])) ?></strong>
-                <div style="font-size:13px;color:#86efac;"><?= h($log['subject'] ?: ucfirst($log['channel'])) ?> • <?= h($log['direction']) ?> • <?= h($log['status'] ?? 'logged') ?></div>
+                <div style="font-size:13px;color:#0D4D2C;"><?= h($log['subject'] ?: ucfirst($log['channel'])) ?> • <?= h($log['direction']) ?> • <?= h($log['status'] ?? 'logged') ?></div>
                 <span class="note-time">By <?= h($log['user_name']) ?> · <?= h(date('d M Y H:i', strtotime($log['logged_at']))) ?></span>
               </div>
             <?php endforeach; ?>
@@ -289,7 +291,7 @@ img{max-width:100%;height:auto}
       <tbody>
         <?php foreach ($contacts as $contact): ?>
         <tr onclick="window.location='crm.php?id=<?= $contact['id'] ?>'" style="cursor:pointer;">
-          <td><?= h($contact['name']) ?><?php if ($contact['company']): ?> <span style="color:#6b7280;font-size:12px;display:block;"><?= h($contact['company']) ?></span><?php endif; ?></td>
+          <td><?= h($contact['name']) ?><?php if ($contact['company']): ?> <span style="color:#5E655C;font-size:12px;display:block;"><?= h($contact['company']) ?></span><?php endif; ?></td>
           <td><?= h($typeLabels[$contact['type']] ?? ucfirst($contact['type'])) ?></td>
           <td><?= h($stageLabels[$contact['pipeline_stage']] ?? ucfirst($contact['pipeline_stage'])) ?></td>
           <td><?= h($contact['due_followups'] ? $contact['due_followups'] . ' due' : 'None') ?></td>
@@ -308,13 +310,13 @@ img{max-width:100%;height:auto}
         <div class="media-row">
           <div>
             <h2><?= h($contactDetail['name']) ?></h2>
-            <p style="color:#86efac;margin:8px 0;"><?= h($contactDetail['company'] ?: 'No company specified') ?></p>
+            <p style="color:#0D4D2C;margin:8px 0;"><?= h($contactDetail['company'] ?: 'No company specified') ?></p>
             <div class="status-pill <?= $contactDetail['pipeline_stage'] === 'lost' ? 'status-lost' : ($contactDetail['pipeline_stage'] === 'won' ? 'status-won' : '') ?>">
               <?= h($stageLabels[$contactDetail['pipeline_stage']] ?? ucfirst($contactDetail['pipeline_stage'])) ?>
             </div>
           </div>
           <div style="text-align:right;">
-            <p style="font-size:14px;color:#6b7280;">Type</p>
+            <p style="font-size:14px;color:#5E655C;">Type</p>
             <strong><?= h($typeLabels[$contactDetail['type']] ?? ucfirst($contactDetail['type'])) ?></strong>
           </div>
         </div>
@@ -361,12 +363,12 @@ img{max-width:100%;height:auto}
           <button class="btn btn-outline" style="margin-top:14px;">Save Note</button>
         </form>
         <?php if (empty($contactNotes)): ?>
-          <p style="color:#6b7280;margin-top:16px;">No notes yet.</p>
+          <p style="color:#5E655C;margin-top:16px;">No notes yet.</p>
         <?php else: ?>
           <?php foreach ($contactNotes as $note): ?>
             <div class="note-row">
               <strong><?= h($note['user_name']) ?></strong>
-              <p style="margin:8px 0;color:#d1fae5;"><?= h($note['note']) ?></p>
+              <p style="margin:8px 0;color:#1B1D1A;"><?= h($note['note']) ?></p>
               <span class="note-time"><?= h(date('d M Y H:i', strtotime($note['created_at']))) ?></span>
             </div>
           <?php endforeach; ?>
@@ -376,7 +378,7 @@ img{max-width:100%;height:auto}
       <div class="card followup-box">
         <h2>Follow-up Timeline</h2>
         <?php if (empty($contactFollowups)): ?>
-          <p style="color:#6b7280;">No follow-ups scheduled.</p>
+          <p style="color:#5E655C;">No follow-ups scheduled.</p>
         <?php else: ?>
           <?php foreach ($contactFollowups as $followup): ?>
             <div class="followup-row">
@@ -434,13 +436,13 @@ img{max-width:100%;height:auto}
           <button class="btn btn-outline" style="margin-top:14px;">Add Log</button>
         </form>
         <?php if (empty($contactLogs)): ?>
-          <p style="color:#6b7280;margin-top:16px;">No communication logs yet.</p>
+          <p style="color:#5E655C;margin-top:16px;">No communication logs yet.</p>
         <?php else: ?>
           <?php foreach ($contactLogs as $log): ?>
             <div class="log-row">
               <strong><?= h(strtoupper($log['channel'])) ?> - <?= h(ucfirst($log['direction'])) ?></strong>
-              <div style="font-size:13px;color:#86efac;"><?= h($log['subject'] ?: 'No subject') ?> • <?= h($log['status'] ?? 'logged') ?></div>
-              <p style="margin:8px 0;color:#d1fae5;"><?= h($log['message'] ?: '(no details)') ?></p>
+              <div style="font-size:13px;color:#0D4D2C;"><?= h($log['subject'] ?: 'No subject') ?> • <?= h($log['status'] ?? 'logged') ?></div>
+              <p style="margin:8px 0;color:#1B1D1A;"><?= h($log['message'] ?: '(no details)') ?></p>
               <span class="log-time">By <?= h($log['user_name']) ?> · <?= h(date('d M Y H:i', strtotime($log['logged_at']))) ?></span>
             </div>
           <?php endforeach; ?>

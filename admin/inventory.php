@@ -25,27 +25,28 @@ if ($hasInventory) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Inventory — IQP Farms</title>
   <meta name="description" content="Inventory management for stock, adjustments, and location tracking." />
-  <style>
-    body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#08110b;color:#e3fcec;}
+  <link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
+<style>
+    body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#F3F5F1;color:#0D4D2C;}
     .page-wrap{max-width:1380px;margin:0 auto;padding:28px 18px 60px;}
     .section-header{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px;}
-    .section-header h1{margin:0;font-size:32px;color:#d1fae5;}
-    .section-header p{margin:0;color:#86efac;max-width:760px;}
-    .card{background:#06130c;border:1px solid #16442e;border-radius:18px;padding:22px;margin-bottom:20px;}
+    .section-header h1{margin:0;font-size:32px;color:#1B1D1A;}
+    .section-header p{margin:0;color:#0D4D2C;max-width:760px;}
+    .card{background:#F3F5F1;border:1px solid #12633A;border-radius:18px;padding:22px;margin-bottom:20px;}
     table{width:100%;border-collapse:collapse;}
-    th,td{padding:14px 12px;border-bottom:1px solid #0b1d14;font-size:13px;}
-    th{color:#86efac;text-align:left;font-weight:700;}
-    tr:hover td{background:rgba(34,197,94,0.06);}
-    .stock-low{color:#fbbf24;font-weight:700;}
-    .stock-ok{color:#86efac;}
-    .btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:12px;background:#16a34a;color:#fff;font-weight:700;font-size:13px;}
+    th,td{padding:14px 12px;border-bottom:1px solid #E2E6DF;font-size:13px;}
+    th{color:#0D4D2C;text-align:left;font-weight:700;}
+    tr:hover td{background:rgba(18,99,58,0.06);}
+    .stock-low{color:#7A5A00;font-weight:700;}
+    .stock-ok{color:#0D4D2C;}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:12px;background:#12633A;color:#fff;font-weight:700;font-size:13px;}
     .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
-    .form-label{display:block;color:#86efac;font-size:13px;margin-bottom:6px}
-    .form-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #16442e;background:#06130c;color:#e3fcec;font-size:13px}
-    .form-input:focus{outline:none;border-color:#22c55e}
+    .form-label{display:block;color:#0D4D2C;font-size:13px;margin-bottom:6px}
+    .form-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C;font-size:13px}
+    .form-input:focus{outline:none;border-color:#12633A}
     .form-large{grid-column:1/-1}
     .form-card{margin-bottom:24px}
-    .alert{padding:16px;border-radius:16px;background:#10221a;border:1px solid #16442e;color:#c7f9d1;margin-bottom:20px;}
+    .alert{padding:16px;border-radius:16px;background:#E2E6DF;border:1px solid #12633A;color:#0D4D2C;margin-bottom:20px;}
     @media(max-width:900px){.section-header{align-items:flex-start;}.form-grid{grid-template-columns:1fr}}
   
 /* ── responsive fit v2 (surgical: desktop untouched) ── */
@@ -62,6 +63,7 @@ img{max-width:100%;height:auto}
 </style>
 </head>
 <body>
+<?php include __DIR__ . '/partials/top.php'; ?>
 <?php include __DIR__ . '/../partials/header.php'; ?>
 <main class="page-wrap">
   <div class="section-header">
@@ -78,7 +80,7 @@ img{max-width:100%;height:auto}
       <thead><tr><th>Product</th><th>Stock</th><th>MOQ</th><th>Status</th></tr></thead>
       <tbody>
         <?php if (empty($lowStockProducts)): ?>
-          <tr><td colspan="4" style="color:#6b7280;">No tracked inventory items.</td></tr>
+          <tr><td colspan="4" style="color:#5E655C;">No tracked inventory items.</td></tr>
         <?php else: ?>
           <?php foreach ($lowStockProducts as $product): ?>
           <tr>
@@ -140,7 +142,7 @@ img{max-width:100%;height:auto}
       <thead><tr><th>Product</th><th>Change</th><th>Location</th><th>User</th><th>When</th></tr></thead>
       <tbody>
         <?php if (empty($recentAdjustments)): ?>
-          <tr><td colspan="5" style="color:#6b7280;">No inventory adjustments recorded yet.</td></tr>
+          <tr><td colspan="5" style="color:#5E655C;">No inventory adjustments recorded yet.</td></tr>
         <?php else: ?>
           <?php foreach ($recentAdjustments as $adjust): ?>
           <tr>
@@ -161,7 +163,7 @@ img{max-width:100%;height:auto}
       <thead><tr><th>Name</th><th>Manager</th><th>Created</th></tr></thead>
       <tbody>
             <?php if (empty($locations)): ?>
-          <tr><td colspan="3" style="color:#6b7280;">No inventory locations have been configured.</td></tr>
+          <tr><td colspan="3" style="color:#5E655C;">No inventory locations have been configured.</td></tr>
         <?php else: ?>
           <?php foreach ($locations as $location): ?>
           <tr>

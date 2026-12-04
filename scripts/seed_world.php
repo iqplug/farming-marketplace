@@ -52,4 +52,6 @@ try {
     DB::run("INSERT IGNORE INTO world_stalls(market_id,slot,seller_id,title) VALUES(?,?,?,?)", [$mk['id'], 0, $seller['id'], 'iQP Farms Flagship']);
   }
   echo count($w['cities']) . " cities, $m markets, $l landmarks seeded.\n";
+  // v11: real market positions matched on OpenStreetMap (database/osm_markets.json), so a fresh install gets them too
+  if (is_file(dirname(__DIR__) . '/database/osm_markets.json')) passthru(PHP_BINARY . ' ' . escapeshellarg(__DIR__ . '/world/import_osm.php'));
 } catch (Throwable $e) { $db->rollBack(); fwrite(STDERR, "World seed failed: " . $e->getMessage() . "\n"); exit(1); }

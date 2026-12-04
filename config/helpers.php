@@ -144,8 +144,8 @@ function csrfField(): string {
 }
 
 function verifyCsrf(): void {
-    $token = $_POST['csrf_token'] ?? '';
-    if (!hash_equals(csrfToken(), $token)) {
+    $token = (string)($_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+    if ($token === '' || !hash_equals(csrfToken(), $token)) {
         $uri = $_SERVER['REQUEST_URI'] ?? '';
         $wantsJson = str_contains($uri, '/api/')
             || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
@@ -536,6 +536,10 @@ function hasAdvancedMarketplace(): bool {
 
 // ---- Communications: Email, SMS, Telegram ----
 function sendEmail(string $to, string $subject, string $body, bool $isHtml = false, ?string $from = null): bool {
+    // Security audit (December 2026): a line break in an address or the subject could add mail headers (Bcc: …)
+    // or SMTP commands. Contact-form subjects come from visitors, so strip them here for every caller.
+    [$to, $subject] = [str_replace(["\r", "\n"], '', $to), str_replace(["\r", "\n"], ' ', $subject)];
+    if ($from !== null) { $from = str_replace(["\r", "\n"], '', $from); }
     $host = parse_url(SITE_URL ?? '', PHP_URL_HOST) ?: ($_SERVER['HTTP_HOST'] ?? 'localhost');
 
     // SMTP settings from app_settings (admin-configurable), env as fallback
@@ -618,85 +622,122 @@ function notifySecurityAlert(string $subject, string $message): void {
     }
 }
 
-function sendSms(string $to, string $message, ?string $provider = null): bool {
-    $provider = $provider ?: getenv('SMS_PROVIDER') ?: 'twilio';
-    $toClean = preg_replace('/[^0-9+]/', '', $to);
-    if (!$toClean) return false;
-
+/** Record that a scheduled job ran (Admin → Go-live checklist shows it). Never throws. */
+function cronMark(string $job): void {
     try {
-        if ($provider === 'twilio') {
-            $sid = getenv('TWILIO_SID');
-            $token = getenv('TWILIO_TOKEN');
-            $from = getenv('TWILIO_FROM');
-            if (!$sid || !$token || !$from) return false;
-            $url = "https://api.twilio.com/2010-04-01/Accounts/" . $sid . "/Messages.json";
-            $post = http_build_query(['To' => $toClean, 'From' => $from, 'Body' => $message]);
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
-            curl_setopt($ch, CURLOPT_USERPWD, $sid . ':' . $token);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            $res = curl_exec($ch);
-            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            return $code >= 200 && $code < 300;
-        }
+        \DB::run('INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)',
+            ['cron_last_' . preg_replace('/[^a-z_]/', '', $job), date('Y-m-d H:i:s')]);
+    } catch (\Throwable $e) { error_log('cronMark: ' . $e->getMessage()); }
+}
 
-        if ($provider === 'vonage' || $provider === 'nexmo') {
-            $key = getenv('VONAGE_API_KEY');
-            $secret = getenv('VONAGE_API_SECRET');
-            $from = getenv('VONAGE_FROM') ?: 'IQP Farms';
-            if (!$key || !$secret) return false;
-            $url = 'https://rest.nexmo.com/sms/json';
-            $post = ['api_key'=>$key,'api_secret'=>$secret,'to'=>$toClean,'from'=>$from,'text'=>$message];
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            $res = curl_exec($ch);
-            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            return $code >= 200 && $code < 300;
-        }
+/**
+ * A phone number in the international form SMS providers need, or '' if it cannot be read with confidence.
+ * $country is the ISO code of the user's country (default Nigeria); numbers typed with their +code keep it.
+ */
+function smsNumber(string $raw, ?string $country = null): string {
+    return \IqpBox\Support\Phone::e164($raw, $country ?: 'NG');
+}
 
-        if ($provider === 'africastalking') {
-            $user = getenv('AT_USERNAME');
-            $apiKey = getenv('AT_API_KEY');
-            if (!$user || !$apiKey) return false;
-            $url = 'https://api.africastalking.com/version1/messaging';
-            $post = ['username'=>$user,'to'=>$toClean,'message'=>$message,'from'=>getenv('AT_FROM') ?: null];
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
-            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept: application/json','apikey: ' . $apiKey]);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            $res = curl_exec($ch);
-            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            return $code >= 200 && $code < 300;
-        }
-
-        if ($provider === 'termii') {
-            $apiKey = getenv('TERMII_API_KEY');
-            $from = getenv('TERMII_FROM') ?: null;
-            if (!$apiKey) return false;
-            $url = 'https://api.ng.termii.com/api/sms/send';
-            $post = json_encode(['to'=>$toClean,'from'=>$from,'sms'=>$message,'type'=>'plain']);
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
-            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json','ApiKey: ' . $apiKey]);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            $res = curl_exec($ch);
-            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            return $code >= 200 && $code < 300;
-        }
-    } catch (Throwable $e) {
-        error_log('sendSms error: ' . $e->getMessage());
-        return false;
+/**
+ * The number to text a user on: their account number when it is saved in international form, otherwise $fallback
+ * (a number typed at checkout) read with the account's country. '' when there is nothing usable.
+ */
+function userSmsPhone(int $userId, string $fallback = ''): string {
+    try {
+        $u = \DB::fetch('SELECT phone, country FROM users WHERE id=?', [$userId]);
+    } catch (\Throwable $e) { $u = null; }
+    $own = (string)($u['phone'] ?? '');
+    if (str_starts_with($own, '+')) return $own;
+    $country = (string)($u['country'] ?? '') ?: 'NG';
+    foreach ([$fallback, $own] as $raw) {
+        if (trim($raw) !== '' && ($n = smsNumber($raw, $country)) !== '') return $n;
     }
-    return false;
+    return '';
+}
+
+/**
+ * Send a text message. Provider from SMS_PROVIDER: twilio (default), termii, africastalking or vonage.
+ * Every attempt is written to sms_log (Admin → Settings shows it). Never throws; returns true when the provider accepted it.
+ * Requests give up after 10 seconds so a slow provider cannot hold up checkout.
+ */
+function sendSms(string $to, string $message, ?string $provider = null): bool {
+    $provider = strtolower($provider ?: (getenv('SMS_PROVIDER') ?: 'twilio'));
+    $num = smsNumber($to);
+    $message = trim($message);
+    $err = '';
+    $ok = false;
+    $post = function (string $url, $body, array $headers = [], ?string $basicAuth = null) use (&$err): bool {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => $headers, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 10]);
+        if ($basicAuth !== null) curl_setopt($ch, CURLOPT_USERPWD, $basicAuth);
+        $res = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $cerr = curl_error($ch);
+        curl_close($ch);
+        if ($code >= 200 && $code < 300) return true;
+        $msg = '';
+        if (is_string($res) && ($j = json_decode($res, true)) && is_array($j)) $msg = (string)($j['message'] ?? $j['error'] ?? $j['SMSMessageData']['Message'] ?? '');
+        $err = $code ? "HTTP $code" . ($msg !== '' ? ': ' . $msg : '') : ('no response: ' . $cerr);
+        return false;
+    };
+    try {
+        if ($num === '') {
+            $err = 'not a valid phone number';
+        } elseif ($message === '') {
+            $err = 'empty message';
+        } elseif (!function_exists('curl_init')) {
+            $err = 'the PHP cURL extension is off';
+        } elseif ($provider === 'twilio') {
+            $sid = (string)getenv('TWILIO_SID'); $token = (string)getenv('TWILIO_TOKEN'); $from = (string)getenv('TWILIO_FROM');
+            if ($sid === '' || $token === '' || $from === '') {
+                $err = 'missing in .env: ' . implode(', ', array_keys(array_filter(['TWILIO_SID' => $sid === '', 'TWILIO_TOKEN' => $token === '', 'TWILIO_FROM' => $from === ''])));
+            } else {
+                $base = rtrim((string)(getenv('TWILIO_API_BASE') ?: 'https://api.twilio.com'), '/');
+                $ok = $post($base . '/2010-04-01/Accounts/' . rawurlencode($sid) . '/Messages.json',
+                    http_build_query(['To' => $num, 'From' => $from, 'Body' => $message]), [], $sid . ':' . $token);
+            }
+        } elseif ($provider === 'termii') {
+            // Termii: key and channel go in the JSON body; numbers without the plus (developers.termii.com/messaging-api)
+            $key = (string)getenv('TERMII_API_KEY'); $from = (string)getenv('TERMII_FROM');
+            if ($key === '' || $from === '') {
+                $err = 'missing in .env: TERMII_API_KEY and TERMII_FROM';
+            } else {
+                $base = rtrim((string)(getenv('TERMII_BASE_URL') ?: 'https://api.ng.termii.com'), '/');
+                $ok = $post($base . '/api/sms/send', json_encode(['api_key' => $key, 'to' => ltrim($num, '+'), 'from' => $from,
+                    'sms' => $message, 'type' => 'plain', 'channel' => (string)(getenv('TERMII_CHANNEL') ?: 'generic')]), ['Content-Type: application/json']);
+            }
+        } elseif ($provider === 'africastalking') {
+            $user = (string)getenv('AT_USERNAME'); $key = (string)getenv('AT_API_KEY');
+            if ($user === '' || $key === '') {
+                $err = 'missing in .env: AT_USERNAME and AT_API_KEY';
+            } else {
+                $f = ['username' => $user, 'to' => $num, 'message' => $message];
+                if ($af = getenv('AT_FROM')) $f['from'] = $af;
+                $ok = $post('https://api.africastalking.com/version1/messaging', http_build_query($f), ['Accept: application/json', 'apikey: ' . $key]);
+            }
+        } elseif ($provider === 'vonage' || $provider === 'nexmo') {
+            $key = (string)getenv('VONAGE_API_KEY'); $secret = (string)getenv('VONAGE_API_SECRET');
+            if ($key === '' || $secret === '') {
+                $err = 'missing in .env: VONAGE_API_KEY and VONAGE_API_SECRET';
+            } else {
+                $ok = $post('https://rest.nexmo.com/sms/json', http_build_query(['api_key' => $key, 'api_secret' => $secret,
+                    'to' => ltrim($num, '+'), 'from' => getenv('VONAGE_FROM') ?: 'IQP Farms', 'text' => $message]));
+            }
+        } else {
+            $err = 'unknown SMS_PROVIDER: ' . $provider;
+        }
+    } catch (\Throwable $e) {
+        $err = 'error: ' . $e->getMessage();
+        $ok = false;
+    }
+    if (!$ok && $err !== '') error_log('sendSms ' . $provider . ': ' . $err);
+    try {
+        \DB::run('CREATE TABLE IF NOT EXISTS sms_log (id INT AUTO_INCREMENT PRIMARY KEY, to_phone VARCHAR(20), body VARCHAR(480), provider VARCHAR(20), status VARCHAR(10), error VARCHAR(300) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        \DB::run('INSERT INTO sms_log (to_phone, body, provider, status, error) VALUES (?,?,?,?,?)',
+            [$num !== '' ? $num : mb_substr(preg_replace('/[^0-9+]/', '', $to) ?? '', 0, 20), mb_substr($message, 0, 480), $provider, $ok ? 'sent' : 'failed', $ok ? null : mb_substr($err, 0, 300)]);
+    } catch (\Throwable $e) { /* logging must never break sending */ }
+    return $ok;
 }
 
 function sendTelegram(string $chatId, string $message): bool {
@@ -840,4 +881,18 @@ function uploadMedia(array $file, string $subDir = 'chat'): ?array {
         return $path ? ['path' => $path, 'type' => 'video'] : null;
     }
     return null;
+}
+
+// ---- Product images: WebP sizes made by IqpBox\Services\ImageVariants (name-400.webp, -800, -1200) ----
+function productImageSrcset(?string $imagePath): ?string {
+    if (!is_string($imagePath) || $imagePath === '' || str_starts_with($imagePath, 'http') || str_contains($imagePath, '..')) return null;
+    $rel = ltrim($imagePath, '/');
+    $base = preg_replace('/\.[A-Za-z0-9]+$/', '', $rel);
+    $root = dirname(__DIR__);
+    $parts = [];
+    foreach (glob($root . '/' . $base . '-[0-9]*.webp') ?: [] as $f) {
+        if (preg_match('/-(\d+)\.webp$/', $f, $m)) $parts[(int)$m[1]] = '/' . $base . '-' . $m[1] . '.webp ' . $m[1] . 'w';
+    }
+    ksort($parts);
+    return $parts ? implode(', ', $parts) : null;
 }

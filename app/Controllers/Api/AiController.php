@@ -35,6 +35,11 @@ final class AiController
             JsonResponse::success(is_array($result) ? $result : ['data' => $result]);
         } catch (\InvalidArgumentException $e) {
             JsonResponse::validationFailure($e->getMessage());
+        } catch (\PDOException $e) {
+            // Security audit (December 2026): PDOException is a RuntimeException; its text names tables and SQL, so log it
+            // and show a plain message instead of passing it on like the user-facing RuntimeExceptions below.
+            error_log(static::class . ': ' . $e->getMessage());
+            JsonResponse::failure('Something went wrong. Please try again.', 500, [], ApiErrorCode::SERVICE_UNAVAILABLE);
         } catch (\RuntimeException $e) {
             JsonResponse::failure($e->getMessage(), 503, [], ApiErrorCode::SERVICE_UNAVAILABLE);
         } catch (\Throwable $e) {

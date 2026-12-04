@@ -1,0 +1,271 @@
+{
+ "source": "© OpenStreetMap contributors, ODbL",
+ "matched": [
+  {
+   "slug": "nairobi-city-market",
+   "osm_name": "City Market",
+   "osm_id": 14286001157,
+   "lat": -1.2836465,
+   "lng": 36.8193807
+  },
+  {
+   "slug": "nairobi-wakulima-market",
+   "osm_name": "Wakulima Market",
+   "osm_id": 125300906,
+   "lat": -1.2876109,
+   "lng": 36.8323602
+  },
+  {
+   "slug": "addis-ababa-merkato",
+   "osm_name": "Mercato",
+   "osm_id": 5032060364,
+   "lat": 9.0296278,
+   "lng": 38.7396038
+  },
+  {
+   "slug": "abidjan-marche-dadjame",
+   "osm_name": "Marché d'Adjamé Dabananni",
+   "osm_id": 5077881757,
+   "lat": 5.348633,
+   "lng": -4.0237038
+  },
+  {
+   "slug": "johannesburg-joburg-fresh-produce-market",
+   "osm_name": "Joburg Market",
+   "osm_id": 42211079,
+   "lat": -26.2297169,
+   "lng": 28.0794751
+  },
+  {
+   "slug": "maiduguri-monday-market",
+   "osm_name": "monday market",
+   "osm_id": 11752969616,
+   "lat": 11.8363143,
+   "lng": 13.1538565
+  },
+  {
+   "slug": "benin-city-oba-market",
+   "osm_name": "Oba Market",
+   "osm_id": 759470271,
+   "lat": 6.3347661,
+   "lng": 5.619749
+  },
+  {
+   "slug": "enugu-ogbete-main-market",
+   "osm_name": "Ogbete main Market",
+   "osm_id": 8753676025,
+   "lat": 6.4354497,
+   "lng": 7.4815672
+  },
+  {
+   "slug": "katsina-katsina-central-market",
+   "osm_name": "Central Market, Katsina",
+   "osm_id": 594160275,
+   "lat": 12.9712284,
+   "lng": 7.6016692
+  },
+  {
+   "slug": "ilorin-ipata-market",
+   "osm_name": "Ipata Market., Amilegbe Road, Ilorin, Nigeria",
+   "osm_id": 13047974859,
+   "lat": 8.4993041,
+   "lng": 4.5616065
+  },
+  {
+   "slug": "ilorin-oja-oba-ilorin",
+   "osm_name": "Oja Oba, Ilorin, Nigeria",
+   "osm_id": 13047974785,
+   "lat": 8.4959867,
+   "lng": 4.5459987
+  },
+  {
+   "slug": "minna-kure-ultra-modern-market",
+   "osm_name": "Kure Market",
+   "osm_id": 10168829108,
+   "lat": 9.6174065,
+   "lng": 6.5308373
+  },
+  {
+   "slug": "osogbo-igbonna-market",
+   "osm_name": "Igboona Market",
+   "osm_id": 3822301364,
+   "lat": 7.7807451,
+   "lng": 4.5577879
+  },
+  {
+   "slug": "jos-terminus-market",
+   "osm_name": "Terminus",
+   "osm_id": 2827142,
+   "lat": 9.9191027,
+   "lng": 8.8900724
+  },
+  {
+   "slug": "jos-farin-gada-market",
+   "osm_name": "Farin Gada Market",
+   "osm_id": 14312272401,
+   "lat": 9.9588008,
+   "lng": 8.8672122
+  },
+  {
+   "slug": "kumasi-kejetia-market",
+   "osm_name": "Kejetia Market",
+   "osm_id": 3577283350,
+   "lat": 6.6958325,
+   "lng": -1.6210457
+  },
+  {
+   "slug": "kampala-owino-st-balikuddembe-market",
+   "osm_name": "Owino Market",
+   "osm_id": 161834654,
+   "lat": 0.3098299,
+   "lng": 32.5739369
+  },
+  {
+   "slug": "kampala-nakasero-market",
+   "osm_name": "Nakaseero Market",
+   "osm_id": 333303175,
+   "lat": 0.3112762,
+   "lng": 32.5798541
+  },
+  {
+   "slug": "douala-marche-mboppi",
+   "osm_name": "Marché Mboppi",
+   "osm_id": 454516520,
+   "lat": 4.0467959,
+   "lng": 9.7148621
+  },
+  {
+   "slug": "harare-mbare-musika",
+   "osm_name": "Mbare Market",
+   "osm_id": 214613002,
+   "lat": -17.8572455,
+   "lng": 31.0395628
+  },
+  {
+   "slug": "maputo-mercado-central-de-maputo",
+   "osm_name": "Mercado Central",
+   "osm_id": 242924493,
+   "lat": -25.970685,
+   "lng": 32.5689504
+  },
+  {
+   "slug": "tunis-marche-central-de-tunis",
+   "osm_name": "السوق المركزي - Marché de Tunis",
+   "osm_id": 95130058,
+   "lat": 36.7974064,
+   "lng": 10.1773198
+  },
+  {
+   "slug": "aba-ariaria-international-market",
+   "osm_name": "Ariaria International Market",
+   "osm_id": 667045713,
+   "lat": 5.1152569,
+   "lng": 7.334176
+  },
+  {
+   "slug": "praia-sucupira-market",
+   "osm_name": "Mercado de Sucupira",
+   "osm_id": 4843854722,
+   "lat": 14.922586,
+   "lng": -23.5096357
+  },
+  {
+   "slug": "brazzaville-marche-total",
+   "osm_name": "Marché Total Bacongo",
+   "osm_id": 1381294435,
+   "lat": -4.2895718,
+   "lng": 15.2492343
+  },
+  {
+   "slug": "mbabane-mbabane-main-market",
+   "osm_name": "Mbabane Market",
+   "osm_id": 5399579030,
+   "lat": -26.3267781,
+   "lng": 31.1435764,
+   "name": "Mbabane Market"
+  },
+  {
+   "slug": "manzini-manzini-main-market",
+   "osm_name": "Manzini Market",
+   "osm_id": 7533735478,
+   "lat": -26.4992606,
+   "lng": 31.3760664,
+   "name": "Manzini Market"
+  },
+  {
+   "slug": "libreville-mont-bouet-market",
+   "osm_name": "Marché Mont-Bouët",
+   "osm_id": 14082088074,
+   "lat": 0.4012508,
+   "lng": 9.4519147
+  },
+  {
+   "slug": "banjul-albert-market",
+   "osm_name": "Albert Market",
+   "osm_id": 255666858,
+   "lat": 13.4541143,
+   "lng": -16.5717857
+  },
+  {
+   "slug": "brikama-brikama-main-market",
+   "osm_name": "Brikama Market",
+   "osm_id": 244777018,
+   "lat": 13.2727239,
+   "lng": -16.6482751,
+   "name": "Brikama Market"
+  },
+  {
+   "slug": "bissau-bandim-market",
+   "osm_name": "Mercado de Bandim",
+   "osm_id": 2084166768,
+   "lat": 11.8575068,
+   "lng": -15.5934186
+  },
+  {
+   "slug": "maseru-maseru-main-market",
+   "osm_name": "Maseru Market",
+   "osm_id": 365872973,
+   "lat": -29.3148012,
+   "lng": 27.4960777,
+   "name": "Maseru Market"
+  },
+  {
+   "slug": "antananarivo-analakely-market",
+   "osm_name": "Analakely",
+   "osm_id": 30408320,
+   "lat": -18.9082429,
+   "lng": 47.5269626
+  },
+  {
+   "slug": "lilongwe-lilongwe-main-market",
+   "osm_name": "Lilongwe Central Market",
+   "osm_id": 447446170,
+   "lat": -13.9932881,
+   "lng": 33.7776499,
+   "name": "Lilongwe Central Market"
+  },
+  {
+   "slug": "bamako-grand-marche",
+   "osm_name": "Grand Marché",
+   "osm_id": 201954582,
+   "lat": 12.6440798,
+   "lng": -7.9966903
+  },
+  {
+   "slug": "victoria-sir-selwyn-selwyn-clarke-market",
+   "osm_name": "Sir Selwyn Selwyn Clarke Market",
+   "osm_id": 446625670,
+   "lat": -4.6214504,
+   "lng": 55.4514521
+  },
+  {
+   "slug": "yei-yei-main-market",
+   "osm_name": "Yei Central Market",
+   "osm_id": 225408162,
+   "lat": 4.0968355,
+   "lng": 30.6800615,
+   "name": "Yei Central Market"
+  }
+ ],
+ "state_markets": {}
+}

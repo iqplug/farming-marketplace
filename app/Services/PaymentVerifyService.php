@@ -174,7 +174,7 @@ final class PaymentVerifyService
             // Email + SMS the buyer on payment confirmation
             try {
                 $bEmail = trim((string)($order['shipping_email'] ?? ''));
-                $bPhone = trim((string)($order['shipping_phone'] ?? ''));
+                $bPhone = userSmsPhone((int)$order['buyer_id'], (string)($order['shipping_phone'] ?? ''));
                 $ordTotal = number_format((float)$order['total'], 2);
                 if ($bEmail !== '' && function_exists('sendEmail')) {
                     $body = '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#0f1f0f;color:#d1fae5;padding:24px;border-radius:12px">'
@@ -185,7 +185,7 @@ final class PaymentVerifyService
                     sendEmail($bEmail, "Payment confirmed — order {$order['order_ref']}", $body, true);
                 }
                 if ($bPhone !== '' && function_exists('sendSms')) {
-                    sendSms($bPhone, "iQP Farms: payment confirmed for order {$order['order_ref']} (₦{$ordTotal}). Funds in escrow. Seller notified.");
+                    sendSms($bPhone, "iQP Farms: payment confirmed for order {$order['order_ref']} (NGN {$ordTotal}). Funds held in escrow. Seller notified.");
                 }
             } catch (\Throwable $e) { error_log('payment email: ' . $e->getMessage()); }
 
@@ -195,6 +195,7 @@ final class PaymentVerifyService
                     if (function_exists('ledgerEntry')) {
                         ledgerEntry('HOLD', (int)$order['id'], (int)$order['buyer_id'], $part['seller_id'], (float)$part['amount'], 'Payment confirmed via ' . $gateway . ' ' . $order['order_ref']);
                     }
+                    self::textSellerPaid((string)$order['order_ref'], (int)$part['seller_id'], (float)$part['amount']);
                     if (function_exists('createNotification')) {
                         createNotification($part['seller_id'], 'order', 'New paid order',
                             'Order ' . $order['order_ref'] . ' is paid. Your share (₦' . number_format((float)$part['amount'], 2) . ') is held in escrow. Start processing now.', '/?tab=dashboard');
@@ -240,11 +241,11 @@ final class PaymentVerifyService
     }
 
     /** Flutterwave: successful + NGN + amount covers the order total. */
-    public static function acceptFlutterwave(?array $resp, float $total): bool
+    public static function acceptFlutterwave(?array $resp, float $total, string $currency = 'NGN'): bool
     {
         $d = $resp['data'] ?? null;
         if (!is_array($d) || ($d['status'] ?? '') !== 'successful') { return false; }
-        if (strcasecmp((string)($d['currency'] ?? ''), 'NGN') !== 0) { return false; }
+        if (strcasecmp((string)($d['currency'] ?? ''), $currency) !== 0) { return false; }
         return round((float)($d['amount'] ?? 0), 2) >= round($total, 2);
     }
 
@@ -272,5 +273,20 @@ final class PaymentVerifyService
 
         // forgelayer / nowpayments / anything else: no verifier implemented, so never auto-accept.
         return false;
+    }
+
+    /** Text a seller that their part of an order is paid (needs a phone number on their account and SMS set up). */
+    public static function textSellerPaid(string $orderRef, int $sellerId, float $amount): void
+    {
+        try {
+            $phone = userSmsPhone($sellerId);
+            if ($phone === '' || !function_exists('sendSms')) {
+                return;
+            }
+            sendSms($phone, "iQP Farms: order {$orderRef} is paid. Your share NGN " . number_format($amount, 2)
+                . ' is held in escrow. Please dispatch and add the waybill: iqpbox.com/dashboard');
+        } catch (\Throwable $e) {
+            error_log('seller paid sms: ' . $e->getMessage());
+        }
     }
 }

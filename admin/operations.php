@@ -16,29 +16,30 @@ $checks = $hasCompliance ? \DB::fetchAll('SELECT * FROM compliance_checks ORDER 
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Operations — IQP Farms</title>
   <meta name="description" content="Operations workspace for tasks, shipments, and compliance monitoring." />
-  <style>
-    body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#08110b;color:#e3fcec;}
+  <link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
+<style>
+    body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#F3F5F1;color:#0D4D2C;}
     .page-wrap{max-width:1380px;margin:0 auto;padding:28px 18px 60px;}
     .section-header{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px;}
-    .section-header h1{margin:0;font-size:32px;color:#d1fae5;}
-    .section-header p{margin:0;color:#86efac;max-width:760px;}
-    .card{background:#06130c;border:1px solid #16442e;border-radius:18px;padding:22px;margin-bottom:20px;}
+    .section-header h1{margin:0;font-size:32px;color:#1B1D1A;}
+    .section-header p{margin:0;color:#0D4D2C;max-width:760px;}
+    .card{background:#F3F5F1;border:1px solid #12633A;border-radius:18px;padding:22px;margin-bottom:20px;}
     table{width:100%;border-collapse:collapse;}
-    th,td{padding:14px 12px;border-bottom:1px solid #0b1d14;font-size:13px;}
-    th{color:#86efac;text-align:left;font-weight:700;}
-    tr:hover td{background:rgba(34,197,94,0.06);}
+    th,td{padding:14px 12px;border-bottom:1px solid #E2E6DF;font-size:13px;}
+    th{color:#0D4D2C;text-align:left;font-weight:700;}
+    tr:hover td{background:rgba(18,99,58,0.06);}
     .badge{display:inline-flex;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;}
-    .badge-open{background:#134e24;color:#dcfce7;}
-    .badge-progress{background:#854d0e;color:#fde68a;}
-    .badge-completed{background:#0f766e;color:#d1fae5;}
-    .btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:12px;background:#16a34a;color:#fff;font-weight:700;font-size:13px;}
+    .badge-open{background:#12633A;color:#0D4D2C;}
+    .badge-progress{background:#7A5A00;color:#7A5A00;}
+    .badge-completed{background:#1F5FA8;color:#1B1D1A;}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:12px;background:#12633A;color:#fff;font-weight:700;font-size:13px;}
     .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
-    .form-label{display:block;color:#86efac;font-size:13px;margin-bottom:6px}
-    .form-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #16442e;background:#06130c;color:#e3fcec;font-size:13px}
-    .form-input:focus{outline:none;border-color:#22c55e}
+    .form-label{display:block;color:#0D4D2C;font-size:13px;margin-bottom:6px}
+    .form-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C;font-size:13px}
+    .form-input:focus{outline:none;border-color:#12633A}
     .form-large{grid-column:1/-1}
     .form-card{margin-bottom:24px}
-    .alert{padding:16px;border-radius:16px;background:#10221a;border:1px solid #16442e;color:#c7f9d1;margin-bottom:20px;}
+    .alert{padding:16px;border-radius:16px;background:#E2E6DF;border:1px solid #12633A;color:#0D4D2C;margin-bottom:20px;}
     @media(max-width:900px){.section-header{align-items:flex-start;}.form-grid{grid-template-columns:1fr}}
   
 /* ── responsive fit v2 (surgical: desktop untouched) ── */
@@ -57,6 +58,7 @@ img{max-width:100%;height:auto}
 </style>
 </head>
 <body>
+<?php include __DIR__ . '/partials/top.php'; ?>
 <?php include __DIR__ . '/../partials/header.php'; ?>
 <main class="page-wrap">
   <div class="section-header">
@@ -173,7 +175,7 @@ img{max-width:100%;height:auto}
       <thead><tr><th>Task</th><th>Priority</th><th>Status</th><th>Due Date</th></tr></thead>
       <tbody>
         <?php if (empty($tasks)): ?>
-          <tr><td colspan="4" style="color:#6b7280;">No operational tasks have been added yet.</td></tr>
+          <tr><td colspan="4" style="color:#5E655C;">No operational tasks have been added yet.</td></tr>
         <?php else: foreach ($tasks as $task): ?>
           <tr>
             <td><?= h($task['title']) ?></td>
@@ -194,7 +196,7 @@ img{max-width:100%;height:auto}
       <thead><tr><th>Task</th><th>Priority</th><th>Status</th><th>Due Date</th></tr></thead>
       <tbody>
         <?php if (empty($tasks)): ?>
-          <tr><td colspan="4" style="color:#6b7280;">No operational tasks have been added yet.</td></tr>
+          <tr><td colspan="4" style="color:#5E655C;">No operational tasks have been added yet.</td></tr>
         <?php else: foreach ($tasks as $task): ?>
           <tr>
             <td><?= h($task['title']) ?></td>
@@ -217,7 +219,7 @@ img{max-width:100%;height:auto}
       <thead><tr><th>Order</th><th>Carrier</th><th>Tracking</th><th>Status</th></tr></thead>
       <tbody>
         <?php if (empty($shipments)): ?>
-          <tr><td colspan="4" style="color:#6b7280;">No shipments have been recorded yet.</td></tr>
+          <tr><td colspan="4" style="color:#5E655C;">No shipments have been recorded yet.</td></tr>
         <?php else: foreach ($shipments as $shipment): ?>
           <tr>
             <td><?= h($shipment['order_ref'] ?? 'Unknown') ?></td>
@@ -238,7 +240,7 @@ img{max-width:100%;height:auto}
       <thead><tr><th>Check</th><th>Status</th><th>Due Date</th><th>Owner</th></tr></thead>
       <tbody>
         <?php if (empty($checks)): ?>
-          <tr><td colspan="4" style="color:#6b7280;">No compliance checks have been recorded yet.</td></tr>
+          <tr><td colspan="4" style="color:#5E655C;">No compliance checks have been recorded yet.</td></tr>
         <?php else: foreach ($checks as $check): ?>
           <?php
             $owner = 'Unassigned';

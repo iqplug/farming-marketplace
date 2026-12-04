@@ -12,7 +12,17 @@ $out = [
                    'flutterwave' => getenv('FLW_SECRET_KEY') !== false && getenv('FLW_SECRET_KEY') !== '',
                    'wallet' => true],
     'features' => [],
+    // v12: exchange rates for "about $3.31" next to naira prices, and mobile-money currencies when switched on
+    'currencies' => [],
+    'mobile_money' => [],
 ];
+try {
+    foreach (\IqpBox\Services\CurrencyService::rates() as $c => $r) {
+        $m = \IqpBox\Services\CurrencyService::CURRENCIES[$c];
+        $out['currencies'][$c] = ['name' => $m[0], 'symbol' => $m[1], 'decimals' => $m[2], 'rate' => $r['rate'], 'date' => $r['date']];
+    }
+    $out['mobile_money'] = \IqpBox\Services\CurrencyService::momoCurrencies();
+} catch (\Throwable $e) { error_log('settings currencies: ' . $e->getMessage()); }
 try {
     if (function_exists('dbTableExists') && dbTableExists('app_settings')) {
         $s = [];
