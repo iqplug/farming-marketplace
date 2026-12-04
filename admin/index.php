@@ -150,10 +150,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=products');
     }
 
+    if ($act === 'product_changes') {
+        try {
+            \IqpBox\Services\SellerProductService::decideChanges((int)($_POST['pid'] ?? 0), ($_POST['decision'] ?? '') === 'approve', (int)(auth()['id'] ?? 0));
+            flash('success', ($_POST['decision'] ?? '') === 'approve' ? 'Changes approved and live.' : 'Changes rejected. The listing stays as it was.');
+        } catch (\DomainException $e) {
+            flash('error', $e->getMessage());
+        }
+        redirect('/admin/?section=products&s=changes');
+    }
+
+    if ($act === 'product_price_approve') {
+        $pid = (int)($_POST['pid'] ?? 0);
+        $price = (float)str_replace([',', ' ', '₦'], '', (string)($_POST['price'] ?? ''));
+        $before = \DB::fetch('SELECT id,name,status,price,stock,badge,seller_id FROM products WHERE id=?', [$pid]);
+        if (!$before) { flash('error', 'Product not found.'); redirect('/admin/?section=products&s=pending'); }
+        if ($price <= 0 || $price > 100000000) { flash('error', 'Enter a price above ₦0 for "' . $before['name'] . '".'); redirect('/admin/?section=products&s=pending'); }
+        \DB::run("UPDATE products SET price=?, status='active' WHERE id=?", [round($price, 2), $pid]);
+        audit('approval.grant', 'product', $pid, $before, \DB::fetch('SELECT id,name,status,price,stock,badge,seller_id FROM products WHERE id=?', [$pid]));
+        flash('success', '"' . $before['name'] . '" is live at ₦' . number_format($price, 2) . '.');
+        redirect('/admin/?section=products&s=pending');
+    }
+
     if ($act === 'product_status') {
         $pid    = (int)$_POST['pid'];
         $status = in_array($_POST['status'],['active','rejected','inactive','pending']) ? $_POST['status'] : 'inactive';
         $before = \DB::fetch('SELECT id,name,status,price,stock,badge,seller_id FROM products WHERE id=?', [$pid]);
+        if ($status === 'active' && $before && (float)$before['price'] <= 0) {
+            flash('error', '"' . $before['name'] . '" has no price. Set a price before it goes live.');
+            redirect('/admin/?section=products');
+        }
         \DB::run('UPDATE products SET status=? WHERE id=?', [$status, $pid]);
         $after = \DB::fetch('SELECT id,name,status,price,stock,badge,seller_id FROM products WHERE id=?', [$pid]);
         $auditAction = $status === 'active' ? 'approval.grant' : ($status === 'rejected' ? 'approval.reject' : 'product.edit');

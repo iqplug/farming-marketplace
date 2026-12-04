@@ -5,7 +5,8 @@
       $pPage   = max(1, (int)($_GET['pg'] ?? 1));
       $pPer    = 25;
       $conds   = []; $binds = [];
-      if ($sf !== '') { $conds[] = "p.status = ?"; $binds[] = $sf; }
+      if ($sf === 'changes') { $conds[] = "(p.pending_changes IS NOT NULL OR p.pending_image IS NOT NULL)"; }
+      elseif ($sf !== '') { $conds[] = "p.status = ?"; $binds[] = $sf; }
       if ($pq !== '') { $conds[] = "p.name LIKE ?"; $binds[] = '%' . $pq . '%'; }
       $sfWhere = $conds ? ('WHERE ' . implode(' AND ', $conds)) : '';
       $pTotal  = (int)(\DB::fetch("SELECT COUNT(*) AS n FROM products p $sfWhere", $binds)['n'] ?? 0);
@@ -14,7 +15,8 @@
       $pOff    = ($pPage - 1) * $pPer;
       $allProds = \DB::fetchAll(
           "SELECT p.id,p.name,p.price,p.unit,p.stock,p.status,p.badge,p.rating,p.reviews_count,
-                  p.image,p.image_path,COALESCE(p.listing_type,'company') AS listing_type,c.name AS cat,u.name AS seller,u.id AS seller_id,p.created_at
+                  p.image,p.image_path,COALESCE(p.listing_type,'company') AS listing_type,c.name AS cat,u.name AS seller,u.id AS seller_id,p.created_at,
+                  p.description,p.origin,p.pending_changes,p.pending_image
            FROM products p
            JOIN categories c ON c.id=p.category_id
            JOIN users u ON u.id=p.seller_id
@@ -26,7 +28,8 @@
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px">
       <div class="page-title" style="margin:0">🌿 Products</div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">
-        <?php foreach([''=> 'All','pending'=>'Pending','active'=>'Active','rejected'=>'Rejected','inactive'=>'Inactive'] as $v=>$l): ?>
+        <?php $nChanges = (int)(\DB::fetch('SELECT COUNT(*) n FROM products WHERE pending_changes IS NOT NULL OR pending_image IS NOT NULL')['n'] ?? 0); ?>
+        <?php foreach([''=> 'All','pending'=>'Pending','active'=>'Active','changes'=>'Changes waiting (' . $nChanges . ')','rejected'=>'Rejected','inactive'=>'Inactive'] as $v=>$l): ?>
           <a href="?section=products&s=<?=$v?>&pg=1" class="btn <?=($sf===$v)?'btn-green':'btn-gray'?> btn-sm"><?=$l?></a>
         <?php endforeach; ?>
       </div>
@@ -49,6 +52,22 @@
               <span id="pemoji<?=$p['id']?>" style="width:46px;height:46px;display:<?= empty($p['image_path']) ? 'flex' : 'none' ?>;align-items:center;justify-content:center;background:#F3F5F1;border-radius:8px;font-size:20px"><?=h($p['image'])?></span>
               <div style="min-width:0">
                 <div style="font-weight:600;color:#1B1D1A;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?=h($p['name'])?></div>
+                <?php if ($p['pending_changes'] !== null || $p['pending_image'] !== null):
+                  $pcW = json_decode((string)$p['pending_changes'], true) ?: [];
+                  $labelsW = ['name' => 'Name', 'description' => 'Description', 'category_id' => 'Category', 'origin' => 'Origin']; ?>
+                  <div style="margin-top:6px;padding:8px;border:1px solid #E8C46A;background:#FFF8E5;border-radius:8px;font-size:12px;max-width:320px;white-space:normal">
+                    <strong>Seller's changes waiting:</strong>
+                    <?php foreach ($pcW as $kW => $vW): if (!isset($labelsW[$kW])) continue;
+                      if ($kW === 'category_id') { $vW = \DB::fetch('SELECT name FROM categories WHERE id=?', [(int)$vW])['name'] ?? ('#' . (int)$vW); } ?>
+                      <div><?= h($labelsW[$kW]) ?>: <span style="color:#5E655C;text-decoration:line-through"><?= h(mb_substr((string)($kW === 'category_id' ? $p['cat'] : $p[$kW]), 0, 80)) ?></span> → <?= h(mb_substr((string)$vW, 0, 200)) ?></div>
+                    <?php endforeach; ?>
+                    <?php if ($p['pending_image']): ?><div>New photo: <img src="/<?= h(ltrim((string)$p['pending_image'], '/')) ?>" alt="New photo" style="width:46px;height:46px;object-fit:cover;border-radius:6px;vertical-align:middle"/></div><?php endif; ?>
+                    <div style="display:flex;gap:6px;margin-top:6px">
+                      <form method="POST" style="margin:0"><?= csrfField() ?><input type="hidden" name="act" value="product_changes"/><input type="hidden" name="pid" value="<?= (int)$p['id'] ?>"/><input type="hidden" name="decision" value="approve"/><button class="btn btn-green btn-sm">Approve changes</button></form>
+                      <form method="POST" style="margin:0"><?= csrfField() ?><input type="hidden" name="act" value="product_changes"/><input type="hidden" name="pid" value="<?= (int)$p['id'] ?>"/><input type="hidden" name="decision" value="reject"/><button class="btn btn-red btn-sm">Reject</button></form>
+                    </div>
+                  </div>
+                <?php endif; ?>
                 <label class="btn btn-gray btn-sm" style="padding:2px 8px;font-size:10px;cursor:pointer;margin-top:3px;display:inline-block" id="plbl<?=$p['id']?>">📷 Photo
                   <input type="file" accept="image/jpeg,image/png,image/webp" style="display:none"
                     onchange="iqpUploadPhoto(this, <?=$p['id']?>)"/>
@@ -80,7 +99,7 @@
             <div style="display:flex;gap:3px;flex-wrap:wrap">
               <a href="<?= SITE_URL ?>/products.php?p=<?=$p['id']?>" target="_blank" class="btn btn-gray btn-sm">👁</a>
               <?php if($p['status']==='pending'): ?>
-                <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="product_status"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><input type="hidden" name="status" value="active"/><button class="btn btn-green btn-sm">✓</button></form>
+                <form method="POST" style="margin:0;display:flex;gap:3px;align-items:center" title="Set the price and approve"><?=csrfField()?><input type="hidden" name="act" value="product_price_approve"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><span style="font-size:11px;color:#5E655C">₦</span><input type="number" name="price" min="1" step="any" required value="<?= (float)$p['price'] > 0 ? h((string)(float)$p['price']) : '' ?>" placeholder="Price" aria-label="Price per <?= h($p['unit']) ?> for <?= h($p['name']) ?>" style="width:86px;background:#fff;border:1px solid #E2E6DF;border-radius:7px;padding:4px 6px;font-size:12px"/><button class="btn btn-green btn-sm">✓ Approve</button></form>
                 <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="product_status"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><input type="hidden" name="status" value="rejected"/><button class="btn btn-red btn-sm">✕</button></form>
               <?php elseif($p['status']==='active'): ?>
                 <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="product_status"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><input type="hidden" name="status" value="inactive"/><button class="btn btn-yellow btn-sm">Pause</button></form>

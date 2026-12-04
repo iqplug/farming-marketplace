@@ -3,6 +3,7 @@
 // GET  ?action=mine                 the signed-in seller's products with their review status
 // GET  ?action=categories           categories to pick from (public)
 // POST action=create (multipart, CSRF token, photo file "photo") → saved as pending for staff review
+// POST action=update (multipart, CSRF token, id, any of the fields, optional photo) → see SellerProductService::update
 require_once dirname(__DIR__) . '/config/helpers.php';
 use IqpBox\Services\SellerProductService as SP;
 header('Content-Type: application/json');
@@ -17,6 +18,23 @@ try {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') $out(['success' => false, 'message' => 'Use POST.'], 405);
     $_POST['csrf_token'] = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
     verifyCsrf();
+    if ($action === 'update') {
+        if (!\IqpBox\Security\RateLimiter::hit('seller_products:update', (string)$uid, 60, 3600)) $out(['success' => false, 'message' => 'Too many changes in the last hour. Try again later.'], 429);
+        $photo = null;
+        if (!empty($_FILES['photo']['name'])) {
+            $photo = uploadImage($_FILES['photo'], 'products');
+            if (!$photo) $out(['success' => false, 'message' => 'The photo was not accepted. Use a JPG, PNG or WebP under 5 MB.'], 422);
+        }
+        try {
+            $r = SP::update($uid, $role, (int)($_POST['id'] ?? 0), $_POST, $photo);
+        } catch (\Throwable $e) {
+            if ($photo) @unlink(dirname(__DIR__) . '/' . ltrim($photo, '/'));
+            throw $e;
+        }
+        $out(['success' => true, 'waiting' => $r['waiting'], 'message' => $r['waiting']
+            ? 'Saved. Price and stock changes are live now; the other changes show once IQP staff approve them.'
+            : 'Saved. Your changes are live.']);
+    }
     if ($action !== 'create') $out(['success' => false, 'message' => 'Unknown action.'], 400);
     if (!in_array($role, SP::SELLER_ROLES, true)) $out(['success' => false, 'message' => 'Only seller accounts can list products. Register as a farmer or wholesaler.'], 403);
     if (!\IqpBox\Security\RateLimiter::hit('seller_products:create', (string)$uid, 20, 3600)) $out(['success' => false, 'message' => 'You have listed a lot in the last hour. Try again later.'], 429);

@@ -295,12 +295,55 @@ const TrackingPage = ({ setNav }) => {
 const AdminPrompt = () => React.createElement("div", { style: { maxWidth: 500, margin: "80px auto", textAlign: "center" }, className: "afade" }, React.createElement("div", { style: { fontSize: 48, marginBottom: 16 } }, "⚙️"), React.createElement("h2", { style: { color: "var(--ink)", marginBottom: 8 } }, "Admin panel"), React.createElement("p", { style: { color: "var(--muted)", marginBottom: 24, lineHeight: 1.7 } }, "The admin panel is available at a separate secure URL. Access it via your cPanel or the PHP admin interface."), React.createElement("div", { style: { display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" } }, React.createElement("a", { href: "/admin/", className: "btn btn-gold btn-lg" }, "⚙️ Go to Admin Panel →"), React.createElement("a", { href: "/admin/index.php", className: "btn btn-g btn-lg" }, "📋 PHP Admin →")), React.createElement("p", { style: { color: "var(--muted)", fontSize: 14, marginTop: 20 } }, "Admin Panel: iqpbox.com/admin/ · Secured with session authentication"));
 
 // ── Sellers list their own produce: saved as pending, staff approve it in Admin → Products ──
+// Edit one of your listings (v12): price and stock change at once; other changes wait for staff on a live listing
+const EditListing = ({ p, cats, onDone, onCancel }) => {
+    const ref = React.useRef(null);
+    const [busy, setBusy] = React.useState(false);
+    const [msg, setMsg] = React.useState(null);
+    const live = p.status === "active" || p.status === "inactive";
+    const save = async (e) => {
+        e.preventDefault(); if (busy) return;
+        const fd = new FormData(ref.current); fd.append("action", "update"); fd.append("id", p.id); fd.append("csrf_token", getCsrfToken());
+        const photo = fd.get("photo"); if (photo && !photo.name) fd.delete("photo");
+        setBusy(true); setMsg(null);
+        try {
+            const res = await fetch("api/seller_products.php", { method: "POST", body: fd, credentials: "same-origin" });
+            const j = await res.json().catch(() => ({ success: false, message: "Something went wrong. Please try again." }));
+            setMsg({ ok: !!j.success, text: j.message });
+            if (j.success) onDone(j.message);
+        } catch (_) { setMsg({ ok: false, text: "No connection. Check your internet and try again." }); }
+        setBusy(false);
+    };
+    const inp = { className: "inp", style: { display: "block", width: "100%", marginTop: 6, minHeight: 44 } };
+    const label = (text, input) => React.createElement("label", { style: { display: "block", fontWeight: 600, fontSize: 14, marginBottom: 12 } }, text, input);
+    return React.createElement("form", { ref, onSubmit: save, encType: "multipart/form-data", style: { background: "var(--bg2, #F3F5F1)", borderRadius: 10, padding: 14, margin: "8px 0 12px" } },
+        React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", marginTop: 0 } }, live
+            ? "Price, unit, minimum order and stock change at once. Name, category, origin, description and photo show after IQP staff approve them."
+            : "This listing is still waiting for review, so every change applies at once."),
+        React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 } },
+            label("Price per unit (₦)", React.createElement("input", Object.assign({ name: "price", type: "number", min: 1, step: "any", inputMode: "decimal", defaultValue: p.price, required: true }, inp))),
+            label("Unit", React.createElement("input", Object.assign({ name: "unit", maxLength: 20, defaultValue: p.unit, required: true }, inp))),
+            label("Minimum order", React.createElement("input", Object.assign({ name: "moq", type: "number", min: 1, step: 1, defaultValue: p.moq, required: true }, inp))),
+            label("In stock", React.createElement("input", Object.assign({ name: "stock", type: "number", min: 0, step: 1, inputMode: "numeric", defaultValue: p.stock, required: true }, inp)))),
+        label("Product name", React.createElement("input", Object.assign({ name: "name", minLength: 3, maxLength: 120, defaultValue: p.name, required: true }, inp))),
+        label("Category", React.createElement("select", Object.assign({ name: "category_id", defaultValue: p.category_id }, inp), cats.map(c => React.createElement("option", { key: c.id, value: c.id }, c.name)))),
+        label("Where it comes from", React.createElement("input", Object.assign({ name: "origin", maxLength: 80, defaultValue: p.origin || "", required: true }, inp))),
+        label("Description", React.createElement("textarea", { name: "description", maxLength: 2000, rows: 3, defaultValue: p.description || "", className: "inp", style: { display: "block", width: "100%", marginTop: 6 } })),
+        label("New photo (optional)", React.createElement("input", Object.assign({ name: "photo", type: "file", accept: "image/jpeg,image/png,image/webp" }, inp))),
+        msg && React.createElement("p", { role: "status", style: { fontWeight: 600, color: msg.ok ? "var(--green)" : "#B42318" } }, msg.text),
+        React.createElement("div", { style: { display: "flex", gap: 8 } },
+            React.createElement("button", { type: "submit", className: "btn btn-p", disabled: busy }, busy ? "Saving…" : "Save changes"),
+            React.createElement("button", { type: "button", className: "btn btn-g", onClick: onCancel }, "Cancel")));
+};
+
 const SellerProducts = ({ user }) => {
     const [list, setList] = React.useState(null);
     const [cats, setCats] = React.useState([]);
     const [busy, setBusy] = React.useState(false);
     const [msg, setMsg] = React.useState(null);
     const [preview, setPreview] = React.useState(null);
+    const [editing, setEditing] = React.useState(0);
+    const [saved, setSaved] = React.useState("");
     const formRef = React.useRef(null);
     const load = async () => {
         const { data } = await getJsonEndpoint("api/seller_products.php", { action: "mine" });
@@ -345,12 +388,17 @@ const SellerProducts = ({ user }) => {
                 React.createElement("button", { type: "submit", className: "btn btn-p btn-lg", disabled: busy, style: { width: "100%" } }, busy ? "Sending…" : "Submit for review"))),
         React.createElement("div", { className: "card", style: { padding: 22 } },
             React.createElement("h3", { style: { marginTop: 0 } }, "Your products"),
+            saved && React.createElement("p", { role: "status", style: { fontWeight: 600, color: "var(--green)" } }, saved),
             list === null ? React.createElement("p", null, "Loading…")
             : !list.length ? React.createElement("p", { style: { color: "var(--muted)" } }, "You have not listed anything yet.")
-            : list.map(p => React.createElement("div", { key: p.id, style: { display: "flex", gap: 12, alignItems: "center", padding: "10px 0", borderBottom: "1px solid var(--line, #e5e5e5)" } },
+            : list.map(p => React.createElement(React.Fragment, { key: p.id }, React.createElement("div", { style: { display: "flex", gap: 12, alignItems: "center", padding: "10px 0", borderBottom: "1px solid var(--line, #e5e5e5)", flexWrap: "wrap" } },
                 p.image_path && React.createElement("img", { src: "/" + String(p.image_path).replace(/^\//, ""), alt: "", style: { width: 56, height: 56, objectFit: "cover", borderRadius: 6 } }),
                 React.createElement("div", { style: { flex: 1, minWidth: 0 } },
                     React.createElement("div", { style: { fontWeight: 700 } }, p.status === "active" ? React.createElement("a", { href: "/product/" + encodeURIComponent(p.slug) }, p.name) : p.name),
                     React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, "₦" + Number(p.price).toLocaleString() + " per " + p.unit + " · " + (p.category || "") + " · stock " + p.stock)),
-                React.createElement("span", { className: "badge", style: { fontSize: 14, whiteSpace: "nowrap" } }, statusText[p.status] || p.status)))));
+                React.createElement("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 } },
+                    React.createElement("span", { className: "badge", style: { fontSize: 14, whiteSpace: "nowrap" } }, statusText[p.status] || p.status),
+                    Number(p.changes_waiting) ? React.createElement("span", { className: "badge", style: { fontSize: 14, whiteSpace: "nowrap" } }, "Changes waiting for review") : null,
+                    p.status !== "rejected" && editing !== p.id && React.createElement("button", { type: "button", className: "btn btn-g btn-sm", style: { minHeight: 44 }, onClick: () => { setEditing(p.id); setSaved(""); } }, "Edit"))),
+                editing === p.id && React.createElement(EditListing, { p, cats, onCancel: () => setEditing(0), onDone: (m) => { setEditing(0); setSaved(m); load(); } })))));
 };
