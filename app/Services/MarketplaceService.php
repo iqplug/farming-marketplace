@@ -184,6 +184,7 @@ final class MarketplaceService
             ? \DB::fetchAll('SELECT * FROM order_items WHERE order_id=?', [(int)$order['id']])
             : \DB::fetchAll('SELECT * FROM order_items WHERE order_id=? AND seller_id=?', [(int)$order['id'], $userId]);
         $formatted = $this->formatOrder($order);
+        $formatted['viewer_is_buyer'] = $isBuyer;   // v12: pay later is offered to the buyer only
         if (!$isAdmin && !$isBuyer) {
             // the summary line and total cover this seller's part only
             $formatted['total'] = (float)array_sum(array_map(static fn(array $i): float => (float)$i['subtotal'], $items));

@@ -2,10 +2,10 @@
 const SELLER_ROLES = ["farmer", "wholesaler", "seller", "admin", "superadmin"];
 const DashboardPage = ({ user, setNav }) => {
     // /dashboard#products opens the seller's listings (Farm World links here when a stall needs a product)
-    const [activeTab, setActiveTab] = React.useState(() => (window.location.hash === "#products" ? "products" : window.location.hash === "#reviews" ? "reviews" : window.location.hash === "#payouts" ? "payouts" : window.location.hash === "#bags" ? "bags" : window.location.hash === "#marketdays" ? "marketdays" : window.location.hash === "#groupbuys" ? "groupbuys" : window.location.hash === "#auctions" ? "auctions" : window.location.hash === "#account" ? "account" : "overview"));
+    const [activeTab, setActiveTab] = React.useState(() => (window.location.hash === "#products" ? "products" : window.location.hash === "#reviews" ? "reviews" : window.location.hash === "#payouts" ? "payouts" : window.location.hash === "#bags" ? "bags" : window.location.hash === "#marketdays" ? "marketdays" : window.location.hash === "#groupbuys" ? "groupbuys" : window.location.hash === "#auctions" ? "auctions" : window.location.hash === "#partners" ? "partners" : window.location.hash === "#account" ? "account" : "overview"));
     // Links like /dashboard#account also work when the dashboard is already open
     React.useEffect(() => {
-        const follow = () => { const t = (window.location.hash || "").slice(1); if (["products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "account", "orders", "wallet", "overview"].includes(t)) setActiveTab(t); };
+        const follow = () => { const t = (window.location.hash || "").slice(1); if (["products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "partners", "account", "orders", "wallet", "overview"].includes(t)) setActiveTab(t); };
         window.addEventListener("hashchange", follow);
         return () => window.removeEventListener("hashchange", follow);
     }, []);
@@ -69,7 +69,7 @@ const DashboardPage = ({ user, setNav }) => {
 
         // Tab bar
         React.createElement("div", { className: "tab-bar", style: { marginBottom: 22 } },
-            [["overview","📊 Overview"]].concat(user && SELLER_ROLES.includes(user.role) ? [["products","🌾 My products"],["reviews","💬 Reviews"],["payouts","💸 Payouts"],["bags","🏷️ Bag QR codes"],["marketdays","📅 Market days"],["groupbuys","👥 Group buys"],["auctions","🔨 Auctions & live"]] : []).concat([["orders","📦 Orders"]]).concat([["wallet","👛 Wallet"],["score","⭐ IQPScore™"],["alerts","🔔 Alerts"],["account","📱 Account"]]).concat(((window.__iqpSettings || {}).features || []).includes("farmpass") ? [["passport","🪪 Farm passport"]] : []).map(([t,l]) =>
+            [["overview","📊 Overview"]].concat(user && SELLER_ROLES.includes(user.role) ? [["products","🌾 My products"],["reviews","💬 Reviews"],["payouts","💸 Payouts"],["bags","🏷️ Bag QR codes"],["marketdays","📅 Market days"],["groupbuys","👥 Group buys"],["auctions","🔨 Auctions & live"]] : []).concat([["orders","📦 Orders"]]).concat(partnersOn() ? [["partners","🤝 Partner services"]] : []).concat([["wallet","👛 Wallet"],["score","⭐ IQPScore™"],["alerts","🔔 Alerts"],["account","📱 Account"]]).concat(((window.__iqpSettings || {}).features || []).includes("farmpass") ? [["passport","🪪 Farm passport"]] : []).map(([t,l]) =>
                 React.createElement("button", { key: t, className: `tab${activeTab===t?" act":""}`, onClick: () => setActiveTab(t) }, l)
             )
         ),
@@ -120,6 +120,7 @@ const DashboardPage = ({ user, setNav }) => {
         activeTab === "marketdays" && React.createElement(SellerMarketDays, null),
         activeTab === "groupbuys" && React.createElement(SellerGroupBuys, null),
         activeTab === "auctions" && React.createElement(SellerAuctions, null),
+        activeTab === "partners" && user && React.createElement(PartnerServices, { user }),
         activeTab === "account" && React.createElement(React.Fragment, null, React.createElement(AccountPhone, null), React.createElement(WhatsAppPrefs, null)),
         activeTab === "orders" && React.createElement("div", { className: "card", style: { padding: 22 } },
             React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 14, fontSize: 14, fontWeight: 700 } }, "📦 All orders"),

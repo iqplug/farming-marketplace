@@ -83,6 +83,11 @@ final class GoLive
                   : ($flKey !== '' ? 'API key set but FORGELAYER_WEBHOOK_SECRET is missing, so no payment can be confirmed.' : 'Off (optional).'),
             'Get legal advice first (CBN rules on crypto from Nigerian customers). Then in ForgeLayer add the webhook ' . rtrim($site ?: 'https://iqpbox.com', '/')
                 . '/api/webhooks/forgelayer.php for deposit_confirmed, and set FORGELAYER_API_KEY and FORGELAYER_WEBHOOK_SECRET in .env.');
+        $pOn = \IqpBox\Services\PartnerService::enabled();
+        $add('partners', 'Payments', 'Partner services (pay later, cash advance, storage, inspection, NIN checks)', 'ok',
+            ($pOn ? 'On: ' . implode(', ', array_map(fn($k, $n) => \IqpBox\Services\PartnerService::KINDS[$k] . ' with ' . $n, array_keys($pOn), $pOn)) . '.' : 'All off (optional).')
+                . (\IqpBox\Services\IdentityService::enabled() ? ' NIN checks on (Dojah).' : ''),
+            'Sign an agreement with each partner first (data sharing, who carries the risk), then set PARTNER_<KIND>_NAME and PARTNER_<KIND>_EMAIL in .env.');
         $fake = strtolower($env('PAYMENTS_FAKE_GATEWAY'));
         $add('fake_gateway', 'Payments', 'Test payment gateway is off', in_array($fake, ['1', 'true', 'on', 'yes'], true) ? 'fail' : 'ok',
             in_array($fake, ['1', 'true', 'on', 'yes'], true) ? 'PAYMENTS_FAKE_GATEWAY is on.' : 'Off.', 'Remove PAYMENTS_FAKE_GATEWAY from .env.');

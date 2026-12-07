@@ -162,6 +162,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=marketdays');
     }
 
+    if ($act === 'partner_update') {
+        try {
+            \IqpBox\Services\PartnerService::staffUpdate((int)($_POST['id'] ?? 0), (string)($_POST['status'] ?? ''), (string)($_POST['note'] ?? ''), (int)(auth()['id'] ?? 0));
+            flash('success', 'Saved. The user was told.');
+        } catch (\DomainException $e) { flash('error', $e->getMessage()); }
+        redirect('/admin/?section=partners');
+    }
+
     if ($act === 'crypto_resolve') {
         try {
             flash('success', \IqpBox\Services\ForgeLayerService::staffResolve((int)($_POST['id'] ?? 0), (string)($_POST['do'] ?? ''), (int)(auth()['id'] ?? 0)));
@@ -687,6 +695,7 @@ $adminNav = [
     'prices'     => ['🏷️', 'Market prices'],
     'currencies' => ['💱', 'Currencies'],
     'crypto' => ['🪙', 'Crypto payments'],
+    'partners' => ['🤝', 'Partners'],
     'marketdays' => ['📅', 'Market days'],
     'worldperf'  => ['📱', 'Farm World speed'],
     'disputes'   => ['⚖️', 'Disputes'.($stats['disputes']>0?' ('.$stats['disputes'].')':'')],
@@ -767,7 +776,7 @@ $adminNav = [
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Marketing</div>
-    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','crypto','marketdays','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
+    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','crypto','partners','marketdays','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">System</div>
@@ -878,6 +887,8 @@ $adminNav = [
       include __DIR__ . '/sections/currencies.php';
     elseif ($section === 'crypto'):
       include __DIR__ . '/sections/crypto.php';
+    elseif ($section === 'partners'):
+      include __DIR__ . '/sections/partners.php';
     elseif ($section === 'prices'):
       include __DIR__ . '/sections/prices.php';
     elseif ($section === 'golive'):

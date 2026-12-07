@@ -80,6 +80,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                     React.createElement("button",{className:"btn btn-g",disabled:payBusy,onClick:()=>payWith("momo")},"📱 Mobile money")) : null),
             ((window.__iqpSettings || {}).gateways || {}).forgelayer === true ? React.createElement(CryptoPay,{order,onPaid:()=>{setPayMsg("✅ Payment confirmed. Funds are held in escrow until you confirm delivery.");loadOrder();}}) : null),
 
+        user && order && order.order_ref && React.createElement(OrderPartnerBox, { order, isBuyer: order.viewer_is_buyer === true }),
         // Progress bar
         React.createElement("div",{className:"card",style:{padding:22,marginBottom:20}},
             React.createElement("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:12,alignItems:"center"}},

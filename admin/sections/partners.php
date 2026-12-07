@@ -1,0 +1,57 @@
+<?php
+// Admin section: partner requests (pay later, cash advance, storage, inspection) and identity checks (v12 Later).
+$pOn = \IqpBox\Services\PartnerService::enabled();
+$pRows = dbTableExists('partner_requests') ? \IqpBox\Services\PartnerService::all(300) : [];
+$idRows = dbTableExists('identity_checks') ? \DB::fetchAll('SELECT c.*, u.name, u.email FROM identity_checks c JOIN users u ON u.id=c.user_id ORDER BY c.id DESC LIMIT 100') : [];
+?>
+<div class="page-title">🤝 Partners</div>
+<p style="color:#5E655C;font-size:13px;margin-top:-8px">
+  Each service is switched on by naming the partner in .env (PARTNER_&lt;KIND&gt;_NAME and PARTNER_&lt;KIND&gt;_EMAIL).
+  Requests are emailed to the partner; record their answer here and the user is told.
+</p>
+<div class="card" style="margin-bottom:16px">
+  <?php foreach (\IqpBox\Services\PartnerService::KINDS as $k => $label): ?>
+    <span class="badge <?= isset($pOn[$k]) ? 'badge-green' : 'badge-gray' ?>" style="margin-right:6px"><?= h($label) ?>: <?= isset($pOn[$k]) ? h($pOn[$k]) : 'off (PARTNER_' . strtoupper($k) . '_NAME / _EMAIL)' ?></span>
+  <?php endforeach; ?>
+  <span class="badge <?= \IqpBox\Services\IdentityService::enabled() ? 'badge-green' : 'badge-gray' ?>">NIN checks: <?= \IqpBox\Services\IdentityService::enabled() ? 'Dojah' : 'off (DOJAH_APP_ID / DOJAH_SECRET_KEY)' ?></span>
+</div>
+<div class="card" style="padding:0;overflow-x:auto;margin-bottom:16px">
+  <table>
+    <thead><tr><th>#</th><th>When</th><th>Service</th><th>Who</th><th>Amount / order</th><th>Details</th><th>Partner</th><th>Status and answer</th></tr></thead>
+    <tbody>
+    <?php if (!$pRows): ?><tr><td colspan="8" style="color:#5E655C">No requests yet.</td></tr><?php endif; ?>
+    <?php foreach ($pRows as $r): $det = json_decode((string)$r['details_json'], true) ?: []; ?>
+      <tr>
+        <td><?= (int)$r['id'] ?></td><td style="font-size:12px"><?= h($r['created_at']) ?></td>
+        <td><?= h(\IqpBox\Services\PartnerService::KINDS[$r['kind']] ?? $r['kind']) ?></td>
+        <td><?= h($r['name']) ?><br><span style="font-size:11px;color:#5E655C"><?= h($r['email']) ?></span></td>
+        <td><?= $r['amount'] !== null ? '₦' . h(number_format((float)$r['amount'], 2)) : '' ?> <?= h((string)$r['order_ref']) ?></td>
+        <td style="font-size:12px;white-space:normal;max-width:220px"><?php foreach ($det as $k => $v): ?><?= h($k) ?>: <?= h(is_scalar($v) ? (string)$v : json_encode($v)) ?><br><?php endforeach; ?></td>
+        <td><?= h($r['partner']) ?></td>
+        <td>
+          <form method="POST" style="margin:0;display:flex;gap:4px;flex-wrap:wrap"><?= csrfField() ?>
+            <input type="hidden" name="act" value="partner_update"/><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"/>
+            <select name="status" aria-label="Status"><?php foreach (['sent', 'approved', 'declined', 'done', 'withdrawn'] as $s): ?><option <?= $r['status'] === $s ? 'selected' : '' ?>><?= $s ?></option><?php endforeach; ?></select>
+            <input name="note" value="<?= h((string)$r['staff_note']) ?>" placeholder="Partner's answer" aria-label="Note for the user" style="width:160px;padding:6px"/>
+            <button class="btn btn-green btn-sm">Save</button>
+          </form>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>
+<div class="card" style="padding:0;overflow-x:auto">
+  <table>
+    <thead><tr><th>When</th><th>User</th><th>ID</th><th>Result</th><th>Name score</th></tr></thead>
+    <tbody>
+    <?php if (!$idRows): ?><tr><td colspan="5" style="color:#5E655C">No identity checks yet.</td></tr><?php endif; ?>
+    <?php foreach ($idRows as $c): ?>
+      <tr><td style="font-size:12px"><?= h($c['created_at']) ?></td><td><?= h($c['name']) ?> <span style="font-size:11px;color:#5E655C"><?= h($c['email']) ?></span></td>
+        <td><?= h(strtoupper($c['id_type'])) ?> …<?= h($c['id_last4']) ?></td>
+        <td><span class="badge <?= $c['result'] === 'match' ? 'badge-green' : ($c['result'] === 'no_match' ? 'badge-red' : 'badge-gray') ?>"><?= h(str_replace('_', ' ', $c['result'])) ?></span></td>
+        <td><?= $c['name_score'] !== null ? (int)$c['name_score'] . '%' : '' ?></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>

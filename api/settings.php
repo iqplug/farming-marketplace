@@ -17,6 +17,9 @@ $out = [
     // v12: exchange rates for "about $3.31" next to naira prices, and mobile-money currencies when switched on
     'currencies' => [],
     'mobile_money' => [],
+    // v12 Later: partner services switched on (kind => partner name) and whether NIN checks are on
+    'partners' => [],
+    'identity' => false,
 ];
 try {
     foreach (\IqpBox\Services\CurrencyService::rates() as $c => $r) {
@@ -24,6 +27,8 @@ try {
         $out['currencies'][$c] = ['name' => $m[0], 'symbol' => $m[1], 'decimals' => $m[2], 'rate' => $r['rate'], 'date' => $r['date']];
     }
     $out['mobile_money'] = \IqpBox\Services\CurrencyService::momoCurrencies();
+    $out['partners'] = (object)\IqpBox\Services\PartnerService::enabled();
+    $out['identity'] = \IqpBox\Services\IdentityService::enabled();
 } catch (\Throwable $e) { error_log('settings currencies: ' . $e->getMessage()); }
 try {
     if (function_exists('dbTableExists') && dbTableExists('app_settings')) {
