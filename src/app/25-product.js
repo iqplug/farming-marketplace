@@ -50,6 +50,7 @@ const ProductPage = ({ slug, onAddCart, setNav }) => {
                     React.createElement("button", { className: "btn btn-p btn-lg", onClick: () => onAddCart && onAddCart(p.id, qty, p) }, "Add to cart"))
                     : React.createElement("p", { style: { color: "var(--pepper)", fontWeight: 700 } }, "Out of stock"),
                 React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", marginBottom: 16 } }, "Your payment is held in escrow until you confirm delivery."),
+                React.createElement(GroupBuyBox, { p, setNav }),
                 p.description ? React.createElement("div", { style: { whiteSpace: "pre-line", lineHeight: 1.7 } }, p.description) : null)),
         (p.reviews_list || []).length ? React.createElement("section", { style: { marginTop: 32 } },
             React.createElement("h2", { style: { fontSize: 22, marginBottom: 12 } }, "Reviews"),

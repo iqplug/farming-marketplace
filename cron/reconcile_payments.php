@@ -14,4 +14,8 @@ try {
     echo date('c') . ' ' . json_encode(['orders_expired' => $exp, 'milestones_auto_released' => $rel]) . "\n";
 } catch (\Throwable $e) { error_log('order lifecycle cron: ' . $e->getMessage()); echo "lifecycle error (see log)\n"; }
 
+// v12: close group buys past their deadline (orders for successful groups, notices for missed ones)
+try { echo date('c') . ' group buys ' . json_encode(\IqpBox\Services\GroupBuyService::closeDue()) . "\n"; }
+catch (\Throwable $e) { error_log('group buys cron: ' . $e->getMessage()); }
+
 cronMark('reconcile_payments');

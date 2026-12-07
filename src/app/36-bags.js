@@ -117,3 +117,60 @@ const SellerMarketDays = () => {
                 React.createElement("button", { className: "btn btn-p", onClick: () => act({ action: "join", id: d.id, offer: offer[d.id] != null ? offer[d.id] : (d.offer || "") }) }, +d.joined ? "Update offer" : "Join"),
                 +d.joined ? React.createElement("button", { className: "btn", onClick: () => act({ action: "leave", id: d.id }) }, "Leave") : null))));
 };
+
+// v12: group buying. Product page box (pledge / change / withdraw) and the seller's tab (start, close early).
+const GroupBuyBox = ({ p, setNav }) => {
+    const [g, setG] = React.useState(null); const [qty, setQty] = React.useState(""); const [msg, setMsg] = React.useState("");
+    const load = async () => { const { data } = await getJsonEndpoint("api/group_buys.php", { action: "product", product_id: p.id }); setG((data && data.group) || null); };
+    React.useEffect(() => { load(); }, [p.id]);
+    if (!g) return null;
+    const pct = Math.min(100, Math.round(g.pledged / g.target * 100));
+    const act = async (body) => { const { res, data } = await postJsonEndpoint("api/group_buys.php", body); if (res.status === 401) { setNav("login"); return; } setMsg((data && data.message) || "Could not save."); if (data && data.success) { setQty(""); load(); } };
+    return React.createElement("section", { className: "card", style: { padding: 18, margin: "0 0 16px", border: "2px solid var(--green)" }, "aria-label": "Group buy" },
+        React.createElement("h2", { style: { fontSize: 18, margin: "0 0 4px" } }, "👥 Group buy: ₦" + Number(g.group_price).toLocaleString() + " per " + (p.unit || "unit")),
+        React.createElement("p", { style: { margin: "0 0 8px", fontSize: 14 } }, "Instead of ₦" + Number(p.price).toLocaleString() + " if buyers together pledge " + g.target.toLocaleString() + " " + (p.unit || "") + " by " + fmtDay(g.deadline) + ". Nobody pays unless the target is reached."),
+        React.createElement("div", { role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": "Pledged so far", style: { height: 10, background: "var(--field)", borderRadius: 6, overflow: "hidden" } },
+            React.createElement("div", { style: { width: pct + "%", height: "100%", background: "var(--green)" } })),
+        React.createElement("p", { style: { fontSize: 14, margin: "6px 0 10px" } }, g.pledged.toLocaleString() + " of " + g.target.toLocaleString() + " pledged by " + g.buyers + " buyer(s)" + (g.my_pledge ? " · your pledge: " + g.my_pledge.toLocaleString() : "")),
+        g.is_seller ? React.createElement("p", { style: { fontSize: 14, margin: 0 } }, "This is your group buy. Manage it in Dashboard → Group buys.") :
+        React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" } },
+            React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14 } }, "Quantity (at least " + g.min_pledge + ")",
+                React.createElement("input", { className: "fi", type: "number", min: g.min_pledge, step: 1, value: qty, onChange: (e) => setQty(e.target.value), style: { width: 130 } })),
+            React.createElement("button", { className: "btn btn-p", onClick: () => act({ action: "pledge", id: g.id, qty: qty }) }, g.my_pledge ? "Change pledge" : "Pledge"),
+            g.my_pledge ? React.createElement("button", { className: "btn", onClick: () => act({ action: "withdraw", id: g.id }) }, "Withdraw") : null),
+        msg ? React.createElement("p", { role: "status", style: { fontWeight: 600, margin: "8px 0 0" } }, msg) : null);
+};
+const SellerGroupBuys = () => {
+    const [list, setList] = React.useState(null); const [prods, setProds] = React.useState([]); const [msg, setMsg] = React.useState("");
+    const [f, setF] = React.useState({ product_id: "", group_price: "", target: "", min_pledge: "10", deadline: "" });
+    const load = async () => {
+        const [{ data }, pr] = await Promise.all([getJsonEndpoint("api/group_buys.php", { action: "mine" }), getJsonEndpoint("api/seller_products.php", { action: "mine" })]);
+        setList((data && data.groups) || []); setProds(((pr.data && pr.data.products) || []).filter((x) => x.status === "active"));
+    };
+    React.useEffect(() => { load(); }, []);
+    const act = async (body) => { const { data } = await postJsonEndpoint("api/group_buys.php", body); setMsg((data && data.message) || "Could not save."); if (data && data.success) load(); };
+    if (!list) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    const inp = { padding: "10px 12px", fontSize: 16, border: "1px solid var(--line)", borderRadius: 8 };
+    const field = (k, label, props) => React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14, fontWeight: 600 } }, label,
+        React.createElement("input", Object.assign({ value: f[k], onChange: (e) => setF(Object.assign({}, f, { [k]: e.target.value })), style: inp, required: true }, props || {})));
+    const st = { open: "Open", closing: "Closing", succeeded: "Succeeded", failed: "Target missed", cancelled: "Cancelled" };
+    return React.createElement("div", { style: { display: "grid", gap: 16 } },
+        React.createElement("form", { className: "card", style: { padding: 22, display: "grid", gap: 12, maxWidth: 520 }, onSubmit: (e) => { e.preventDefault(); const d = new Date(f.deadline); act(Object.assign({ action: "create" }, f, { deadline: isNaN(d) ? f.deadline : d.toISOString() })); } },
+            React.createElement("h3", { style: { margin: 0 } }, "Start a group buy"),
+            React.createElement("p", { style: { margin: 0, fontSize: 14, color: "var(--muted)" } }, "Offer a lower price if buyers together pledge enough by a deadline. If they do, each gets an order to pay through escrow; if not, nobody is charged."),
+            React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14, fontWeight: 600 } }, "Product",
+                React.createElement("select", { value: f.product_id, required: true, onChange: (e) => setF(Object.assign({}, f, { product_id: e.target.value })), style: inp },
+                    React.createElement("option", { value: "" }, "Choose a live listing"), prods.map((p) => React.createElement("option", { key: p.id, value: p.id }, p.name + " (₦" + Number(p.price).toLocaleString() + ")")))),
+            field("group_price", "Group price (₦ per unit)", { inputMode: "decimal" }), field("target", "Target quantity", { type: "number", min: 2 }),
+            field("min_pledge", "Smallest pledge", { type: "number", min: 1 }), field("deadline", "Deadline", { type: "datetime-local" }),
+            React.createElement("button", { className: "btn btn-p", type: "submit" }, "Open group buy")),
+        msg ? React.createElement("p", { role: "status", style: { fontWeight: 600, margin: 0 } }, msg) : null,
+        React.createElement("div", { className: "card", style: { padding: 22 } },
+            React.createElement("h3", { style: { marginTop: 0 } }, "Your group buys"),
+            !list.length ? React.createElement("p", { style: { color: "var(--muted)" } }, "None yet.") :
+            list.map((g) => React.createElement("div", { key: g.id, style: { borderTop: "1px solid var(--line)", padding: "10px 0", display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" } },
+                React.createElement("b", null, g.product), React.createElement("span", null, "₦" + Number(g.group_price).toLocaleString() + " (normally ₦" + Number(g.normal_price).toLocaleString() + ")"),
+                React.createElement("span", null, Number(g.pledged).toLocaleString() + " / " + Number(g.target_qty).toLocaleString() + " pledged · " + g.buyers + " buyer(s) · ends " + fmtDay(g.deadline)),
+                React.createElement("span", { style: { fontWeight: 600 } }, st[g.status] || g.status),
+                g.status === "open" && Number(g.pledged) >= Number(g.target_qty) ? React.createElement("button", { className: "btn btn-p", onClick: () => act({ action: "close", id: g.id }) }, "Close now and send orders") : null))));
+};
