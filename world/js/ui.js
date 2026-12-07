@@ -475,3 +475,22 @@ FW.marketDays = function (c) {
       h('button', { onclick: () => box.remove() }, 'Close')));
   document.body.appendChild(box);
 };
+
+// v12 Later: who is live at a stall and which auctions are running in this city. Links open the product page.
+FW.liveNow = function (c) {
+  const old = document.getElementById('livenow'); if (old) old.remove();
+  const live = (c && c.live_stalls) || [], auc = (c && c.auctions) || []; if (!live.length && !auc.length) return;
+  const h = FW.h, money = (n) => '₦' + Number(n).toLocaleString();
+  const safe = (u) => /^https:\/\//.test(u || '') ? u : null;
+  const rows = live.slice(0, 3).map((l) => h('li', null, '🔴 ', h('b', null, l.seller), ' at ' + l.stall + ': ' + l.note + ' ',
+      safe(l.video_url) ? h('a', { href: l.video_url, target: '_blank', rel: 'noopener noreferrer' }, 'Watch') : null,
+      l.slug ? h('span', null, ' · ', h('a', { href: '/product/' + encodeURIComponent(l.slug), target: '_blank', rel: 'noopener' }, l.product)) : null))
+    .concat(auc.slice(0, 3).map((a) => h('li', null, '🔨 ', h('a', { href: '/product/' + encodeURIComponent(a.slug), target: '_blank', rel: 'noopener' }, a.product),
+      ' · ' + a.qty + ' ' + a.unit + ' · ' + (a.top ? 'top ' + money(a.top) : 'from ' + money(a.start_price)) + ' per ' + a.unit + ' · ' + a.seller)));
+  const box = h('div', { id: 'livenow', class: 'panel', role: 'region', 'aria-label': 'Live now',
+      style: 'position:fixed;bottom:84px;left:12px;z-index:30;max-width:min(92vw,360px);padding:10px 12px;font-size:13px;line-height:1.45' },
+    h('b', null, 'Live now in ' + c.name),
+    h('ul', { style: 'margin:6px 0;padding-left:16px' }, rows),
+    h('button', { onclick: () => box.remove() }, 'Close'));
+  document.body.appendChild(box);
+};

@@ -18,4 +18,8 @@ try {
 try { echo date('c') . ' group buys ' . json_encode(\IqpBox\Services\GroupBuyService::closeDue()) . "\n"; }
 catch (\Throwable $e) { error_log('group buys cron: ' . $e->getMessage()); }
 
+// v12: close auctions that have ended (the top bidder gets an unpaid order). The product page also closes them when viewed.
+try { echo date('c') . ' auctions ' . json_encode(\IqpBox\Services\AuctionService::closeDue()) . "\n"; }
+catch (\Throwable $e) { error_log('auctions cron: ' . $e->getMessage()); }
+
 cronMark('reconcile_payments');

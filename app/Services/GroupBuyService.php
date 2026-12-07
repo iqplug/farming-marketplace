@@ -114,21 +114,21 @@ final class GroupBuyService
         return ['status' => 'succeeded', 'orders' => $orders];
     }
 
-    /** One normal unpaid order, the same way a cart checkout makes one (1% platform fee, stock reserved). */
-    private static function order(int $buyerId, array $p, float $price, int $qty): string
+    /** One normal unpaid order, the same way a cart checkout makes one (1% platform fee, stock reserved). Also used by auctions. */
+    public static function order(int $buyerId, array $p, float $price, int $qty, string $note = 'Group buy'): string
     {
         $last = \DB::fetch('SELECT shipping_name, shipping_email, shipping_phone, shipping_addr FROM orders WHERE buyer_id=? ORDER BY id DESC LIMIT 1', [$buyerId]);
         $u = \DB::fetch('SELECT name, email, phone FROM users WHERE id=?', [$buyerId]);
         $subtotal = round($price * $qty, 2); $fee = round($subtotal * 0.01, 2); $total = $subtotal + $fee; $ref = generateOrderRef();
         $pdo = \DB::conn(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();
         try {
-            \DB::run('INSERT INTO orders (order_ref,buyer_id,subtotal,shipping_cost,total,status,payment_status,shipping_name,shipping_email,shipping_phone,shipping_addr,notes) VALUES (?,?,?,0,?,"pending","unpaid",?,?,?,?,"Group buy")',
-                [$ref, $buyerId, $subtotal, $total, $last['shipping_name'] ?? $u['name'] ?? '', $last['shipping_email'] ?? $u['email'] ?? '', $last['shipping_phone'] ?? $u['phone'] ?? '', $last['shipping_addr'] ?? '']);
+            \DB::run('INSERT INTO orders (order_ref,buyer_id,subtotal,shipping_cost,total,status,payment_status,shipping_name,shipping_email,shipping_phone,shipping_addr,notes) VALUES (?,?,?,0,?,"pending","unpaid",?,?,?,?,?)',
+                [$ref, $buyerId, $subtotal, $total, $last['shipping_name'] ?? $u['name'] ?? '', $last['shipping_email'] ?? $u['email'] ?? '', $last['shipping_phone'] ?? $u['phone'] ?? '', $last['shipping_addr'] ?? '', $note]);
             $oid = (int)$pdo->lastInsertId();
             \DB::run('INSERT INTO order_items (order_id,product_id,seller_id,product_name,product_image,unit,price,qty,subtotal) VALUES (?,?,?,?,?,?,?,?,?)',
                 [$oid, (int)$p['id'], (int)$p['seller_id'], $p['name'], $p['image'], $p['unit'], $price, $qty, $subtotal]);
             if (\DB::run('UPDATE products SET stock = stock - ? WHERE id=? AND stock >= ?', [$qty, (int)$p['id'], $qty]) !== 1) throw new \DomainException('there was not enough stock left.');
-            if (dbTableExists('order_events')) \DB::run('INSERT INTO order_events (order_id,actor_id,event_type,old_status,new_status,payload_json) VALUES (?,?,?,?,?,?)', [$oid, null, 'group_buy_order', null, 'pending', json_encode(['qty' => $qty, 'price' => $price])]);
+            if (dbTableExists('order_events')) \DB::run('INSERT INTO order_events (order_id,actor_id,event_type,old_status,new_status,payload_json) VALUES (?,?,?,?,?,?)', [$oid, null, $note === 'Group buy' ? 'group_buy_order' : 'auction_order', null, 'pending', json_encode(['qty' => $qty, 'price' => $price])]);
             if ($own) $pdo->commit();
         } catch (\Throwable $e) { if ($own && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
         return $ref;

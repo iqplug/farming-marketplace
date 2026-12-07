@@ -135,6 +135,9 @@ final class WorldService
         $c['sales'] = $this->recentSales((int)$c['id'], 0);
         // v12: market days running now or within a week in this city
         try { $c['market_days'] = dbTableExists('market_days') ? MarketDayService::forCity((int)$c['id']) : []; } catch (\Throwable $e) { error_log('market days: ' . $e->getMessage()); $c['market_days'] = []; }
+        // v12 Later: auctions and live sessions at this city's stalls
+        try { $c['auctions'] = dbTableExists('auctions') ? AuctionService::forCity((int)$c['id']) : []; $c['live_stalls'] = dbTableExists('stall_live') ? LiveStallService::forCity((int)$c['id']) : []; }
+        catch (\Throwable $e) { error_log('world live: ' . $e->getMessage()); $c['auctions'] = []; $c['live_stalls'] = []; }
         return $c;
     }
 

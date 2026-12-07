@@ -92,6 +92,7 @@ async function loadCity(slug, keepPos, openStallId) {
     FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) FW.sky.setWeather(w.weather); }).catch(() => {});
     S.sinceSale = c.sales.reduce((m, s) => Math.max(m, +s.id), 0); for (const s of c.sales.slice().reverse().slice(-4)) UI.sale(s);
     FW.marketDays(c);
+    FW.liveNow(c);
     UI.logLine('', 'Entered ' + c.name + ', ' + c.country + '. Market and landmark names are real places used for orientation only; stalls belong to registered IQP sellers.', 't');
     document.title = c.name + ' · IQP Farm World'; history.replaceState(null, '', '#' + c.slug + (openStallId ? '/s' + openStallId : ''));
     $('city').value = c.slug; S.boards.forEach((b) => (b.sent = false)); if (RT.ws && RT.ws.readyState === 1) RT.ws.send(JSON.stringify({ t: 'join', c: c.id })); RT.shown.clear();
