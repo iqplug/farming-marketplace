@@ -9,7 +9,7 @@ export SELLER_EMAIL=t-sellera@test.local BUYER_EMAIL=t-buyer@test.local ADMIN_EM
 export SELLER_PASSWORD='LocalTestPass123!' BUYER_PASSWORD='LocalTestPass123!' ADMIN_PASSWORD='LocalTestPass123!' BASE
 (pgrep mysqld >/dev/null || (mysqld_safe >/dev/null 2>&1 &)); (pgrep apache2 >/dev/null || apachectl -k start 2>/dev/null); sleep 3
 fail=0
-for t in security_exposure security_access sms_admin phone_flow phone_ui seller_listing listing_edit_ui reviews_ui golive_perf_ui prices_ui payouts_ui currency_ui bags_ui marketdays_ui groupbuys_ui crypto_ui auctions_ui \
+for t in security_exposure security_access sms_admin phone_flow phone_ui seller_listing listing_edit_ui reviews_ui golive_perf_ui prices_ui payouts_ui currency_ui bags_ui marketdays_ui groupbuys_ui crypto_ui auctions_ui haulage_ui \
          seo_v11 smoke seo_urls guest_errors page_weight a11y_scan real_content admin_e2e admin_look payments_e2e trade_e2e \
          world_assets world_models world_counts world_overlap world_drive world_look world_stream world_real_tiles world_sound world_trade world_budget; do
   [ -f "tests/$t.py" ] || { echo "$t: MISSING"; fail=1; continue; }

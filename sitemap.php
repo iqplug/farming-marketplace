@@ -7,7 +7,7 @@ echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 echo "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
 
 // /world/ is left out: it declares /farm-world as its canonical page. Static pages carry the date of the last build.
-$pages = ['/', '/shop', '/b2b', '/blog', '/farm-world', '/faq', '/prices', '/ai', '/journey', '/export', '/contact', '/terms', '/privacy'];
+$pages = ['/', '/shop', '/b2b', '/blog', '/farm-world', '/faq', '/prices', '/haulage', '/ai', '/journey', '/export', '/contact', '/terms', '/privacy'];
 $built = is_file(__DIR__ . '/index.html') ? date('Y-m-d', (int)filemtime(__DIR__ . '/index.html')) : date('Y-m-d');
 $url = function (string $loc, ?string $last = null): void {
     echo "  <url>\n    <loc>" . h(rtrim(SITE_URL, '/') . $loc) . "</loc>\n";

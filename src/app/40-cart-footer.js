@@ -249,7 +249,7 @@ const LiveMarketTicker = () => {
 
 const Footer = ({ setNav }) => {
     const cols = [
-        { title: "Buy", links: [["shop", "Browse produce"], ["marketplace", "Bulk buying (RFQ)"], ["tracking", "Track an order"], ["cart", "Cart and checkout"]] },
+        { title: "Buy", links: [["shop", "Browse produce"], ["marketplace", "Bulk buying (RFQ)"], ["tracking", "Track an order"], ["haulage", "Haulage board"], ["cart", "Cart and checkout"]] },
         { title: "Sell", links: [["register", "Create a seller account"], ["dashboard", "Seller dashboard"], ["export", "Export hub"]] },
         { title: "Company", links: [["journey", "Our story"], ["blog", "Blog"], ["contact", "Contact and help"], ["ai", "AI advisor"]] },
         { title: "Legal", links: [["faq", "Questions and answers"], ["prices", "Market prices"], ["terms", "Terms and conditions"], ["privacy", "Privacy policy"]] },

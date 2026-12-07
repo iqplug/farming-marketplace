@@ -17,6 +17,7 @@ final class PageRenderer
 
     /** App screens with no server content of their own (the app draws them). Value: [title, noindex]. */
     private const SHELL = [
+        'haulage' => ['Haulage board: find a truck for farm produce', false],
         'ai' => ['AI farm advisor', false], 'journey' => ['Our story', false], 'export' => ['Export hub', false],
         'login' => ['Sign in', false], 'forgot' => ['Reset your password', true], 'reset' => ['Choose a new password', true],
         'register' => ['Create an account', false], 'dashboard' => ['Your account', true], 'contact' => ['Contact us', false],

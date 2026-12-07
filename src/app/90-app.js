@@ -1,7 +1,7 @@
 // ── ADDRESSES ──────────────────────────────────────────────
 // Same map as app/Http/PageRenderer.php: /shop, /b2b, /product/<slug>, /rfq/<id>, /blog/<slug>, /orders/<ref>, /farm-world, /<tab>.
-const APP_TABS = ["shop","faq","prices","ai","journey","export","farmpass","iqpscore","cropchain","weather","insurance","lend","farmstore","farmwork","community","login","forgot","reset","register","dashboard","contact","cart","privacy","terms","blog","tracking","notifications","messages"];
-const PAGE_TITLES = { home: "Farm produce from Nigeria, paid through escrow", shop: "Shop farm produce", prices: "Farm produce prices in Nigeria", marketplace: "Bulk buying", blog: "Blog", ai: "AI farm advisor", journey: "Our story", export: "Export hub", login: "Sign in", register: "Create an account", dashboard: "Your account", contact: "Contact us", faq: "Questions and answers", cart: "Your cart", privacy: "Privacy policy", terms: "Terms of use", tracking: "Track an order", notifications: "Notifications", messages: "Messages", "order-detail": "Your order", world3d: "Farm World", notfound: "Page not found" };
+const APP_TABS = ["shop","faq","prices","haulage","ai","journey","export","farmpass","iqpscore","cropchain","weather","insurance","lend","farmstore","farmwork","community","login","forgot","reset","register","dashboard","contact","cart","privacy","terms","blog","tracking","notifications","messages"];
+const PAGE_TITLES = { home: "Farm produce from Nigeria, paid through escrow", shop: "Shop farm produce", prices: "Farm produce prices in Nigeria", haulage: "Haulage board", marketplace: "Bulk buying", blog: "Blog", ai: "AI farm advisor", journey: "Our story", export: "Export hub", login: "Sign in", register: "Create an account", dashboard: "Your account", contact: "Contact us", faq: "Questions and answers", cart: "Your cart", privacy: "Privacy policy", terms: "Terms of use", tracking: "Track an order", notifications: "Notifications", messages: "Messages", "order-detail": "Your order", world3d: "Farm World", notfound: "Page not found" };
 function routeFromPath(pathname) {
     const seg = String(pathname || "/").replace(/^\/+|\/+$/g, "").split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch (_) { return x; } });
     if (!seg.length) return { tab: "home", arg: null };
@@ -179,6 +179,7 @@ function IQPBoxUltra() {
         farmstore: React.createElement(GlobalExportPage),
         farmwork: React.createElement(GlobalExportPage),
         community: React.createElement(GlobalExportPage),
+        haulage: React.createElement(HaulagePage, { user, setNav }),
         login: React.createElement(LoginPage, { setNav, setUser }),
         forgot: React.createElement(ForgotPage, { setNav }),
         reset: React.createElement(ResetPage, { setNav }),
