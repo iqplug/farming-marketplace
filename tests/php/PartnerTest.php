@@ -44,7 +44,10 @@ return [
         $throws(fn() => $env($PL, fn() => PS::request((int)$i['buyer'], 'pay_later', ['order' => $ref, 'consent' => '1'])), '20,000');
     },
     'identity check: off without keys; stores only the last 4 digits and the result' => function () use ($env, $throws) {
-        $i = t_db_reset_fixture(); \DB::run('UPDATE users SET name=? WHERE id=?', ['Amaka Okafor', $i['sellerA']]);
+        $i = t_db_reset_fixture(); $oldName = \DB::fetch('SELECT name FROM users WHERE id=?', [$i['sellerA']])['name'];
+        \DB::run('DELETE FROM identity_checks WHERE user_id=?', [$i['sellerA']]);
+        \DB::run('UPDATE users SET name=? WHERE id=?', ['Amaka Okafor', $i['sellerA']]);
+        try {
         $off = ['DOJAH_APP_ID' => null, 'DOJAH_SECRET_KEY' => null];
         t_assert(!$env($off, fn() => ID::enabled()), 'off');
         $on = ['DOJAH_APP_ID' => 'app_test', 'DOJAH_SECRET_KEY' => 'test_sk_x'];
@@ -58,5 +61,6 @@ return [
         ID::$http = fn($url, $headers) => [200, ['entity' => ['first_name' => 'BOLA', 'last_name' => 'ADE']]];
         try { $r = $env($on, fn() => ID::check((int)$i['sellerA'], 'nin', '12345678901')); } finally { ID::$http = null; }
         t_equal($r['result'], 'no_match', 'different person');
+        } finally { \DB::run('UPDATE users SET name=? WHERE id=?', [$oldName, $i['sellerA']]); }
     },
 ];
