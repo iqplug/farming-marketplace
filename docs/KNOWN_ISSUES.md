@@ -1,5 +1,20 @@
 # Known issues
 
+## v12 "Later" phase
+- **Crypto (ForgeLayer)** was built from ForgeLayer's own WooCommerce plugin because ForgeLayer publishes no API reference. It is tested against recorded answers, not against ForgeLayer's live service: make one small test payment with a `flk_test_` key first. Returning coins (wrong token, extra or late payment) is done by hand from your ForgeLayer account. Legal: the CBN rules on crypto from Nigerian customers apply; get advice before switching it on.
+- **Auctions** close when the 10-minute payments cron runs or when someone opens the product page, so the "sold" notice can arrive up to 10 minutes after the end. Bids after the end are always refused. The winner pays within the normal unpaid-order time (24 hours); if they do not, the order expires and the stock comes back, and the seller can auction again.
+- **Live selling** links to video on YouTube, Facebook, Instagram or TikTok; IQP does not check that the stream is really live.
+- **Haulage board**: IQP does not hold haulage money or check haulers' vehicles or papers. The page tells users this.
+- **Partner services and NIN checks**: no partner is signed yet. Requests go to the partner by email; there is no automatic link to a lender's system. The Dojah NIN check follows Dojah's published lookup and has not been run against Dojah's live service.
+- **USSD** has been tested with simulated Africa's Talking requests only. Naira is written "N" because many feature phones cannot show "₦".
+- **Android app**: the Bubblewrap build has not been run here (no Android tools in this environment). The iPhone App Store is not covered; iPhone users install from Safari.
+- **Offline**: only pages a visitor opened before work offline, and they show the prices from that visit.
+
+## v12 "Next" phase
+- 67 of the 123 product prices are estimates. They never appear on `/prices`, and those products stay pending until staff record a price check. 113 products have no photo yet, so `--activate` cannot put them on sale.
+- Mobile money and automatic payouts are tested with Flutterwave and Paystack test responses, not live money. Make one small real payment and one small payout before relying on them.
+- WhatsApp messages need a template approved by Meta; until then Meta refuses them. Each attempt and Meta's reason is kept in the `whatsapp_log` database table (numbers masked); there is no admin screen for it yet.
+
 ## v12 "Now" phase
 - `.env`: a value that really contains a space followed by `#` (for example a password `abc #12`) must now be put in quotes: `DB_PASS="abc #12"`. Without quotes everything from ` #` on is treated as a comment.
 - Farm World speed numbers from this test machine are not meaningful (it draws 3D without a graphics card, about 1.4 fps). Real numbers arrive once visitors open Farm World on the live site.

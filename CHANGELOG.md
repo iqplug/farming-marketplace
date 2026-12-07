@@ -1,5 +1,35 @@
 # Changelog
 
+## v12 · "Later" phase: crypto, auctions, live selling, haulage, partners, USSD, installable app, partner API
+
+- **USDT / USDC through ForgeLayer** (on when `FORGELAYER_API_KEY` and `FORGELAYER_WEBHOOK_SECRET` are set). The buyer picks a token and network on the order page and gets a deposit address of its own, the exact amount, a QR code and a 15-minute countdown. The price is the order's naira total at the dated dollar rate in Admin → Currencies plus 1%. Only a signed, fresh `deposit_confirmed` message from ForgeLayer marks the order paid, and only for the right token and at least the amount; part payments wait for a top-up. A wrong token, an extra payment or a payment more than an hour after the quote expired is never accepted automatically: it waits for staff in **Admin → 🪙 Crypto payments** (Accept or Returned). Get legal advice first: the CBN rules on crypto from Nigerian customers apply.
+- **Auctions**: a seller auctions a lot (Dashboard → 🔨 Auctions & live) with a start price per unit, a minimum raise and an end time (10 minutes to 7 days). Buyers bid per unit on the product page; nothing is charged while bidding. A bid in the last 2 minutes adds 2 minutes. When it ends, the top bidder gets a normal unpaid order for the lot, paid into escrow like any order. A seller can cancel only before the first bid.
+- **Live selling at Farm World stalls**: a stall owner goes live for up to 3 hours with a note, a product and a link to a live video on YouTube, Facebook, Instagram or TikTok (IQP never hosts video). Farm World shows a "Live now" box in that city with live stalls and running auctions.
+- **Haulage board** (`/haulage`): anyone signed in posts a load (from, to, cargo, weight, pickup date, budget); others quote a price and vehicle; the poster accepts one. Only then do the two see each other's phone numbers. The page says plainly that IQP only connects them and that escrow does not cover haulage.
+- **Partner services**, each OFF until a partner is named in `.env`: pay later (buyer, unpaid orders of ₦20,000 or more), cash advance (seller, up to half of the escrow released to them in the last 90 days), storage and quality inspection. Each request needs the user's tick to share their details, is emailed to the partner, and staff record the answer in **Admin → 🤝 Partners**; the user sees it in Dashboard → Partner services.
+- **NIN checks through Dojah** (on when `DOJAH_APP_ID` and `DOJAH_SECRET_KEY` are set): the name on the NIN is compared with the account name. Only the last 4 digits and the result are kept, 3 tries a day. A match is shown to staff; it does not give the verified badge by itself.
+- **USSD menu** for feature phones through Africa's Talking (`api/ussd.php`, on with `USSD_ENABLED=1` and `USSD_CALLBACK_TOKEN`): market prices, and the latest orders of the account whose confirmed phone number is calling. Nothing can be bought or changed by USSD.
+- **Installable app and offline page**: `site.webmanifest`, `sw.js`, `offline.html` and app icons. Phones can install IQP Farms from the browser. With no connection a clear offline page shows; pages opened before still open. API answers, admin pages, payments and Farm World are never stored on the phone.
+- **Android app**: `docs/PHONE_APP.md` explains building the Play Store app with Bubblewrap; `/.well-known/assetlinks.json` is filled from `ANDROID_PACKAGE` and `ANDROID_CERT_SHA256`.
+- **Partner API** (`/api/v1/partner.php`): read-only live listings and checked prices for partners, with keys made in Admin → Partners (shown once, stored as a hash, revocable, 600 requests an hour). No buyer, seller contact or order data.
+- Go-live checklist: new lines for crypto, partner services, USSD and the Android app link.
+- Database migrations 028 to 030 (`php scripts/install_db.php`).
+- Tests: `tests/php/ForgeLayerTest.php`, `AuctionTest.php`, `LiveStallTest.php`, `HaulageTest.php`, `PartnerTest.php`, `UssdTest.php`, `PartnerApiTest.php`; browser checks `tests/crypto_ui.py`, `auctions_ui.py`, `haulage_ui.py`, `partners_ui.py`, `partner_api_ui.py`, `pwa_ui.py`.
+
+## v12 · "Next" phase: real prices, seller payouts, currencies, WhatsApp, bag QR codes, market days, group buying
+
+- **Researched Nigerian market prices for all 123 products** (`database/prices/ng-2026-12.json`, applied with `php scripts/apply_prices.php`). Each price has its source, how it was worked out and the date: 17 quoted from a source, 27 worked out from a quoted price, 12 from live listings, 67 estimates. Estimates never appear on `/prices` and a product with an estimated price stays pending until staff check it. Every change is kept in `price_records`.
+- **`/prices`**: a public page of checked market prices with sources, linked from the footer and in the sitemap. Product pages show the market price next to the shop price. Staff record a price check (and can apply it) in **Admin → Market prices**.
+- **Seller payouts** (Dashboard → 💸 Payouts): the seller saves a bank account, which Paystack confirms by name; requests a payout from the escrow released to them. Staff pay by hand and mark it Paid, or with `PAYOUTS_AUTO=1` `cron/payouts.php` sends it by Paystack Transfers and the transfer webhook records the result.
+- **Currencies**: "Show prices also in" (footer) adds an approximate price in dollars, pounds, euros and others beside naira. Rates are dated and set in **Admin → 💱 Currencies**. With `MOBILE_MONEY=1` and Flutterwave set up, buyers in Ghana, Kenya, Uganda, Rwanda, Tanzania, Zambia and CFA countries can pay by mobile money in their own currency at the rate plus `MOMO_FX_MARGIN` (default 3%).
+- **WhatsApp order updates** for users who switch them on (Dashboard → Account), through an approved Cloud API template. Off until `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` are set.
+- **Bag QR codes** (Dashboard → 🏷️ Bag QR codes): printable labels; scanning opens `/bag/CODE` with the product, farm, packing date and the seller's updates. A code can be withdrawn.
+- **Market days** (Admin → 📅 Market days): staff schedule a day at a Farm World market, stall owners join with an offer, and Farm World shows a banner that walks visitors there.
+- **Group buying** (Dashboard → 👥 Group buys): a lower price if buyers together pledge enough by a deadline. If they do, each gets a normal order to pay through escrow; if not, nobody is charged.
+- The database clock now matches PHP's, so times shown and times checked agree.
+- Database migrations 026 and 027.
+- Tests: `PriceRecordTest`, `PayoutTest`, `CurrencyTest`, `WhatsAppTest`, `BagCodeTest`, `MarketDayTest`, `GroupBuyTest`, and browser checks for each.
+
 ## v12 · "Now" phase: listing edits, reviews, go-live checklist, Farm World speed, health watch
 
 - **Sellers edit their own listings** (Dashboard → My listings → Edit). Price, stock, minimum order and unit change at once. Name, description, category, origin and photo changes on a live listing wait for staff approval (Admin → Products → "Changes waiting"), and the old version stays on sale until then. The seller is told when changes are approved or rejected.

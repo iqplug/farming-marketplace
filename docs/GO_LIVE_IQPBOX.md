@@ -74,9 +74,10 @@ cPanel → *Email Accounts*: create `noreply@iqpbox.com`. *Email Deliverability*
 | Schedule | Command |
 |---|---|
 | `0 3 * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/daily.php >> /home/iqpbjclg/logs/cron.log 2>&1` |
-| `*/10 * * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/reconcile_payments.php >> /home/iqpbjclg/logs/cron.log 2>&1` (payments + ad holds) |
+| `*/10 * * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/reconcile_payments.php >> /home/iqpbjclg/logs/cron.log 2>&1` (payments, ad holds, expired orders, group buys and auctions that have ended) |
 | `*/5 * * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/world_cleanup.php >> /home/iqpbjclg/logs/cron.log 2>&1` (ephemeral chat) |
 | `*/10 * * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/health.php >> /home/iqpbjclg/logs/cron.log 2>&1` (health watch: alerts you once when something breaks, once when fixed) |
+| `15 * * * *` | `/opt/cpanel/ea-php84/root/usr/bin/php /home/iqpbjclg/public_html/cron/payouts.php >> /home/iqpbjclg/logs/cron.log 2>&1` (only needed with `PAYOUTS_AUTO=1`: sends seller payouts by Paystack Transfers) |
 | `15 2 * * *` | `/home/iqpbjclg/public_html/scripts/backup.sh /home/iqpbjclg/iqp-backups >> /home/iqpbjclg/logs/backup.log 2>&1` |
 `chmod +x scripts/backup.sh scripts/restore.sh scripts/restore_test.sh`. Once a month run `scripts/restore_test.sh` to prove the newest backup restores (see the v12 upgrade notes). Download a backup off-server weekly (cPanel backups on the same account are not a disaster plan).
 
@@ -135,6 +136,18 @@ In a browser: home page and product images; **register a test buyer**, add to ca
 - **Anthropic key:** v9 and earlier shipped `api/claude.php`, which let anyone use your Anthropic key. It is deleted in this package; also delete it from the server if an old copy remains. If `ANTHROPIC_API_KEY` or `CLAUDE_API` was set in your `.env`, open console.anthropic.com → Usage, look for spending you do not recognise, and create a new key.
 - The AI advisor now needs a signed-in account (20 questions per person per hour).
 - **Two-step sign-in for admins:** add `APP_KEY=` to your `.env` with a long random value (`php -r 'echo bin2hex(random_bytes(32));'`). At the next admin sign-in each admin scans a QR code with an authenticator app and saves 10 backup codes. Lost phone and codes: `php scripts/reset_2fa.php their@email`. Without `APP_KEY` the dashboard shows a red warning and two-step sign-in stays off.
+
+## Upgrading to v12 full engine ("Now", "Next" and "Later" phases)
+This is the whole site in one package. It contains `config/database.php` (it has no passwords: it reads them from `.env`), and never `.env`.
+1. Back up first: `bash ~/public_html/scripts/backup.sh ~/iqp-backups` (or cPanel → Backup). Keep a copy of your `.env` off the server.
+2. Extract the package over `public_html`, replacing files. Your `.env` (above the webroot) and `uploads/` are not touched.
+3. Terminal: `cd ~/public_html && php scripts/install_db.php` (applies migrations up to 030; safe to re-run).
+4. Prices: `php scripts/apply_prices.php --dry-run` shows what changes; then `php scripts/apply_prices.php --activate` sets the researched prices and puts on sale only products with a checked (not estimated) price and a photo. Products without a photo stay pending: add photos in Admin → Products.
+5. Cron jobs (section 10): keep the existing ones. Add `cron/payouts.php` only if you switch on `PAYOUTS_AUTO=1`.
+6. Optional services stay off until you add their lines to `.env` (see `.env.example`, "v12 optional services"): automatic payouts, mobile money, WhatsApp, crypto (ForgeLayer), partner services, NIN checks (Dojah), USSD and the Android app link. For each one you switch on, follow the matching line in Admin → 🚦 Go-live checklist.
+7. Webhook addresses to set in each provider's dashboard: Paystack `/api/webhooks/paystack.php` (also receives transfer results), Flutterwave `/api/webhooks/flutterwave.php`, ForgeLayer `/api/webhooks/forgelayer.php` (event `deposit_confirmed`), Africa's Talking USSD `/api/ussd.php?t=<USSD_CALLBACK_TOKEN>`.
+8. Admin → Currencies: check the dollar rate is current before switching on crypto or mobile money; a stale rate means you receive less than the naira price.
+9. Open Admin → 🚦 Go-live checklist and fix every ❌.
 
 ## Upgrading to v12 ("Now" phase)
 This package also contains everything in v11.3. If you never installed v11.3, do its step 1 (database settings in `.env`) first.

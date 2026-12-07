@@ -2,7 +2,7 @@
 // Every one of these is off until the server lists it in settings.partners / settings.identity.
 const partnersOn = () => { const s = window.__iqpSettings || {}; return Object.keys(s.partners || {}).length > 0 || !!s.identity; };
 const PARTNER_KINDS = { pay_later: "Pay later", cash_advance: "Cash advance", storage: "Storage", inspection: "Quality inspection" };
-const Consent = ({ partner, value, onChange }) => React.createElement("label", { style: { display: "flex", gap: 8, fontSize: 13, alignItems: "flex-start" } },
+const Consent = ({ partner, value, onChange }) => React.createElement("label", { style: { display: "flex", gap: 8, fontSize: 14, alignItems: "flex-start" } },
     React.createElement("input", { type: "checkbox", checked: value, onChange: (e) => onChange(e.target.checked) }),
     "I agree that IQP shares my name, phone, email and these details with " + partner + ". " + partner + ", not IQP, decides and sets any fees.");
 // On the order page: pay later (unpaid orders) and inspection (open orders).

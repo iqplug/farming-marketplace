@@ -63,7 +63,7 @@ function CryptoPay({ order, onPaid }) {
                 React.createElement("select", { "aria-label": "Token and network", value: pick, onChange: e => setPick(e.target.value), style: { padding: 8, borderRadius: 8 } },
                     choices.map(([v, l]) => React.createElement("option", { key: v, value: v }, l))),
                 React.createElement("button", { className: "btn btn-g", disabled: busy || !pick, onClick: start }, busy ? "Getting address…" : "Get payment address")),
-            React.createElement("div", { style: { fontSize: 12, color: "var(--muted)", marginTop: 8 } }, "Send only the token and network you pick. Coins sent on another network can be lost."),
+            React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", marginTop: 8 } }, "Send only the token and network you pick. Coins sent on another network can be lost."),
             msg ? React.createElement("div", { className: "alert-error", style: { marginTop: 8 } }, msg) : null);
     }
     const expired = left <= 0;
@@ -72,8 +72,8 @@ function CryptoPay({ order, onPaid }) {
         React.createElement("div", { style: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" } },
             svg ? React.createElement("div", { "aria-label": "QR code of the address", style: { width: 150, height: 150, background: "#fff" }, dangerouslySetInnerHTML: { __html: svg } }) : null,
             React.createElement("div", { style: { flex: 1, minWidth: 220 } },
-                React.createElement("div", { style: { fontSize: 12, color: "var(--muted)" } }, "Address"),
-                React.createElement("code", { "data-address": "1", style: { wordBreak: "break-all", fontSize: 13 } }, pay.address),
+                React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, "Address"),
+                React.createElement("code", { "data-address": "1", style: { wordBreak: "break-all", fontSize: 14 } }, pay.address),
                 React.createElement("div", { style: { marginTop: 8, display: "flex", gap: 8 } },
                     React.createElement("button", { className: "btn btn-g btn-sm", onClick: copy }, copied ? "Copied" : "Copy address")),
                 React.createElement("div", { style: { marginTop: 10, fontSize: 14 } },
@@ -81,6 +81,6 @@ function CryptoPay({ order, onPaid }) {
                             : "Price held for " + mmss(left) + "."),
                 pay.status === "partial" ? React.createElement("div", { style: { marginTop: 6, fontSize: 14, color: "var(--plantain-ink)" } },
                     "Received " + pay.received + " of " + pay.amount + " " + pay.symbol + ". Send the rest to the same address.") : null,
-                React.createElement("div", { style: { marginTop: 6, fontSize: 12, color: "var(--muted)" } }, "This page updates by itself once the network confirms the payment."),
+                React.createElement("div", { style: { marginTop: 6, fontSize: 14, color: "var(--muted)" } }, "This page updates by itself once the network confirms the payment."),
                 expired ? React.createElement("button", { className: "btn btn-g btn-sm", style: { marginTop: 8 }, onClick: () => setPay(null) }, "Get a new address") : null)));
 }

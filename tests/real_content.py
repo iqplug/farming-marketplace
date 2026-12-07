@@ -29,8 +29,9 @@ with sync_playwright() as p:
     man = json.load(open(os.path.join(root, 'assets', 'app', 'manifest.json')))
     html = open(os.path.join(root, 'index.html'), encoding='utf8').read() + open(os.path.join(root, 'assets', 'app', man['js']), encoding='utf8').read()
     for word in BANNED:
-        # names of switched-off modules may stay in the source (Admin can turn them on); they must not be shown
-        in_src = word in html and word not in ('AgriLend', 'CropChain', 'FarmPass')
+        # names of switched-off modules may stay in the source (Admin can turn them on); they must not be shown.
+        # v12: USDT/USDC is a real payment option, shown only when the server switches ForgeLayer on.
+        in_src = word in html and word not in ('AgriLend', 'CropChain', 'FarmPass', 'USDT')
         where = [t for t, x in texts.items() if word in x] + (['source'] if in_src else [])
         check('no "%s" anywhere' % word, not where, where)
     # Customer copy: no vendor or AI-provider names (checkout may name the payment gateway you pick), no promises nothing keeps

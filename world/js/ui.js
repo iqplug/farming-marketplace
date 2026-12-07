@@ -488,7 +488,7 @@ FW.liveNow = function (c) {
     .concat(auc.slice(0, 3).map((a) => h('li', null, '🔨 ', h('a', { href: '/product/' + encodeURIComponent(a.slug), target: '_blank', rel: 'noopener' }, a.product),
       ' · ' + a.qty + ' ' + a.unit + ' · ' + (a.top ? 'top ' + money(a.top) : 'from ' + money(a.start_price)) + ' per ' + a.unit + ' · ' + a.seller)));
   const box = h('div', { id: 'livenow', class: 'panel', role: 'region', 'aria-label': 'Live now',
-      style: 'position:fixed;bottom:84px;left:12px;z-index:30;max-width:min(92vw,360px);padding:10px 12px;font-size:13px;line-height:1.45' },
+      style: 'position:fixed;bottom:84px;left:12px;z-index:30;max-width:min(92vw,360px);padding:10px 12px;font-size:14px;line-height:1.45' },
     h('b', null, 'Live now in ' + c.name),
     h('ul', { style: 'margin:6px 0;padding-left:16px' }, rows),
     h('button', { onclick: () => box.remove() }, 'Close'));

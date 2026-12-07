@@ -35,8 +35,8 @@ const HaulagePage = ({ user, setNav }) => {
                     React.createElement("div", { style: { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline" } },
                         React.createElement("b", null, route(l)), React.createElement("span", null, l.cargo + " · " + Number(l.weight_kg).toLocaleString() + " kg"),
                         React.createElement("span", null, "pickup " + fmtDay(l.pickup_date)), l.budget ? React.createElement("span", null, "budget " + money(l.budget)) : null,
-                        React.createElement("span", { style: { color: "var(--muted)", fontSize: 13 } }, "by " + l.poster + " · " + l.quotes + " quote(s)")),
-                    l.yours ? React.createElement("span", { style: { fontSize: 13 } }, "Your load") :
+                        React.createElement("span", { style: { color: "var(--muted)", fontSize: 14 } }, "by " + l.poster + " · " + l.quotes + " quote(s)")),
+                    l.yours ? React.createElement("span", { style: { fontSize: 14 } }, "Your load") :
                     l.my_quote ? React.createElement("div", { style: { fontSize: 14, marginTop: 4 } }, "You quoted " + money(l.my_quote.price) + " ",
                         React.createElement("button", { className: "btn btn-sm", onClick: () => act({ action: "withdraw", load_id: l.id }) }, "Withdraw")) :
                     open === l.id ? React.createElement("form", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }, onSubmit: (e) => { e.preventDefault(); act(Object.assign({ action: "quote", load_id: l.id }, q)); } },

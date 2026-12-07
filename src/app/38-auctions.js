@@ -17,7 +17,7 @@ const AuctionBox = ({ p, setNav }) => {
         React.createElement("p", { style: { margin: "0 0 6px", fontSize: 14 } },
             (a.top !== null ? "Top bid ₦" + a.top.toLocaleString() + " per " + unit + " (" + a.bids + " bid" + (a.bids === 1 ? "" : "s") + ")" : "No bids yet. Starts at ₦" + a.start_price.toLocaleString() + " per " + unit) +
             " · ends in " + fmtLeft(left)),
-        React.createElement("p", { style: { margin: "0 0 10px", fontSize: 13, color: "var(--muted)" } }, "Bids are per " + unit + ". The winner gets an order for the whole lot to pay into escrow. A bid in the last 2 minutes adds 2 minutes."),
+        React.createElement("p", { style: { margin: "0 0 10px", fontSize: 14, color: "var(--muted)" } }, "Bids are per " + unit + ". The winner gets an order for the whole lot to pay into escrow. A bid in the last 2 minutes adds 2 minutes."),
         a.you_lead ? React.createElement("p", { style: { fontWeight: 700, margin: "0 0 8px", color: "var(--green-dark)" } }, "You are the top bidder.") : null,
         left > 0 ? React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" } },
             React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14 } }, "Your bid (₦ per " + unit + ", at least " + a.min_next.toLocaleString() + ")",
