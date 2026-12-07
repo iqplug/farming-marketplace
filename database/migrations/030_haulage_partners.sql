@@ -1,5 +1,5 @@
 -- v12 Later phase: haulage board, partner requests (pay later, cash advance, storage, inspection),
--- identity checks, and keys for the read-only partner API.
+-- identity checks, and extra columns on api_keys for the read-only partner API.
 CREATE TABLE IF NOT EXISTS `haulage_loads` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
   `poster_id` INT NOT NULL,
@@ -52,15 +52,7 @@ CREATE TABLE IF NOT EXISTS `identity_checks` (
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   KEY `idx_idcheck_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE IF NOT EXISTS `api_keys` (
-  `id` INT AUTO_INCREMENT PRIMARY KEY,
-  `name` VARCHAR(80) NOT NULL,
-  `key_prefix` CHAR(8) NOT NULL,
-  `key_hash` CHAR(64) NOT NULL,                    -- sha256 of the key; the key is shown once
-  `scopes` VARCHAR(120) NOT NULL DEFAULT 'products,prices',
-  `created_by` INT NOT NULL,
-  `last_used_at` DATETIME NULL,
-  `revoked_at` DATETIME NULL,
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY `uq_api_key_hash` (`key_hash`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- api_keys already exists (005_api_logging.sql: id, name, key_hash, scopes, active, last_used_at, created_at).
+-- The partner API adds who made the key and the first characters, so staff can tell keys apart.
+ALTER TABLE `api_keys` ADD COLUMN IF NOT EXISTS `key_prefix` CHAR(8) NULL;
+ALTER TABLE `api_keys` ADD COLUMN IF NOT EXISTS `created_by` INT NULL;

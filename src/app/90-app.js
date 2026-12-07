@@ -212,3 +212,8 @@ function IQPBoxUltra() {
         root.render(React.createElement(IQPBoxUltra));
     }
 })();
+
+// v12: installable app and offline page (sw.js). Only on https or this computer.
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
+    window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });
+}

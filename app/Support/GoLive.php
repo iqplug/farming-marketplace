@@ -109,6 +109,12 @@ final class GoLive
         $wa = \IqpBox\Services\WhatsAppService::enabled();
         $add('whatsapp', 'Messages', 'WhatsApp order updates', $wa ? 'ok' : 'warn', $wa ? 'On for users who switch it on in Dashboard → Account.' : 'Off (optional).',
             'Create a WhatsApp Business app at developers.facebook.com, get a template named order_update approved (two variables: order ref, update text), then set WHATSAPP_TOKEN and WHATSAPP_PHONE_ID in .env.');
+        $ussd = \IqpBox\Services\UssdService::enabled();
+        $add('ussd', 'Messages', 'USSD menu (feature phones)', 'ok', $ussd ? 'On: prices and order status by USSD.' : 'Off (optional).',
+            'Get a USSD code from Africa\'s Talking, set USSD_ENABLED=1 and a long random USSD_CALLBACK_TOKEN in .env, and register ' . rtrim($site ?: 'https://iqpbox.com', '/') . '/api/ussd.php?t=<that token> as the callback.');
+        $apk = trim($env('ANDROID_PACKAGE')) !== '' && trim($env('ANDROID_CERT_SHA256')) !== '';
+        $add('android', 'Messages', 'Android app link', 'ok', $apk ? 'assetlinks.json names ' . $env('ANDROID_PACKAGE') . '.' : 'No Android app yet (the site is installable from the browser).',
+            'See docs/PHONE_APP.md to build the Play Store app, then set ANDROID_PACKAGE and ANDROID_CERT_SHA256.');
         $add('email', 'Messages', 'Email delivery', $smtp ? (str_starts_with((string)$lastMail, 'failed') ? 'warn' : 'ok') : 'warn',
             ($smtp ? 'Sent through your mail server.' : 'Sent with PHP mail(), which often lands in spam.') . ($lastMail ? ' Last email: ' . $lastMail . '.' : ''),
             'Fill in Admin → Settings → Email Delivery (SMTP), then Send test email.');

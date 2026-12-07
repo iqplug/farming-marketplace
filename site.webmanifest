@@ -1,0 +1,20 @@
+{
+  "name": "IQP Farms",
+  "short_name": "IQP Farms",
+  "description": "Farm produce from Nigeria, paid through escrow.",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0c0c0c",
+  "theme_color": "#12633A",
+  "lang": "en-NG",
+  "icons": [
+    { "src": "/assets/images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Shop", "url": "/shop" },
+    { "name": "Prices", "url": "/prices" },
+    { "name": "My orders", "url": "/dashboard#orders" }
+  ]
+}

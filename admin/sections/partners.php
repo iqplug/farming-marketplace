@@ -55,3 +55,32 @@ $idRows = dbTableExists('identity_checks') ? \DB::fetchAll('SELECT c.*, u.name, 
     </tbody>
   </table>
 </div>
+<?php $apiKeys = \IqpBox\Services\PartnerApiService::keys(); $newKey = $_SESSION['new_api_key'] ?? null; unset($_SESSION['new_api_key']); ?>
+<h3 style="margin:22px 0 8px">Partner API keys</h3>
+<p style="color:#5E655C;font-size:13px;margin:0 0 10px">
+  Read-only access to live listings and checked prices at <code>/api/v1/partner.php?resource=products</code> or <code>?resource=prices</code>,
+  with the key in the <code>X-API-Key</code> header. No buyer, seller contact or order data. 600 requests an hour per key.
+</p>
+<?php if ($newKey): ?>
+  <div class="card" style="border:2px solid #12633A;margin-bottom:12px">Copy this key now; it will not be shown again:<br><code style="font-size:15px;word-break:break-all" data-new-key><?= h($newKey) ?></code></div>
+<?php endif; ?>
+<form method="POST" class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px"><?= csrfField() ?>
+  <input type="hidden" name="act" value="api_key_create"/>
+  <input name="name" placeholder="Partner name" aria-label="Partner name" required style="padding:6px;width:200px"/>
+  <label><input type="checkbox" name="scopes[]" value="products" checked/> products</label>
+  <label><input type="checkbox" name="scopes[]" value="prices" checked/> prices</label>
+  <button class="btn btn-green btn-sm">Create key</button>
+</form>
+<div class="card" style="padding:0;overflow-x:auto">
+  <table>
+    <thead><tr><th>Partner</th><th>Key starts</th><th>May read</th><th>Last used</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    <?php if (!$apiKeys): ?><tr><td colspan="6" style="color:#5E655C">No keys yet.</td></tr><?php endif; ?>
+    <?php foreach ($apiKeys as $k): ?>
+      <tr><td><?= h($k['name']) ?></td><td><code><?= h((string)$k['key_prefix']) ?>…</code></td><td><?= h($k['scopes']) ?></td><td style="font-size:12px"><?= h((string)$k['last_used_at']) ?></td>
+        <td><span class="badge <?= $k['active'] ? 'badge-green' : 'badge-gray' ?>"><?= $k['active'] ? 'active' : 'revoked' ?></span></td>
+        <td><?php if ($k['active']): ?><form method="POST" style="margin:0"><?= csrfField() ?><input type="hidden" name="act" value="api_key_revoke"/><input type="hidden" name="id" value="<?= (int)$k['id'] ?>"/><button class="btn btn-red btn-sm">Revoke</button></form><?php endif; ?></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>

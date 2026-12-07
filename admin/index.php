@@ -162,6 +162,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=marketdays');
     }
 
+    if ($act === 'api_key_create') {
+        try {
+            [, $plainKey] = \IqpBox\Services\PartnerApiService::createKey((string)($_POST['name'] ?? ''), (array)($_POST['scopes'] ?? []), (int)(auth()['id'] ?? 0));
+            $_SESSION['new_api_key'] = $plainKey;
+            flash('success', 'Key created. Copy it now.');
+        } catch (\DomainException $e) { flash('error', $e->getMessage()); }
+        redirect('/admin/?section=partners');
+    }
+    if ($act === 'api_key_revoke') {
+        \IqpBox\Services\PartnerApiService::revoke((int)($_POST['id'] ?? 0), (int)(auth()['id'] ?? 0));
+        flash('success', 'Key revoked.');
+        redirect('/admin/?section=partners');
+    }
+
     if ($act === 'partner_update') {
         try {
             \IqpBox\Services\PartnerService::staffUpdate((int)($_POST['id'] ?? 0), (string)($_POST['status'] ?? ''), (string)($_POST['note'] ?? ''), (int)(auth()['id'] ?? 0));
