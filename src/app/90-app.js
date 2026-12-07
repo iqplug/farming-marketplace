@@ -13,6 +13,7 @@ function routeFromPath(pathname) {
     if (seg.length <= 2 && a === "blog") return { tab: "blog", arg: b || null };
     if (seg.length <= 2 && a === "orders") return { tab: "order-detail", arg: b || null };
     if (seg.length === 1 && a === "farm-world") return { tab: "world3d", arg: null };
+    if (seg.length === 2 && a === "bag") return { tab: "bag", arg: b };
     if (seg.length === 1 && APP_TABS.includes(a)) return { tab: a, arg: null };
     return { tab: "notfound", arg: null };
 }
@@ -25,6 +26,7 @@ function pathForRoute(tab, arg) {
     if (tab === "blog") return arg ? "/blog/" + e(arg) : "/blog";
     if (tab === "order-detail") return arg ? "/orders/" + e(arg) : "/orders";
     if (tab === "world3d") return "/farm-world";
+    if (tab === "bag") return "/bag/" + e(arg || "");
     if (tab === "notfound") return window.location.pathname;
     return "/" + tab;
 }
@@ -45,7 +47,7 @@ function IQPBoxUltra() {
     const setNav = useCallback((tab, arg) => {
         if (tab === "admin") { window.location.href = "/admin/"; return; }
         // The FAQ and category pages take their content from the server page, so open them as a full page load
-        if (tab === "faq" || tab === "prices" || (tab === "shop" && arg)) { window.location.href = pathForRoute(tab, arg == null ? null : String(arg)); return; }
+        if (tab === "faq" || tab === "prices" || tab === "bag" || (tab === "shop" && arg)) { window.location.href = pathForRoute(tab, arg == null ? null : String(arg)); return; }
         const next = { tab, arg: arg == null ? null : String(arg) };
         setRoute(next);
         try {
@@ -163,6 +165,7 @@ function IQPBoxUltra() {
         shop: React.createElement(ShopPage, { onAddCart: addToCart, setNav, products , globalSearch, initialCat: (navArg && window.__iqpData && window.__iqpData.category && window.__iqpData.category.slug === navArg) ? window.__iqpData.category.name : null }),
         faq: React.createElement(FaqPage, { setNav }),
         prices: React.createElement(PricesPage, { setNav }),
+        bag: React.createElement(BagPage, { setNav }),
         marketplace: React.createElement(MarketplacePage, { user, setNav }),
         ai: React.createElement(AIPage, { user, setNav }),
         journey: React.createElement("div", { className: "afade", style: { maxWidth: 1400, margin: "0 auto" } }, React.createElement(JourneySection)),

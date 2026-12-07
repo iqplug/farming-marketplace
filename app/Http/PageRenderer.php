@@ -69,6 +69,7 @@ final class PageRenderer
         if ($n === 2 && $first === 'shop') return $this->category($seg[1]);
         if ($n === 1 && $first === 'faq') return $this->faq();
         if ($n === 1 && $first === 'prices') return $this->prices();
+        if ($n === 2 && $first === 'bag') return $this->bag($seg[1]);
         if ($n === 2 && $first === 'product') return $this->product($seg[1]);
         if ($n === 1 && $first === 'b2b') return $this->b2b();
         if ($n === 2 && $first === 'rfq') return $this->rfq($seg[1]);
@@ -391,6 +392,26 @@ final class PageRenderer
     }
 
     // ── Helpers ────────────────────────────────────────────
+
+    /** v12: what a bag QR label opens: where the batch came from and the seller's updates. Not for search engines. */
+    private function bag(string $code): array
+    {
+        try { $b = \IqpBox\Services\BagCodeService::publicView($code, true); } catch (\Throwable $e) { error_log('page bag: ' . $e->getMessage()); $b = null; }
+        if (!$b) { $r = $this->notFound(); return $r; }
+        $names = ['created' => 'Batch registered', 'packed' => 'Packed', 'shipped' => 'Dispatched', 'note' => 'Update', 'withdrawn' => 'Withdrawn by the seller'];
+        $ev = '';
+        foreach ($b['events'] as $e) $ev .= '<li><b>' . $this->e($names[$e['event']] ?? $e['event']) . '</b> · ' . $this->e(date('j M Y', strtotime($e['created_at']))) . ($e['detail'] ? ': ' . $this->e($e['detail']) : '') . '</li>';
+        $html = '<section class="ssr"><h1>' . $this->e($b['product']) . ($b['batch_label'] ? ' · ' . $this->e($b['batch_label']) : '') . '</h1>'
+            . ($b['status'] === 'withdrawn' ? '<p><b>This code was withdrawn by the seller. Ask them before using this produce.</b></p>' : '')
+            . '<p>Grown at ' . $this->e($b['farm_location']) . '. Sold by ' . $this->e($b['seller']) . ($b['seller_verified'] ? ' (verified seller)' : '') . '.</p>'
+            . '<p>Batch: ' . $this->num($b['quantity']) . ' ' . $this->e($b['unit']) . ' in ' . (int)$b['bags'] . ' bag(s).'
+            . ($b['harvested_on'] ? ' Harvested ' . $this->e(date('j M Y', strtotime($b['harvested_on']))) . '.' : '') . ($b['packed_on'] ? ' Packed ' . $this->e(date('j M Y', strtotime($b['packed_on']))) . '.' : '') . '</p>'
+            . '<h2>History</h2><ul>' . $ev . '</ul>'
+            . '<p style="font-size:13px">These details are written by the seller. IQP Farms holds your payment in escrow until you confirm delivery.</p></section>';
+        $r = $this->page($b['product'] . ' · bag ' . $b['code'] . ' | IQP Farms', 'Where this bag of ' . $b['product'] . ' came from.', '/bag/' . $b['code'], $html, ['tab' => 'bag', 'arg' => $b['code']]);
+        $r['noindex'] = true; $r['data'] = ['bag' => $b];
+        return $r;
+    }
 
     /** v12: researched market prices with their sources (estimates are not shown). */
     private function prices(): array

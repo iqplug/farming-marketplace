@@ -21,6 +21,8 @@ writeFileSync(OUT + 'manifest.json', JSON.stringify({ js: jsName, css: cssName, 
 const nm = new URL('./node_modules/', import.meta.url).pathname;
 copyFileSync(nm + 'react/umd/react.production.min.js', VEND + 'react.production.min.js');
 copyFileSync(nm + 'react-dom/umd/react-dom.production.min.js', VEND + 'react-dom.production.min.js');
+// v12: QR codes for bag labels (MIT, Kazuhiko Arase); loaded only by the label printing screen
+copyFileSync(nm + 'qrcode-generator/qrcode.js', ROOT + 'assets/vendor/qrcode-generator-1.4.4.js');
 copyFileSync(nm + 'react/LICENSE', VEND + 'LICENSE.txt');
 
 const html = readFileSync(SRC + 'index.template.html', 'utf8').replace('__APP__', jsName).replace('__CSS__', cssName);
