@@ -77,7 +77,8 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                     React.createElement("select",{"aria-label":"Mobile money currency",value:momoCur,onChange:e=>setMomoCur(e.target.value),style:{padding:"8px",borderRadius:8}},
                         React.createElement("option",{value:""},"Mobile money: currency"),
                         Object.entries(momoList).map(([c,x])=>React.createElement("option",{key:c,value:c},x.name+" ("+c+")"))),
-                    React.createElement("button",{className:"btn btn-g",disabled:payBusy,onClick:()=>payWith("momo")},"📱 Mobile money")) : null)),
+                    React.createElement("button",{className:"btn btn-g",disabled:payBusy,onClick:()=>payWith("momo")},"📱 Mobile money")) : null),
+            ((window.__iqpSettings || {}).gateways || {}).forgelayer === true ? React.createElement(CryptoPay,{order,onPaid:()=>{setPayMsg("✅ Payment confirmed. Funds are held in escrow until you confirm delivery.");loadOrder();}}) : null),
 
         // Progress bar
         React.createElement("div",{className:"card",style:{padding:22,marginBottom:20}},

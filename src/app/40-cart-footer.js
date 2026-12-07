@@ -52,6 +52,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
     }, [method, momoCur, cart.total]);
     const enabled = gateways.filter(g => {
         if (g.id === "momo") return Object.keys(momoList).length > 0;
+        if (g.id === "forgelayer") return !!(gwSettings && gwSettings.forgelayer === true);
         if (!gwSettings) return g.enabled;
         // Map gateway id to settings key; unknown ids stay as-is.
         const key = g.id === "crypto" || g.id === "usdt" ? "forgelayer" : g.id;
@@ -88,7 +89,8 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                     if (pr.redirected) return;
                     if (pr.error) setMsg("Order " + data.order.order_ref + " was placed. " + pr.error + " You can pay from the order page.");
                 }
-                setNav("order-detail");
+                // crypto: the order page shows the address, amount and countdown
+                setNav("order-detail", data.order.order_ref);
             } else {
                 setMsg((data && data.message) || "Checkout failed.");
             }
@@ -131,9 +133,9 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                         const ms = enabled.filter(g => g.type === type);
                         if (!ms.length) return null;
                         return React.createElement("div", { key: type, style: { marginBottom: 20 } },
-                            React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", fontWeight: 700, marginBottom: 10 } }, type === "fiat" ? "💳 Card, bank or transfer" : "👛 IQP wallet"),
+                            React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", fontWeight: 700, marginBottom: 10 } }, type === "fiat" ? "💳 Card, bank or transfer" : type === "crypto" ? "🪙 Stablecoin" : "👛 IQP wallet"),
                             React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(160px,1fr))", gap: 10 } },
-                                ms.map(g => React.createElement("div", { key: g.id, onClick: () => { setMethod(g.id); if (g.type === "crypto") setShowCrypto(true); }, style: { background: "var(--card)", border: `2px solid ${method === g.id ? "var(--green)" : "var(--line)"}`, borderRadius: 14, padding: 14, cursor: "pointer", position: "relative" } },
+                                ms.map(g => React.createElement("div", { key: g.id, onClick: () => setMethod(g.id), style: { background: "var(--card)", border: `2px solid ${method === g.id ? "var(--green)" : "var(--line)"}`, borderRadius: 14, padding: 14, cursor: "pointer", position: "relative" } },
                                     method === g.id && React.createElement("span", { style: { position: "absolute", top: 10, right: 12, color: "var(--green)", fontWeight: 900 } }, "✓"),
                                     React.createElement("div", { style: { fontSize: 22, marginBottom: 5 } }, g.icon),
                                     React.createElement("div", { style: { fontWeight: 700, fontSize: 15, color: "var(--ink)", marginBottom: 2 } }, g.name),

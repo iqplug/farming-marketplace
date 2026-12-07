@@ -132,6 +132,8 @@ const GATEWAYS = [
     { id: "flutterwave", name: "Flutterwave", type: "fiat", desc: "Cards, bank transfer, USSD (charged in naira)", icon: "🦋", cur: ["NGN"], enabled: true, fee: "1.4%", test: false },
     { id: "wallet", name: "IQP wallet", type: "wallet", desc: "Instant pay from platform balance", icon: "👛", cur: ["NGN"], enabled: true, fee: "0%", test: false },
     // v12: shown only when the server lists mobile-money currencies (MOBILE_MONEY=1, Flutterwave set up, a rate set)
+    // v12: shown only when the server says ForgeLayer is set up; the address and amount appear on the order page
+    { id: "forgelayer", name: "USDT / USDC", type: "crypto", desc: "Stablecoin on Ethereum, BNB Chain or Tron", icon: "🪙", cur: ["USD"], enabled: true, fee: "1% rate margin", test: false },
     { id: "momo", name: "Mobile money", type: "fiat", desc: "Pay in your own currency: Ghana, Kenya, Uganda, CFA and more", icon: "📱", cur: [], enabled: true, fee: "1.4%", test: false },
 ];
 // v12: approximate prices in the buyer's chosen currency. Shop prices and payments stay in naira.

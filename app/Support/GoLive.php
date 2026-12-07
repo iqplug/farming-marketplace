@@ -75,6 +75,14 @@ final class GoLive
             $autoPay ? ($ps === '' ? 'PAYOUTS_AUTO=1 but no Paystack key, so nothing can be sent.' : 'Automatic: cron/payouts.php sends them through Paystack Transfers.')
                      : 'Manual: staff pay each request and mark it Paid in Admin → Payouts.',
             'For automatic payouts ask Paystack to enable Transfers, then set PAYOUTS_AUTO=1 and add the cron job: 15 * * * * php ' . $root . '/cron/payouts.php');
+        $flKey = $env('FORGELAYER_API_KEY'); $flSecret = $env('FORGELAYER_WEBHOOK_SECRET');
+        $flOn = $flKey !== '' && $flSecret !== '';
+        $flLate = $flOn ? (int)self::one("SELECT COUNT(*) FROM crypto_payments WHERE status='late_review'") : 0;
+        $add('crypto', 'Payments', 'Crypto (USDT / USDC)', $flOn ? (str_starts_with($flKey, 'flk_test_') || $flLate ? 'warn' : 'ok') : ($flKey !== '' ? 'fail' : 'warn'),
+            $flOn ? (str_starts_with($flKey, 'flk_test_') ? 'On with a TEST key: no real money moves.' : 'On.') . ($flLate ? " {$flLate} payment(s) wait for staff in Admin → Crypto." : '')
+                  : ($flKey !== '' ? 'API key set but FORGELAYER_WEBHOOK_SECRET is missing, so no payment can be confirmed.' : 'Off (optional).'),
+            'Get legal advice first (CBN rules on crypto from Nigerian customers). Then in ForgeLayer add the webhook ' . rtrim($site ?: 'https://iqpbox.com', '/')
+                . '/api/webhooks/forgelayer.php for deposit_confirmed, and set FORGELAYER_API_KEY and FORGELAYER_WEBHOOK_SECRET in .env.');
         $fake = strtolower($env('PAYMENTS_FAKE_GATEWAY'));
         $add('fake_gateway', 'Payments', 'Test payment gateway is off', in_array($fake, ['1', 'true', 'on', 'yes'], true) ? 'fail' : 'ok',
             in_array($fake, ['1', 'true', 'on', 'yes'], true) ? 'PAYMENTS_FAKE_GATEWAY is on.' : 'Off.', 'Remove PAYMENTS_FAKE_GATEWAY from .env.');

@@ -10,7 +10,9 @@ $out = [
     // Only gateways that can really take money: a key must be set (checked server-side, never sent).
     'gateways' => ['paystack' => getenv('PAYSTACK_SECRET_KEY') !== false && getenv('PAYSTACK_SECRET_KEY') !== '',
                    'flutterwave' => getenv('FLW_SECRET_KEY') !== false && getenv('FLW_SECRET_KEY') !== '',
-                   'wallet' => true],
+                   'wallet' => true,
+                   // v12: USDT/USDC through ForgeLayer, on when FORGELAYER_API_KEY and FORGELAYER_WEBHOOK_SECRET are set
+                   'forgelayer' => class_exists(\IqpBox\Services\ForgeLayerService::class) && \IqpBox\Services\ForgeLayerService::enabled()],
     'features' => [],
     // v12: exchange rates for "about $3.31" next to naira prices, and mobile-money currencies when switched on
     'currencies' => [],
