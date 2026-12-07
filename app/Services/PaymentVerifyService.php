@@ -187,6 +187,7 @@ final class PaymentVerifyService
                 if ($bPhone !== '' && function_exists('sendSms')) {
                     sendSms($bPhone, "iQP Farms: payment confirmed for order {$order['order_ref']} (NGN {$ordTotal}). Funds held in escrow. Seller notified.");
                 }
+                WhatsAppService::orderUpdate((int)$order['buyer_id'], (string)$order['order_ref'], "Payment of NGN {$ordTotal} confirmed. It is held in escrow until you confirm delivery.");
             } catch (\Throwable $e) { error_log('payment email: ' . $e->getMessage()); }
 
             // Escrow ledger HOLD + notification, one per seller with that seller's share
@@ -279,6 +280,7 @@ final class PaymentVerifyService
     public static function textSellerPaid(string $orderRef, int $sellerId, float $amount): void
     {
         try {
+            WhatsAppService::orderUpdate($sellerId, $orderRef, 'Paid. Your share NGN ' . number_format($amount, 2) . ' is held in escrow. Please dispatch and add the waybill on iqpbox.com/dashboard.');
             $phone = userSmsPhone($sellerId);
             if ($phone === '' || !function_exists('sendSms')) {
                 return;

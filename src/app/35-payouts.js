@@ -63,3 +63,21 @@ const SellerPayouts = () => {
                     React.createElement("td", { style: { padding: 6 } }, PAYOUT_STATUS[p.status] || p.status, p.failure_reason ? React.createElement("div", { style: { fontSize: 12, color: "var(--pepper)" } }, p.failure_reason) : null),
                     React.createElement("td", { style: { padding: 6, fontFamily: "monospace" } }, p.reference)))))));
 };
+
+// v12: WhatsApp order updates switch (Dashboard → Account). Hidden while WhatsApp is not set up on the site.
+const WhatsAppPrefs = () => {
+    const [s, setS] = React.useState(null); const [msg, setMsg] = React.useState("");
+    React.useEffect(() => { getJsonEndpoint("api/notify_prefs.php", {}).then(({ data }) => setS(data && data.success ? data : null)).catch(() => setS(null)); }, []);
+    if (!s || !s.available) return null;
+    const toggle = async (on) => {
+        const { data } = await postJsonEndpoint("api/notify_prefs.php", { whatsapp: on ? "1" : "0" });
+        setMsg((data && data.message) || "Could not save."); if (data && data.success) setS(Object.assign({}, s, { on: data.on }));
+    };
+    return React.createElement("div", { className: "card", style: { padding: 22, marginTop: 16 } },
+        React.createElement("h3", { style: { marginTop: 0 } }, "WhatsApp updates"),
+        React.createElement("label", { style: { display: "flex", gap: 8, alignItems: "center", fontSize: 15 } },
+            React.createElement("input", { type: "checkbox", checked: !!s.on, onChange: (e) => toggle(e.target.checked), disabled: !s.has_phone }),
+            "Send my order updates (paid, dispatched) to WhatsApp on my phone number"),
+        !s.has_phone ? React.createElement("p", { style: { fontSize: 14, color: "var(--muted)" } }, "Add your phone number above first.") : null,
+        msg ? React.createElement("p", { role: "status", style: { fontWeight: 600, marginBottom: 0 } }, msg) : null);
+};

@@ -93,6 +93,9 @@ final class GoLive
             'Add SMS_PROVIDER and its keys to .env, then Admin → Settings → SMS → Send test SMS.');
         $smtp = self::one("SELECT setting_value FROM app_settings WHERE setting_key='smtp_host'") ?: $env('SMTP_HOST');
         $lastMail = self::one("SELECT CONCAT(status, ' ', created_at) x FROM email_log ORDER BY id DESC LIMIT 1");
+        $wa = \IqpBox\Services\WhatsAppService::enabled();
+        $add('whatsapp', 'Messages', 'WhatsApp order updates', $wa ? 'ok' : 'warn', $wa ? 'On for users who switch it on in Dashboard → Account.' : 'Off (optional).',
+            'Create a WhatsApp Business app at developers.facebook.com, get a template named order_update approved (two variables: order ref, update text), then set WHATSAPP_TOKEN and WHATSAPP_PHONE_ID in .env.');
         $add('email', 'Messages', 'Email delivery', $smtp ? (str_starts_with((string)$lastMail, 'failed') ? 'warn' : 'ok') : 'warn',
             ($smtp ? 'Sent through your mail server.' : 'Sent with PHP mail(), which often lands in spam.') . ($lastMail ? ' Last email: ' . $lastMail . '.' : ''),
             'Fill in Admin → Settings → Email Delivery (SMTP), then Send test email.');

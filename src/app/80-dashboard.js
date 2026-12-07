@@ -116,7 +116,7 @@ const DashboardPage = ({ user, setNav }) => {
         activeTab === "products" && React.createElement(SellerProducts, { user }),
         activeTab === "reviews" && React.createElement(SellerReviews, null),
         activeTab === "payouts" && React.createElement(SellerPayouts, null),
-        activeTab === "account" && React.createElement(AccountPhone, null),
+        activeTab === "account" && React.createElement(React.Fragment, null, React.createElement(AccountPhone, null), React.createElement(WhatsAppPrefs, null)),
         activeTab === "orders" && React.createElement("div", { className: "card", style: { padding: 22 } },
             React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 14, fontSize: 14, fontWeight: 700 } }, "📦 All orders"),
             React.createElement("div",{style:{overflowX:"auto"}},

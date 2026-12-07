@@ -84,8 +84,9 @@ final class OrderLifecycleService
     {
         $days = max(1, (int)self::setting('escrow_auto_release_days', '7'));
         $at = date('Y-m-d H:i:s', ($now ?? time()) + $days * 86400);
-        self::inTx(function () use ($orderId, $actor, $at, $sellerId) {
-            $o = \DB::fetch('SELECT id,status,payment_status FROM orders WHERE id=? FOR UPDATE', [$orderId]);
+        $shippedNow = null;                                   // v12: WhatsApp the buyer after the transaction commits
+        self::inTx(function () use ($orderId, $actor, $at, $sellerId, &$shippedNow) {
+            $o = \DB::fetch('SELECT id,status,payment_status,buyer_id,order_ref FROM orders WHERE id=? FOR UPDATE', [$orderId]);
             if (!$o) { throw new \DomainException('Order not found.'); }
             if ($sellerId !== null) {
                 if (!in_array($o['status'], ['processing', 'paid', 'shipped', 'confirmed'], true) && $o['payment_status'] !== 'paid') throw new \DomainException('This order is not paid yet.');
@@ -99,6 +100,7 @@ final class OrderLifecycleService
                 if ((int)$waiting['n'] > 0 || $o['status'] === 'shipped') return;       // other sellers still to dispatch
                 if (!\IqpBox\Support\StateMachine::orderStepAllowed((string)$o['status'], 'shipped', (string)$o['payment_status'])) return;
                 \DB::run("UPDATE orders SET status='shipped' WHERE id=?", [$orderId]);
+                $shippedNow = $o;
                 self::event($orderId, isset($actor['id']) ? (int)$actor['id'] : null, 'order_shipped', $o['status'], 'shipped', []);
                 return;
             }
@@ -107,11 +109,13 @@ final class OrderLifecycleService
             }
             if ($o['status'] !== 'shipped') {
                 \DB::run("UPDATE orders SET status='shipped' WHERE id=?", [$orderId]);
+                $shippedNow = $o;
             }
             \DB::run("UPDATE escrow_milestones m JOIN escrow_wallets w ON w.id=m.escrow_wallet_id SET m.auto_release_at=?
                       WHERE w.order_id=? AND m.status IN ('pending','approved') AND w.status IN ('holding','partial_release')", [$at, $orderId]);
             self::event($orderId, isset($actor['id']) ? (int)$actor['id'] : null, 'order_shipped', $o['status'], 'shipped', ['auto_release_at' => $at]);
         });
+        if ($shippedNow) WhatsAppService::orderUpdate((int)$shippedNow['buyer_id'], (string)$shippedNow['order_ref'], 'On its way. Confirm delivery on iqpbox.com when it arrives so the seller is paid.');
     }
 
     /** Releases milestones whose auto-release time has passed, unless their escrow is disputed. Returns how many. */
