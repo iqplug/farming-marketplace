@@ -456,3 +456,22 @@ UI.updateWhere = (force) => {
 UI.prompt = (text) => { const p = $('prompt'); if (text) { p.textContent = text; p.classList.add('on'); } else p.classList.remove('on'); };
 UI.buildEmotes = () => { const b = $('emotes'); b.textContent = ''; FW.avatar.EMOTES.forEach((e, i) => { if (!i) return; b.append(h('button', { title: FW.avatar.EMOTE_NAMES[i] + ' (' + i + ')', onclick: () => FW.hooks.emote(i) }, e)); }); };
 })();
+
+// v12: market days. A banner for events running now or within a week in this city; "Go there" walks to the market.
+FW.marketDays = function (c) {
+  const old = document.getElementById('mday'); if (old) old.remove();
+  const days = (c && c.market_days) || []; if (!days.length) return;
+  const d = days.find((x) => x.live) || days[0], h = FW.h;
+  const when = (s) => { const t = new Date(String(s).replace(' ', 'T')); return isNaN(t) ? s : t.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
+  const k = c.markets.findIndex((m) => +m.id === +d.market_id), n = c.markets.length;
+  const box = h('div', { id: 'mday', class: 'panel', role: 'region', 'aria-label': 'Market day',
+      style: 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:30;max-width:min(92vw,420px);padding:12px 14px;font-size:14px;line-height:1.45' },
+    h('b', null, (d.live ? '🎉 On now: ' : '📅 Coming up: ') + d.title),
+    h('div', null, d.market + ' · ' + (d.live ? 'until ' + when(d.ends_at) : when(d.starts_at))),
+    d.description ? h('div', { class: 'note' }, d.description) : null,
+    d.sellers.length ? h('div', { class: 'note' }, d.sellers.length + ' seller(s) taking part' + (d.sellers.some((s) => s.offer) ? ': ' + d.sellers.filter((s) => s.offer).slice(0, 3).map((s) => s.name + ' (' + s.offer + ')').join(', ') : '')) : null,
+    h('div', { style: 'display:flex;gap:8px;margin-top:8px' },
+      k >= 0 ? h('button', { class: 'pri', onclick: () => { FW.ui.setGoto({ x: (k - (n - 1) / 2) * 82, z: -45, label: d.market, auto: true }); FW.S.goto.auto = true; box.remove(); } }, 'Go there') : null,
+      h('button', { onclick: () => box.remove() }, 'Close')));
+  document.body.appendChild(box);
+};

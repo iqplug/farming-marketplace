@@ -150,6 +150,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=products');
     }
 
+    if ($act === 'market_day_schedule' || $act === 'market_day_cancel') {
+        try {
+            if ($act === 'market_day_cancel') { \IqpBox\Services\MarketDayService::cancel((int)($_POST['id'] ?? 0)); flash('success', 'Market day cancelled.'); }
+            else {
+                \IqpBox\Services\MarketDayService::schedule((int)(auth()['id'] ?? 0), (int)($_POST['market_id'] ?? 0), (string)($_POST['title'] ?? ''),
+                    (string)($_POST['starts_at'] ?? ''), (string)($_POST['ends_at'] ?? ''), (string)($_POST['description'] ?? ''));
+                flash('success', 'Market day scheduled. Sellers with a stall there were told.');
+            }
+        } catch (\DomainException $e) { flash('error', $e->getMessage()); }
+        redirect('/admin/?section=marketdays');
+    }
+
     if ($act === 'fx_rate') {
         try {
             \IqpBox\Services\CurrencyService::setRate((string)($_POST['code'] ?? ''), (float)str_replace(',', '', (string)($_POST['rate'] ?? '')), (string)($_POST['source'] ?? ''), (int)(auth()['id'] ?? 0));
@@ -667,6 +679,7 @@ $adminNav = [
     'golive'     => ['🚦', 'Go-live checklist'],
     'prices'     => ['🏷️', 'Market prices'],
     'currencies' => ['💱', 'Currencies'],
+    'marketdays' => ['📅', 'Market days'],
     'worldperf'  => ['📱', 'Farm World speed'],
     'disputes'   => ['⚖️', 'Disputes'.($stats['disputes']>0?' ('.$stats['disputes'].')':'')],
     'escrow'     => ['🔐', 'Escrow'.($stats['escrow_open']>0?' ('.$stats['escrow_open'].')':'')],
@@ -746,7 +759,7 @@ $adminNav = [
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Marketing</div>
-    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
+    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','marketdays','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">System</div>
@@ -851,6 +864,8 @@ $adminNav = [
       include __DIR__ . '/sections/enquiries.php';
     elseif ($section === 'reviews'):
       include __DIR__ . '/sections/reviews.php';
+    elseif ($section === 'marketdays'):
+      include __DIR__ . '/sections/marketdays.php';
     elseif ($section === 'currencies'):
       include __DIR__ . '/sections/currencies.php';
     elseif ($section === 'prices'):

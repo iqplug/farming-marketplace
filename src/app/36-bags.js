@@ -95,3 +95,25 @@ const SellerBags = () => {
                     React.createElement("button", { className: "btn", onClick: () => { if (window.confirm("Withdraw code " + c.code + "? Scans will say it was withdrawn.")) post({ action: "withdraw", id: c.id }); } }, "Withdraw")) : null,
                 labels === c.id ? React.createElement(BagLabels, { c, site: d.site || window.location.origin, onClose: () => setLabels(null) }) : null))));
 };
+
+// v12: market days in Farm World, for sellers: join with an offer, or leave (app/Services/MarketDayService.php).
+const SellerMarketDays = () => {
+    const [days, setDays] = React.useState(null); const [offer, setOffer] = React.useState({}); const [msg, setMsg] = React.useState("");
+    const load = async () => { const { data } = await getJsonEndpoint("api/market_days.php", { action: "mine" }); setDays((data && data.days) || []); };
+    React.useEffect(() => { load(); }, []);
+    const act = async (body) => { const { data } = await postJsonEndpoint("api/market_days.php", body); setMsg((data && data.message) || "Could not save."); if (data && data.success) load(); };
+    if (!days) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    return React.createElement("div", { className: "card", style: { padding: 22 } },
+        React.createElement("h3", { style: { marginTop: 0 } }, "Market days in Farm World"),
+        React.createElement("p", { style: { fontSize: 14, color: "var(--muted)" } }, "Visitors to that city in Farm World see the market day, the sellers taking part and their offers. If you have a stall in that market, they can walk to it."),
+        msg ? React.createElement("p", { role: "status", style: { fontWeight: 600 } }, msg) : null,
+        !days.length ? React.createElement("p", { style: { color: "var(--muted)" } }, "No market days scheduled right now.") :
+        days.map((d) => React.createElement("div", { key: d.id, style: { borderTop: "1px solid var(--line)", padding: "12px 0" } },
+            React.createElement("b", null, d.title), React.createElement("div", { style: { fontSize: 14 } }, d.city + " · " + d.market + " · " + fmtDay(d.starts_at) + " to " + fmtDay(d.ends_at)),
+            d.description ? React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, d.description) : null,
+            !+d.has_stall ? React.createElement("div", { style: { fontSize: 13, color: "var(--muted)" } }, "You have no stall in this market, so visitors see your offer but cannot walk to you.") : null,
+            React.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 } },
+                React.createElement("input", { "aria-label": "Your offer", maxLength: 160, placeholder: "Your offer (e.g. 5% off 50kg bags)", value: offer[d.id] != null ? offer[d.id] : (d.offer || ""), onChange: (e) => setOffer(Object.assign({}, offer, { [d.id]: e.target.value })), style: { padding: 8, borderRadius: 8, border: "1px solid var(--line)", minWidth: 220 } }),
+                React.createElement("button", { className: "btn btn-p", onClick: () => act({ action: "join", id: d.id, offer: offer[d.id] != null ? offer[d.id] : (d.offer || "") }) }, +d.joined ? "Update offer" : "Join"),
+                +d.joined ? React.createElement("button", { className: "btn", onClick: () => act({ action: "leave", id: d.id }) }, "Leave") : null))));
+};

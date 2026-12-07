@@ -133,6 +133,8 @@ final class WorldService
         $c['landmarks'] = \DB::fetchAll('SELECT id,slug,name,kind,blurb FROM world_landmarks WHERE city_id=? ORDER BY id', [$c['id']]);
         $c['sun'] = self::sun((float)$c['lat'], (float)$c['lng']);
         $c['sales'] = $this->recentSales((int)$c['id'], 0);
+        // v12: market days running now or within a week in this city
+        try { $c['market_days'] = dbTableExists('market_days') ? MarketDayService::forCity((int)$c['id']) : []; } catch (\Throwable $e) { error_log('market days: ' . $e->getMessage()); $c['market_days'] = []; }
         return $c;
     }
 

@@ -71,6 +71,9 @@ if (!class_exists('DB', false)) {
                             PDO::ATTR_EMULATE_PREPARES => false,
                         ]
                     );
+                    // v12: make MySQL's NOW() agree with PHP's clock. Times written with PHP date() are compared with
+                    // NOW() in SQL (scheduled events, cron marks, expiries); hosts often run MySQL on a different zone.
+                    self::$pdo->exec("SET time_zone = '" . (new \DateTime())->format('P') . "'");
 
                     self::$lastError = null;
 
