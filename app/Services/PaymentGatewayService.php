@@ -35,6 +35,14 @@ final class PaymentGatewayService
             if (!isset(CurrencyService::momoCurrencies()[$currency])) throw new \InvalidArgumentException('Mobile money is not available for that currency.');
             $momo = $currency; $gateway = 'flutterwave';
         }
+        // v13 C4: a gift order paid by card abroad in USD, GBP, EUR or CAD through Flutterwave; the order stays in naira
+        $fxCard = false;
+        if ($gateway === 'card_fx') {
+            $currency = strtoupper(trim($currency));
+            if ($purpose !== 'order' || !GiftService::isGift($targetId)) throw new \InvalidArgumentException('Foreign-currency card payment is for gift orders.');
+            if (!in_array($currency, GiftService::CURRENCIES, true)) throw new \InvalidArgumentException('Pay in USD, GBP, EUR or CAD.');
+            $momo = $currency; $fxCard = true; $gateway = 'flutterwave';
+        }
         if (!in_array($gateway, ['wallet', 'paystack', 'flutterwave'], true)) throw new \InvalidArgumentException('Choose wallet, Paystack or Flutterwave.');
         if (!self::gatewayEnabled($gateway)) throw new \InvalidArgumentException('This payment method is currently unavailable.');
         $uid = (int)$user['id'];
@@ -60,7 +68,11 @@ final class PaymentGatewayService
         if ($secret === '' && !self::fake()) throw new \InvalidArgumentException(ucfirst($gateway) . ' is not set up on this site yet (the secret key is missing).');
         $ref = self::newRef($purpose);
         $meta = ['label' => $label];
-        if ($momo) {
+        if ($momo && $fxCard) {
+            try { $giftCharge = GiftService::charge($amount, $momo); } catch (\DomainException $e) { throw new \InvalidArgumentException($e->getMessage()); }
+            $meta += ['charge_currency' => $momo, 'charge_amount' => $giftCharge,
+                      'fx_rate' => CurrencyService::rates()[$momo]['rate'], 'fx_date' => CurrencyService::rates()[$momo]['date'], 'gift' => true];
+        } elseif ($momo) {
             $meta += ['charge_currency' => $momo, 'charge_amount' => CurrencyService::momoCharge($amount, $momo),
                       'fx_rate' => CurrencyService::rates()[$momo]['rate'], 'fx_date' => CurrencyService::rates()[$momo]['date']];
         }
@@ -75,7 +87,7 @@ final class PaymentGatewayService
                 'metadata' => ['purpose' => $purpose, 'target_id' => $targetId, 'label' => $label]]);
             $url = (string)($j['data']['authorization_url'] ?? '');
         } else {
-            $fw = $momo ? ['amount' => $meta['charge_amount'], 'currency' => $momo, 'payment_options' => CurrencyService::option($momo)]
+            $fw = $momo ? ['amount' => $meta['charge_amount'], 'currency' => $momo, 'payment_options' => $fxCard ? 'card' : CurrencyService::option($momo)]
                         : ['amount' => round($amount, 2), 'currency' => 'NGN'];
             [$code, $j] = $this->http('POST', 'https://api.flutterwave.com/v3/payments', ['Authorization: Bearer ' . $secret], $fw + [
                 'tx_ref' => $ref, 'redirect_url' => $cb,

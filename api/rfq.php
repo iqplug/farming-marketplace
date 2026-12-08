@@ -40,6 +40,7 @@ if ($action === 'list') {
             'qty'     => (float)$r['quantity'],
             'unit'    => $r['unit'] ?: 'MT',
             'budget'  => $r['target_price'] !== null ? (float)$r['target_price'] : null,
+            'currency' => $r['currency'] ?? 'NGN', 'incoterm' => $r['incoterm'] ?? null, 'destination' => $r['export_destination'] ?? null,   // v13 C6
             'state'   => $r['delivery_state'],
             'expires' => $r['expires_at'] ? date('M j', strtotime($r['expires_at'])) : null,
             'status'  => $r['status'],
@@ -73,6 +74,10 @@ if ($action === 'create') {
     $desc  = trim(sanitize($in['description'] ?? ''));
     $state = trim(sanitize($in['delivery_state'] ?? ''));
     $days  = min(60, max(3, (int)($in['expires_days'] ?? 14)));
+    // v13 C6: buyers abroad state their budget in US dollars, the trade term and the destination
+    $cur   = ($in['currency'] ?? 'NGN') === 'USD' ? 'USD' : 'NGN';
+    $inco  = in_array($in['incoterm'] ?? '', ['FOB', 'EXW', 'CIF', 'FCA'], true) ? $in['incoterm'] : null;
+    $dest  = array_key_exists((string)($in['destination'] ?? ''), \IqpBox\Services\ExportService::DESTINATIONS) ? (string)$in['destination'] : null;
 
     if (mb_strlen($title) < 8)  { echo json_encode(['success'=>false,'message'=>'Title too short (min 8 chars).']); exit; }
     if ($qty <= 0)              { echo json_encode(['success'=>false,'message'=>'Quantity must be greater than 0.']); exit; }
@@ -80,12 +85,12 @@ if ($action === 'create') {
 
     try {
         \DB::insert(
-            "INSERT INTO rfqs (buyer_id, title, description, target_price, quantity, unit, delivery_state, expires_at, status, created_at)
-             VALUES (?,?,?,?,?,?,?, DATE_ADD(NOW(), INTERVAL ? DAY), 'open', NOW())",
-            [$uid, $title, $desc, $budget, $qty, $unit, $state, $days]
+            "INSERT INTO rfqs (buyer_id, title, description, target_price, quantity, unit, delivery_state, expires_at, status, created_at, currency, incoterm, export_destination)
+             VALUES (?,?,?,?,?,?,?, DATE_ADD(NOW(), INTERVAL ? DAY), 'open', NOW(), ?, ?, ?)",
+            [$uid, $title, $desc, $budget, $qty, $unit, $state, $days, $cur, $inco, $dest]
         );
         if (function_exists('logActivity')) { logActivity('rfq_create', "RFQ posted: {$title}"); }
-        if (function_exists('notifyAdmin')) { notifyAdmin('New RFQ posted', "{$title} — qty {$qty}{$unit}" . ($budget ? ", budget ₦" . number_format($budget) : '')); }
+        if (function_exists('notifyAdmin')) { notifyAdmin('New RFQ posted', "{$title} — qty {$qty}{$unit}" . ($budget ? ", budget " . ($cur === 'USD' ? '$' : '₦') . number_format($budget) : '') . ($inco ? " {$inco}" : '') . ($dest ? " to {$dest}" : '')); }
         echo json_encode(['success' => true, 'message' => 'RFQ posted. Sellers can now quote.']);
     } catch (\Throwable $e) {
         error_log('rfq create: ' . $e->getMessage());

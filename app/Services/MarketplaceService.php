@@ -225,6 +225,7 @@ final class MarketplaceService
             'slug' => (string)($row['slug'] ?? ''),
             'image_srcset' => productImageSrcset($row['image_path'] ?? null),
             'seller' => $row['seller_name'] ?? 'Seller',
+            'seller_id' => isset($row['seller_id']) ? (int)$row['seller_id'] : null,   // v13: farm page, grades, export badges
             'price' => (float)$row['price'],
             'unit' => $row['unit'] ?? 'MT',
             'moq' => (float)($row['moq'] ?? 1),

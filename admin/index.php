@@ -162,6 +162,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=marketdays');
     }
 
+    if ($act === 'coop_verify') {
+        \IqpBox\Services\CooperativeService::verify((int)(auth()['id'] ?? 0), (int)($_POST['id'] ?? 0), ($_POST['ok'] ?? '') === '1');
+        flash('success', 'Saved.'); redirect('/admin/?section=coops');
+    }
+    if ($act === 'harvest_add') {
+        try { \IqpBox\Services\HarvestService::add((int)(auth()['id'] ?? 0), (string)($_POST['crop'] ?? ''), (string)($_POST['keywords'] ?? ''), (string)($_POST['region'] ?? ''), (array)($_POST['months'] ?? []), (string)($_POST['source_title'] ?? ''), (string)($_POST['source_url'] ?? '')); flash('success', 'Added.'); }
+        catch (\DomainException $e) { flash('error', $e->getMessage()); }
+        redirect('/admin/?section=harvest');
+    }
+    if ($act === 'harvest_delete') { \IqpBox\Services\HarvestService::delete((int)($_POST['id'] ?? 0)); flash('success', 'Deleted.'); redirect('/admin/?section=harvest'); }
+    if ($act === 'export_review') {
+        try { \IqpBox\Services\ExportService::review((int)(auth()['id'] ?? 0), (int)($_POST['id'] ?? 0), (string)($_POST['status'] ?? ''), (string)($_POST['note'] ?? '')); flash('success', 'Saved. The seller was told.'); }
+        catch (\DomainException $e) { flash('error', $e->getMessage()); }
+        redirect('/admin/?section=exportdocs');
+    }
+
     if ($act === 'agent_update') {
         try { \IqpBox\Services\AgentService::approve((int)($_POST['id'] ?? 0), (int)(auth()['id'] ?? 0), (float)($_POST['pct'] ?? 0), (string)($_POST['status'] ?? 'pending')); flash('success', 'Agent saved.'); }
         catch (\DomainException $e) { flash('error', $e->getMessage()); }
@@ -736,6 +752,9 @@ $adminNav = [
     'quality' => ['🏷️', 'Quality grades'],
     'worldresults' => ['📈', 'Farm World results'],
     'languages' => ['🗣️', 'Languages'],
+    'coops' => ['🏛️', 'Cooperatives'],
+    'harvest' => ['🗓️', 'Harvest calendar'],
+    'exportdocs' => ['🚢', 'Export documents'],
     'marketdays' => ['📅', 'Market days'],
     'worldperf'  => ['📱', 'Farm World speed'],
     'disputes'   => ['⚖️', 'Disputes'.($stats['disputes']>0?' ('.$stats['disputes'].')':'')],
@@ -816,7 +835,7 @@ $adminNav = [
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Marketing</div>
-    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','crypto','partners','agents','quality','worldresults','languages','marketdays','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
+    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','crypto','partners','agents','quality','worldresults','languages','coops','harvest','exportdocs','marketdays','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">System</div>
@@ -929,7 +948,7 @@ $adminNav = [
       include __DIR__ . '/sections/crypto.php';
     elseif ($section === 'partners'):
       include __DIR__ . '/sections/partners.php';
-    elseif (in_array($section, ['agents', 'quality', 'worldresults', 'languages'], true)):
+    elseif (in_array($section, ['agents', 'quality', 'worldresults', 'languages', 'coops', 'harvest', 'exportdocs'], true)):
       include __DIR__ . '/sections/' . $section . '.php';
     elseif ($section === 'prices'):
       include __DIR__ . '/sections/prices.php';

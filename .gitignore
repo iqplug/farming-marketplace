@@ -18,3 +18,15 @@ uploads/products/t-*
 uploads/reviews/*
 !uploads/reviews/.htaccess
 !uploads/reviews/index.html
+# v13 uploads (user files never go in the repository)
+uploads/export/*
+!uploads/export/.htaccess
+!uploads/export/index.html
+uploads/handover/*
+!uploads/handover/index.html
+uploads/grades/*
+!uploads/grades/index.html
+uploads/farm/*
+!uploads/farm/index.html
+uploads/dispatch/*
+!uploads/dispatch/index.html

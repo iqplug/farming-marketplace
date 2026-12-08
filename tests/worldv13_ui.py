@@ -18,7 +18,7 @@ NOTILE = lambda rt: rt.fulfill(status=200, content_type='application/json', body
 city = php('''$i = t_db_reset_fixture(); \\DB::run("DELETE FROM rate_limits"); $pid = (int)$i["products"]["sellerA"][0]; $pid2 = (int)$i["products"]["sellerA"][1];
 \\DB::run("UPDATE products SET stock=500, status='active' WHERE id IN (?,?)", [$pid, $pid2]);
 \\DB::run("UPDATE auctions SET status='cancelled' WHERE status='open'"); \\DB::run("UPDATE group_buys SET status='cancelled' WHERE status='open'"); \\DB::run("DELETE FROM stall_live");
-\\DB::run("UPDATE haulage_loads SET status='cancelled' WHERE status='open'"); \\DB::run("UPDATE shared_carts SET revoked_at=NOW() WHERE revoked_at IS NULL");
+\\DB::run("UPDATE haulage_loads SET status='cancelled' WHERE status='open'"); \\DB::run("UPDATE shared_carts SET revoked_at=NOW() WHERE revoked_at IS NULL"); \\DB::run("UPDATE shared_carts SET created_at = created_at - INTERVAL 2 DAY");
 \\IqpBox\\Services\\AuctionService::create((int)$i["sellerA"], $pid, 10, 800, 50, date("Y-m-d H:i:s", time() + 7200));
 $p = \\DB::fetch("SELECT price FROM products WHERE id=?", [$pid2]);
 \\IqpBox\\Services\\GroupBuyService::create((int)$i["sellerA"], $pid2, round((float)$p["price"] * 0.9, 2), 20, 2, date("c", time() + 86400));

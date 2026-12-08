@@ -74,7 +74,7 @@ UI.openStall = async (pick) => {
   try {
     const r = await api(FW.API + '?action=stall&id=' + d.id), st = r.stall, list = h('div'), mine = S.user && +S.user.id === +st.seller_id; UI.curStall = st.id;
     if (!st.products.length) list.append(h('p', null, 'No products listed right now.'));
-    for (const p of st.products) list.append(UI.productRow(p));
+    for (const p of (FW.v13 && FW.v13.seasonFirst ? FW.v13.seasonFirst(st.products) : st.products)) list.append(UI.productRow(p));
     const feat = st.products.find((p) => d.featured_name && p.name === d.featured_name);
     const hero = h('div', { class: 'hero', style: { backgroundColor: T.themeColor(+st.theme) } }, h('h3', null, st.title));
     if (st.banner_path) hero.style.backgroundImage = 'url("' + FW.siteImg(st.banner_path) + '")'; else hero.style.backgroundImage = 'url("' + T.fabric(+st.theme, [1, 1]).image.toDataURL() + '")';

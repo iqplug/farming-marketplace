@@ -5,7 +5,7 @@ require_once __DIR__ . '/V13HelpersTest.php';
 use IqpBox\Services\SharedCartService as SC;
 return [
     'invite, join, add, and each takes only their own items' => function () {
-        $i = t_db_reset_fixture(); $pid = (int)$i['products']['sellerA'][0]; $pid2 = (int)$i['products']['sellerA'][1];
+        $i = t_db_reset_fixture(); \DB::run('UPDATE shared_carts SET created_at = created_at - INTERVAL 2 DAY WHERE owner_id=?', [$i['buyer']]); $pid = (int)$i['products']['sellerA'][0]; $pid2 = (int)$i['products']['sellerA'][1];
         \DB::run('UPDATE products SET stock=500, status="active" WHERE id IN (?,?)', [$pid, $pid2]);
         [$cid, $tok] = SC::create((int)$i['buyer']);
         t_assert(strlen($tok) >= 32 && !\DB::fetch('SELECT id FROM shared_carts WHERE token_hash=?', [$tok]), 'token stored as hash only');
@@ -18,7 +18,7 @@ return [
         t_equal(array_map('intval', array_column(\DB::fetchAll('SELECT product_id FROM cart WHERE user_id=?', [$i['sellerB']]), 'product_id')), [$pid2], 'only their own item');
     },
     'an expired or revoked invite cannot be used; only the owner revokes' => function () {
-        $i = t_db_reset_fixture();
+        $i = t_db_reset_fixture(); \DB::run('UPDATE shared_carts SET created_at = created_at - INTERVAL 2 DAY WHERE owner_id=?', [$i['buyer']]);   // earlier runs count toward the daily limit
         [$cid, $tok] = SC::create((int)$i['buyer']);
         v13_throws(fn() => SC::revoke((int)$i['sellerB'], $cid), 'not found');
         SC::revoke((int)$i['buyer'], $cid);

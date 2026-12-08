@@ -30,6 +30,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
     const [msg, setMsg] = useState("");
     const [paying, setPaying] = useState(false);
     const [shipping, setShipping] = useState({ name: "", email: "", phone: "", address: "", notes: "" });
+    const [gift, setGift] = useState({ on: false, recipient_name: "", recipient_phone: "", recipient_address: "", message: "" });   // v13 C4
     const [gwSettings, setGwSettings] = React.useState((typeof window !== "undefined" && window.__iqpSettings && window.__iqpSettings.gateways) || null);
     React.useEffect(() => {
         (async () => {
@@ -74,13 +75,19 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
     const placeOrder = async () => {
         if (!user) { setNav("login"); return; }
         if (!cart.items.length) { setMsg("Your cart is empty."); return; }
-        if (!shipping.name || !shipping.email || !shipping.address) { setMsg("Please complete shipping details."); return; }
+        if (gift.on && (!gift.recipient_name || !gift.recipient_phone || !gift.recipient_address)) { setMsg("Enter the gift recipient's name, phone and address."); return; }
+        if (!shipping.name || !shipping.email || (!shipping.address && !gift.on)) { setMsg("Please complete shipping details."); return; }
         if (method === "momo" && !momoCur) { setMsg("Choose the currency of your mobile money account."); return; }
         setPaying(true); setMsg("");
         try {
-            const { data } = await postJsonEndpoint("api/marketplace.php", Object.assign({ action: "checkout", gateway: method || "wallet" }, shipping));
+            const { data } = await postJsonEndpoint("api/marketplace.php", Object.assign({ action: "checkout", gateway: method || "wallet" }, shipping, gift.on && !shipping.address ? { address: gift.recipient_address } : {}));
             if (data && data.success && data.order) {
                 if (refreshCart) refreshCart();
+                if (gift.on) {   // v13 C4: delivery goes to the recipient; pay on the order page (card abroad in USD/GBP/EUR/CAD there)
+                    const r = await v13post("api/gifts.php", Object.assign({ action: "attach", ref: data.order.order_ref }, gift));
+                    if (!r.success) setMsg("Order " + data.order.order_ref + " was placed, but the gift details were not saved: " + (r.message || "") + " Contact support.");
+                    setNav("order-detail", data.order.order_ref); return;
+                }
                 if (setOrderId) setOrderId(data.order.order_ref);
                 try { localStorage.setItem("iqp_last_order", data.order.order_ref); } catch (_) {}
                 const g = method || "wallet";
@@ -121,7 +128,8 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                                     : React.createElement("input", { "aria-label": l, className: "fi", value: shipping[k], onChange: e => setShipping(Object.assign({}, shipping, { [k]: e.target.value })) })
                             )
                         )
-                    )
+                    ),
+                    React.createElement(GiftFields, { gift, setGift })
                 ),
                 React.createElement("div", { className: "card", style: { padding: 22 } },
                     React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "Choose payment method"),

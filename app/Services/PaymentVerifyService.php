@@ -216,6 +216,7 @@ final class PaymentVerifyService
                 'total' => $order['total'],
             ]);
 
+        try { if (dbTableExists('gift_orders')) GiftService::onPaid($orderId); } catch (\Throwable $e) { error_log('gift on paid: ' . $e->getMessage()); }   // v13 C4
         return ['ok' => true, 'message' => 'Payment verified successfully.'];
     }
 

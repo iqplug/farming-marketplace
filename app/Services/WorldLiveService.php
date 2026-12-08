@@ -15,7 +15,7 @@ final class WorldLiveService
     public static function forCity(int $cityId, ?int $viewerId): array
     {
         $c = \DB::fetch('SELECT id, name FROM world_cities WHERE id=?', [$cityId]);
-        if (!$c) return ['prices' => [], 'auctions' => [], 'group_buys' => [], 'live_stalls' => [], 'loads' => []];
+        if (!$c) return ['prices' => [], 'auctions' => [], 'group_buys' => [], 'live_stalls' => [], 'loads' => [], 'halls' => [], 'inspection' => null, 'season' => [], 'farms' => []];
         $stallOf = "(SELECT s.id FROM world_stalls s JOIN world_markets m ON m.id=s.market_id WHERE s.seller_id=%s AND m.city_id=" . (int)$cityId . " ORDER BY s.id LIMIT 1)";
         $auctions = \DB::fetchAll("SELECT a.id, a.qty, a.ends_at, a.start_price, a.min_step, p.name AS product, p.unit, p.slug, " . sprintf($stallOf, 'a.seller_id') . " AS stall_id,
                 (SELECT MAX(b.amount) FROM auction_bids b WHERE b.auction_id=a.id) AS top, (SELECT COUNT(*) FROM auction_bids b WHERE b.auction_id=a.id) AS bids
@@ -34,6 +34,11 @@ final class WorldLiveService
             array_slice($local ?: $all, 0, 8));
         $loads = array_map(fn($l) => array_diff_key($l, array_flip(['yours', 'my_quote'])) + ['my_quote' => $l['my_quote']], array_slice(HaulageService::board($viewerId, (string)$c['name']), 0, 8));
         foreach ($groups as &$g) { foreach (['target', 'pledged', 'group_price', 'min_pledge'] as $k) $g[$k] = (float)$g[$k]; } unset($g);
-        return ['prices' => $prices, 'auctions' => $auctions, 'group_buys' => $groups, 'live_stalls' => LiveStallService::forCity($cityId), 'loads' => $loads];
+        // v13 Phase C: cooperative halls, the quality corner (only with an inspection partner), crops in season, sellers with a farm page
+        $season = array_map(fn($r) => ['crop' => $r['crop'], 'region' => $r['region'], 'keywords' => array_values(array_filter(explode(',', (string)$r['keywords']))), 'url' => $r['source_url']], dbTableExists('harvest_calendar') ? HarvestService::inSeason() : []);
+        $farms = $sellerIds && dbTableExists('farm_profiles') ? array_map('intval', array_column(\DB::fetchAll('SELECT seller_id FROM farm_profiles WHERE seller_id IN (' . implode(',', $sellerIds) . ')'), 'seller_id')) : [];
+        return ['prices' => $prices, 'auctions' => $auctions, 'group_buys' => $groups, 'live_stalls' => LiveStallService::forCity($cityId), 'loads' => $loads,
+            'halls' => dbTableExists('cooperatives') ? CooperativeService::hallsForCity($cityId) : [], 'inspection' => PartnerService::enabled()['inspection'] ?? null,
+            'season' => $season, 'farms' => $farms];
     }
 }

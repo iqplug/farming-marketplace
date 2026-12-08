@@ -86,6 +86,19 @@ function build(d) {
     g.add(scr, sp);
     add(g, { mesh: scr, data: { type: 'v13live', name: 'Live: ' + l.seller, prompt: 'Watch ' + l.seller + ' live', stall: +l.stall_id } });
   }
+  // quality corner beside each Trade Desk, only when an inspection partner is on (C2)
+  if (d.inspection) for (const desk of (FW.trade && FW.trade.desks) || []) {
+    const g = new THREE.Group(); g.position.set(desk.x + 6.5, 0, desk.z); g.userData.dynamic = true;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 2), mat(0x2f5d8a)); box.position.y = 1.1;
+    const sp = label('🔍 Quality corner', 0.55); sp.position.y = 3;
+    g.add(box, sp);
+    add(g, { mesh: box, data: { type: 'v13quality', name: 'Quality corner', prompt: 'Quality grades and inspection' } }, { x0: desk.x + 5.2, x1: desk.x + 7.8, z0: desk.z - 1, z1: desk.z + 1 });
+  }
+  // cooperative halls: a sign over the cooperative admin's stall (C3)
+  for (const hl of d.halls || []) {
+    const v = stallPos(hl.stall_id); if (!v) continue;
+    const sp = label('🏛 ' + hl.name + ' · ' + hl.members + ' members', 0.5, { bg: 'rgba(91,58,30,.95)', fg: '#ffffff' }); sp.position.set(v.x, 7.6, v.z); add(sp);
+  }
   // motor park: open loads as trucks near the city plaza
   d.loads.slice(0, 6).forEach((ld, i) => {
     const x = -40 + i * 8, z = 34;
@@ -133,6 +146,12 @@ V.open = (pk) => {
       src ? h('iframe', { src, title: 'Live video from ' + l.seller, allow: 'autoplay; encrypted-media; picture-in-picture', allowfullscreen: 'true', referrerpolicy: 'strict-origin-when-cross-origin', style: 'width:100%;aspect-ratio:16/9;border:0;border-radius:8px' }) : null,
       l.video_url ? h('p', null, h('a', { href: l.video_url, target: '_blank', rel: 'noopener noreferrer' }, src ? 'Open on the video site' : 'Watch the video (opens the video site)')) : h('p', null, 'No video link: visit the stall to chat with the seller.'),
       l.slug ? h('p', null, h('a', { href: FW.BASE + 'product/' + encodeURIComponent(l.slug), target: '_blank', rel: 'noopener' }, l.product)) : null);
+    return true; }
+  if (pk.type === 'v13quality') {
+    const body = h('div', null, h('p', null, 'Loading grade guides…'));
+    FW.openSide(h('h3', null, '🔍 Quality corner'), h('div', { class: 'sub' }, 'Inspections by ' + ((V.data && V.data.inspection) || 'a partner') + ' (a partner; they set their own fee). Ask for one from your order page.'), body);
+    FW.api(FW.BASE + 'api/quality.php?action=guides').then((r) => { body.textContent = ''; const gs = r.guides || [];
+      body.append(gs.length ? h('table', { style: 'width:100%;font-size:14px' }, h('tbody', null, gs.map((g) => h('tr', null, h('td', null, g.category), h('td', null, g.grade), h('td', null, g.description))))) : h('p', null, 'No grade guides yet.')); }).catch(() => { body.textContent = 'Could not load the guides.'; });
     return true; }
   if (pk.type === 'v13load') { const ld = find(d.loads, pk.id); if (!ld) return FW.toast('This load is no longer open.'), true;
     const pr = input({ inputmode: 'decimal', placeholder: 'Price ₦', 'aria-label': 'Your price (₦)' }), vh = input({ placeholder: 'Vehicle, e.g. 5t truck', 'aria-label': 'Vehicle' });
@@ -197,6 +216,52 @@ UI.open2D = () => { open2D(); const box = FW.$('list2d'), d = V.data; if (!box |
   for (const g of d.group_buys) box.append(h('p', null, '👥 ' + g.product + ': ' + g.pledged + ' of ' + g.target + ' ' + g.unit + ' pledged ', h('a', { href: FW.BASE + 'product/' + encodeURIComponent(g.slug), target: '_blank', rel: 'noopener' }, 'Pledge')));
   for (const l of d.live_stalls) box.append(h('p', null, '● ' + l.seller + ' is live: ' + l.note + ' ', l.video_url ? h('a', { href: l.video_url, target: '_blank', rel: 'noopener noreferrer' }, 'Watch') : null));
   for (const ld of d.loads) box.append(h('p', null, '🚚 ' + ld.from_place + ' → ' + ld.to_place + ', ' + ld.weight_kg + ' kg ', h('a', { href: FW.BASE + 'haulage', target: '_blank', rel: 'noopener' }, 'Quote')));
+};
+
+/* ── in season first (C5): products whose names match an in-season crop come first ── */
+V.seasonFirst = (list) => { const ss = (V.data && V.data.season) || []; if (!ss.length) return list;
+  const hit = (p) => ss.some((c) => c.keywords.some((k) => k && new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(p.name)));
+  return list.slice().sort((a, b) => (hit(b) ? 1 : 0) - (hit(a) ? 1 : 0)); };
+
+/* ── stall extras: grade record, cooperative, "Visit the farm" (C1, C2, C3) ── */
+const openStall = UI.openStall;
+UI.openStall = async (pick) => { await openStall(pick); const st = pick && pick.data; if (!st || !st.seller_id) return;
+  const side = FW.$('side'); if (!side) return; const box = h('div', { class: 'v13extras', style: 'margin-top:10px;font-size:14px' }); side.append(box);
+  const hall = ((V.data && V.data.halls) || []).find((x) => +x.stall_id === +st.id); if (hall) box.append(h('p', null, '🏛 Cooperative hall: ' + hall.name + ' (' + hall.members + ' members, each paid separately)'));
+  try { const r = await FW.api(FW.BASE + 'api/quality.php?action=record&seller_id=' + st.seller_id); const g = r.record || {}, n = (g.A || 0) + (g.B || 0) + (g.C || 0);
+    if (n) box.append(h('p', null, '🏷 ' + n + ' lots graded: ' + (g.A || 0) + ' A, ' + (g.B || 0) + ' B, ' + (g.C || 0) + ' C')); } catch (_) {}
+  if (((V.data && V.data.farms) || []).indexOf(+st.seller_id) !== -1) box.append(h('button', { class: 'pri', onclick: () => V.visitFarm(+st.seller_id) }, '🌾 Visit the farm'));
+};
+
+/* ── farm visit (C1): a small scene of the seller's own photos; a plain gallery on Data saver or Low graphics ── */
+V.visitFarm = async (sellerId) => {
+  let f; try { f = (await FW.api(FW.BASE + 'api/farm.php?seller_id=' + sellerId)).farm; } catch (_) { f = null; }
+  if (!f) return FW.toast('This seller has not added a farm page yet.');
+  FW.track('farm_visit', sellerId);
+  const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const info = h('div', null, h('p', null, f.name + "'s farm in " + f.lga + ', ' + f.state + ' · grows ' + f.crops + (f.harvest_months.length ? ' · harvests in ' + f.harvest_months.map((m) => M[m - 1]).join(', ') : '')),
+    f.about ? h('p', { class: 'note' }, f.about) : null,
+    f.lots.length ? h('div', null, h('b', null, 'Recent lots'), h('ul', null, f.lots.map((l) => h('li', null, (l.product || l.batch_label || 'Lot') + ' · ' + (l.quantity ? l.quantity + ' ' + (l.unit || '') : '') + (l.packed_on ? ' · packed ' + l.packed_on : '') + ' ', h('a', { href: FW.BASE + 'bag/' + encodeURIComponent(l.code), target: '_blank', rel: 'noopener' }, 'Bag record'))))) : null);
+  const light = S.dataSaver || S.tier === 'low' || !f.photos.length;
+  if (light) { FW.openSide(h('h3', null, '🌾 Visit the farm'), info, h('div', { class: 'grid' }, f.photos.map((p) => h('img', { src: FW.siteImg(p.path), alt: p.caption || 'Farm photo', loading: 'lazy', style: 'width:100%;border-radius:8px' })))); return; }
+  const cv = h('canvas', { width: 640, height: 400, 'aria-label': 'Photos of the farm in a field; drag to look around', style: 'width:100%;height:auto;border-radius:8px;touch-action:none;background:#cfe8d6' });
+  FW.openSide(h('h3', null, '🌾 Visit the farm'), cv, h('div', { class: 'note' }, 'Photos from the seller, set out in a field. Drag to look around.'), info);
+  const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(cv.clientWidth || 640, (cv.clientWidth || 640) * 0.625, false);
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0xbfe0f5); sc.add(new THREE.HemisphereLight(0xffffff, 0x557744, 1.2));
+  const cam = new THREE.PerspectiveCamera(60, 1.6, 0.1, 200); cam.position.set(0, 1.7, 0);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshLambertMaterial({ color: 0x6b8f3a })); ground.rotation.x = -Math.PI / 2; sc.add(ground);
+  for (let k = 0; k < 40; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.9, 5), new THREE.MeshLambertMaterial({ color: 0x3d7a2a })); const a = k * 2.4, r = 4 + (k % 7); c.position.set(Math.cos(a) * r, 0.45, Math.sin(a) * r); sc.add(c); }
+  const loader = new THREE.TextureLoader(), n = f.photos.length;
+  f.photos.forEach((p, i) => { const a = (i / n) * Math.PI * 2, r = 5; loader.load(FW.siteImg(p.path), (t) => { t.colorSpace = THREE.SRGBColorSpace || t.colorSpace;
+    const w = 2.4, hh = w * (t.image.height / t.image.width || 0.75); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
+    m.position.set(Math.sin(a) * r, 1.2 + hh / 2, -Math.cos(a) * r); m.lookAt(0, m.position.y, 0); sc.add(m); }); });
+  let yaw = 0, drag = null, alive = true;
+  cv.addEventListener('pointerdown', (e) => { drag = e.clientX; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', (e) => { if (drag != null) { yaw -= (e.clientX - drag) * 0.008; drag = e.clientX; } });
+  cv.addEventListener('pointerup', () => { drag = null; });
+  const tick = () => { if (!alive) return; if (!document.body.contains(cv)) { alive = false; R.dispose(); sc.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); return; }
+    if (drag == null) yaw += 0.002; cam.lookAt(Math.sin(yaw) * 5, 1.9, -Math.cos(yaw) * 5); R.render(sc, cam); requestAnimationFrame(tick); };
+  tick();
 };
 
 /* ── load and refresh ── */
