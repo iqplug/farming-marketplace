@@ -45,7 +45,7 @@ final class SecurityHeaders
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
             "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com",
             "connect-src 'self' blob: " . self::realtimeOrigin() . "https://www.instagram.com",
-            "frame-src https://www.instagram.com https://checkout.paystack.com https://checkout.flutterwave.com",
+            "frame-src https://www.instagram.com https://checkout.paystack.com https://checkout.flutterwave.com https://www.youtube-nocookie.com https://www.facebook.com",
         ];
 
         $csp = implode('; ', $directives) . ';';

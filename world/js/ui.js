@@ -47,7 +47,7 @@ UI.openAvatar = () => {
 /* ───────────── stalls ───────────── */
 const mkOf = (id) => S.city.markets.find((m) => m.id == id);
 UI.addToCart = async (p, qty) => { if (!S.user) return UI.openLogin('Sign in to add items to your cart.');
-  try { const r = await api(FW.MKT, { action: 'cart_add', product_id: p.id, qty }); if (r.cart) UI.setCart(r.cart.count); toast('Added to cart ✓'); FW.sky.pop(); } catch (e) { if (e.status === 401) UI.openLogin(); else toast(e.message, 4000); } };
+  try { const r = await api(FW.MKT, { action: 'cart_add', product_id: p.id, qty }); if (r.cart) UI.setCart(r.cart.count); toast('Added to cart ✓'); if (FW.track) FW.track('add_to_cart', p.id); FW.sky.pop(); } catch (e) { if (e.status === 401) UI.openLogin(); else toast(e.message, 4000); } };
 UI.setCart = (n) => { S.cart = n || 0; $('cartN').textContent = S.cart ? S.cart : ''; };
 UI.refreshCart = async () => { if (!S.user) return UI.setCart(0); try { const r = await api(FW.MKT, { action: 'cart' }); if (r.cart) UI.setCart(r.cart.count); } catch (_) {} };
 
@@ -56,7 +56,7 @@ UI.productRow = (p, withCart = true) => {
   if (p.image_path) { img.textContent = ''; img.style.backgroundImage = 'url("' + FW.siteImg(p.image_path) + '")'; }
   return h('div', { class: 'prod' }, img, h('div', null, h('b', null, p.name), h('div', null, h('span', { class: 'price' }, money(p.price)), ' / ' + p.unit),
     h('small', null, 'Min order ' + p.moq + ' ' + p.unit + (+p.stock > 0 ? ' · ' + p.stock + ' in stock' : '')),
-    withCart ? h('div', { class: 'row' }, q, h('button', { class: 'pri', onclick: () => UI.addToCart(p, q.value) }, 'Add to cart'), h('button', { title: 'Make an offer', onclick: () => UI.offer(p) }, '🤝')) : null));
+    withCart ? h('div', { class: 'row' }, q, h('button', { class: 'pri', onclick: () => UI.addToCart(p, q.value) }, 'Add to cart'), FW.v13 && FW.v13.shared ? h('button', { title: 'Add to the shared cart', onclick: () => FW.v13.shareAdd(p, q.value) }, '👥 Shared') : null, h('button', { title: 'Make an offer', onclick: () => UI.offer(p) }, '🤝')) : null));
 };
 UI.openStall = async (pick) => {
   const mk = mkOf(pick.marketId), d = pick.data;
@@ -70,6 +70,7 @@ UI.openStall = async (pick) => {
     return;
   }
   FW.openSide(h('h3', null, d.title), h('div', { class: 'sub' }, 'Loading…'));
+  if (FW.track) FW.track('stall_open', d.id);
   try {
     const r = await api(FW.API + '?action=stall&id=' + d.id), st = r.stall, list = h('div'), mine = S.user && +S.user.id === +st.seller_id; UI.curStall = st.id;
     if (!st.products.length) list.append(h('p', null, 'No products listed right now.'));

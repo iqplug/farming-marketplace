@@ -91,8 +91,7 @@ async function loadCity(slug, keepPos, openStallId) {
     FW.closeSide(); UI.updateWhere(true); gotoChanged(); $('attrib').hidden = !tile; $('attrib').textContent = tile ? 'Streets © OpenStreetMap contributors' : '';
     FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) FW.sky.setWeather(w.weather); }).catch(() => {});
     S.sinceSale = c.sales.reduce((m, s) => Math.max(m, +s.id), 0); for (const s of c.sales.slice().reverse().slice(-4)) UI.sale(s);
-    FW.marketDays(c);
-    FW.liveNow(c);
+    if (FW.v13) FW.v13.city(c); else { FW.marketDays(c); FW.liveNow(c); }
     UI.logLine('', 'Entered ' + c.name + ', ' + c.country + '. Market and landmark names are real places used for orientation only; stalls belong to registered IQP sellers.', 't');
     document.title = c.name + ' · IQP Farm World'; history.replaceState(null, '', '#' + c.slug + (openStallId ? '/s' + openStallId : ''));
     $('city').value = c.slug; S.boards.forEach((b) => (b.sent = false)); if (RT.ws && RT.ws.readyState === 1) RT.ws.send(JSON.stringify({ t: 'join', c: c.id })); RT.shown.clear();
@@ -185,12 +184,12 @@ cv.addEventListener('pointerleave', () => { hover = null; $('tip').classList.rem
 cv.addEventListener('wheel', (e) => { cam.dist = FW.clamp(cam.dist + e.deltaY * 0.012, 4, 30); e.preventDefault(); }, { passive: false });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 function frontOf(hit) { const g = hit.parent, p = new THREE.Vector3(); g.getWorldPosition(p); const ry = g.rotation.y; return { x: p.x + Math.sin(ry) * 4.6, z: p.z + Math.cos(ry) * 4.6, cx: p.x, cz: p.z }; }
-function pickInfo(hit) { const o = hit.object, pk = Object.assign({}, o.userData.pick); if (pk.type === 'stall') { const f = frontOf(o); pk.x = f.x; pk.z = f.z; } else { const p = new THREE.Vector3(); o.getWorldPosition(p); pk.x = p.x; pk.z = p.z + (pk.type === 'board' ? 6 : 12); } pk.dist = Math.hypot(pk.x - S.me.x, pk.z - S.me.z); return pk; }
+function pickInfo(hit) { const o = hit.object, pk = Object.assign({}, o.userData.pick); if (pk.type === 'stall') { const f = frontOf(o); pk.x = f.x; pk.z = f.z; } else { const p = new THREE.Vector3(); o.getWorldPosition(p); pk.x = p.x; pk.z = p.z + (pk.type === 'board' ? 6 : /^v13/.test(pk.type) ? 3 : 12); } pk.dist = Math.hypot(pk.x - S.me.x, pk.z - S.me.z); return pk; }
 function hoverAt(x, y) { const now = performance.now(); if (now - lastHover < 60) return; lastHover = now; mouse.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
   const hit = ray.intersectObjects(S.pickables, false)[0]; hover = hit ? pickInfo(hit) : null; const t = $('tip');
   if (hover) { t.textContent = (hover.type === 'board' ? '📢 ' : hover.type === 'landmark' ? '🏛 ' : hover.data ? '🏪 ' : '➕ ') + hover.name; t.style.left = x + 14 + 'px'; t.style.top = y + 14 + 'px'; t.classList.add('on'); cv.style.cursor = 'pointer';
     if (hover.type === 'stall') { hoverRing.position.set(hit.object.parent.position.x, 0.12, hit.object.parent.position.z); hoverRing.visible = true; } else hoverRing.visible = false; } else { t.classList.remove('on'); cv.style.cursor = ''; hoverRing.visible = false; } }
-function open(pk) { if (pk.type === 'stall') UI.openStall(pk); else if (pk.type === 'board') { pk.fromClick = true; UI.openBoard(pk); } else if (pk.type === 'landmark') UI.openLandmark(pk); else if (pk.type === 'trade' && FW.trade) FW.trade.open(pk); }
+function open(pk) { if (pk.type === 'stall') UI.openStall(pk); else if (pk.type === 'board') { pk.fromClick = true; UI.openBoard(pk); } else if (pk.type === 'landmark') UI.openLandmark(pk); else if (pk.type === 'trade' && FW.trade) FW.trade.open(pk); else if (FW.v13) FW.v13.open(pk); }
 function clickAt(x, y) {
   mouse.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); const hit = ray.intersectObjects(S.pickables, false)[0];
   if (hit) { const pk = pickInfo(hit); if (pk.dist > 22 && pk.type !== 'landmark') { UI.setGoto({ x: pk.x, z: pk.z, label: pk.name, auto: true }); S.goto.auto = true; return toast('Walking there… tap again when you arrive.'); } return open(pk); }
@@ -267,7 +266,7 @@ function frame(now) {
   rtSend(now); FW.sky.update(dt, S.me); if (FW.look) FW.look.update(dt); if (FW.stream) FW.stream.update(S.me, camera.far);
   for (const fn of FW.build.anim) fn(t, dt);
   if (S.goto) { beacon.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.2); const d = Math.hypot(S.goto.x - S.me.x, S.goto.z - S.me.z); if (d < 3.5 && !S.goto.auto) { S.goto = null; gotoChanged(); toast('You have arrived.'); } else { $('gotoTxt').textContent = (S.goto.label || 'Destination') + ' · ' + Math.round(d) + ' m'; const ang = Math.atan2(S.goto.x - S.me.x, S.goto.z - S.me.z) - cam.yaw + Math.PI; $('gotoArrow').style.transform = 'rotate(' + (-ang * 180 / Math.PI + 180) + 'deg)'; } }
-  if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? (TOUCH ? '👆 Tap here · ' : 'F · ') + (pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
+  if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? (TOUCH ? '👆 Tap here · ' : 'F · ') + (pk.prompt ? pk.prompt : pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
   if (frames % 4 === 0) UI.drawMini();
   // honest ad metrics: a billboard counts as viewed after 1.2 s on screen within 60 m
   camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
