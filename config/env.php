@@ -33,6 +33,7 @@ if ($lines === false) {
     return;
 }
 
+$envSetHere = [];
 foreach ($lines as $line) {
     $line = trim($line);
     if ($line === '' || str_starts_with($line, '#')) {
@@ -41,21 +42,28 @@ foreach ($lines as $line) {
     if (!str_contains($line, '=')) {
         continue;
     }
-    [$key, $value] = explode('=', $line, 2);
+    [$key, $raw] = explode('=', $line, 2);
     $key = trim($key);
-    $value = trim($value);
     if ($key === '') {
         continue;
     }
-    if (
-        (str_starts_with($value, '"') && str_ends_with($value, '"')) ||
-        (str_starts_with($value, "'") && str_ends_with($value, "'"))
-    ) {
-        $value = substr($value, 1, -1);
+    // Quoted values are taken exactly as written between the quotes. In an unquoted value a # that follows a space
+    // or tab starts a comment (v12: .env.example has "APP_ENV=production   # production | local"); a # with no
+    // space before it is part of the value, so passwords like ab#cd or #abc are kept.
+    $v = ltrim($raw);
+    $end = ($v !== '' && ($v[0] === '"' || $v[0] === "'")) ? strpos($v, $v[0], 1) : false;
+    if ($end !== false) {
+        $value = substr($v, 1, $end - 1);
+    } else {
+        $value = trim((string)preg_replace('/\s#.*$/s', '', $raw));
     }
-    if (getenv($key) !== false || array_key_exists($key, $_ENV)) {
+    // Server values always win. Within this file the first value wins, except that a later line with a value
+    // fills an earlier empty one (copying .env.example leaves lines like "APP_KEY=" above the real one).
+    $fromThisFile = isset($envSetHere[$key]);
+    if ((getenv($key) !== false || array_key_exists($key, $_ENV)) && !($fromThisFile && $envSetHere[$key] === '' && $value !== '')) {
         continue;
     }
     putenv("$key=$value");
     $_ENV[$key] = $value;
+    $envSetHere[$key] = $value;
 }

@@ -1,9 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
+<link rel="icon" href="/assets/images/favicon-32.png" sizes="32x32" type="image/png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>IQP Farm World – Africa's shared 3D produce market</title>
+<link rel="canonical" href="https://iqpbox.com/farm-world">
+<meta property="og:title" content="IQP Farm World – Africa's shared 3D produce market">
+<meta property="og:url" content="https://iqpbox.com/farm-world">
+<meta property="og:image" content="https://iqpbox.com/assets/images/og-card.jpg">
 <meta name="description" content="Walk a shared 3D map of African cities and market squares. Meet other buyers and sellers, browse branded shops and billboards, and buy real agricultural produce.">
 <meta name="theme-color" content="#07130d">
 <link rel="stylesheet" href="world.css?v=3">
@@ -33,9 +38,11 @@
   <button id="bQual" role="menuitem">🎞 Graphics: <b id="qualNow">Auto</b></button>
   <button id="bCam" role="menuitem">🎥 Third person</button>
   <button id="bSound" role="menuitem">🔈 Sound off</button>
+  <label class="volrow" for="vol">🎚 Volume <input id="vol" type="range" min="0" max="100" step="5" value="70" aria-label="Sound volume"></label>
   <button id="bSaver" role="menuitem">📶 <span data-i18n="saver">Data saver</span> <b>Off</b></button>
   <button id="b2d" role="menuitem">📋 <span data-i18n="list2d">Simple list (no 3D)</span></button>
   <button id="bLang" role="menuitem">🌐 <span data-i18n="language">Language</span> <b id="langNow">English</b></button>
+  <button id="bPhoto" role="menuitem">📷 Photo mode <kbd>P</kbd></button>
   <button id="bHud" role="menuitem">🙈 <span data-i18n="hide">Hide interface</span> <kbd>H</kbd></button>
   <button id="bHelp" role="menuitem">❓ <span data-i18n="controls">Controls</span></button>
   <a href="../" role="menuitem">↩ Back to the marketplace</a>
@@ -52,7 +59,7 @@
   <div id="emotes" aria-label="Emotes"></div>
   <form id="chatForm" autocomplete="off"><input id="chatIn" maxlength="200" placeholder="Say something…  ( / )"><button class="pri">Send</button></form>
 </div>
-<div id="prompt" class="panel"></div>
+<button id="prompt" class="panel" type="button" aria-live="polite"></button>
 <div id="tip"></div>
 <div id="side" class="panel"></div>
 <canvas id="mini" width="320" height="320" title="Radar · click to zoom"></canvas>
@@ -69,7 +76,7 @@
 <div id="nogl"><div class="panel" style="padding:20px;max-width:420px"><h3>3D is unavailable here</h3><p>Your browser or device could not start WebGL. You can still shop the normal marketplace.</p><a href="../">Open the marketplace</a></div></div>
 <div id="loading"><div><div class="spin"></div><b>Opening the market…</b><small>Building the city from real coordinates, local time and sun position</small></div></div>
 
-<script type="module" src="js/boot.js?v=3"></script>
+<script type="module" src="js/boot.js?v=4"></script>
 <script nomodule>document.getElementById('nogl').style.display='grid';</script>
 </body>
 </html>

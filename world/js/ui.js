@@ -16,10 +16,24 @@ UI.accountMenu = () => FW.modal(h('h3', null, S.user.name), h('div', { class: 's
 UI.openLogin = (msg) => {
   const em = h('input', { type: 'email', placeholder: 'Email', autocomplete: 'username' }), pw = h('input', { type: 'password', placeholder: 'Password', autocomplete: 'current-password' }), err = h('div', { class: 'err' }, typeof msg === 'string' ? msg : '');
   const go = h('button', { class: 'pri', onclick: async () => { go.disabled = true; S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 50));
-    try { await api(FW.AUTH, { action: 'login', email: em.value.trim(), password: pw.value }); await FW.hooks.refreshSession(); FW.closeModal(); toast('Welcome, ' + S.user.name.split(' ')[0]); } catch (e) { err.textContent = e.message; go.disabled = false; } finally { S.pause = false; } } }, 'Sign in');
+    try { const r = await api(FW.AUTH, { action: 'login', email: em.value.trim(), password: pw.value });
+      if (r && r.need_code) { S.pause = false; UI.openLoginCode(r.sent_to); return; }
+      await FW.hooks.refreshSession(); FW.closeModal(); toast('Welcome, ' + S.user.name.split(' ')[0]); } catch (e) { err.textContent = e.message; go.disabled = false; } finally { S.pause = false; } } }, 'Sign in');
   pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
   FW.modal(h('h3', null, 'Sign in'), em, pw, err, go, h('small', null, 'New here? ', h('a', { href: FW.BASE + '?tab=register' }, 'Create an account'), ' then come back.'));
   setTimeout(() => em.focus(), 50);
+};
+// Second sign-in step for accounts with sign-in codes on (v11.3)
+UI.openLoginCode = (sentTo) => {
+  const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', placeholder: '6-digit code', 'aria-label': '6-digit code' });
+  const err = h('div', { class: 'err' }), note = h('small', null, 'We sent a code to ' + sentTo + '.');
+  const go = h('button', { class: 'pri', onclick: async () => { go.disabled = true; S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 50));
+    try { await api(FW.AUTH, { action: 'login_code', code: code.value.replace(/\D/g, '') }); await FW.hooks.refreshSession(); FW.closeModal(); toast('Welcome, ' + S.user.name.split(' ')[0]); }
+    catch (e) { err.textContent = e.message; go.disabled = false; } finally { S.pause = false; } } }, 'Sign in');
+  const again = (channel) => async () => { err.textContent = ''; try { const r = await api(FW.AUTH, { action: 'login_code_resend', channel }); note.textContent = r.message; } catch (e) { err.textContent = e.message; } };
+  code.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
+  FW.modal(h('h3', null, 'Enter your code'), note, code, err, go, h('button', { onclick: again('sms') }, 'Text me a new code'), h('button', { onclick: again('email') }, 'Email me a code instead'));
+  setTimeout(() => code.focus(), 50);
 };
 UI.openAvatar = () => {
   const a = Object.assign({}, S.avatar), A = FW.avatar;
@@ -33,7 +47,7 @@ UI.openAvatar = () => {
 /* ───────────── stalls ───────────── */
 const mkOf = (id) => S.city.markets.find((m) => m.id == id);
 UI.addToCart = async (p, qty) => { if (!S.user) return UI.openLogin('Sign in to add items to your cart.');
-  try { const r = await api(FW.MKT, { action: 'cart_add', product_id: p.id, qty }); if (r.cart) UI.setCart(r.cart.count); toast('Added to cart ✓'); FW.sky.pop(); } catch (e) { if (e.status === 401) UI.openLogin(); else toast(e.message, 4000); } };
+  try { const r = await api(FW.MKT, { action: 'cart_add', product_id: p.id, qty }); if (r.cart) UI.setCart(r.cart.count); toast('Added to cart ✓'); if (FW.track) FW.track('add_to_cart', p.id); FW.sky.pop(); } catch (e) { if (e.status === 401) UI.openLogin(); else toast(e.message, 4000); } };
 UI.setCart = (n) => { S.cart = n || 0; $('cartN').textContent = S.cart ? S.cart : ''; };
 UI.refreshCart = async () => { if (!S.user) return UI.setCart(0); try { const r = await api(FW.MKT, { action: 'cart' }); if (r.cart) UI.setCart(r.cart.count); } catch (_) {} };
 
@@ -42,23 +56,25 @@ UI.productRow = (p, withCart = true) => {
   if (p.image_path) { img.textContent = ''; img.style.backgroundImage = 'url("' + FW.siteImg(p.image_path) + '")'; }
   return h('div', { class: 'prod' }, img, h('div', null, h('b', null, p.name), h('div', null, h('span', { class: 'price' }, money(p.price)), ' / ' + p.unit),
     h('small', null, 'Min order ' + p.moq + ' ' + p.unit + (+p.stock > 0 ? ' · ' + p.stock + ' in stock' : '')),
-    withCart ? h('div', { class: 'row' }, q, h('button', { class: 'pri', onclick: () => UI.addToCart(p, q.value) }, 'Add to cart'), h('button', { title: 'Make an offer', onclick: () => UI.offer(p) }, '🤝')) : null));
+    withCart ? h('div', { class: 'row' }, q, h('button', { class: 'pri', onclick: () => UI.addToCart(p, q.value) }, 'Add to cart'), FW.v13 && FW.v13.shared ? h('button', { title: 'Add to the shared cart', onclick: () => FW.v13.shareAdd(p, q.value) }, '👥 Shared') : null, h('button', { title: 'Make an offer', onclick: () => UI.offer(p) }, '🤝')) : null));
 };
 UI.openStall = async (pick) => {
   const mk = mkOf(pick.marketId), d = pick.data;
   if (!d) {
     const title = h('input', { maxlength: 60, placeholder: 'Shop name (optional)' });
     FW.openSide(h('h3', null, 'Open stall'), h('div', { class: 'sub' }, (mk ? mk.name : '') + ' · stall ' + (pick.slot + 1)),
-      FW.isSeller() ? h('div', null, h('p', null, 'List your produce here. You need at least one active product in the marketplace. After opening, you can brand your shop with a name, tagline, colours, a banner and billboards.'), title, ' ',
+      FW.isSeller() ? h('div', null, h('p', null, 'List your produce here. You need at least one active product in the marketplace. After opening, you can brand your shop with a name, tagline, colours, a banner and billboards.'),
+        h('p', null, 'No product yet? ', h('a', { href: '/dashboard#products', target: '_blank', rel: 'noopener' }, 'List a product'), ' in your dashboard. IQP staff approve it, then come back and claim the stall.'), title, ' ',
         h('button', { class: 'pri', onclick: async () => { try { await api(FW.API, { action: 'stall_claim', market_id: pick.marketId, slot: pick.slot, title: title.value }); toast('Stall opened! Customise it in 🏪 My shop.'); await FW.hooks.reload(); } catch (e) { toast(e.message, 4500); } } }, 'Claim this stall'))
       : h('p', null, 'Registered sellers can open a stall here to sell real produce. ', S.user ? 'Your account is a buyer account.' : '', ' ', h('a', { href: FW.BASE + '?tab=register' }, 'Register as a seller')));
     return;
   }
   FW.openSide(h('h3', null, d.title), h('div', { class: 'sub' }, 'Loading…'));
+  if (FW.track) FW.track('stall_open', d.id);
   try {
     const r = await api(FW.API + '?action=stall&id=' + d.id), st = r.stall, list = h('div'), mine = S.user && +S.user.id === +st.seller_id; UI.curStall = st.id;
     if (!st.products.length) list.append(h('p', null, 'No products listed right now.'));
-    for (const p of st.products) list.append(UI.productRow(p));
+    for (const p of (FW.v13 && FW.v13.seasonFirst ? FW.v13.seasonFirst(st.products) : st.products)) list.append(UI.productRow(p));
     const feat = st.products.find((p) => d.featured_name && p.name === d.featured_name);
     const hero = h('div', { class: 'hero', style: { backgroundColor: T.themeColor(+st.theme) } }, h('h3', null, st.title));
     if (st.banner_path) hero.style.backgroundImage = 'url("' + FW.siteImg(st.banner_path) + '")'; else hero.style.backgroundImage = 'url("' + T.fabric(+st.theme, [1, 1]).image.toDataURL() + '")';
@@ -441,3 +457,41 @@ UI.updateWhere = (force) => {
 UI.prompt = (text) => { const p = $('prompt'); if (text) { p.textContent = text; p.classList.add('on'); } else p.classList.remove('on'); };
 UI.buildEmotes = () => { const b = $('emotes'); b.textContent = ''; FW.avatar.EMOTES.forEach((e, i) => { if (!i) return; b.append(h('button', { title: FW.avatar.EMOTE_NAMES[i] + ' (' + i + ')', onclick: () => FW.hooks.emote(i) }, e)); }); };
 })();
+
+// v12: market days. A banner for events running now or within a week in this city; "Go there" walks to the market.
+FW.marketDays = function (c) {
+  const old = document.getElementById('mday'); if (old) old.remove();
+  const days = (c && c.market_days) || []; if (!days.length) return;
+  const d = days.find((x) => x.live) || days[0], h = FW.h;
+  const when = (s) => { const t = new Date(String(s).replace(' ', 'T')); return isNaN(t) ? s : t.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
+  const k = c.markets.findIndex((m) => +m.id === +d.market_id), n = c.markets.length;
+  const box = h('div', { id: 'mday', class: 'panel', role: 'region', 'aria-label': 'Market day',
+      style: 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:30;max-width:min(92vw,420px);padding:12px 14px;font-size:14px;line-height:1.45' },
+    h('b', null, (d.live ? '🎉 On now: ' : '📅 Coming up: ') + d.title),
+    h('div', null, d.market + ' · ' + (d.live ? 'until ' + when(d.ends_at) : when(d.starts_at))),
+    d.description ? h('div', { class: 'note' }, d.description) : null,
+    d.sellers.length ? h('div', { class: 'note' }, d.sellers.length + ' seller(s) taking part' + (d.sellers.some((s) => s.offer) ? ': ' + d.sellers.filter((s) => s.offer).slice(0, 3).map((s) => s.name + ' (' + s.offer + ')').join(', ') : '')) : null,
+    h('div', { style: 'display:flex;gap:8px;margin-top:8px' },
+      k >= 0 ? h('button', { class: 'pri', onclick: () => { FW.ui.setGoto({ x: (k - (n - 1) / 2) * 82, z: -45, label: d.market, auto: true }); FW.S.goto.auto = true; box.remove(); } }, 'Go there') : null,
+      h('button', { onclick: () => box.remove() }, 'Close')));
+  document.body.appendChild(box);
+};
+
+// v12 Later: who is live at a stall and which auctions are running in this city. Links open the product page.
+FW.liveNow = function (c) {
+  const old = document.getElementById('livenow'); if (old) old.remove();
+  const live = (c && c.live_stalls) || [], auc = (c && c.auctions) || []; if (!live.length && !auc.length) return;
+  const h = FW.h, money = (n) => '₦' + Number(n).toLocaleString();
+  const safe = (u) => /^https:\/\//.test(u || '') ? u : null;
+  const rows = live.slice(0, 3).map((l) => h('li', null, '🔴 ', h('b', null, l.seller), ' at ' + l.stall + ': ' + l.note + ' ',
+      safe(l.video_url) ? h('a', { href: l.video_url, target: '_blank', rel: 'noopener noreferrer' }, 'Watch') : null,
+      l.slug ? h('span', null, ' · ', h('a', { href: '/product/' + encodeURIComponent(l.slug), target: '_blank', rel: 'noopener' }, l.product)) : null))
+    .concat(auc.slice(0, 3).map((a) => h('li', null, '🔨 ', h('a', { href: '/product/' + encodeURIComponent(a.slug), target: '_blank', rel: 'noopener' }, a.product),
+      ' · ' + a.qty + ' ' + a.unit + ' · ' + (a.top ? 'top ' + money(a.top) : 'from ' + money(a.start_price)) + ' per ' + a.unit + ' · ' + a.seller)));
+  const box = h('div', { id: 'livenow', class: 'panel', role: 'region', 'aria-label': 'Live now',
+      style: 'position:fixed;bottom:84px;left:12px;z-index:30;max-width:min(92vw,360px);padding:10px 12px;font-size:14px;line-height:1.45' },
+    h('b', null, 'Live now in ' + c.name),
+    h('ul', { style: 'margin:6px 0;padding-left:16px' }, rows),
+    h('button', { onclick: () => box.remove() }, 'Close'));
+  document.body.appendChild(box);
+};

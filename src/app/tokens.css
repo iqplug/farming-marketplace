@@ -1,0 +1,14 @@
+/* IQP Farms design tokens — Design B "Market sign". Shared by the marketplace, server pages, admin and Farm World panels. */
+@font-face{font-family:"Archivo";src:url(../fonts/archivo-latin-wght.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Archivo";src:url(../fonts/archivo-latin-ext-wght.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Archivo Black";src:url(../fonts/archivo-black-latin.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{
+  --paper:#FFFFFF; --ink:#1B1D1A; --muted:#5E655C; --line:#E2E6DF; --edge:#C9D1C5; --field:#F3F5F1; --card:#FFFFFF;
+  --green:#12633A; --green-dark:#0D4D2C; --green-tint:rgba(18,99,58,.08); --pepper:#C8341C; --pepper-tint:#FBEAE6;
+  --plantain:#F2C230; --plantain-ink:#7A5A00; --plantain-tint:#FDF4D6; --board:#1F2A22; --board-ink:#F2F5F0;
+  --info:#1F5FA8; --info-tint:#E7F0FA;
+  --display:"Archivo Black","Archivo",system-ui,sans-serif; --body:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r-sign:6px; --r-ctl:10px; --r-card:14px; --focus:0 0 0 3px var(--plantain);
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
+}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

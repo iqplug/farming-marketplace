@@ -56,3 +56,5 @@ try {
 
 // Stage 1: drop rate-limit counters older than a day
 try { \DB::run('DELETE FROM rate_limits WHERE window_start < ?', [time() - 86400]); } catch (\Throwable $e) { error_log('rate_limits purge: ' . $e->getMessage()); }
+
+cronMark('daily');

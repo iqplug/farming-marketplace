@@ -11,3 +11,22 @@ uploads/world/*
 realtime/node_modules/
 .superpowers/
 __pycache__/
+tools/build/node_modules/
+
+# test photos and customer review photos never go in the repository (v12)
+uploads/products/t-*
+uploads/reviews/*
+!uploads/reviews/.htaccess
+!uploads/reviews/index.html
+# v13 uploads (user files never go in the repository)
+uploads/export/*
+!uploads/export/.htaccess
+!uploads/export/index.html
+uploads/handover/*
+!uploads/handover/index.html
+uploads/grades/*
+!uploads/grades/index.html
+uploads/farm/*
+!uploads/farm/index.html
+uploads/dispatch/*
+!uploads/dispatch/index.html

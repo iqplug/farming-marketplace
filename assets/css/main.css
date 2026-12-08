@@ -1,17 +1,33 @@
+/* Design B tokens + fonts (S2-7) */
+/* IQP Farms design tokens — Design B "Market sign". Shared by the marketplace, server pages, admin and Farm World panels. */
+@font-face{font-family:"Archivo";src:url(../fonts/archivo-latin-wght.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Archivo";src:url(../fonts/archivo-latin-ext-wght.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Archivo Black";src:url(../fonts/archivo-black-latin.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{
+  --paper:#FFFFFF; --ink:#1B1D1A; --muted:#5E655C; --line:#E2E6DF; --edge:#C9D1C5; --field:#F3F5F1; --card:#FFFFFF;
+  --green:#12633A; --green-dark:#0D4D2C; --green-tint:rgba(18,99,58,.08); --pepper:#C8341C; --pepper-tint:#FBEAE6;
+  --plantain:#F2C230; --plantain-ink:#7A5A00; --plantain-tint:#FDF4D6; --board:#1F2A22; --board-ink:#F2F5F0;
+  --info:#1F5FA8; --info-tint:#E7F0FA;
+  --display:"Archivo Black","Archivo",system-ui,sans-serif; --body:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r-sign:6px; --r-ctl:10px; --r-card:14px; --focus:0 0 0 3px var(--plantain);
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
+}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
 /* IQP Farms — shared UI system (Phase 7) */
 :root {
-  --iqp-bg: #0a0f0a;
-  --iqp-surface: #052e16;
-  --iqp-card: #0f1f0f;
-  --iqp-border: #166534;
-  --iqp-primary: #22c55e;
-  --iqp-text: #f0fdf0;
-  --iqp-muted: #86efac;
-  --iqp-dim: #6b7280;
-  --iqp-error: #ef4444;
-  --iqp-success: #22c55e;
-  --iqp-info: #3b82f6;
-  --iqp-warning: #f59e0b;
+  --iqp-bg: #FFFFFF;
+  --iqp-surface: #F3F5F1;
+  --iqp-card: #FFFFFF;
+  --iqp-border: #E2E6DF;
+  --iqp-primary: #12633A;
+  --iqp-text: #1B1D1A;
+  --iqp-muted: #0D4D2C;
+  --iqp-dim: #5E655C;
+  --iqp-error: #C8341C;
+  --iqp-success: #12633A;
+  --iqp-info: #1F5FA8;
+  --iqp-warning: #7A5A00;
   --iqp-radius: 12px;
   --iqp-radius-lg: 16px;
   --iqp-space: 16px;
@@ -30,7 +46,7 @@ body {
 }
 
 a { color: var(--iqp-primary); }
-a:hover { color: #4ade80; }
+a:hover { color: #12633A; }
 
 /* Focus & keyboard navigation */
 :focus { outline: none; }
@@ -46,7 +62,7 @@ a:hover { color: #4ade80; }
   z-index: 9999;
   padding: 10px 16px;
   background: var(--iqp-primary);
-  color: #052e16;
+  color: #F3F5F1;
   font-weight: 700;
   text-decoration: none;
   border-radius: 0 0 8px 0;
@@ -71,13 +87,13 @@ a:hover { color: #4ade80; }
 
 .content-page h2 {
   font-size: 1.25rem;
-  color: #a7f3d0;
+  color: #0D4D2C;
   margin: var(--iqp-space-lg) 0 var(--iqp-space);
 }
 
 .content-page p,
 .content-page li {
-  color: #d1fae5;
+  color: #1B1D1A;
   line-height: 1.75;
 }
 
@@ -93,7 +109,7 @@ a:hover { color: #4ade80; }
 .section-header h1 {
   margin: 0;
   font-size: clamp(1.5rem, 3vw, 2rem);
-  color: #d1fae5;
+  color: #1B1D1A;
   line-height: 1.15;
 }
 
@@ -139,7 +155,7 @@ a:hover { color: #4ade80; }
 }
 
 .btn-green, .btn {
-  background: linear-gradient(135deg, #16a34a, #15803d);
+  background: linear-gradient(135deg, #12633A, #0D4D2C);
   color: #fff;
 }
 
@@ -173,7 +189,7 @@ a:hover { color: #4ade80; }
   border-color: var(--iqp-primary);
 }
 
-.form-input::placeholder, .form-textarea::placeholder { color: #4b5563; }
+.form-input::placeholder, .form-textarea::placeholder { color: #5E655C; }
 
 .form-label {
   display: block;
@@ -202,27 +218,27 @@ a:hover { color: #4ade80; }
 }
 
 .flash-success, .alert-success {
-  background: #052e16;
+  background: #F3F5F1;
   border: 1px solid var(--iqp-success);
   color: var(--iqp-muted);
 }
 
 .flash-error, .alert-error {
-  background: #450a0a;
+  background: #FBEAE6;
   border: 1px solid var(--iqp-error);
-  color: #fca5a5;
+  color: #8A220F;
 }
 
 .flash-info, .alert-info {
-  background: #0c2444;
+  background: #E7F0FA;
   border: 1px solid var(--iqp-info);
-  color: #93c5fd;
+  color: #1F5FA8;
 }
 
 .flash-warning, .alert-warning {
-  background: #1c1a00;
+  background: #F3F5F1;
   border: 1px solid var(--iqp-warning);
-  color: #fde68a;
+  color: #7A5A00;
 }
 
 /* Empty states */
@@ -291,7 +307,7 @@ td {
   font-size: 13px;
 }
 
-tr:hover td { background: rgba(34, 197, 94, 0.04); }
+tr:hover td { background: rgba(18,99,58,0.04); }
 
 /* Tags & badges */
 .tag, .tag-green {
@@ -303,12 +319,12 @@ tr:hover td { background: rgba(34, 197, 94, 0.04); }
 }
 
 .tag-green {
-  background: #133e2a;
-  color: #d1fae5;
+  background: #E8F0EB;
+  color: #1B1D1A;
   border: 1px solid var(--iqp-border);
 }
 
-.stars { color: #f59e0b; }
+.stars { color: #7A5A00; }
 
 /* Header / footer / FAB */
 .site-header {
@@ -345,7 +361,7 @@ tr:hover td { background: rgba(34, 197, 94, 0.04); }
   border-radius: 8px;
 }
 
-.site-header__nav a:hover { color: #d1fae5; background: rgba(34, 197, 94, 0.08); }
+.site-header__nav a:hover { color: #1B1D1A; background: rgba(18,99,58,0.08); }
 
 .site-footer {
   margin-top: 40px;
@@ -384,7 +400,7 @@ tr:hover td { background: rgba(34, 197, 94, 0.04); }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
-.fab--whatsapp { background: #16a34a; color: #fff; }
+.fab--whatsapp { background: #12633A; color: #fff; }
 .fab--shop {
   background: var(--iqp-surface);
   border: 1px solid var(--iqp-border);
@@ -437,3 +453,5 @@ tr:hover td { background: rgba(34, 197, 94, 0.04); }
 @media (max-width: 480px) {
   .site-header__nav { width: 100%; }
 }
+
+body{font-family:var(--body)}h1,h2{font-family:var(--display);font-weight:400}

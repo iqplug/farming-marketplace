@@ -40,6 +40,25 @@ final class ProductRepository
         }
     }
 
+    /** Active products in one category, matched by id (a name LIKE would put "Vegetables & Fruits" under "Fruits"). */
+    public function listActiveInCategory(int $categoryId, int $limit = 200): array
+    {
+        try {
+            return \DB::fetchAll(
+                'SELECT p.*, u.name AS seller_name, c.name AS category_name
+                 FROM products p
+                 JOIN users u ON u.id = p.seller_id
+                 LEFT JOIN categories c ON c.id = p.category_id
+                 WHERE p.status = "active" AND p.category_id = ?
+                 ORDER BY p.created_at DESC
+                 LIMIT ?',
+                [$categoryId, $limit]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
     public function findDetail(int $productId): ?array
     {
         try {
@@ -54,19 +73,24 @@ final class ProductRepository
             if (!$product) {
                 return null;
             }
-            $reviews = dbTableExists('reviews')
-                ? \DB::fetchAll(
-                    'SELECT r.rating, r.comment, r.created_at, u.name AS reviewer
-                     FROM reviews r
-                     JOIN users u ON u.id = r.user_id
-                     WHERE r.product_id = ?
-                     ORDER BY r.created_at DESC
-                     LIMIT 20',
-                    [$productId]
-                )
-                : [];
+            // v12: visible, verified reviews only, reviewer's first name only, with the seller's reply
+            $reviews = dbTableExists('reviews') ? \IqpBox\Services\ReviewService::forProduct($productId) : [];
             $product['reviews'] = $reviews;
+            // v12: the latest researched or staff-checked market price, with its source (estimates are not shown)
+            try { $mp = dbTableExists('price_records') ? \IqpBox\Services\PriceRecordService::latest(false, $productId) : []; } catch (\Throwable $e) { $mp = []; }
+            $product['market_price'] = $mp ? ['price' => (float)$mp[0]['market_price'], 'unit' => $mp[0]['unit'], 'source' => $mp[0]['source_title'] ?: $mp[0]['basis'],
+                'url' => $mp[0]['source_url'], 'date' => $mp[0]['source_date'], 'confidence' => $mp[0]['confidence']] : null;
             return $product;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    public function findIdBySlug(string $slug): ?int
+    {
+        try {
+            $row = \DB::fetch('SELECT id FROM products WHERE slug = ? AND status = "active"', [$slug]);
+            return $row ? (int)$row['id'] : null;
         } catch (\Throwable) {
             return null;
         }

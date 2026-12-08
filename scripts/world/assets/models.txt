@@ -1,0 +1,21 @@
+# name | source path inside "FreeModels by Quaternius[Patreon]/" | tier (low = loaded on every device, med = Medium/High only) | simplify ratio | colours (tex=<png in the pack> or col=Material:RRGGBB,...)
+man_casual   | Characters and Animals/Animated Men Characters - Feb 2019/FBX/Male_Casual.fbx        | low | 1
+woman_casual | Characters and Animals/Animated Women Characters - Feb 2019/FBX/Female_Casual.fbx    | low | 1
+man_shirt    | Characters and Animals/Animated Men Characters - Feb 2019/FBX/Male_Shirt.fbx         | med | 1
+woman_dress  | Characters and Animals/Animated Women Characters - Feb 2019/FBX/Female_Dress.fbx     | med | 1
+car          | Vehicles/Basic Car Pack - Jan 2017/FBX/BasicCar.fbx                                  | low | 1 | tex=Vehicles/Basic Car Pack - Jan 2017/Blends/CarTexture.png
+taxi         | Vehicles/Basic Car Pack - Jan 2017/FBX/Taxi.fbx                                      | med | 1 | tex=Vehicles/Basic Car Pack - Jan 2017/Blends/TaxiTexture.png
+bus          | Vehicles/Public Transport Pack - Feb 2017/FBX/Bus.fbx                                | low | 1 | col=Top:F2B705,Material:151515,Bottom:1A1A1A,Bumper:2B2B2B,Details:111111,Lights:FFF3C4,Windows:1E2A33
+bicycle      | Vehicles/Public Transport Pack - Feb 2017/FBX/Bicycle.fbx                            | med | 1 | col=Bike:1F4E9C,Handle:222222,Material.003:333333,Wheel:151515
+cone         | Vehicles/Public Transport Pack - Feb 2017/FBX/TrafficCone.fbx                        | med | 1 | col=Orange:E8650F,White:F2F2F2
+streetlight  | Home and Buildings/Modular Street Pack - Mar 2018/FBX/Streetlight_Single.fbx         | low | 1
+tree1        | Nature/.Nature Pack Essentials vol.3 - Dec 2016/FBX/Tree1.fbx                        | low | 0.6
+tree2        | Nature/.Nature Pack Essentials vol.3 - Dec 2016/FBX/Tree2.fbx                        | med | 0.6
+tree3        | Nature/.Nature Pack Essentials vol.3 - Dec 2016/FBX/Tree3.fbx                        | med | 0.6
+bush         | Nature/.Nature Pack Essentials vol.3 - Dec 2016/FBX/Bush1.fbx                        | low | 0.6
+crate        | Medieval/Updated Modular Dungeon - May 2019/FBX/Crate.fbx                            | med | 1
+cow          | Characters and Animals/Farm Animals Animated  - Jun 2018/FBX/Cow.fbx                 | med | 1
+sheep        | Characters and Animals/Farm Animals Animated  - Jun 2018/FBX/Sheep.fbx               | med | 1
+silo         | Home and Buildings/Farm Buildings - Sept 2018/FBX/Silo.fbx                           | med | 1
+well         | Home and Buildings/Farm Buildings - Sept 2018/FBX/Well.fbx                           | med | 1
+watertower   | Home and Buildings/Farm Buildings - Sept 2018/FBX/WaterTower.fbx                     | med | 1

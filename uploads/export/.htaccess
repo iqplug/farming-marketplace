@@ -1,0 +1,8 @@
+# v13 C6: export documents are private; they are served only through api/export.php?action=file to their seller or staff.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

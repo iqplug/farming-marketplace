@@ -115,12 +115,14 @@ final class OrderRepository
         }
 
         if (in_array($role, ['farmer', 'wholesaler'], true)) {
+            // Security audit (December 2026): a seller's list carries their own part of each order (total and first
+            // item), not the whole order, which can include other sellers' lines.
             return \DB::fetchAll(
-                'SELECT DISTINCT o.*, u.name AS buyer_name
+                'SELECT o.*, u.name AS buyer_name, s.seller_total, s.seller_first_item
                  FROM orders o
-                 JOIN order_items oi ON oi.order_id = o.id
+                 JOIN (SELECT order_id, SUM(subtotal) AS seller_total, MIN(id) AS seller_first_item
+                       FROM order_items WHERE seller_id = ? GROUP BY order_id) s ON s.order_id = o.id
                  LEFT JOIN users u ON u.id = o.buyer_id
-                 WHERE oi.seller_id = ?
                  ORDER BY o.created_at DESC
                  LIMIT ?',
                 [$userId, $limit]

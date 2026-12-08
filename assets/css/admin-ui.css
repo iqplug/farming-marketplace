@@ -1,11 +1,11 @@
 /* IQP Farms — Business OS admin module UI (Phase 7) */
 :root {
-  --admin-bg: #08110b;
-  --admin-card: #06130c;
-  --admin-border: #16442e;
-  --admin-text: #e3fcec;
-  --admin-heading: #d1fae5;
-  --admin-muted: #86efac;
+  --admin-bg: #F3F5F1;
+  --admin-card: #F3F5F1;
+  --admin-border: #12633A;
+  --admin-text: #0D4D2C;
+  --admin-heading: #1B1D1A;
+  --admin-muted: #0D4D2C;
 }
 
 body.admin-module {
@@ -34,8 +34,8 @@ body.admin-module {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
-  background: #0f2913;
-  color: #a7f3d0;
+  background: #E2E6DF;
+  color: #0D4D2C;
 }
 
 .admin-module .grid-4 {
@@ -78,7 +78,7 @@ body.admin-module {
 .admin-module .list-card th,
 .admin-module .list-card td {
   padding: 12px 14px;
-  border-bottom: 1px solid #122e1b;
+  border-bottom: 1px solid #E2E6DF;
   font-size: 13px;
 }
 
@@ -87,7 +87,7 @@ body.admin-module {
   font-weight: 700;
 }
 
-.admin-module .list-card tr:hover { background: rgba(34, 197, 94, 0.08); }
+.admin-module .list-card tr:hover { background: rgba(18,99,58,0.08); }
 
 .admin-module .form-textarea {
   min-height: 120px;
@@ -99,20 +99,20 @@ body.admin-module {
   padding: 6px 10px;
   border-radius: 999px;
   font-size: 12px;
-  background: #0d2910;
+  background: #E2E6DF;
   color: var(--admin-muted);
 }
 
-.admin-module .status-lost { background: #2f1316; color: #fca5a5; }
-.admin-module .status-won { background: #163b21; color: #dcfce7; }
+.admin-module .status-lost { background: #E2E6DF; color: #8A220F; }
+.admin-module .status-won { background: #E2E6DF; color: #0D4D2C; }
 
 .admin-module .mini-list { display: grid; gap: 10px; }
 
 .admin-module .mini-item {
   padding: 14px 16px;
   border-radius: 14px;
-  background: #03120f;
-  border: 1px solid #113022;
+  background: #F3F5F1;
+  border: 1px solid #E2E6DF;
 }
 
 .admin-module .mini-item strong {
@@ -129,8 +129,8 @@ body.admin-module {
 .admin-module .note-box,
 .admin-module .log-box,
 .admin-module .followup-box {
-  background: #04120a;
-  border: 1px solid #123424;
+  background: #F3F5F1;
+  border: 1px solid #E2E6DF;
   border-radius: 16px;
   padding: 16px;
 }
@@ -139,7 +139,7 @@ body.admin-module {
 .admin-module .log-row,
 .admin-module .followup-row {
   padding: 14px;
-  border-bottom: 1px solid #0b1d14;
+  border-bottom: 1px solid #E2E6DF;
 }
 
 .admin-module .note-row:last-child,
@@ -150,18 +150,18 @@ body.admin-module {
 .admin-module .log-time,
 .admin-module .followup-time {
   display: block;
-  color: #6b7280;
+  color: #5E655C;
   font-size: 12px;
   margin-top: 6px;
 }
 
-.admin-module .danger { color: #f87171; }
-.admin-module .small-link { color: #93c5fd; font-size: 13px; }
+.admin-module .danger { color: #C8341C; }
+.admin-module .small-link { color: #1F5FA8; font-size: 13px; }
 
 .admin-module .stat-xl {
   font-size: 36px;
   font-weight: 800;
-  color: var(--iqp-primary, #22c55e);
+  color: var(--iqp-primary, #12633A);
   margin: 0;
 }
 
@@ -171,8 +171,8 @@ body.admin-module {
   overflow-x: auto;
   gap: 8px;
   padding: 10px 16px;
-  background: #0a0f0a;
-  border-bottom: 1px solid var(--iqp-border, #166534);
+  background: #FFFFFF;
+  border-bottom: 1px solid var(--iqp-border, #E2E6DF);
   -webkit-overflow-scrolling: touch;
 }
 
@@ -190,9 +190,9 @@ body.admin-module {
 
 .admin-mobile-nav a:hover,
 .admin-mobile-nav a.active {
-  background: rgba(34, 197, 94, 0.12);
-  border-color: #166534;
-  color: #22c55e;
+  background: rgba(18,99,58,0.12);
+  border-color: #E2E6DF;
+  color: #12633A;
 }
 
 @media (max-width: 900px) {

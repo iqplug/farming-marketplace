@@ -185,8 +185,8 @@ function roadStrip(W, axis, c, from, to, width, side = 2.6, gaps = [], cutRoad =
   const g = new THREE.Group(), gut = std({ color: 0x2a2620, roughness: 1 }), kerb = std({ map: T.concrete(), color: 0xcfc8b8 });
   const pv = T.paving('#bfb194').clone(); pv.needsUpdate = true; pv.repeat.set((to - from) / 3, side / 3); B.texs.push(pv); const swm = std({ map: pv });
   const strip = (s0, s1, w, mat, y, off) => { const m = new THREE.Mesh(geo(new THREE.PlaneGeometry(s1 - s0, w)), mat); m.rotation.x = -Math.PI / 2; m.position.set((s0 + s1) / 2, y, off); m.receiveShadow = true; g.add(m); return m; };
-  const rt = T.road().clone(); rt.needsUpdate = true; B.texs.push(rt); const rm = std({ map: rt, roughness: 0.9 });
-  if (cutRoad) { for (const [s0, s1] of segs) { const t2 = rt.clone(); t2.needsUpdate = true; t2.repeat.set((s1 - s0) / 48, 1); B.texs.push(t2); strip(s0, s1, width, std({ map: t2, roughness: 0.9 }), 0, 0); } const at = T.road().clone(); }
+  const rt = T.road().clone(); rt.needsUpdate = true; B.texs.push(rt); const rm = std({ map: rt, roughness: 0.9 }); rm.userData.road = true;
+  if (cutRoad) { for (const [s0, s1] of segs) { const t2 = rt.clone(); t2.needsUpdate = true; t2.repeat.set((s1 - s0) / 48, 1); B.texs.push(t2); const m2 = std({ map: t2, roughness: 0.9 }); m2.userData.road = true; strip(s0, s1, width, m2, 0, 0); } const at = T.road().clone(); }
   else { rt.repeat.set((to - from) / 48, 1); strip(from, to, width, rm, 0, 0); }
   for (const [s0, s1] of segs) for (const sgn of [-1, 1]) { strip(s0, s1, 0.5, gut, 0.005, sgn * (width / 2 + 0.25));
     const kb = box(s1 - s0, 0.16, 0.22, kerb, (s0 + s1) / 2, 0, sgn * (width / 2 + 0.61)); kb.castShadow = false; g.add(kb);
@@ -236,9 +236,12 @@ function realLayer(W, tile, ox, oz, core) {
   // buildings: walls tiled with one window bay per 3.2 m × one storey per 3.3 m, flat roofs; all merged
   const wp = [], wuv = [], wc = [], fp = [], fc = [], r = rng(tile.buildings.length + 7);
   let n = 0;
+  const farList = [];   // v4: buildings beyond the near town go to the streaming layer (stream.js)
   for (const b of tile.buildings) {
-    const pts = b.p.map(([x, z]) => [x + ox, z + oz]); if (pts.length < 3 || pts.some(([x, z]) => inCore(x, z, 1) || far(x, z))) continue;
-    if (++n > 2600) break;
+    const pts = b.p.map(([x, z]) => [x + ox, z + oz]); if (pts.length < 3 || pts.some(([x, z]) => inCore(x, z, 1))) continue;
+    if (pts.some(([x, z]) => far(x, z)) || n >= 2600) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      if (x1 - x0 < 120 && z1 - z0 < 120) farList.push({ x0, x1, z0, z1, h: (b.l || (b.h ? Math.max(1, Math.round(b.h / 3.3)) : 1 + (farList.length % 3))) * 3.3, c: farList.length }); continue; }
+    ++n;
     const fl = b.l || (b.h ? Math.max(1, Math.round(b.h / 3.3)) : 1 + Math.floor(Math.pow(r(), 2) * 3)), H = fl * 3.3, col = COL.set(PAINT[Math.floor(r() * PAINT.length)]).clone();
     // orientation: make the ring counter-clockwise (seen from above) so walls face outwards
     let area = 0; for (let i = 0; i < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[(i + 1) % pts.length]; area += x0 * z1 - x1 * z0; } if (area > 0) pts.reverse();
@@ -254,6 +257,7 @@ function realLayer(W, tile, ox, oz, core) {
     const mesh = new THREE.Mesh(g2, m); mesh.castShadow = mesh.receiveShadow = true; W.add(mesh); }
   if (fp.length) { const g2 = geo(new THREE.BufferGeometry()); g2.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); g2.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3)); g2.computeVertexNormals();
     const mesh = new THREE.Mesh(g2, std({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }, true)); mesh.receiveShadow = true; W.add(mesh); }
+  if (FW.stream) FW.stream.load(W, farList, tile.radius || 700);
   return n;
 }
 
@@ -291,6 +295,7 @@ B.setLive = (id, on) => { const g = S.stallObjs && S.stallObjs[id]; if (!g) retu
 B.dispose = () => { if (B.world) { FW.scene.remove(B.world); B.world.traverse((o) => { if (o.material && o.material.dispose && !o.material.userData.keep) o.material.dispose(); }); }
   B.geos.forEach((g) => g.dispose()); B.texs.forEach((t) => t.dispose()); B.mats.forEach((m) => m.dispose()); B.geos = []; B.texs = []; B.mats = []; B.anim = []; B.matCache = new Map(); FW.sky.emissive = []; FW.sky.lamps = []; };
 B.buildCity = (c) => {
+  if (FW.stream) FW.stream.reset();
   B.dispose(); const scene = FW.scene, W = (B.world = new THREE.Group()); scene.add(W);
   S.solids = []; S.pickables = []; S.markets = []; S.boards = []; S.landmarks = []; S.featured = []; S.stallObjs = {}; S.liveStalls && S.liveStalls.clear();
   const biome = T.biome(c), m = c.markets.length, ZM = 20;
@@ -306,6 +311,7 @@ B.buildCity = (c) => {
   const zFore = Math.max(...mks.map((q) => q.zS)) + 9, zBack = Math.min(...mks.map((q) => q.z0)) - 9, streetsX = Array.from({ length: m + 1 }, (_, j) => -(m * 82) / 2 + j * 82);
   const XE = 300, roads = [], real = c.tile && Array.isArray(c.tile.roads) ? c.tile : null; B.buildings = [];
   const core = { x0: streetsX[0] - 14, x1: streetsX.at(-1) + 14, z0: zBack - 10, z1: ZM + 22 };
+  B.core = core;   // v4: market cores are walk-only for vehicles (drive.js)
   const XR = real ? Math.max(core.x1, -core.x0) + 6 : XE;   // with real streets, generated roads stop at the edge of the market core
   // roads: main road (with roundabout), market front road, back road, north-south streets between markets
   const cross = (half) => streetsX.map((x) => [x - half, x + half]), nsHalf = 4 + 0.72 + 2.6, gant = [[-48 - 1, -48 + 1]];

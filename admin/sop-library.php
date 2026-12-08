@@ -111,30 +111,31 @@ function sopStatusClass(string $status): string {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SOP Library — IQP Farms</title>
   <meta name="description" content="Standard Operating Procedure library for agriculture, inventory, export, procurement, staff, finance and marketplace operations." />
-  <style>
-    body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#08110b;color:#e3fcec;}
+  <link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
+<style>
+    body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#F3F5F1;color:#0D4D2C;}
     .page-wrap{max-width:1380px;margin:0 auto;padding:28px 18px 60px;}
     .section-header{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px;}
-    .section-header h1{margin:0;font-size:32px;color:#d1fae5;}
-    .section-header p{margin:0;color:#86efac;max-width:760px;}
-    .card{background:#06130c;border:1px solid #16442e;border-radius:18px;padding:22px;margin-bottom:20px;}
+    .section-header h1{margin:0;font-size:32px;color:#1B1D1A;}
+    .section-header p{margin:0;color:#0D4D2C;max-width:760px;}
+    .card{background:#F3F5F1;border:1px solid #12633A;border-radius:18px;padding:22px;margin-bottom:20px;}
     .card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;}
     .badge{display:inline-flex;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;}
-    .status-ok{background:#12381f;color:#dcfce7;}
-    .status-pending{background:#78350f;color:#fde68a;}
-    .status-draft{background:#1f2937;color:#c7d2fe;}
-    .status-missing{background:#422a0f;color:#f8d0d0;}
-    .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:14px;background:#16a34a;color:#fff;font-weight:700;font-size:14px;border:none;cursor:pointer;text-decoration:none;}
-    .btn-secondary{background:#112f1f;color:#86efac;}
+    .status-ok{background:#E2E6DF;color:#0D4D2C;}
+    .status-pending{background:#7A5A00;color:#7A5A00;}
+    .status-draft{background:#1F5FA8;color:#0D4D2C;}
+    .status-missing{background:#E2E6DF;color:#0D4D2C;}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:14px;background:#12633A;color:#fff;font-weight:700;font-size:14px;border:none;cursor:pointer;text-decoration:none;}
+    .btn-secondary{background:#E2E6DF;color:#0D4D2C;}
     .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;}
-    .form-label{display:block;color:#86efac;font-size:13px;margin-bottom:6px;}
-    .form-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #16442e;background:#04120a;color:#e3fcec;font-size:13px;}
-    .select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #16442e;background:#04120a;color:#e3fcec;font-size:13px;}
+    .form-label{display:block;color:#0D4D2C;font-size:13px;margin-bottom:6px;}
+    .form-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C;font-size:13px;}
+    .select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C;font-size:13px;}
     table{width:100%;border-collapse:collapse;margin-top:20px;}
-    th,td{padding:14px 12px;border-bottom:1px solid #0b1d14;font-size:13px;}
-    th{color:#86efac;text-align:left;font-weight:700;}
-    tr:hover td{background:rgba(34,197,94,0.06);}
-    .alert{padding:18px;border-radius:16px;background:#10221a;border:1px solid #16442e;color:#c7f9d1;margin-bottom:20px;}
+    th,td{padding:14px 12px;border-bottom:1px solid #E2E6DF;font-size:13px;}
+    th{color:#0D4D2C;text-align:left;font-weight:700;}
+    tr:hover td{background:rgba(18,99,58,0.06);}
+    .alert{padding:18px;border-radius:16px;background:#E2E6DF;border:1px solid #12633A;color:#0D4D2C;margin-bottom:20px;}
     @media(max-width:900px){.section-header{align-items:flex-start;}.form-grid{grid-template-columns:1fr;}}
   
 /* ── responsive fit v2 (surgical: desktop untouched) ── */
@@ -151,6 +152,7 @@ img{max-width:100%;height:auto}
 </style>
 </head>
 <body>
+<?php include __DIR__ . '/partials/top.php'; ?>
 <?php include __DIR__ . '/../partials/header.php'; ?>
 <main class="page-wrap">
   <div class="section-header">
@@ -166,7 +168,7 @@ img{max-width:100%;height:auto}
   <?php endif; ?>
 
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">Search & Filter SOPs</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">Search & Filter SOPs</h2>
     <form method="GET" action="sop-library.php" style="display:grid;grid-template-columns:1fr 1fr auto;gap:16px;align-items:end;">
       <div>
         <label class="form-label">Search by title, version or summary</label>
@@ -189,31 +191,31 @@ img{max-width:100%;height:auto}
       </div>
     </form>
     <?php if ($searchQuery || $categoryFilter !== 'all'): ?>
-      <p style="margin-top:12px;color:#a7f3d0;">Showing <?= h((string)count($sops)) ?> SOP<?= count($sops) === 1 ? '' : 's' ?><?= $categoryFilter !== 'all' ? ' in '.h($categoryFilter) : '' ?><?= $searchQuery ? ' matching "'.h($searchQuery).'"' : '' ?>.</p>
+      <p style="margin-top:12px;color:#0D4D2C;">Showing <?= h((string)count($sops)) ?> SOP<?= count($sops) === 1 ? '' : 's' ?><?= $categoryFilter !== 'all' ? ' in '.h($categoryFilter) : '' ?><?= $searchQuery ? ' matching "'.h($searchQuery).'"' : '' ?>.</p>
     <?php endif; ?>
   </div>
 
   <div class="card-grid">
     <div class="card">
-      <div style="font-size:28px;font-weight:800;color:#22c55e;"><?= h((string)count($sops)) ?></div>
+      <div style="font-size:28px;font-weight:800;color:#12633A;"><?= h((string)count($sops)) ?></div>
       <div class="badge status-ok">SOPs</div>
     </div>
     <div class="card">
-      <div style="font-size:28px;font-weight:800;color:#22c55e;"><?= h((string)count($pendingApprovals)) ?></div>
+      <div style="font-size:28px;font-weight:800;color:#12633A;"><?= h((string)count($pendingApprovals)) ?></div>
       <div class="badge status-pending">Pending approval</div>
     </div>
     <div class="card">
-      <div style="font-size:28px;font-weight:800;color:#22c55e;"><?= h((string)count($trainingRecords)) ?></div>
+      <div style="font-size:28px;font-weight:800;color:#12633A;"><?= h((string)count($trainingRecords)) ?></div>
       <div class="badge status-ok">Training records</div>
     </div>
     <div class="card">
-      <div style="font-size:28px;font-weight:800;color:#22c55e;"><?= h((string)count($complianceAudits)) ?></div>
+      <div style="font-size:28px;font-weight:800;color:#12633A;"><?= h((string)count($complianceAudits)) ?></div>
       <div class="badge status-ok">Compliance audits</div>
     </div>
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">Create New SOP</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">Create New SOP</h2>
     <form method="POST" action="/actions/process.php" enctype="multipart/form-data">
       <?= csrfField() ?>
       <input type="hidden" name="action" value="create_sop" />
@@ -257,14 +259,14 @@ img{max-width:100%;height:auto}
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">SOP Library</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">SOP Library</h2>
     <table>
       <thead>
         <tr><th>Title</th><th>Category</th><th>Version</th><th>Status</th><th>Updated</th><th>History</th><th>File</th><th>Approved by</th></tr>
       </thead>
       <tbody>
         <?php if (empty($sops)): ?>
-          <tr><td colspan="8" style="color:#6b7280;">No SOPs have been created yet.</td></tr>
+          <tr><td colspan="8" style="color:#5E655C;">No SOPs have been created yet.</td></tr>
         <?php else: foreach ($sops as $sop): ?>
           <?php $historyParams = 'selected_sop=' . h((string)$sop['id']); if ($categoryFilter !== 'all') $historyParams .= '&category=' . urlencode($categoryFilter); if ($searchQuery !== '') $historyParams .= '&q=' . urlencode($searchQuery); ?>
           <tr>
@@ -273,7 +275,7 @@ img{max-width:100%;height:auto}
             <td>
               <?= h($sop['version']) ?>
               <?php if (!empty($versionMap[$sop['id']])): ?>
-                <small style="color:#9ca3af;display:block;margin-top:4px;"><?= h((string)count($versionMap[$sop['id']])) ?> version<?= count($versionMap[$sop['id']]) === 1 ? '' : 's' ?></small>
+                <small style="color:#5E655C;display:block;margin-top:4px;"><?= h((string)count($versionMap[$sop['id']])) ?> version<?= count($versionMap[$sop['id']]) === 1 ? '' : 's' ?></small>
               <?php endif; ?>
             </td>
             <td><span class="badge <?= sopStatusClass($sop['status']) ?>"><?= h(ucfirst(str_replace('_', ' ', $sop['status']))) ?></span></td>
@@ -289,7 +291,7 @@ img{max-width:100%;height:auto}
 
   <?php if ($selectedSop): ?>
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">Version History for <?= h($selectedSop['title']) ?></h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">Version History for <?= h($selectedSop['title']) ?></h2>
     <?php if (!empty($selectedVersions)): ?>
       <table>
         <thead><tr><th>Version</th><th>Uploaded</th><th>Uploaded by</th><th>Notes</th><th>File</th></tr></thead>
@@ -306,13 +308,13 @@ img{max-width:100%;height:auto}
         </tbody>
       </table>
     <?php else: ?>
-      <p style="color:#9ca3af;">No version history is available for this SOP yet.</p>
+      <p style="color:#5E655C;">No version history is available for this SOP yet.</p>
     <?php endif; ?>
   </div>
 
   <?php if (!empty($selectedActivity)): ?>
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">SOP Activity Log</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">SOP Activity Log</h2>
     <table>
       <thead><tr><th>Event</th><th>User</th><th>Detail</th><th>Date</th></tr></thead>
       <tbody>
@@ -330,7 +332,7 @@ img{max-width:100%;height:auto}
   <?php endif; ?>
 
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">Upload New SOP Version</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">Upload New SOP Version</h2>
     <form method="POST" action="/actions/process.php" enctype="multipart/form-data">
       <?= csrfField() ?>
       <input type="hidden" name="action" value="upload_sop_version" />
@@ -356,7 +358,7 @@ img{max-width:100%;height:auto}
 
   <?php if (!empty($pendingApprovals)): ?>
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">Pending Approvals</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">Pending Approvals</h2>
     <table>
       <thead><tr><th>Title</th><th>Category</th><th>Version</th><th>Creator</th><th>Action</th></tr></thead>
       <tbody>
@@ -383,7 +385,7 @@ img{max-width:100%;height:auto}
 
   <?php if (!empty($sops)): ?>
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">Training & Compliance Actions</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">Training & Compliance Actions</h2>
     <div class="form-grid">
       <form method="POST" action="/actions/process.php" style="background:rgba(255,255,255,0.02);padding:18px;border-radius:16px;">
         <?= csrfField() ?>
@@ -433,7 +435,7 @@ img{max-width:100%;height:auto}
 
   <?php if (!empty($trainingRecords)): ?>
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">Recent Training Records</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">Recent Training Records</h2>
     <table>
       <thead><tr><th>SOP</th><th>Trainee</th><th>Status</th><th>Date</th></tr></thead>
       <tbody>
@@ -452,7 +454,7 @@ img{max-width:100%;height:auto}
 
   <?php if (!empty($complianceAudits)): ?>
   <div class="card">
-    <h2 style="margin-top:0;color:#d1fae5;">Recent Compliance Audits</h2>
+    <h2 style="margin-top:0;color:#1B1D1A;">Recent Compliance Audits</h2>
     <table>
       <thead><tr><th>SOP</th><th>Auditor</th><th>Result</th><th>Date</th></tr></thead>
       <tbody>

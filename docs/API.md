@@ -155,3 +155,16 @@ VALUES ('integration', SHA2('your-secret-key-here', 256), 'read,write');
 ```
 
 Send header: `X-API-Key: your-secret-key-here`
+
+## Partner API (v12, read-only)
+
+For partners' systems (buyers, aggregators, price trackers). Staff create a key in Admin → 🤝 Partners → Partner API keys;
+it is shown once and stored only as a SHA-256 hash. Send it in the `X-API-Key` header. 600 requests an hour per key.
+
+| Request | Returns |
+|---|---|
+| `GET /api/v1/partner.php?resource=products[&limit=100&offset=0&category=<slug>&updated_since=2026-12-01]` | live listings: `id, name, price, currency, unit, stock, category, updated_at, url` |
+| `GET /api/v1/partner.php?resource=prices` | checked market prices (never estimates): `product, price, currency, unit, confidence, basis, region, source, source_url, source_date` |
+
+Errors: 401 missing or revoked key, 403 the key may not read that resource, 429 over the hourly limit.
+No buyer, seller contact or order data is available through this API.

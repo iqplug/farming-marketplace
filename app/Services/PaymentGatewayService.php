@@ -24,10 +24,25 @@ final class PaymentGatewayService
 
     /* ───────────────────────── start a payment ───────────────────────── */
     /** @return array{paid?:bool,redirect?:string,reference?:string,message:string} */
-    public function start(array $user, string $purpose, int $targetId, string $gateway, float $amountIn = 0, string $returnTo = ''): array
+    public function start(array $user, string $purpose, int $targetId, string $gateway, float $amountIn = 0, string $returnTo = '', string $currency = 'NGN'): array
     {
         if (!in_array($purpose, self::PURPOSES, true)) throw new \InvalidArgumentException('Unknown payment purpose.');
         $gateway = strtolower(trim($gateway));
+        // v12: mobile money = Flutterwave, charged in the buyer's currency (CurrencyService); the order stays in naira
+        $momo = null;
+        if ($gateway === 'momo') {
+            $currency = strtoupper(trim($currency));
+            if (!isset(CurrencyService::momoCurrencies()[$currency])) throw new \InvalidArgumentException('Mobile money is not available for that currency.');
+            $momo = $currency; $gateway = 'flutterwave';
+        }
+        // v13 C4: a gift order paid by card abroad in USD, GBP, EUR or CAD through Flutterwave; the order stays in naira
+        $fxCard = false;
+        if ($gateway === 'card_fx') {
+            $currency = strtoupper(trim($currency));
+            if ($purpose !== 'order' || !GiftService::isGift($targetId)) throw new \InvalidArgumentException('Foreign-currency card payment is for gift orders.');
+            if (!in_array($currency, GiftService::CURRENCIES, true)) throw new \InvalidArgumentException('Pay in USD, GBP, EUR or CAD.');
+            $momo = $currency; $fxCard = true; $gateway = 'flutterwave';
+        }
         if (!in_array($gateway, ['wallet', 'paystack', 'flutterwave'], true)) throw new \InvalidArgumentException('Choose wallet, Paystack or Flutterwave.');
         if (!self::gatewayEnabled($gateway)) throw new \InvalidArgumentException('This payment method is currently unavailable.');
         $uid = (int)$user['id'];
@@ -52,8 +67,17 @@ final class PaymentGatewayService
         $secret = self::secret($gateway);
         if ($secret === '' && !self::fake()) throw new \InvalidArgumentException(ucfirst($gateway) . ' is not set up on this site yet (the secret key is missing).');
         $ref = self::newRef($purpose);
+        $meta = ['label' => $label];
+        if ($momo && $fxCard) {
+            try { $giftCharge = GiftService::charge($amount, $momo); } catch (\DomainException $e) { throw new \InvalidArgumentException($e->getMessage()); }
+            $meta += ['charge_currency' => $momo, 'charge_amount' => $giftCharge,
+                      'fx_rate' => CurrencyService::rates()[$momo]['rate'], 'fx_date' => CurrencyService::rates()[$momo]['date'], 'gift' => true];
+        } elseif ($momo) {
+            $meta += ['charge_currency' => $momo, 'charge_amount' => CurrencyService::momoCharge($amount, $momo),
+                      'fx_rate' => CurrencyService::rates()[$momo]['rate'], 'fx_date' => CurrencyService::rates()[$momo]['date']];
+        }
         \DB::insert('INSERT INTO payment_intents (reference,gateway,purpose,target_id,user_id,amount,return_to,meta) VALUES (?,?,?,?,?,?,?,?)',
-            [$ref, $gateway, $purpose, $targetId, $uid, $amount, $returnTo ?: null, json_encode(['label' => $label])]);
+            [$ref, $gateway, $purpose, $targetId, $uid, $amount, $returnTo ?: null, json_encode($meta)]);
         $cb = self::siteUrl() . '/api/pay.php?action=return&gw=' . $gateway;
         $email = (string)($user['email'] ?? '');
         if ($email === '') { $row = \DB::fetch('SELECT email,name,phone FROM users WHERE id=?', [$uid]); $email = (string)($row['email'] ?? ''); $user = array_merge($row ?: [], $user); }
@@ -63,8 +87,10 @@ final class PaymentGatewayService
                 'metadata' => ['purpose' => $purpose, 'target_id' => $targetId, 'label' => $label]]);
             $url = (string)($j['data']['authorization_url'] ?? '');
         } else {
-            [$code, $j] = $this->http('POST', 'https://api.flutterwave.com/v3/payments', ['Authorization: Bearer ' . $secret], [
-                'tx_ref' => $ref, 'amount' => round($amount, 2), 'currency' => 'NGN', 'redirect_url' => $cb,
+            $fw = $momo ? ['amount' => $meta['charge_amount'], 'currency' => $momo, 'payment_options' => $fxCard ? 'card' : CurrencyService::option($momo)]
+                        : ['amount' => round($amount, 2), 'currency' => 'NGN'];
+            [$code, $j] = $this->http('POST', 'https://api.flutterwave.com/v3/payments', ['Authorization: Bearer ' . $secret], $fw + [
+                'tx_ref' => $ref, 'redirect_url' => $cb,
                 'customer' => ['email' => $email, 'name' => (string)($user['name'] ?? ''), 'phonenumber' => (string)($user['phone'] ?? '')],
                 'meta' => ['purpose' => $purpose, 'target_id' => $targetId], 'customizations' => ['title' => 'IQP Farms', 'description' => mb_substr($label, 0, 90)]]);
             $url = (string)($j['data']['link'] ?? '');
@@ -142,7 +168,11 @@ final class PaymentGatewayService
             if ((string)($j['data']['tx_ref'] ?? '') !== $ref && $txn !== '') [$code, $j] = $this->http('GET', $byRef, ['Authorization: Bearer ' . $secret], null);
             $st = (string)($j['data']['status'] ?? '');
             if ((string)($j['data']['tx_ref'] ?? '') !== $ref) return [false, '', 'flutterwave tx_ref mismatch or HTTP ' . $code, false];
-            if (PaymentVerifyService::acceptFlutterwave($j, $amount)) return [true, (string)($j['data']['id'] ?? $txn), '', false];
+            $m = json_decode((string)($in['meta'] ?? ''), true) ?: [];
+            $ok = !empty($m['charge_currency'])
+                ? PaymentVerifyService::acceptFlutterwave($j, (float)$m['charge_amount'], (string)$m['charge_currency'])   // mobile money in the buyer's currency
+                : PaymentVerifyService::acceptFlutterwave($j, $amount);
+            if ($ok) return [true, (string)($j['data']['id'] ?? $txn), '', false];
             return [false, '', 'flutterwave ' . ($st ?: 'HTTP ' . $code), $st === 'failed'];
         }
         return [false, '', 'unsupported gateway', false];
@@ -190,6 +220,8 @@ final class PaymentGatewayService
         $result = 'ignored';
         $isCharge = ($gateway === 'paystack' && $event === 'charge.success') || ($gateway === 'flutterwave' && $event === 'charge.completed');
         if ($isCharge && $ref !== '') { $r = $this->confirm($ref, (string)($d['id'] ?? ''), 'webhook'); $result = $r['status']; }
+        // v12: seller payouts sent through Paystack Transfers (PayoutService)
+        if ($gateway === 'paystack' && in_array($event, ['transfer.success', 'transfer.failed', 'transfer.reversed'], true)) $result = PayoutService::onTransferEvent($event, $d);
         \DB::run('UPDATE payment_events SET result=? WHERE gateway=? AND event_key=?', [$result, $gateway, $key]);
         return [200, $result];
     }
@@ -251,8 +283,9 @@ final class PaymentGatewayService
         preg_match('#(?:verify/|tx_ref=)([A-Z]{3}-[0-9A-F]+)#', $url, $m); $ref = $m[1] ?? '';
         $in = $ref ? \DB::fetch('SELECT * FROM payment_intents WHERE reference=?', [$ref]) : null;
         $paid = $in && str_contains((string)$in['meta'], '"fake_paid":true');
-        $data = ['status' => $paid ? ($in['gateway'] === 'paystack' ? 'success' : 'successful') : 'pending', 'currency' => 'NGN', 'reference' => $ref, 'tx_ref' => $ref, 'id' => 900000 + (int)($in['id'] ?? 0),
-            'amount' => $in ? ($in['gateway'] === 'paystack' ? (int)round($in['amount'] * 100) : (float)$in['amount']) : 0];
+        $fm = $in ? (json_decode((string)$in['meta'], true) ?: []) : [];
+        $data = ['status' => $paid ? ($in['gateway'] === 'paystack' ? 'success' : 'successful') : 'pending', 'currency' => $fm['charge_currency'] ?? 'NGN', 'reference' => $ref, 'tx_ref' => $ref, 'id' => 900000 + (int)($in['id'] ?? 0),
+            'amount' => $in ? ($in['gateway'] === 'paystack' ? (int)round($in['amount'] * 100) : (float)($fm['charge_amount'] ?? $in['amount'])) : 0];
         return [200, ['status' => 'success', 'data' => $data]];
     }
 }

@@ -5,6 +5,11 @@ namespace IqpBox\Services;
 /** Farm World: shared 3D marketplace state (cities, markets, stalls, presence, chat, avatars). No gameplay. */
 final class WorldService
 {
+    public const VEHICLES = ['car', 'danfo', 'keke', 'okada', 'lorry'];
+    /** Positions are metres from the main market; big OpenStreetMap towns open up to 1.2 km (world/js/main.js BOUND). */
+    public const MAX_POS = 1200.0;
+    public static function clampPos(float $v): float { return max(-self::MAX_POS, min(self::MAX_POS, $v)); }
+
     private const PRESENCE_TTL = 20;      // seconds a visitor counts as "online"
     private const SELLER_ROLES = ['farmer', 'wholesaler', 'seller', 'admin', 'superadmin'];
     private const MAX_STALLS_PER_SELLER = 5;
@@ -128,6 +133,11 @@ final class WorldService
         $c['landmarks'] = \DB::fetchAll('SELECT id,slug,name,kind,blurb FROM world_landmarks WHERE city_id=? ORDER BY id', [$c['id']]);
         $c['sun'] = self::sun((float)$c['lat'], (float)$c['lng']);
         $c['sales'] = $this->recentSales((int)$c['id'], 0);
+        // v12: market days running now or within a week in this city
+        try { $c['market_days'] = dbTableExists('market_days') ? MarketDayService::forCity((int)$c['id']) : []; } catch (\Throwable $e) { error_log('market days: ' . $e->getMessage()); $c['market_days'] = []; }
+        // v12 Later: auctions and live sessions at this city's stalls
+        try { $c['auctions'] = dbTableExists('auctions') ? AuctionService::forCity((int)$c['id']) : []; $c['live_stalls'] = dbTableExists('stall_live') ? LiveStallService::forCity((int)$c['id']) : []; }
+        catch (\Throwable $e) { error_log('world live: ' . $e->getMessage()); $c['auctions'] = []; $c['live_stalls'] = []; }
         return $c;
     }
 
@@ -145,21 +155,23 @@ final class WorldService
     }
 
     /** One round trip per second per client: upsert my position, return nearby people + new chat. */
-    public function sync(string $pkey, ?int $userId, string $name, array $av, int $cityId, float $x, float $z, float $ry, int $sinceChat, int $emote = 0, int $mv = 0, int $sinceSale = 0, int $sinceDm = 0): array
+    public function sync(string $pkey, ?int $userId, string $name, array $av, int $cityId, float $x, float $z, float $ry, int $sinceChat, int $emote = 0, int $mv = 0, int $sinceSale = 0, int $sinceDm = 0, string $veh = '', float $spd = 0): array
     {
-        $x = max(-400, min(400, $x)); $z = max(-400, min(400, $z));
+        $x = self::clampPos($x); $z = self::clampPos($z);
+        $veh = in_array($veh, self::VEHICLES, true) ? $veh : null;            // driving: car, danfo, keke, okada, lorry
+        $spd = $veh ? max(-3, min(12, $spd)) : 0;                               // m/s; 40 km/h is the top speed
         \DB::run(
-            'INSERT INTO world_presence(pkey,user_id,name,city_id,x,z,ry,skin,outfit,hat,mv,emote,emote_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,IF(?>0,NOW(),NULL))
+            'INSERT INTO world_presence(pkey,user_id,name,city_id,x,z,ry,skin,outfit,hat,mv,emote,emote_at,veh,spd) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,IF(?>0,NOW(),NULL),?,?)
              ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),name=VALUES(name),city_id=VALUES(city_id),x=VALUES(x),z=VALUES(z),ry=VALUES(ry),
-               skin=VALUES(skin),outfit=VALUES(outfit),hat=VALUES(hat),mv=VALUES(mv),
+               skin=VALUES(skin),outfit=VALUES(outfit),hat=VALUES(hat),mv=VALUES(mv),veh=VALUES(veh),spd=VALUES(spd),
                emote=IF(VALUES(emote)>0,VALUES(emote),emote),emote_at=IF(VALUES(emote)>0,NOW(),emote_at),updated_at=NOW()',
-            [$pkey, $userId, $name, $cityId, $x, $z, $ry, $av['skin'], $av['outfit'], $av['hat'], $mv ? 1 : 0, max(0, min(6, $emote)), max(0, min(6, $emote))]);
+            [$pkey, $userId, $name, $cityId, $x, $z, $ry, $av['skin'], $av['outfit'], $av['hat'], $mv ? 1 : 0, max(0, min(6, $emote)), max(0, min(6, $emote)), $veh, $spd]);
         if (mt_rand(1, 60) === 1) {
             \DB::run('DELETE FROM world_presence WHERE updated_at < (NOW() - INTERVAL 5 MINUTE)');
         }
         if (mt_rand(1, 40) === 1) ChatService::purge();   // ephemeral chat: quiet conversations disappear
         $peers = \DB::fetchAll(
-            'SELECT pkey AS id,user_id,name,x,z,ry,skin,outfit,hat,mv,IF(emote_at > (NOW() - INTERVAL 4 SECOND),emote,0) AS emote FROM world_presence
+            'SELECT pkey AS id,user_id,name,x,z,ry,skin,outfit,hat,mv,veh,spd,IF(emote_at > (NOW() - INTERVAL 4 SECOND),emote,0) AS emote FROM world_presence
              WHERE city_id=? AND pkey<>? AND updated_at > (NOW() - INTERVAL 15 SECOND) ORDER BY updated_at DESC LIMIT 80', [$cityId, $pkey]);
         $online = (int)(\DB::fetch('SELECT COUNT(*) n FROM world_presence WHERE city_id=? AND updated_at > (NOW() - INTERVAL ' . self::PRESENCE_TTL . ' SECOND)', [$cityId])['n'] ?? 0);
         $keep = ChatService::keepMinutes();

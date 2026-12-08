@@ -23,27 +23,28 @@ $shipmentPct = $shipmentTotal > 0 ? round(($onTimeShipments / $shipmentTotal) * 
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>KPI Pulse — IQP Farms</title>
   <meta name="description" content="KPI dashboard for business metrics and performance tracking." />
-  <style>
-    body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#08110b;color:#e3fcec;}
+  <link rel="stylesheet" href="/assets/css/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/css/admin.css') ?>">
+<style>
+    body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#F3F5F1;color:#0D4D2C;}
     .page-wrap{max-width:1380px;margin:0 auto;padding:28px 18px 60px;}
     .section-header{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px;}
-    .section-header h1{margin:0;font-size:32px;color:#d1fae5;}
-    .section-header p{margin:0;color:#86efac;max-width:760px;}
-    .card{background:#06130c;border:1px solid #16442e;border-radius:18px;padding:22px;margin-bottom:20px;}
+    .section-header h1{margin:0;font-size:32px;color:#1B1D1A;}
+    .section-header p{margin:0;color:#0D4D2C;max-width:760px;}
+    .card{background:#F3F5F1;border:1px solid #12633A;border-radius:18px;padding:22px;margin-bottom:20px;}
     .card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:24px;}
-    .metric-label{font-size:13px;color:#86efac;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;}
-    .metric-value{font-size:36px;font-weight:800;color:#22c55e;}
-    .progress-bar{height:18px;border-radius:999px;background:#0b301f;overflow:hidden;margin-top:10px;}
-    .progress-fill{height:100%;background:linear-gradient(90deg,#16a34a,#22c55e);}
+    .metric-label{font-size:13px;color:#0D4D2C;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;}
+    .metric-value{font-size:36px;font-weight:800;color:#12633A;}
+    .progress-bar{height:18px;border-radius:999px;background:#E2E6DF;overflow:hidden;margin-top:10px;}
+    .progress-fill{height:100%;background:linear-gradient(90deg,#12633A,#12633A);}
     table{width:100%;border-collapse:collapse;}
-    th,td{padding:14px 12px;border-bottom:1px solid #0b1d14;font-size:13px;}
-    th{color:#86efac;text-align:left;font-weight:700;}
-    tr:hover td{background:rgba(34,197,94,0.06);}
-    .alert{padding:16px;border-radius:16px;background:#10221a;border:1px solid #16442e;color:#c7f9d1;margin-bottom:20px;}
+    th,td{padding:14px 12px;border-bottom:1px solid #E2E6DF;font-size:13px;}
+    th{color:#0D4D2C;text-align:left;font-weight:700;}
+    tr:hover td{background:rgba(18,99,58,0.06);}
+    .alert{padding:16px;border-radius:16px;background:#E2E6DF;border:1px solid #12633A;color:#0D4D2C;margin-bottom:20px;}
     .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
-    .form-label{display:block;color:#86efac;font-size:13px;margin-bottom:6px}
-    .form-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #16442e;background:#06130c;color:#e3fcec;font-size:13px}
-    .form-input:focus{outline:none;border-color:#22c55e}
+    .form-label{display:block;color:#0D4D2C;font-size:13px;margin-bottom:6px}
+    .form-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C;font-size:13px}
+    .form-input:focus{outline:none;border-color:#12633A}
     .form-large{grid-column:1/-1}
     .form-card{margin-bottom:24px}
     @media(max-width:900px){.section-header{align-items:flex-start;}.form-grid{grid-template-columns:1fr}}
@@ -62,6 +63,7 @@ img{max-width:100%;height:auto}
 </style>
 </head>
 <body>
+<?php include __DIR__ . '/partials/top.php'; ?>
 <?php include __DIR__ . '/../partials/header.php'; ?>
 <main class="page-wrap">
   <div class="section-header">
@@ -69,7 +71,7 @@ img{max-width:100%;height:auto}
       <h1>KPI Pulse</h1>
       <p>Measure performance across revenue, inventory health, fulfilment, and operating metrics.</p>
     </div>
-    <a href="business.php" class="btn" style="display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:12px;background:#16a34a;color:#fff;font-weight:700;font-size:13px;">Back to Business OS</a>
+    <a href="business.php" class="btn" style="display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:12px;background:#12633A;color:#fff;font-weight:700;font-size:13px;">Back to Business OS</a>
   </div>
 
   <div class="card-grid">
@@ -130,7 +132,7 @@ img{max-width:100%;height:auto}
       <thead><tr><th>Metric</th><th>Value</th><th>Target</th><th>Period</th><th>Updated</th></tr></thead>
       <tbody>
         <?php if (empty($metrics)): ?>
-          <tr><td colspan="5" style="color:#6b7280;">No KPI data has been recorded yet.</td></tr>
+          <tr><td colspan="5" style="color:#5E655C;">No KPI data has been recorded yet.</td></tr>
         <?php else: foreach ($metrics as $metric): ?>
           <tr>
             <td><?= h($metric['metric_name']) ?></td>

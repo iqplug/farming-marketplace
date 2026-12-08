@@ -12,8 +12,8 @@ require_once __DIR__ . '/env.php';
 
 defined('DB_HOST') || define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
 defined('DB_PORT') || define('DB_PORT', getenv('DB_PORT') ?: '3306');
-defined('DB_NAME') || define('DB_NAME', getenv('DB_NAME') ?: 'iqpbox');
-defined('DB_USER') || define('DB_USER', getenv('DB_USER') ?: 'iqpbox');
+defined('DB_NAME') || define('DB_NAME', getenv('DB_NAME') ?: '');
+defined('DB_USER') || define('DB_USER', getenv('DB_USER') ?: '');
 defined('DB_PASS') || define('DB_PASS', getenv('DB_PASS') ?: '');
 defined('DB_CHARSET') || define('DB_CHARSET', 'utf8mb4');
 
@@ -71,6 +71,9 @@ if (!class_exists('DB', false)) {
                             PDO::ATTR_EMULATE_PREPARES => false,
                         ]
                     );
+                    // v12: make MySQL's NOW() agree with PHP's clock. Times written with PHP date() are compared with
+                    // NOW() in SQL (scheduled events, cron marks, expiries); hosts often run MySQL on a different zone.
+                    self::$pdo->exec("SET time_zone = '" . (new \DateTime())->format('P') . "'");
 
                     self::$lastError = null;
 

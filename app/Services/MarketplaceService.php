@@ -24,10 +24,22 @@ final class MarketplaceService
         return array_map([$this, 'formatProduct'], $rows);
     }
 
+    /** @return list<array> active products of one category, exact match on the category id */
+    public function listProductsInCategory(int $categoryId, int $limit = 200): array
+    {
+        return array_map([$this, 'formatProduct'], $this->products->listActiveInCategory($categoryId, $limit));
+    }
+
     public function getProduct(int $id): ?array
     {
         $row = $this->products->findDetail($id);
         return $row ? $this->formatProduct($row, true) : null;
+    }
+
+    public function getProductBySlug(string $slug): ?array
+    {
+        $id = $this->products->findIdBySlug($slug);
+        return $id ? $this->getProduct($id) : null;
     }
 
     /** @return array{items:list<array>,subtotal:float,fee:float,total:float,count:int} */
@@ -111,6 +123,9 @@ final class MarketplaceService
     /** @param array<string,string> $shipping */
     public function checkout(int $userId, array $shipping, string $gateway = 'wallet'): array
     {
+        if ($why = AuthService::phoneNotConfirmed($userId)) {
+            throw new \InvalidArgumentException($why);
+        }
         $result = $this->orders->createFromCart($userId, $shipping, $gateway);
         \IqpBox\Services\LoggerService::get()->purchase((string)$result['order_ref'], [
             'order_id' => $result['order_id'],
@@ -122,7 +137,7 @@ final class MarketplaceService
         // ── Order-placed notifications: email + in-app + SMS ──
         try {
             $buyerEmail = trim((string)($shipping['email'] ?? ''));
-            $buyerPhone = trim((string)($shipping['phone'] ?? ''));
+            $buyerPhone = userSmsPhone($userId, (string)($shipping['phone'] ?? ''));
             $ref = (string)$result['order_ref'];
             $total = number_format((float)$result['total'], 2);
             if (function_exists('createNotification')) {
@@ -142,7 +157,7 @@ final class MarketplaceService
                 sendEmail($buyerEmail, "Order {$ref} received — iQP Farms", $body, true);
             }
             if ($buyerPhone !== '' && function_exists('sendSms')) {
-                sendSms($buyerPhone, "iQP Farms: order {$ref} received (₦{$total}). Complete payment to begin processing. Track: iqpbox.com");
+                sendSms($buyerPhone, "iQP Farms: order {$ref} received (NGN {$total}). Complete payment to begin processing. Track: iqpbox.com");
             }
         } catch (\Throwable $e) { error_log('order notify: ' . $e->getMessage()); }
 
@@ -162,8 +177,22 @@ final class MarketplaceService
         if (!$order) {
             return null;
         }
-        $items = \DB::fetchAll('SELECT * FROM order_items WHERE order_id=?', [(int)$order['id']]);
+        // Security audit (December 2026): a seller on a shared order sees only their own lines, never what the
+        // buyer bought from other sellers or what they paid for it. The buyer and staff see every line.
+        $isBuyer = (int)$order['buyer_id'] === $userId;
+        $items = ($isAdmin || $isBuyer)
+            ? \DB::fetchAll('SELECT * FROM order_items WHERE order_id=?', [(int)$order['id']])
+            : \DB::fetchAll('SELECT * FROM order_items WHERE order_id=? AND seller_id=?', [(int)$order['id'], $userId]);
         $formatted = $this->formatOrder($order);
+        $formatted['viewer_is_buyer'] = $isBuyer;   // v12: pay later is offered to the buyer only
+        if (!$isAdmin && !$isBuyer) {
+            // the summary line and total cover this seller's part only
+            $formatted['total'] = (float)array_sum(array_map(static fn(array $i): float => (float)$i['subtotal'], $items));
+            if ($items) {
+                $formatted['product'] = $items[0]['product_name'];
+                $formatted['qty'] = $items[0]['qty'] . ' ' . ($items[0]['unit'] ?? '');
+            }
+        }
         $formatted['items'] = array_map(static function (array $item): array {
             return [
                 'product_name' => $item['product_name'],
@@ -193,7 +222,10 @@ final class MarketplaceService
         $out = [
             'id' => (int)$row['id'],
             'name' => $row['name'],
+            'slug' => (string)($row['slug'] ?? ''),
+            'image_srcset' => productImageSrcset($row['image_path'] ?? null),
             'seller' => $row['seller_name'] ?? 'Seller',
+            'seller_id' => isset($row['seller_id']) ? (int)$row['seller_id'] : null,   // v13: farm page, grades, export badges
             'price' => (float)$row['price'],
             'unit' => $row['unit'] ?? 'MT',
             'moq' => (float)($row['moq'] ?? 1),
@@ -214,6 +246,7 @@ final class MarketplaceService
         if ($detail) {
             $out['delivery_days'] = (int)($row['delivery_days'] ?? 7);
             $out['reviews_list'] = $row['reviews'] ?? [];
+            $out['market_price'] = $row['market_price'] ?? null;
         }
         return $out;
     }
@@ -246,17 +279,16 @@ final class MarketplaceService
     /** @param array<string,mixed> $row */
     private function formatOrder(array $row): array
     {
-        $items = \DB::fetchAll(
-            'SELECT product_name, qty, unit FROM order_items WHERE order_id=? LIMIT 1',
-            [(int)$row['id']]
-        );
+        $items = isset($row['seller_first_item'])
+            ? \DB::fetchAll('SELECT product_name, qty, unit FROM order_items WHERE id=?', [(int)$row['seller_first_item']])
+            : \DB::fetchAll('SELECT product_name, qty, unit FROM order_items WHERE order_id=? ORDER BY id LIMIT 1', [(int)$row['id']]);
         $first = $items[0] ?? null;
         return [
             'id' => $row['order_ref'] ?? ('ORD-' . $row['id']),
             'order_ref' => $row['order_ref'] ?? ('ORD-' . $row['id']),
             'product' => $first['product_name'] ?? 'Order items',
             'qty' => isset($first['qty']) ? $first['qty'] . ' ' . ($first['unit'] ?? '') : '',
-            'total' => (float)($row['total'] ?? 0),
+            'total' => (float)($row['seller_total'] ?? $row['total'] ?? 0),
             'status' => $row['status'] ?? 'processing',
             'payment_status' => $row['payment_status'] ?? 'unpaid',
             'date' => isset($row['created_at']) ? date('M j', strtotime((string)$row['created_at'])) : '',

@@ -2,16 +2,19 @@
 (() => {
 'use strict';
 const FW = window.FW, S = FW.S, $ = FW.$, h = FW.h, api = FW.api, toast = FW.toast, UI = FW.ui, A = FW.avatar, T = FW.tex;
+// A phone has no F key: prompts say "tap" there (see the prompt button below)
+const TOUCH = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && Math.min(innerWidth, innerHeight) < 820);
 if (typeof THREE === 'undefined') { $('nogl').style.display = 'grid'; return; }
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('nogl').style.display = 'grid'; return; }
+FW.renderer = renderer;
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = (FW.scene = new THREE.Scene()), camera = (FW.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 900));
 const cam = (FW.cam = { yaw: Math.PI, pitch: 0.42, dist: 11, first: false, pos: new THREE.Vector3(), look: new THREE.Vector3() });
 FW.sky.init(scene, renderer);
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), frustum = new THREE.Frustum(), pm = new THREE.Matrix4();
-const BOUND = { x0: -195, x1: 195, z0: -150, z1: 140 };
+const BOUND = (FW.BOUND = { x0: -195, x1: 195, z0: -150, z1: 140 });
 let dpr = Math.min(devicePixelRatio || 1, 2);
 
 /* ───────────── quality tiers ─────────────
@@ -72,17 +75,23 @@ async function refreshSession() { const b = await api(FW.API + '?action=bootstra
 function disposeAvatar(g) { scene.remove(g); g.traverse((o) => { if (o.material && o.material.map && o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); }
 
 /* ───────────── city loading ───────────── */
+/** world/tiles/index.json lists the towns that have an OpenStreetMap tile (scripts/world/fetch_osm.py); no 404s for the rest. */
+let tileIx = null; const tileIndex = () => (tileIx = tileIx || fetch(FW.BASE + 'world/tiles/index.json', { cache: 'no-cache' }).then((x) => (x.ok ? x.json() : [])).then((j) => (Array.isArray(j) ? j : j.tiles || [])).catch(() => []));
 async function loadCity(slug, keepPos, openStallId) {
+  if (FW.drive) FW.drive.abandon();
   S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 30));
   try {
-    const [r, tile] = await Promise.all([api(FW.API + '?action=city&slug=' + encodeURIComponent(slug)), fetch(FW.BASE + 'world/tiles/' + encodeURIComponent(slug) + '.json', { cache: 'force-cache' }).then((x) => (x.ok ? x.json() : null)).catch(() => null)]);
+    const [r, tile] = await Promise.all([api(FW.API + '?action=city&slug=' + encodeURIComponent(slug)), tileIndex().then((ix) => (ix.includes(slug) ? fetch(FW.BASE + 'world/tiles/' + encodeURIComponent(slug) + '.json', { cache: 'force-cache' }).then((x) => (x.ok ? x.json() : null)) : null)).catch(() => null)]);
     const c = r.city, old = S.city, px = S.me.x, pz = S.me.z; c.tile = tile;
+    // v4: a big OpenStreetMap tile (≥ 1 km radius) opens the whole town up to walking and driving (max 1.2 km out)
+    { const RB = tile && tile.radius >= 1000 ? Math.min(tile.radius - 80, 1200) : 0; Object.assign(BOUND, RB ? { x0: -RB, x1: RB, z0: -RB, z1: RB } : { x0: -195, x1: 195, z0: -150, z1: 140 }); }
     S.city = c; S.hourBase = c.local_hour; S.hourAt = performance.now(); S.since = 0; S.market = null; S.goto = S.goto && old && old.slug === c.slug ? S.goto : null; $('log').textContent = ''; $('feed').textContent = '';
-    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); $('where').dataset.ok = '';
+    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); if (FW.look) FW.look.city(); if (FW.trade) FW.trade.city(); $('where').dataset.ok = '';
     if (keepPos && old && old.slug === c.slug) { S.me.x = px; S.me.z = pz; }
     FW.closeSide(); UI.updateWhere(true); gotoChanged(); $('attrib').hidden = !tile; $('attrib').textContent = tile ? 'Streets © OpenStreetMap contributors' : '';
     FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) FW.sky.setWeather(w.weather); }).catch(() => {});
     S.sinceSale = c.sales.reduce((m, s) => Math.max(m, +s.id), 0); for (const s of c.sales.slice().reverse().slice(-4)) UI.sale(s);
+    if (FW.v13) FW.v13.city(c); else { FW.marketDays(c); FW.liveNow(c); }
     UI.logLine('', 'Entered ' + c.name + ', ' + c.country + '. Market and landmark names are real places used for orientation only; stalls belong to registered IQP sellers.', 't');
     document.title = c.name + ' · IQP Farm World'; history.replaceState(null, '', '#' + c.slug + (openStallId ? '/s' + openStallId : ''));
     $('city').value = c.slug; S.boards.forEach((b) => (b.sent = false)); if (RT.ws && RT.ws.readyState === 1) RT.ws.send(JSON.stringify({ t: 'join', c: c.id })); RT.shown.clear();
@@ -107,6 +116,7 @@ function upsertPeer(p) { // p: {id,user_id,name,x,z,ry,mv,skin,outfit,hat,emote}
   let o = S.peers.get(p.id);
   if (!o || o.skin !== +p.skin || o.outfit !== +p.outfit || o.hat !== +p.hat || o.name !== p.name) { if (o) disposeAvatar(o.g); const g = A.make(+p.skin, +p.outfit, +p.hat, p.name); g.position.set(+p.x, 0, +p.z); scene.add(g); o = { g, skin: +p.skin, outfit: +p.outfit, hat: +p.hat, name: p.name, lastEmote: 0, mvAt: 0 }; S.peers.set(p.id, o); }
   o.uid = +p.user_id || 0; o.tx = +p.x; o.tz = +p.z; o.try = +p.ry; o.mv = +p.mv; o.seen = performance.now();
+  if (FW.drive) FW.drive.peerVehicle(o, p.veh || null); o.spd = +p.spd || 0;
   if (+p.emote > 0 && +p.emote !== o.lastEmote) { A.setEmote(o.g, +p.emote); o.lastEmote = +p.emote; setTimeout(() => (o.lastEmote = 0), 4000); }
   return o; }
 S.chatShown = new Set();
@@ -116,7 +126,7 @@ async function sync() {
   if (!S.city || S.busy || S.pause) return; S.busy = true;
   try {
     const emote = S.emote; if (!RT.ws) S.emote = 0;
-    const r = await api(FW.API, { action: 'sync', city_id: S.city.id, x: S.me.x.toFixed(2), z: S.me.z.toFixed(2), ry: S.me.ry.toFixed(2), since: S.since, emote, mv: S.me.mv ? 1 : 0, since_sale: S.sinceSale, since_dm: S.sinceDm || 0 });
+    const r = await api(FW.API, { action: 'sync', city_id: S.city.id, x: S.me.x.toFixed(2), z: S.me.z.toFixed(2), ry: S.me.ry.toFixed(2), veh: S.me.veh || '', spd: S.me.spd || 0, since: S.since, emote, mv: S.me.mv ? 1 : 0, since_sale: S.sinceSale, since_dm: S.sinceDm || 0 });
     if (r.fade) S.chatFade = +r.fade;
     const now = performance.now();
     // peers: from the socket when it is up (smoother); polling still adds visitors who are not on the socket
@@ -140,8 +150,9 @@ async function rtConnect() {
   let ws; try { ws = new WebSocket(t.url + (t.url.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(t.token)); } catch (_) { return rtRetry(); }
   ws.onopen = () => { RT.ws = ws; RT.tries = 0; if (S.city) ws.send(JSON.stringify({ t: 'join', c: S.city.id })); for (const o of S.peers.values()) o.viaPoll = true; };
   ws.onmessage = (ev) => { let j; try { j = JSON.parse(ev.data); } catch (_) { return; }
-    if (j.t === 's') { RT.room = j.o || 0; for (const p of j.p) { const [id, name, x, z, ry, mv, skin, outfit, hat, emote, uid] = p; const o = upsertPeer({ id, name, x, z, ry, mv, skin, outfit, hat, emote, user_id: uid }); o.viaPoll = false; }
+    if (j.t === 's') { RT.room = j.o || 0; for (const p of j.p) { const [id, name, x, z, ry, mv, skin, outfit, hat, emote, uid, veh, spd] = p; const o = upsertPeer({ id, name, x, z, ry, mv, skin, outfit, hat, emote, user_id: uid, veh, spd }); o.viaPoll = false; }
       for (const id of j.g) { const o = S.peers.get(id); if (o && !o.viaPoll) { disposeAvatar(o.g); S.peers.delete(id); } } }
+    else if (j.t === 'trade' || j.t === 'order') { if (FW.trade) FW.trade.refresh(); }
     else if (j.t === 'chat') { if (S.city && !RT.shown.has(j.id)) { RT.shown.add(j.id); if (RT.shown.size > 500) RT.shown.clear(); S.since = Math.max(S.since, j.id - 1); showChat(j); } }
     else if (j.t === 'dm') sync();
     else if (j.t === 'typing') UI.typing(j.from, j.name); };
@@ -149,8 +160,8 @@ async function rtConnect() {
   ws.onerror = () => { try { ws.close(); } catch (_) {} };
 }
 function rtRetry() { RT.tries++; setTimeout(rtConnect, Math.min(30000, 2000 * Math.pow(2, Math.min(4, RT.tries - 1)))); }
-function rtSend(now) { if (!RT.ws || RT.ws.readyState !== 1) return; const st = S.me.x.toFixed(1) + ',' + S.me.z.toFixed(1) + ',' + S.me.ry.toFixed(2) + ',' + S.me.mv;
-  if ((st !== RT.last && now - RT.lastSend > 100) || now - RT.lastSend > 2000) { RT.ws.send(JSON.stringify({ t: 'p', x: +S.me.x.toFixed(2), z: +S.me.z.toFixed(2), ry: +S.me.ry.toFixed(2), mv: S.me.mv })); RT.last = st; RT.lastSend = now; }
+function rtSend(now) { if (!RT.ws || RT.ws.readyState !== 1) return; const st = S.me.x.toFixed(1) + ',' + S.me.z.toFixed(1) + ',' + S.me.ry.toFixed(2) + ',' + S.me.mv + ',' + (S.me.veh || '');
+  if ((st !== RT.last && now - RT.lastSend > 100) || now - RT.lastSend > 2000) { RT.ws.send(JSON.stringify({ t: 'p', veh: S.me.veh || '', spd: S.me.spd || 0, x: +S.me.x.toFixed(2), z: +S.me.z.toFixed(2), ry: +S.me.ry.toFixed(2), mv: S.me.mv })); RT.last = st; RT.lastSend = now; }
   if (S.emote) { RT.ws.send(JSON.stringify({ t: 'e', e: S.emote })); S.emote = 0; } }
 FW.rt = RT; FW.rtTyping = (to) => { if (RT.ws && RT.ws.readyState === 1) RT.ws.send(JSON.stringify({ t: 'typing', to })); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && RT.ws) RT.ws.close(); else if (!document.hidden) rtConnect(); });
@@ -173,17 +184,19 @@ cv.addEventListener('pointerleave', () => { hover = null; $('tip').classList.rem
 cv.addEventListener('wheel', (e) => { cam.dist = FW.clamp(cam.dist + e.deltaY * 0.012, 4, 30); e.preventDefault(); }, { passive: false });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 function frontOf(hit) { const g = hit.parent, p = new THREE.Vector3(); g.getWorldPosition(p); const ry = g.rotation.y; return { x: p.x + Math.sin(ry) * 4.6, z: p.z + Math.cos(ry) * 4.6, cx: p.x, cz: p.z }; }
-function pickInfo(hit) { const o = hit.object, pk = Object.assign({}, o.userData.pick); if (pk.type === 'stall') { const f = frontOf(o); pk.x = f.x; pk.z = f.z; } else { const p = new THREE.Vector3(); o.getWorldPosition(p); pk.x = p.x; pk.z = p.z + (pk.type === 'board' ? 6 : 12); } pk.dist = Math.hypot(pk.x - S.me.x, pk.z - S.me.z); return pk; }
+function pickInfo(hit) { const o = hit.object, pk = Object.assign({}, o.userData.pick); if (pk.type === 'stall') { const f = frontOf(o); pk.x = f.x; pk.z = f.z; } else { const p = new THREE.Vector3(); o.getWorldPosition(p); pk.x = p.x; pk.z = p.z + (pk.type === 'board' ? 6 : /^v13/.test(pk.type) ? 3 : 12); } pk.dist = Math.hypot(pk.x - S.me.x, pk.z - S.me.z); return pk; }
 function hoverAt(x, y) { const now = performance.now(); if (now - lastHover < 60) return; lastHover = now; mouse.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
   const hit = ray.intersectObjects(S.pickables, false)[0]; hover = hit ? pickInfo(hit) : null; const t = $('tip');
   if (hover) { t.textContent = (hover.type === 'board' ? '📢 ' : hover.type === 'landmark' ? '🏛 ' : hover.data ? '🏪 ' : '➕ ') + hover.name; t.style.left = x + 14 + 'px'; t.style.top = y + 14 + 'px'; t.classList.add('on'); cv.style.cursor = 'pointer';
     if (hover.type === 'stall') { hoverRing.position.set(hit.object.parent.position.x, 0.12, hit.object.parent.position.z); hoverRing.visible = true; } else hoverRing.visible = false; } else { t.classList.remove('on'); cv.style.cursor = ''; hoverRing.visible = false; } }
-function open(pk) { if (pk.type === 'stall') UI.openStall(pk); else if (pk.type === 'board') { pk.fromClick = true; UI.openBoard(pk); } else if (pk.type === 'landmark') UI.openLandmark(pk); }
+function open(pk) { if (pk.type === 'stall') UI.openStall(pk); else if (pk.type === 'board') { pk.fromClick = true; UI.openBoard(pk); } else if (pk.type === 'landmark') UI.openLandmark(pk); else if (pk.type === 'trade' && FW.trade) FW.trade.open(pk); else if (FW.v13) FW.v13.open(pk); }
 function clickAt(x, y) {
   mouse.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); const hit = ray.intersectObjects(S.pickables, false)[0];
   if (hit) { const pk = pickInfo(hit); if (pk.dist > 22 && pk.type !== 'landmark') { UI.setGoto({ x: pk.x, z: pk.z, label: pk.name, auto: true }); S.goto.auto = true; return toast('Walking there… tap again when you arrive.'); } return open(pk); }
   const pt = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt) && pt.distanceTo(camera.position) < 140) { S.walkTo = { x: FW.clamp(pt.x, BOUND.x0, BOUND.x1), z: FW.clamp(pt.z, BOUND.z0, BOUND.z1) }; if (S.goto) S.goto.auto = false; tapRing.position.set(S.walkTo.x, 0.15, S.walkTo.z); tapRing.visible = true; } }
 function nearestPick() { let best = null, bd = 9; for (const o of S.pickables) { const p = o.userData.pick; if (!o.userData.wp) { const v = new THREE.Vector3(); o.getWorldPosition(v); o.userData.wp = p.type === 'stall' ? frontOf(o) : { x: v.x, z: v.z, cx: v.x, cz: v.z }; } const w = o.userData.wp, d = Math.hypot(w.x - S.me.x, w.z - S.me.z); if (d < bd && p.type !== 'landmark') { bd = d; best = o; } } return best; }
+// On a phone there is no F key: the prompt itself is a button, and its text says to tap (the 👆 Interact button does the same)
+$('prompt').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); interact(); });
 function interact() { const o = nearestPick(); if (!o) return toast('Nothing to interact with nearby. Walk up to a stall or billboard.'); open(pickInfo({ object: o, parent: o.parent })); }
 function emote(i) { S.emote = i; A.setEmote(meG.g, i); FW.sky.pop(); }
 function toggleCam() { cam.first = !cam.first; cam.pitch = cam.first ? 0 : 0.42; if (meG.g) meG.g.visible = !cam.first; $('bCam').textContent = cam.first ? '👁 First person' : '🎥 Third person'; }
@@ -203,18 +216,43 @@ function collide(p) {
 }
 function camFree(x, y, z) { if (y > 5.2) return true; for (const q of S.solids) { if (q.cx !== undefined) continue; if (x > q.x0 - 0.9 && x < q.x1 + 0.9 && z > q.z0 - 0.9 && z < q.z1 + 0.9) { if (q.x1 - q.x0 > 8 || q.z1 - q.z0 > 8) { if (y < 12) return false; } else if (y < 4.9) return false; } } return true; }
 let last = performance.now(), frames = 0, stepAcc = 0, vx = 0, vz = 0, fpsAcc = 0, fpsN = 0, lowStreak = 0;
+// v12: one anonymous frame-rate report per visit, measured 15 to 45 s after the world starts, only while it is
+// visible and not paused, so staff can see how real phones run it (Admin → Farm World speed). No personal data.
+const PERF = { t0: 0, d: [], sent: (() => { try { return sessionStorage.getItem('fw_perf') === '1'; } catch (_) { return true; } })(),
+  // shorter windows only for automated tests on a local machine (?perftest)
+  w: /[?&]perftest\b/.test(location.search) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? [1000, 4000, 5] : [15000, 45000, 60] };
+function perfSample(ms) {
+  if (PERF.sent || document.hidden || S.pause || !S.city || ms <= 0 || ms > 1000) { if (document.hidden) PERF.t0 = 0; return; }
+  const now = performance.now(); if (!PERF.t0) { PERF.t0 = now; PERF.d = []; return; }
+  const el = now - PERF.t0; if (el > PERF.w[0]) PERF.d.push(ms);
+  if (el < PERF.w[1] || PERF.d.length < PERF.w[2]) return;
+  PERF.sent = true; try { sessionStorage.setItem('fw_perf', '1'); } catch (_) {}
+  const d = PERF.d.slice().sort((a, b) => a - b), at = (q) => d[Math.min(d.length - 1, Math.floor(q * d.length))];
+  const ua = navigator.userAgent || '';
+  const device = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ? 'tablet' : /Mobi|Android|iPhone|iPod/i.test(ua) ? 'phone' : 'desktop';
+  const os = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) ? 'ios' : /Windows/i.test(ua) ? 'windows' : /Mac OS X|Macintosh/i.test(ua) ? 'mac' : /Linux/i.test(ua) ? 'linux' : 'other';
+  const browser = /SamsungBrowser/i.test(ua) ? 'samsung' : /Edg\//i.test(ua) ? 'edge' : /Firefox|FxiOS/i.test(ua) ? 'firefox' : /Chrome|CriOS/i.test(ua) ? 'chrome' : /Safari/i.test(ua) ? 'safari' : 'other';
+  let gpu = ''; try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).slice(0, 80); } catch (_) {}
+  api(FW.API, { action: 'perf', device, os, browser, gpu, cores: navigator.hardwareConcurrency || 0, memory_gb: navigator.deviceMemory || 0,
+    quality: S.tier, fps_median: (1000 / at(0.5)).toFixed(1), fps_low: (1000 / at(0.95)).toFixed(1), seconds: Math.max(10, Math.round((now - PERF.t0 - PERF.w[0]) / 1000)) }).catch(() => {});
+}
 function frame(now) {
+  perfSample(now - last);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; frames++; const t = now / 1000;
   fpsN++; if (!fpsAcc) fpsAcc = now; if (now - fpsAcc > 3000) { const avg = (now - fpsAcc) / 1000 / fpsN; S.fps = Math.round(1 / avg); if ($('fps')) $('fps').textContent = S.fps + ' fps · ' + S.tier; if (S.quality === 'auto' && !S.autoLow) { lowStreak = avg > 0.034 ? lowStreak + 1 : 0; if (lowStreak >= 2) { lowStreak = 0; if (S.autoTier === 'high') S.autoTier = 'medium'; else S.autoLow = true; setQuality('auto'); toast('Switched to lighter graphics for smoother movement (Menu → Graphics).'); } } fpsAcc = now; fpsN = 0; }
   let ix = (S.keys.KeyD || S.keys.ArrowRight ? 1 : 0) - (S.keys.KeyA || S.keys.ArrowLeft ? 1 : 0) + S.joy.x, iz = (S.keys.KeyS || S.keys.ArrowDown ? 1 : 0) - (S.keys.KeyW || S.keys.ArrowUp ? 1 : 0) + S.joy.y;
   if (S.keys.KeyQ) cam.yaw += dt * 1.6; if (S.keys.KeyE) cam.yaw -= dt * 1.6;
+  // v4 driving: the vehicle takes the same inputs; the camera swings round behind it
+  const driving = !!(FW.drive && FW.drive.on);
+  if (driving) { FW.drive.step(dt, ix, iz); ix = 0; iz = 0; vx = 0; vz = 0; S.walkTo = null; if (S.goto) S.goto.auto = false;
+    let dy = FW.drive.camYaw() + (cam.first ? Math.PI : 0) - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); cam.yaw += dy * Math.min(1, dt * 2.2); }
   let wx = 0, wz = 0, mag = Math.hypot(ix, iz), run = S.keys.ShiftLeft || S.keys.ShiftRight || S.run;
   if (mag > 0.05) { const n = 1 / Math.max(1, mag), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); wx = (-ix * cy - iz * sy) * n; wz = (ix * sy - iz * cy) * n; mag = Math.min(1, mag); S.walkTo = null; if (S.goto) S.goto.auto = false; }
   else { const tgt = S.walkTo || (S.goto && S.goto.auto ? S.goto : null); if (tgt) { const dx = tgt.x - S.me.x, dz = tgt.z - S.me.z, d = Math.hypot(dx, dz); if (d < 1.2) { if (S.walkTo) { S.walkTo = null; tapRing.visible = false; } if (S.goto && S.goto.auto) S.goto.auto = false; } else { wx = dx / d; wz = dz / d; mag = Math.min(1, d / 3); run = d > 30 || run; } } }
   const sp = (run ? 12 : 7) * mag, ax = wx * sp, az = wz * sp, k = Math.min(1, dt * 9); vx += (ax - vx) * k; vz += (az - vz) * k; const speed = Math.hypot(vx, vz), moving = speed > 0.3;
   if (moving) { const ox = S.me.x, oz = S.me.z; S.me.x += vx * dt; S.me.z += vz * dt; collide(S.me); if (Math.hypot(S.me.x - ox, S.me.z - oz) < speed * dt * 0.2) { vx *= 0.5; vz *= 0.5; } let da = Math.atan2(vx, vz) - S.me.ry; da = Math.atan2(Math.sin(da), Math.cos(da)); S.me.ry += da * Math.min(1, dt * 12); stepAcc += speed * dt; if (stepAcc > 2.2) { stepAcc = 0; FW.sky.step(); } }
   S.me.mv = moving ? 1 : 0; if (S.walkTo) { tapRing.visible = true; tapRing.scale.setScalar(1 + Math.sin(t * 6) * 0.15); } else tapRing.visible = false;
-  const g = meG.g; if (g) { g.position.set(S.me.x, 0, S.me.z); g.rotation.y = S.me.ry; A.animate(g, Math.min(1, speed / 7), dt); }
+  const g = meG.g; if (g) { g.visible = !driving && !cam.first; g.position.set(S.me.x, 0, S.me.z); g.rotation.y = S.me.ry; A.animate(g, Math.min(1, speed / 7), dt); }
   for (const o of S.peers.values()) { const dx = o.tx - o.g.position.x, dz = o.tz - o.g.position.z, d = Math.hypot(dx, dz), mv = d > 0.08; const kk = Math.min(1, dt * (d > 6 ? 12 : 5)); o.g.position.x += dx * kk; o.g.position.z += dz * kk;
     let da = o.try - o.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); o.g.rotation.y += da * Math.min(1, dt * 8); A.animate(o.g, mv ? Math.min(1, d * 1.2) : 0, dt); }
   // camera
@@ -225,16 +263,16 @@ function frame(now) {
     let ft = 1, hx = S.me.x, hy = 1.8, hz = S.me.z; for (; ft > 0.12; ft -= 0.08) { const px = hx + (tx - hx) * ft, py = hy + (ty - hy) * ft, pz = hz + (tz - hz) * ft; if (camFree(px, py, pz)) break; }
     const cx2 = hx + (tx - hx) * ft, cy2 = hy + (ty - hy) * ft, cz2 = hz + (tz - hz) * ft;
     if (frames < 3) cam.pos.set(cx2, cy2, cz2); else { const kk = ft < 1 ? Math.min(1, k2 * 2.5) : k2; cam.pos.x += (cx2 - cam.pos.x) * kk; cam.pos.y += (cy2 - cam.pos.y) * kk; cam.pos.z += (cz2 - cam.pos.z) * kk; } cam.pos.y = Math.max(cam.pos.y, 0.8); camera.position.copy(cam.pos); camera.lookAt(S.me.x, fy, S.me.z); }
-  rtSend(now); FW.sky.update(dt, S.me);
+  rtSend(now); FW.sky.update(dt, S.me); if (FW.look) FW.look.update(dt); if (FW.stream) FW.stream.update(S.me, camera.far);
   for (const fn of FW.build.anim) fn(t, dt);
   if (S.goto) { beacon.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.2); const d = Math.hypot(S.goto.x - S.me.x, S.goto.z - S.me.z); if (d < 3.5 && !S.goto.auto) { S.goto = null; gotoChanged(); toast('You have arrived.'); } else { $('gotoTxt').textContent = (S.goto.label || 'Destination') + ' · ' + Math.round(d) + ' m'; const ang = Math.atan2(S.goto.x - S.me.x, S.goto.z - S.me.z) - cam.yaw + Math.PI; $('gotoArrow').style.transform = 'rotate(' + (-ang * 180 / Math.PI + 180) + 'deg)'; } }
-  if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? 'F · ' + (pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
+  if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? (TOUCH ? '👆 Tap here · ' : 'F · ') + (pk.prompt ? pk.prompt : pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
   if (frames % 4 === 0) UI.drawMini();
   // honest ad metrics: a billboard counts as viewed after 1.2 s on screen within 60 m
   camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
   for (const b of S.boards) { if (!b.id || b.sent) continue; if (Math.hypot(b.x - S.me.x, b.z - S.me.z) < 60 && frustum.containsPoint(b.g.userData.panel.getWorldPosition(new THREE.Vector3()))) { b.seen += dt; if (b.seen > 1.2) { b.sent = true; api(FW.API, { action: 'ad_event', kind: 'view', id: b.id }).catch(() => {}); } } }
   if (S.paused3d) { requestAnimationFrame(frame); return; }
-  if (FW.life) FW.life.update(t, dt); if (post.on) { post.grade.uniforms.uTime.value = t % 10; post.composer.render(dt); } else renderer.render(scene, camera); requestAnimationFrame(frame);
+  if (FW.life) FW.life.update(t, dt); if (post.on) { post.grade.uniforms.uTime.value = t % 10; post.composer.render(dt); if (FW.look) FW.look.afterRender(); } else renderer.render(scene, camera); if (FW.look) FW.look.afterRender(); requestAnimationFrame(frame);
 }
 
 
@@ -245,7 +283,7 @@ $('bMenu').onclick = (e) => { e.stopPropagation(); menu(); };
 $('menu').addEventListener('click', (e) => { if (e.target.closest('button,a') && e.target.id !== 'bQual') menu(false); });
 addEventListener('pointerdown', (e) => { if (!$('menu').hidden && !e.target.closest('#menu,#bMenu')) menu(false); });
 $('bHud').onclick = toggleHud;
-$('bSaver').onclick = () => { S.dataSaver = !S.dataSaver; try { localStorage.setItem('fw.saver', S.dataSaver ? '1' : '0'); } catch (_) {} if (S.dataSaver) { S.autoLow = false; setQuality('low'); FW.life.setDensity(0.2); FW.sky.setWeather(null); } else setQuality('auto'); $('bSaver').querySelector('b').textContent = S.dataSaver ? 'On' : 'Off'; toast(S.dataSaver ? 'Data saver on: lightest graphics, fewer people and cars, no weather downloads.' : 'Data saver off.'); };
+$('bSaver').onclick = () => { S.dataSaver = !S.dataSaver; if (S.dataSaver && S.sound) { FW.sky.setSound(false); try { localStorage.setItem('fw.sound', '1'); } catch (_) {} $('bSound').textContent = '🔈 Sound off'; } try { localStorage.setItem('fw.saver', S.dataSaver ? '1' : '0'); } catch (_) {} if (S.dataSaver) { S.autoLow = false; setQuality('low'); FW.life.setDensity(0.2); FW.sky.setWeather(null); } else setQuality('auto'); $('bSaver').querySelector('b').textContent = S.dataSaver ? 'On' : 'Off'; toast(S.dataSaver ? 'Data saver on: lightest graphics, fewer people and cars, no weather downloads.' : 'Data saver off.'); };
 $('b2d').onclick = () => UI.open2D();
 $('bLang').onclick = () => UI.chooseLang();
 $('bHelp').onclick = () => FW.modal(h('h3', null, 'Controls'), h('div', { class: 'card' }, h('div', null, 'W A S D or arrows · move (Shift to run)'), h('div', null, 'Drag · look around · wheel or pinch · zoom'), h('div', null, 'Click the ground · walk there'), h('div', null, 'F · open the stall or billboard in front of you'), h('div', null, 'B · find produce · M · Africa map · T · live market'), h('div', null, 'C · first/third person · 1–6 · emotes · / · chat · H · hide interface')),
@@ -261,7 +299,9 @@ $('chatForm').addEventListener('submit', async (e) => { e.preventDefault(); cons
 $('tabChat').onclick = () => UI.setTab('chat'); $('tabLive').onclick = () => UI.setTab('live');
 $('bAvatar').onclick = UI.openAvatar; $('bMap').onclick = UI.openMap; $('bSearch').onclick = UI.openSearch; $('bShop').onclick = () => UI.openShop(); $('bCam').onclick = toggleCam; $('bAct').onclick = interact;
 $('bRun').onclick = () => { S.run = !S.run; $('bRun').classList.toggle('on', S.run); };
-$('bSound').onclick = () => { FW.sky.setSound(!S.sound); $('bSound').textContent = S.sound ? '🔊 Sound on' : '🔈 Sound off'; };
+$('bSound').onclick = () => { if (S.dataSaver && !S.sound) return toast('Sound is off while Data saver is on.'); FW.sky.setSound(!S.sound); $('bSound').textContent = S.sound ? '🔊 Sound on' : '🔈 Sound off'; };
+if ($('vol')) { $('vol').value = String(Math.round(FW.sky.volume() * 100)); $('vol').oninput = (e) => FW.sky.volume(+e.target.value / 100); }
+FW.sky.restoreSound();
 $('bQual').onclick = () => { const o = ['auto', 'high', 'medium', 'low'], n = o[(o.indexOf(S.quality) + 1) % o.length]; S.autoLow = false; setQuality(n); toast('Graphics: ' + n); };
 $('bCart').onclick = () => UI.openCart(); $('bDm').onclick = () => UI.openDmList();
 $('gotoX').onclick = () => { S.goto = null; gotoChanged(); }; $('gotoGo').onclick = () => { if (S.goto) S.goto.auto = true; };

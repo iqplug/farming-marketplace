@@ -12,7 +12,9 @@ final class SecurityHeaders
 
         header('X-Frame-Options: DENY');
         header('X-Content-Type-Options: nosniff');
-        header('X-XSS-Protection: 1; mode=block');
+        header_remove('X-Powered-By');
+        // The old browser XSS filter is gone from current browsers and could be abused in old ones; "0" is the advice.
+        header('X-XSS-Protection: 0');
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
 
@@ -41,9 +43,9 @@ final class SecurityHeaders
             "img-src 'self' data: blob: https:",
             "font-src 'self' data: https://fonts.gstatic.com",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com",
-            "connect-src 'self' https://api.anthropic.com https://www.instagram.com",
-            "frame-src https://www.instagram.com https://checkout.paystack.com https://checkout.flutterwave.com",
+            "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com",
+            "connect-src 'self' blob: " . self::realtimeOrigin() . "https://www.instagram.com",
+            "frame-src https://www.instagram.com https://checkout.paystack.com https://checkout.flutterwave.com https://www.youtube-nocookie.com https://www.facebook.com",
         ];
 
         $csp = implode('; ', $directives) . ';';
@@ -56,6 +58,17 @@ final class SecurityHeaders
     private static function isHttps(): bool
     {
         return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+            || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
+            // behind Cloudflare the origin may be reached over plain HTTP; the visitor's own connection is what HSTS is about
+            || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    }
+
+    /** The Farm World realtime server (RT_URL, wss://...) so the browser may open its WebSocket. */
+    private static function realtimeOrigin(): string
+    {
+        $u = (string)(getenv('RT_URL') ?: '');
+        $p = $u !== '' ? parse_url($u) : false;
+        if (!$p || empty($p['host']) || !in_array($p['scheme'] ?? '', ['ws', 'wss'], true)) return '';
+        return $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . (int)$p['port'] : '') . ' ';
     }
 }

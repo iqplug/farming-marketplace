@@ -50,7 +50,7 @@ final class MarketplaceValidator
             return ['error' => 'Valid email is required.', 'shipping' => $shipping];
         }
         $gateway = sanitize($input['gateway'] ?? 'wallet');
-        $allowed = ['wallet', 'manual', 'iqpbox_wallet', 'paystack', 'flutterwave', 'forgelayer', 'nowpayments'];
+        $allowed = ['wallet', 'manual', 'iqpbox_wallet', 'paystack', 'flutterwave', 'momo', 'forgelayer', 'nowpayments'];
         if (!in_array($gateway, $allowed, true)) {
             return ['error' => 'Invalid payment gateway.', 'shipping' => $shipping];
         }

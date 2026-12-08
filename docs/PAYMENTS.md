@@ -50,3 +50,13 @@ Webhook security: Paystack requests must carry `x-paystack-signature` = HMAC-SHA
 
 ## Not tested
 Real Paystack or Flutterwave calls (no keys and no network access to them from the build environment). Field names follow their public docs; run the sandbox checklist before launch.
+
+## Crypto: USDT / USDC through ForgeLayer (v12)
+
+Off until `FORGELAYER_API_KEY` and `FORGELAYER_WEBHOOK_SECRET` are set. Get legal advice first (CBN rules on crypto from Nigerian customers).
+
+1. The buyer places the order, then on the order page picks a token and network (Ethereum, BNB Smart Chain or Tron, as ForgeLayer offers).
+2. IQP asks ForgeLayer for a deposit address for that order and fixes the price for 15 minutes: naira total ÷ the USD rate in Admin → Currencies, plus `FORGELAYER_FX_MARGIN` percent (default 1), rounded up to the cent.
+3. ForgeLayer sends `deposit_confirmed` to `/api/webhooks/forgelayer.php`, signed with HMAC-SHA256 of the body in `X-Webhook-Signature`. IQP refuses unsigned messages and messages more than 5 minutes old, counts each transaction once, and checks the token contract.
+4. When the confirmed total reaches the amount, the order is paid into escrow like a card payment (gateway `forgelayer`, reference `FL-<tx hash>`). Part payments wait for a top-up at the same address.
+5. A wrong token, an extra payment, or a payment more than an hour after the quote expired goes to Admin → 🪙 Crypto payments for staff to Accept or mark Returned. Coins are returned by hand from the ForgeLayer account.

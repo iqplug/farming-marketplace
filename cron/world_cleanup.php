@@ -7,3 +7,5 @@ require_once dirname(__DIR__) . '/config/helpers.php';
 $r = \IqpBox\Services\ChatService::purge();
 $r['presence'] = \DB::run('DELETE FROM world_presence WHERE updated_at < (NOW() - INTERVAL 5 MINUTE)');
 echo date('c') . ' ' . json_encode($r) . "\n";
+
+cronMark('world_cleanup');

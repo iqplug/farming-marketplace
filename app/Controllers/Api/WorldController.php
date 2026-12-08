@@ -48,6 +48,7 @@ final class WorldController
                 'weather'     => JsonResponse::success(['weather' => \IqpBox\Services\WeatherService::forCity((int)($_GET['city_id'] ?? 0))]),
                 'insights'    => JsonResponse::success($this->world->insights($this->requireLogin())),
                 'offer'       => $this->offer(),
+                'perf'        => $this->perf(),
                 'admin_pending' => $this->adminPending(),
                 'admin_moderate' => $this->adminModerate(),
                 'admin_ad_review' => $this->adminAdReview(),
@@ -112,7 +113,8 @@ final class WorldController
         JsonResponse::success($this->world->sync(
             $key, $u ? (int)$u['id'] : null, $name, $av,
             (int)($_POST['city_id'] ?? 0), (float)($_POST['x'] ?? 0), (float)($_POST['z'] ?? 0), (float)($_POST['ry'] ?? 0),
-            (int)($_POST['since'] ?? 0), (int)($_POST['emote'] ?? 0), (int)($_POST['mv'] ?? 0), (int)($_POST['since_sale'] ?? 0), (int)($_POST['since_dm'] ?? 0)
+            (int)($_POST['since'] ?? 0), (int)($_POST['emote'] ?? 0), (int)($_POST['mv'] ?? 0), (int)($_POST['since_sale'] ?? 0), (int)($_POST['since_dm'] ?? 0),
+            (string)($_POST['veh'] ?? ''), (float)($_POST['spd'] ?? 0)
         ) + ['fade' => \IqpBox\Services\ChatService::fadeSeconds()]);
     }
 
@@ -229,6 +231,15 @@ final class WorldController
         $r = ChatService::sendDm($u, (int)($_POST['to'] ?? 0), (string)($_POST['body'] ?? ''), (int)($_POST['stall_id'] ?? 0) ?: null);
         RealtimeService::publishUser((int)($_POST['to'] ?? 0), ['t' => 'dm']);
         JsonResponse::success($r);
+    }
+
+    /** One anonymous frame-rate report per visit (v12, WorldPerfService). Signed-in or not. */
+    private function perf(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') JsonResponse::failure('Use POST.', 405, [], ApiErrorCode::VALIDATION_FAILED);
+        verifyCsrf();
+        \IqpBox\Services\WorldPerfService::record($_POST);
+        JsonResponse::success(['ok' => true]);
     }
 
     private function report(): void

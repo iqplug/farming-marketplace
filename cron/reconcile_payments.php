@@ -13,3 +13,17 @@ try {
     $rel = \IqpBox\Services\OrderLifecycleService::autoReleaseDue();
     echo date('c') . ' ' . json_encode(['orders_expired' => $exp, 'milestones_auto_released' => $rel]) . "\n";
 } catch (\Throwable $e) { error_log('order lifecycle cron: ' . $e->getMessage()); echo "lifecycle error (see log)\n"; }
+
+// v12: close group buys past their deadline (orders for successful groups, notices for missed ones)
+try { echo date('c') . ' group buys ' . json_encode(\IqpBox\Services\GroupBuyService::closeDue()) . "\n"; }
+catch (\Throwable $e) { error_log('group buys cron: ' . $e->getMessage()); }
+
+// v12: close auctions that have ended (the top bidder gets an unpaid order). The product page also closes them when viewed.
+try { echo date('c') . ' auctions ' . json_encode(\IqpBox\Services\AuctionService::closeDue()) . "\n"; }
+catch (\Throwable $e) { error_log('auctions cron: ' . $e->getMessage()); }
+
+// v13: repeat baskets that are due go into the cart (never charged), and low-stock alerts
+try { echo date('c') . ' baskets ' . \IqpBox\Services\BasketService::runDue() . ' low_stock ' . \IqpBox\Services\SellerToolsService::runLowStock() . "\n"; }
+catch (\Throwable $e) { error_log('v13 cron: ' . $e->getMessage()); }
+
+cronMark('reconcile_payments');
