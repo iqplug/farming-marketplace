@@ -34,7 +34,7 @@
           <label><span style="color:#0D4D2C;font-size:12px;display:block;margin-bottom:5px">Homepage numbers: show a count only from</span><input name="stats_min_display" type="number" min="1" value="<?= $sv('stats_min_display','10') ?>" class="admin-input" style="width:100%"/></label>
           <label><span style="color:#0D4D2C;font-size:12px;display:block;margin-bottom:5px">Unpaid orders expire after (hours)</span><input name="order_expiry_hours" type="number" min="1" value="<?= $sv('order_expiry_hours','24') ?>" class="admin-input" style="width:100%"/></label>
           <label><span style="color:#0D4D2C;font-size:12px;display:block;margin-bottom:5px">Escrow releases this many days after shipping, if no problem is reported</span><input name="escrow_auto_release_days" type="number" min="1" value="<?= $sv('escrow_auto_release_days','7') ?>" class="admin-input" style="width:100%"/></label>
-          <label><span style="color:#0D4D2C;font-size:12px;display:block;margin-bottom:5px">Features in development to show (comma list, normally empty: farmpass, iqpscore, cropchain, weather, insurance, lend, farmstore, farmwork, community)</span><input name="features_enabled" value="<?= $sv('features_enabled','') ?>" class="admin-input" style="width:100%"/></label>
+          <label><span style="color:#0D4D2C;font-size:12px;display:block;margin-bottom:5px">Extra features to show (comma list, normally empty; "farmpass" adds a Farm passport tab to sellers' dashboards)</span><input name="features_enabled" value="<?= $sv('features_enabled','') ?>" class="admin-input" style="width:100%"/></label>
         </div>
       </div>
       <div class="card" style="padding:22px;margin-bottom:18px">

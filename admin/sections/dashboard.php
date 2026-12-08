@@ -200,7 +200,9 @@
           <td style="color:#5E655C;font-size:11px"><?=date('d M Y H:i',strtotime($p['created_at']))?></td>
           <td>
             <div style="display:flex;gap:4px;flex-wrap:wrap">
+              <?php if ((float)$p['price'] <= 0): ?><a class="btn btn-green btn-sm" href="?section=products&s=pricing">🏷️ Set price</a><?php else: ?>
               <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="product_status"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><input type="hidden" name="status" value="active"/><button class="btn btn-green btn-sm">✓ Approve</button></form>
+              <?php endif; ?>
               <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="product_status"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><input type="hidden" name="status" value="rejected"/><button class="btn btn-red btn-sm">✕ Reject</button></form>
               <a href="<?= SITE_URL ?>/products.php?p=<?=$p['id']?>" target="_blank" class="btn btn-gray btn-sm">👁 View</a>
             </div>

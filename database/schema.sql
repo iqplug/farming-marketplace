@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS `orders` (
   `subtotal` DECIMAL(12,2) DEFAULT 0.00,
   `shipping_cost` DECIMAL(12,2) DEFAULT 0.00,
   `total` DECIMAL(12,2) DEFAULT 0.00,
-  `status` VARCHAR(32) DEFAULT 'processing',
+  `status` VARCHAR(32) DEFAULT 'pending',
   `payment_status` VARCHAR(32) DEFAULT 'unpaid',
   `shipping_name` VARCHAR(191) DEFAULT NULL,
   `shipping_email` VARCHAR(191) DEFAULT NULL,

@@ -1,6 +1,7 @@
 <?php
 // Admin section: products (included by admin/index.php; shares its variables)
       $sf      = preg_replace('/[^a-z]/','', $_GET['s'] ?? '');
+      if ($sf === 'pricing') { include __DIR__ . '/products_pricing.php'; return; }
       $pq      = trim((string)($_GET['q'] ?? ''));
       $pPage   = max(1, (int)($_GET['pg'] ?? 1));
       $pPer    = 25;
@@ -29,6 +30,7 @@
       <div class="page-title" style="margin:0">🌿 Products</div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">
         <?php $nChanges = (int)(\DB::fetch('SELECT COUNT(*) n FROM products WHERE pending_changes IS NOT NULL OR pending_image IS NOT NULL')['n'] ?? 0); ?>
+        <a href="?section=products&s=pricing" class="btn btn-green btn-sm">🏷️ Price and approve in bulk</a>
         <?php foreach([''=> 'All','pending'=>'Pending','active'=>'Active','changes'=>'Changes waiting (' . $nChanges . ')','rejected'=>'Rejected','inactive'=>'Inactive'] as $v=>$l): ?>
           <a href="?section=products&s=<?=$v?>&pg=1" class="btn <?=($sf===$v)?'btn-green':'btn-gray'?> btn-sm"><?=$l?></a>
         <?php endforeach; ?>

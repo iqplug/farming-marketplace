@@ -23,9 +23,8 @@ final class PageRenderer
         'register' => ['Create an account', false], 'dashboard' => ['Your account', true], 'contact' => ['Contact us', false],
         'cart' => ['Your cart', true], 'privacy' => ['Privacy policy', false], 'terms' => ['Terms of use', false],
         'tracking' => ['Track an order', false], 'notifications' => ['Notifications', true], 'messages' => ['Messages', true],
-        'farmpass' => ['FarmPass', false], 'iqpscore' => ['IQPScore', false], 'cropchain' => ['CropChain', false],
-        'weather' => ['Weather', false], 'insurance' => ['Insurance', false], 'lend' => ['Farm loans', false],
-        'farmstore' => ['Farm store', false], 'farmwork' => ['Farm work', false], 'community' => ['Community', false],
+        'farmpass' => ['Bag QR records', true], 'iqpscore' => ['IQPScore', true], 'cropchain' => ['Bag QR records', true],
+        'weather' => ['Farm weather: 7-day forecast with farm reminders', false], 'insurance' => ['Partner services', true], 'lend' => ['Partner services', true],
     ];
 
     public function __construct(

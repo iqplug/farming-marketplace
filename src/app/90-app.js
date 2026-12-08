@@ -1,6 +1,6 @@
 // ── ADDRESSES ──────────────────────────────────────────────
 // Same map as app/Http/PageRenderer.php: /shop, /b2b, /product/<slug>, /rfq/<id>, /blog/<slug>, /orders/<ref>, /farm-world, /<tab>.
-const APP_TABS = ["shop","faq","prices","haulage","ai","journey","export","farmpass","iqpscore","cropchain","weather","insurance","lend","farmstore","farmwork","community","login","forgot","reset","register","dashboard","contact","cart","privacy","terms","blog","tracking","notifications","messages"];
+const APP_TABS = ["shop","faq","prices","haulage","ai","journey","export","farmpass","iqpscore","cropchain","weather","insurance","lend","login","forgot","reset","register","dashboard","contact","cart","privacy","terms","blog","tracking","notifications","messages"];
 const PAGE_TITLES = { home: "Farm produce from Nigeria, paid through escrow", shop: "Shop farm produce", prices: "Farm produce prices in Nigeria", haulage: "Haulage board", marketplace: "Bulk buying", blog: "Blog", ai: "AI farm advisor", journey: "Our story", export: "Export hub", login: "Sign in", register: "Create an account", dashboard: "Your account", contact: "Contact us", faq: "Questions and answers", cart: "Your cart", privacy: "Privacy policy", terms: "Terms of use", tracking: "Track an order", notifications: "Notifications", messages: "Messages", "order-detail": "Your order", world3d: "Farm World", notfound: "Page not found" };
 function routeFromPath(pathname) {
     const seg = String(pathname || "/").replace(/^\/+|\/+$/g, "").split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch (_) { return x; } });
@@ -169,16 +169,13 @@ function IQPBoxUltra() {
         marketplace: React.createElement(MarketplacePage, { user, setNav }),
         ai: React.createElement(AIPage, { user, setNav }),
         journey: React.createElement("div", { className: "afade", style: { maxWidth: 1400, margin: "0 auto" } }, React.createElement(JourneySection)),
-        export: React.createElement(GlobalExportPage),
-        farmpass: React.createElement(GlobalExportPage),
-        iqpscore: React.createElement(GlobalExportPage),
-        cropchain: React.createElement(GlobalExportPage),
-        weather: React.createElement(GlobalExportPage),
-        insurance: React.createElement(GlobalExportPage),
-        lend: React.createElement(GlobalExportPage),
-        farmstore: React.createElement(GlobalExportPage),
-        farmwork: React.createElement(GlobalExportPage),
-        community: React.createElement(GlobalExportPage),
+        export: React.createElement(GlobalExportPage, { setNav }),
+        weather: React.createElement(WeatherPage, { user }),
+        farmpass: React.createElement(GoDashboard, { hash: "bags" }),
+        cropchain: React.createElement(GoDashboard, { hash: "bags" }),
+        iqpscore: React.createElement(GoDashboard, { hash: "score" }),
+        insurance: React.createElement(GoDashboard, { hash: "partners" }),
+        lend: React.createElement(GoDashboard, { hash: "partners" }),
         haulage: React.createElement(HaulagePage, { user, setNav }),
         login: React.createElement(LoginPage, { setNav, setUser }),
         forgot: React.createElement(ForgotPage, { setNav }),
@@ -200,7 +197,7 @@ function IQPBoxUltra() {
         admin: React.createElement(AdminPrompt),
     };
     const isAdmin = nav === "admin";
-    const featureOff = ["farmpass","iqpscore","cropchain","weather","insurance","lend","farmstore","farmwork","community"].includes(nav) && !(((window.__iqpSettings || {}).features || []).includes(nav));
+    const featureOff = ["insurance","lend"].includes(nav) && !partnersOn();   // loans and insurance exist only through partners
     const content = (!featureOff && pages[nav]) || pages.notfound;
     return React.createElement(React.Fragment, null, React.createElement("style", null, css), React.createElement("div", { style: { minHeight: "100vh", background: "var(--paper)" } }, React.createElement(Header, { nav, setNav, cart, user, setUser, notifCount, globalSearch, setGlobalSearch }), React.createElement("main", { id: "main", tabIndex: -1, className: "wrapx", style: { paddingTop: 24, paddingBottom: 60 } }, content), React.createElement(Footer, { setNav }), React.createElement(HelpButton, { setNav }), React.createElement(BottomBar, { nav, setNav, user })));
 }

@@ -289,7 +289,7 @@ const NotificationsInner = ({ user, setNav }) => {
 
         React.createElement("div",{style:{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap"}},
             [["all","All"],["unread","Unread"],["order","Orders"],["payment","Payments"],["alert","Alerts"],["info","Info"]].map(([v,l])=>
-                React.createElement("button",{key:v,onClick:()=>setFilter(v),style:{padding:"7px 14px",borderRadius:999,fontSize: 14,fontWeight:600,border:`1px solid ${filter===v?"var(--green)":"var(--line)"}`,background:filter===v?"rgba(18,99,58,.12)":"transparent",color:filter===v?"var(--green)":"var(--green-dark)",cursor:"pointer",fontFamily:"inherit"}},
+                React.createElement("button",{key:v,"aria-pressed":filter===v,onClick:()=>setFilter(v),style:{padding:"7px 14px",borderRadius:999,fontSize: 14,fontWeight:600,border:`1px solid ${filter===v?"var(--green)":"var(--line)"}`,background:filter===v?"rgba(18,99,58,.12)":"transparent",color:filter===v?"var(--green)":"var(--green-dark)",cursor:"pointer",fontFamily:"inherit"}},
                     l+(v==="unread"?` (${unread})`:"")
                 )
             )

@@ -21,7 +21,7 @@ const FarmTab = ({ user }) => {
         React.createElement("button", { className: "btn btn-p", onClick: save }, "Save farm page"),
         React.createElement("h4", { style: { margin: "8px 0 0" } }, "Photos (" + (f.photos || []).length + " of 6)"),
         React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } }, (f.photos || []).map((p) => React.createElement("figure", { key: p.id, style: { margin: 0, width: 120 } },
-            React.createElement("img", { src: "/" + p.path, alt: p.caption || "Farm photo", style: { width: 120, height: 90, objectFit: "cover", borderRadius: 6 } }),
+            React.createElement("img", { onError: (e) => { e.currentTarget.style.display = "none"; }, src: "/" + p.path, alt: p.caption || "Farm photo", style: { width: 120, height: 90, objectFit: "cover", borderRadius: 6 } }),
             React.createElement("button", { className: "btn btn-sm", onClick: async () => { const r = await v13post("api/farm.php", { action: "remove_photo", id: p.id }); setMsg(r.message); if (r.farm) setF(r.farm); } }, "Remove")))),
         React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
             React.createElement("input", { type: "file", accept: "image/*", "aria-label": "Farm photo", onChange: (e) => setPh(e.target.files[0] || null) }),
@@ -103,7 +103,7 @@ const ProductExtras = ({ p }) => {
             React.createElement("p", { style: { margin: "0 0 6px" } }, farm.name + "'s farm in " + farm.lga + ", " + farm.state + " · grows " + farm.crops + (farm.harvest_months.length ? " · harvests in " + farm.harvest_months.map((m) => MONTHS[m - 1]).join(", ") : "")),
             farm.about ? React.createElement("p", { style: { margin: "0 0 6px", color: "var(--muted)" } }, farm.about) : null,
             graded ? React.createElement("p", { style: { margin: "0 0 6px" } }, graded + " lots graded: " + g.A + " A, " + g.B + " B, " + g.C + " C") : null,
-            farm.photos.length ? React.createElement("div", { style: { display: "flex", gap: 8, overflowX: "auto" } }, farm.photos.map((ph) => React.createElement("img", { key: ph.id, src: "/" + ph.path, alt: ph.caption || "Farm photo", loading: "lazy", style: { width: 160, height: 110, objectFit: "cover", borderRadius: 8 } }))) : null) : null);
+            farm.photos.length ? React.createElement("div", { style: { display: "flex", gap: 8, overflowX: "auto" } }, farm.photos.map((ph) => React.createElement("img", { onError: (e) => { e.currentTarget.style.display = "none"; }, key: ph.id, src: "/" + ph.path, alt: ph.caption || "Farm photo", loading: "lazy", style: { width: 160, height: 110, objectFit: "cover", borderRadius: 8 } }))) : null) : null);
 };
 
 // C4: gift details in the cart and payment abroad on the order page

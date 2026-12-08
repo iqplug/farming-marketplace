@@ -137,10 +137,10 @@ Keys present: <?php foreach ($hasKeys as $k => $ok) echo h($k) . ' ' . ($ok ? '�
 </table>
 
 <h2>Market names to confirm (<?= count($unverified) ?>)</h2>
-<p class="m">Markets added in v3 come from a curated list and show "Name to be confirmed" in the world until you tick Verified. Rename any that are wrong; untick Active to hide one.</p>
+<p class="m">Markets added in v3 come from a curated list and show "Name to be confirmed" in the world until you tick Verified. Rename any that are wrong; untick Active to hide one. Use "Check on OpenStreetMap" to see whether the market exists where it says.</p>
 <table><tr><th>Country · state · city</th><th>Market name</th><th>Verified</th><th>Active</th><th></th></tr>
 <?php foreach ($unverified as $u): ?><tr><form method="post"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="market_save"><input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
-<td><?= h($u['country']) ?> · <?= h((string)$u['region']) ?> · <?= h($u['city']) ?></td><td><input name="name" value="<?= h($u['name']) ?>" style="width:100%;padding:6px;border-radius:8px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C"></td>
+<td><?= h($u['country']) ?> · <?= h((string)$u['region']) ?> · <?= h($u['city']) ?><br><a class="m" target="_blank" rel="noopener" href="https://www.openstreetmap.org/search?query=<?= rawurlencode($u['name'] . ', ' . $u['city'] . ', ' . $u['country']) ?>">Check on OpenStreetMap</a><?php if (str_starts_with((string)$u['source'], 'http')): ?> · <a class="m" target="_blank" rel="noopener" href="<?= h($u['source']) ?>">source</a><?php elseif (!empty($u['source'])): ?> · <span class="m">source: <?= h($u['source']) ?></span><?php endif; ?></td><td><input name="name" value="<?= h($u['name']) ?>" style="width:100%;padding:6px;border-radius:8px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C"></td>
 <td><input type="checkbox" name="verified" <?= (int)$u['verified'] ? 'checked' : '' ?>></td><td><input type="checkbox" name="active" <?= (int)$u['active'] ? 'checked' : '' ?>></td><td><button class="btn">Save</button></td></form></tr><?php endforeach; ?>
 </table>
 

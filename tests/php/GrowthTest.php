@@ -18,6 +18,7 @@ return [
         v13_throws(fn() => FP::addPhoto($s, 'uploads/farm/p7.jpg', ''), '6 photos');
         $v = FP::view($s); t_equal([$v['state'], $v['lga'], $v['harvest_months'], count($v['photos'])], ['Oyo', 'Saki West', [3, 4], 6], 'saved');
         t_assert(!array_key_exists('address', $v), 'no address field');
+        \DB::run('DELETE FROM farm_photos WHERE seller_id=?', [$s]);   // the paths above are not real files; leave nothing that pages would try to load
     },
     'C3 a verified cooperative lists approved members\' stock; members keep their own payouts' => function () {
         $i = t_db_reset_fixture();

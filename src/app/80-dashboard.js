@@ -2,14 +2,14 @@
 const SELLER_ROLES = ["farmer", "wholesaler", "seller", "admin", "superadmin"];
 const DashboardPage = ({ user, setNav }) => {
     // /dashboard#products opens the seller's listings (Farm World links here when a stall needs a product)
-    const DASH_TABS = ["overview", "products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "partners", "baskets", "agent", "tools", "farm", "coop", "export", "orders", "wallet", "iqpscore", "alerts", "account"];
+    const DASH_TABS = ["overview", "products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "partners", "baskets", "agent", "tools", "farm", "coop", "export", "orders", "wallet", "score", "passport", "alerts", "account"];
     const [tabWanted, setActiveTab] = React.useState(() => { const t = (window.location.hash || "").slice(1); return DASH_TABS.includes(t) ? t : "overview"; });
     // seller-only tabs fall back to the overview for buyers (a /dashboard#payouts link used to call seller APIs and get 403s)
     const SELLER_TABS = ["products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "tools", "farm", "coop", "export"];
     const activeTab = SELLER_TABS.includes(tabWanted) && !(user && SELLER_ROLES.includes(user.role)) ? "overview" : tabWanted;
     // Links like /dashboard#account also work when the dashboard is already open
     React.useEffect(() => {
-        const follow = () => { const t = (window.location.hash || "").slice(1); if (["products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "partners", "baskets", "agent", "tools", "farm", "coop", "export", "account", "orders", "wallet", "overview", "alerts", "iqpscore"].includes(t)) setActiveTab(t); };
+        const follow = () => { const t = (window.location.hash || "").slice(1); if (["products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "partners", "baskets", "agent", "tools", "farm", "coop", "export", "account", "orders", "wallet", "overview", "alerts", "score", "passport"].includes(t)) setActiveTab(t); };
         window.addEventListener("hashchange", follow);
         return () => window.removeEventListener("hashchange", follow);
     }, []);
@@ -53,13 +53,12 @@ const DashboardPage = ({ user, setNav }) => {
     const quickActions = [
         {l:"List Product",i:"🌿",tab:"products"},{l:"Post RFQ",i:"📝",n:"marketplace"},
         {l:"AI Advisor",i:"🤖",n:"ai"},{l:"Farm Journey",i:"🎬",n:"journey"},
-        {l:"Apply Loan",i:"🏦",n:"contact"},{l:"Get Insured",i:"🛡️",n:"contact"},
-        {l:"Export Hub",i:"🌍",n:"export"},{l:"Track Order",i:"📦",n:"order-detail"},
-    ];
+        {l:"Export Hub",i:"🌍",n:"export"},{l:"My orders",i:"📦",tab:"orders"},
+    ].concat(partnersOn() ? [{l:"Partner services",i:"🤝",tab:"partners"}] : []);   // v14: loans and insurance only through real partners
     
 
     return React.createElement("div", { className: "afade" },
-        React.createElement(SH, { title: `${user.avatar || "👨‍🌾"} ${user.name || "My"} Dashboard`, sub: "IQP Farms Limited · Innovative Quality Production" }),
+        React.createElement(SH, { title: `${user.avatar || "👨‍🌾"} Your dashboard`, sub: (user.name || "") + " · " + ({ superadmin: "Super admin", admin: "Admin", farmer: "Farmer", wholesaler: "Wholesaler", seller: "Seller", buyer: "Buyer" }[user.role] || "Member") }),
 
         // Stats
         React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(155px,1fr))", gap: 14, marginBottom: 24 } },
@@ -74,7 +73,7 @@ const DashboardPage = ({ user, setNav }) => {
         // Tab bar
         React.createElement("div", { className: "tab-bar", style: { marginBottom: 22 } },
             [["overview","📊 Overview"]].concat(user && SELLER_ROLES.includes(user.role) ? [["products","🌾 My products"],["reviews","💬 Reviews"],["payouts","💸 Payouts"],["bags","🏷️ Bag QR codes"],["marketdays","📅 Market days"],["groupbuys","👥 Group buys"],["auctions","🔨 Auctions & live"],["tools","🧰 Seller tools"],["farm","🌾 Farm page"],["coop","🏛️ Cooperative"],["export","🚢 Export"]] : []).concat([["orders","📦 Orders"],["baskets","🧺 " + tr("Baskets")],["agent","🧑🏾‍🌾 Agent"]]).concat(partnersOn() ? [["partners","🤝 Partner services"]] : []).concat([["wallet","👛 Wallet"],["score","⭐ IQPScore™"],["alerts","🔔 Alerts"],["account","📱 Account"]]).concat(((window.__iqpSettings || {}).features || []).includes("farmpass") ? [["passport","🪪 Farm passport"]] : []).map(([t,l]) =>
-                React.createElement("button", { key: t, className: `tab${activeTab===t?" act":""}`, onClick: () => setActiveTab(t) }, l)
+                React.createElement("button", { key: t, className: `tab${activeTab===t?" act":""}`, "aria-pressed": activeTab === t, onClick: () => { setActiveTab(t); try { history.replaceState(null, "", "#" + t); } catch (_) {} } }, l)
             )
         ),
 
@@ -106,7 +105,7 @@ const DashboardPage = ({ user, setNav }) => {
                     React.createElement("div", { className: "card", style: { padding: 20 } },
                         React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 14, fontSize: 14, fontWeight: 700 } }, "🚀 Quick actions"),
                         React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } },
-                            quickActions.filter(a => !a.tab || (user && SELLER_ROLES.includes(user.role))).map(a => React.createElement("button", { key: a.l, onClick: () => a.tab ? (setActiveTab(a.tab), window.scrollTo && window.scrollTo({ top: 0, behavior: "smooth" })) : setNav(a.n),
+                            quickActions.filter(a => a.tab !== "products" || (user && SELLER_ROLES.includes(user.role))).map(a => React.createElement("button", { key: a.l, onClick: () => a.tab ? (setActiveTab(a.tab), window.scrollTo && window.scrollTo({ top: 0, behavior: "smooth" })) : setNav(a.n),
                                 style: { padding: "11px 8px", background: "var(--field)", border: "1px solid var(--line)", borderRadius: 10, color: "var(--ink)", cursor: "pointer", fontSize: 14, fontWeight: 600, textAlign: "center", fontFamily: "inherit", transition: "all .2s" } },
                                 React.createElement("div", { style: { fontSize: 18, marginBottom: 4 } }, a.i), a.l
                             ))
@@ -144,7 +143,7 @@ const DashboardPage = ({ user, setNav }) => {
                         React.createElement("td",{style:{color:"var(--green)",fontWeight:700}},"₦"+o.total.toLocaleString()),
                         React.createElement("td",null,React.createElement("span",{className:"st "+(o.status==="delivered"?"st-a":o.status==="shipped"?"st-s":"st-p")},o.status)),
                         React.createElement("td",{style:{color:"var(--muted)"}},o.date),
-                        React.createElement("td",null,React.createElement("button",{className:"btn btn-g btn-sm",style:{fontSize: 14},onClick:()=>setNav("order-detail")},"Track →"))
+                        React.createElement("td",null,React.createElement("button",{className:"btn btn-g btn-sm",style:{fontSize: 14},onClick:()=>setNav("order-detail", o.id)},"Track →"))
                     )))
                 )
             )
@@ -266,7 +265,7 @@ const TrackingPage = ({ setNav }) => {
         React.createElement("div", { className: "card", style: { padding: 32 } },
             React.createElement("div", { style: { display: "flex", gap: 10, marginBottom: 20 } },
                 React.createElement("input", { "aria-label": "IQP-2026-XXXX or MLS-XXXX", className: "fi", placeholder: "IQP-2026-XXXX or MLS-XXXX", value: ref, onChange: e => setRef(e.target.value), onKeyDown: e => e.key === "Enter" && track(), style: { flex: 1 } }),
-                React.createElement("button", { className: "btn btn-p", onClick: track }, "Track →")
+                React.createElement("button", { className: "btn btn-p", onClick: () => (ref || "").trim() ? track() : window.__iqpToast("Type your order reference first, for example IQP-B92AC1DF.", "warn") }, "Track →")
             ),
             result && React.createElement("div", { style: { background: "rgba(18,99,58,.06)", border: "1px solid var(--line)", borderRadius: 14, padding: 20 } },
                 React.createElement("div", { style: { display: "flex", align: "center", gap: 10, marginBottom: 16 } },

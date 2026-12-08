@@ -1,5 +1,5 @@
 // ── GLOBAL EXPORT PAGE ─────────────────────────────────────
-const GlobalExportPage = () => {
+const GlobalExportPage = ({ setNav }) => {
   const [country, setCountry] = React.useState("eu");
   const reqs = {
     eu: {
@@ -49,41 +49,17 @@ const GlobalExportPage = () => {
   const docs = [
     "Commercial Invoice Template","Certificate of Origin","Packing List Template","Letter of Credit Guide","Phytosanitary Application Form"
   ];
-  const modules = [
-    {id:"farmpass",icon:"🪪",name:"FarmPassport™",tag:"Identity",color:"#5B2C91",desc:"Blockchain-linked digital farm identity"},
-    {id:"iqpscore",icon:"⭐",name:"IQPScore™",tag:"Finance",color:"var(--plantain-ink)",desc:"AI credit & trust scoring 300–850"},
-    {id:"cropchain",icon:"🔗",name:"CropChain™",tag:"Traceability",color:"#0891b2",desc:"Farm-to-buyer traceability QR scan"},
-    {id:"weather",icon:"🌦️",name:"FarmWeatherOS™",tag:"Advisory",color:"#0369a1",desc:"Hyperlocal AI weather → farm decisions"},
-    {id:"insurance",icon:"🛡️",name:"FarmInsure™",tag:"Protection",color:"#0f766e",desc:"Parametric crop insurance, auto-pays"},
-    {id:"lend",icon:"🏦",name:"AgriLend™",tag:"Finance",color:"#1d4ed8",desc:"Embedded farm loan marketplace"},
-    {id:"farmstore",icon:"🛒",name:"FarmStore Pro™",tag:"Inputs",color:"var(--green-dark)",desc:"Verified inputs + group buying pools"},
-    {id:"farmwork",icon:"👷",name:"FarmWork Pro™",tag:"Labour",color:"#7c2d12",desc:"Labour & mechanization exchange"},
-    {id:"export",icon:"🌍",name:"GlobalExport™",tag:"Export",color:"#1e1b4b",desc:"Export rules for Africa, EU, USA and the Gulf"},
-    {id:"community",icon:"💬",name:"AgriCommunity™",tag:"Community",color:"var(--line)",desc:"Multilingual farming knowledge network"},
-  ].filter(m => m.id === "export" || ((window.__iqpSettings || {}).features || []).includes(m.id));  // unbuilt modules stay hidden
   return React.createElement("div", {className:"afade"},
     React.createElement(SH, {title:"🌍 GlobalExport™", sub:"Export rules and documents for Africa, the EU, USA and the Gulf"}),
-    // Platform Modules
+    // Tools (v14: real features only)
     React.createElement("div", {style:{marginBottom:36}},
-      React.createElement("h3",{style:{fontSize:18,fontWeight:800,color:"var(--ink)",marginBottom:6}},"Platform modules"),
-      React.createElement("p",{style:{fontSize: 15,color:"var(--muted)",marginBottom:18}},"Every tool a farmer and buyer needs in one place"),
-      React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))",gap:14}},
-        modules.map(m=>React.createElement("div",{key:m.id,style:{background:"var(--card)",border:"1px solid var(--line)",borderRadius:18,padding:20,cursor:"pointer",transition:"all .2s"},
-          onMouseEnter:e=>{e.currentTarget.style.borderColor="var(--green)";e.currentTarget.style.transform="translateY(-2px)"},
-          onMouseLeave:e=>{e.currentTarget.style.borderColor="var(--line)";e.currentTarget.style.transform="translateY(0)"}},
-          React.createElement("div",{style:{fontSize:26,marginBottom:10}},m.icon),
-          React.createElement("div",{style:{display:"flex",alignItems:"center",gap:7,marginBottom:6}},
-            React.createElement("div",{style:{fontSize: 15,fontWeight:700,color:"var(--ink)"}},m.name),
-            React.createElement("span",{style:{fontSize: 12,background:`${m.color}22`,color:m.color,border:`1px solid ${m.color}44`,padding:"2px 6px",borderRadius:999,fontWeight:700}},m.tag)
-          ),
-          React.createElement("div",{style:{fontSize: 14,color:"var(--muted)",lineHeight:1.6}},m.desc)
-        ))
-      )
+      React.createElement("h3",{style:{fontSize:18,fontWeight:800,color:"var(--ink)",marginBottom:6}},"Tools for farmers and buyers"),
+      React.createElement(ToolTiles, { setNav })
     ),
     // Payment Methods Strip
     React.createElement("div",{className:"card",style:{padding:22,marginBottom:32}},
       React.createElement("h2",{style:{textAlign:"center",marginBottom:8,fontSize:18}},"How you pay"),
-      React.createElement("p",{style:{textAlign:"center",color:"var(--muted)"}},"Pay online by card or bank transfer, or from your IQP wallet. Prices are in naira, and your payment is held in escrow until you confirm delivery.")
+      React.createElement("p",{style:{textAlign:"center",color:"var(--muted)"}},"Pay online by card or bank transfer. Prices are in naira, and your payment is held in escrow until you confirm delivery.")
     ),
     // Main export content
     React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20},className:"gr2"},

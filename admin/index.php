@@ -274,6 +274,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=products&s=changes');
     }
 
+    if ($act === 'product_bulk_price_approve') {
+        // Bulk price-and-approve: only ticked rows with a price above ₦0 go live; each one is audited.
+        $ok = 0; $skipped = [];
+        foreach ((array)($_POST['approve'] ?? []) as $pid => $on) {
+            $pid = (int)$pid; $price = (float)str_replace([',', ' ', '₦'], '', (string)($_POST['price'][$pid] ?? ''));
+            $before = \DB::fetch("SELECT id,name,status,price,stock,badge,seller_id FROM products WHERE id=? AND status='pending'", [$pid]);
+            if (!$before) continue;
+            if ($price <= 0 || $price > 100000000) { $skipped[] = $before['name']; continue; }
+            \DB::run("UPDATE products SET price=?, status='active' WHERE id=?", [round($price, 2), $pid]);
+            audit('approval.grant', 'product', $pid, $before, \DB::fetch('SELECT id,name,status,price,stock,badge,seller_id FROM products WHERE id=?', [$pid]));
+            $ok++;
+        }
+        flash($skipped ? 'error' : 'success', $ok . ' product(s) approved.' . ($skipped ? ' Not approved, no price: ' . implode(', ', array_slice($skipped, 0, 8)) . (count($skipped) > 8 ? '…' : '') . '.' : ''));
+        redirect('/admin/?section=products&s=pricing');
+    }
+
     if ($act === 'product_price_approve') {
         $pid = (int)($_POST['pid'] ?? 0);
         $price = (float)str_replace([',', ' ', '₦'], '', (string)($_POST['price'] ?? ''));
