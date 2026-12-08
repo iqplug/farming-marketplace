@@ -254,6 +254,12 @@ const MessagesPage = ({ user, setNav }) => {
 };
 
 const NotificationsPage = ({ user, setNav }) => {
+    if (!user) return React.createElement("div", { className: "card", style: { padding: 28, maxWidth: 520, margin: "40px auto", textAlign: "center" } },
+        React.createElement("h2", { style: { marginTop: 0 } }, "🔔 Notifications"), React.createElement("p", null, "Sign in to see your order, payment and price-alert notifications."),
+        React.createElement("button", { className: "btn btn-p", onClick: () => setNav("login") }, "Sign in"));
+    return React.createElement(NotificationsInner, { user, setNav });
+};
+const NotificationsInner = ({ user, setNav }) => {
     const [notifs, setNotifs] = React.useState([]);
     const [loading, setLoading] = React.useState(true);
     const loadNotifs = React.useCallback(async () => {

@@ -10,7 +10,7 @@ namespace IqpBox\Services;
  */
 final class ExportService
 {
-    public const DESTINATIONS = ['EU' => 'European Union', 'UK' => 'United Kingdom', 'US' => 'United States', 'CA' => 'Canada', 'UAE' => 'United Arab Emirates', 'ECOWAS' => 'ECOWAS countries', 'OTHER' => 'Other'];
+    public const DESTINATIONS = ['ECOWAS' => 'ECOWAS countries', 'GH' => 'Ghana', 'ZA' => 'South Africa', 'KE' => 'Kenya', 'EG' => 'Egypt', 'MA' => 'Morocco', 'AFCFTA' => 'Other AfCFTA countries', 'EU' => 'European Union', 'UK' => 'United Kingdom', 'US' => 'United States', 'CA' => 'Canada', 'UAE' => 'United Arab Emirates', 'OTHER' => 'Other'];
     public const TYPES = ['phytosanitary' => 'Phytosanitary certificate', 'origin' => 'Certificate of origin', 'lab' => 'Lab test results', 'other' => 'Other document'];
     public const REQUIRED = ['phytosanitary', 'origin'];
 

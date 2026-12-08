@@ -15,7 +15,7 @@ LOGIN = """async ([email, pw]) => { const me = await (await fetch('/api/auth.php
   const fd = new FormData(); fd.append('action', 'login'); fd.append('email', email); fd.append('password', pw); fd.append('csrf_token', me.csrf_token || '');
   return (await (await fetch('/api/auth.php', { method: 'POST', body: fd, credentials: 'same-origin' })).json()).success; }"""
 IMG = os.path.join(ROOT, 'assets/images/icon-192.png')
-ref = php('\\DB::run("DELETE FROM rate_limits"); [$i, $oid, $ref] = v13_paid_order(2); \\IqpBox\\Services\\TradeService::dispatch($ref, (int)$i["sellerA"], "WB-UI", null);'
+ref = php('\\DB::run("DELETE FROM rate_limits"); \\DB::run("DELETE sb FROM saved_baskets sb JOIN users u ON u.id = sb.buyer_id WHERE u.email = \'t-buyer@test.local\'");   [$i, $oid, $ref] = v13_paid_order(2); \\IqpBox\\Services\\TradeService::dispatch($ref, (int)$i["sellerA"], "WB-UI", null);'
           '\\DB::run("DELETE af FROM agent_farmers af JOIN agents a ON a.id=af.agent_id WHERE a.user_id=?", [$i["buyer"]]); \\DB::run("DELETE FROM agents WHERE user_id=?", [$i["buyer"]]); echo $ref;')
 with sync_playwright() as p:
     b = p.chromium.launch(); errs = []

@@ -23,7 +23,7 @@ try { echo date('c') . ' auctions ' . json_encode(\IqpBox\Services\AuctionServic
 catch (\Throwable $e) { error_log('auctions cron: ' . $e->getMessage()); }
 
 // v13: repeat baskets that are due go into the cart (never charged), and low-stock alerts
-try { echo date('c') . ' baskets ' . \IqpBox\Services\BasketService::runDue() . ' low_stock ' . \IqpBox\Services\SellerToolsService::runLowStock() . "\n"; }
+try { echo date('c') . ' baskets ' . \IqpBox\Services\BasketService::runDue() . ' low_stock ' . \IqpBox\Services\SellerToolsService::runLowStock() .  ' price_alerts ' . \IqpBox\Services\PriceAlertService::runDue() . "\n"; }
 catch (\Throwable $e) { error_log('v13 cron: ' . $e->getMessage()); }
 
 cronMark('reconcile_payments');

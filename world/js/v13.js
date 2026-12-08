@@ -192,7 +192,7 @@ V.today = () => {
   const c = S.city, d = V.data; if (!c) return;
   let box = document.getElementById('today');
   if (box && box.dataset.city && box.dataset.city !== String(c.id)) { box.remove(); box = null; }
-  if (!box) { box = h('div', { id: 'today', class: 'panel', role: 'region', 'aria-label': 'Today in this market', style: 'position:fixed;bottom:84px;left:12px;z-index:30;max-width:min(92vw,380px);max-height:46vh;overflow:auto;padding:10px 12px;font-size:14px;line-height:1.45' }); document.body.appendChild(box); }
+  if (!box) { box = h('div', { id: 'today', class: 'panel', role: 'region', 'aria-label': 'Today in this market', style: 'position:fixed;top:64px;right:12px;z-index:30;max-width:min(92vw,380px);max-height:46vh;overflow:auto;padding:10px 12px;font-size:14px;line-height:1.45' }); document.body.appendChild(box); }
   if (!box.dataset.city || box.dataset.city !== String(c.id)) {
     box.textContent = ''; box.dataset.city = String(c.id);
     box.append(h('div', { class: 'row2' }, h('b', null, 'Today in ' + c.name), h('button', { 'aria-label': 'Close', onclick: () => box.remove() }, '✕')), h('div', { id: 'todayFixed' }), h('div', { id: 'todayLive' }));

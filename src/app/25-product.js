@@ -1,5 +1,5 @@
 // ── PRODUCT PAGE (/product/<slug>) ─────────────────────────
-const ProductPage = ({ slug, onAddCart, setNav }) => {
+const ProductPage = ({ slug, onAddCart, setNav, user }) => {
     const [p, setP] = React.useState(null);
     const [state, setState] = React.useState("loading");
     const [qty, setQty] = React.useState(1);
@@ -50,6 +50,7 @@ const ProductPage = ({ slug, onAddCart, setNav }) => {
                     React.createElement("button", { className: "btn btn-p btn-lg", onClick: () => onAddCart && onAddCart(p.id, qty, p) }, tr("Add to cart")))
                     : React.createElement("p", { style: { color: "var(--pepper)", fontWeight: 700 } }, "Out of stock"),
                 React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", marginBottom: 16 } }, "Your payment is held in escrow until you confirm delivery."),
+                React.createElement(PriceAlertBox, { p, user, setNav }),
                 React.createElement(ProductExtras, { p }),
                 React.createElement(AuctionBox, { p, setNav }),
                 React.createElement(GroupBuyBox, { p, setNav }),

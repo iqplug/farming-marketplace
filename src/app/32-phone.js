@@ -38,7 +38,7 @@ const PhoneField = ({ country, phone, onCountry, onPhone, label }) => {
                 value: phone, onChange: e => onPhone(e.target.value), required: true, style: { flex: 1, minWidth: 0 } })),
         React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", marginTop: 4 } },
             "Type it the way you dial it at home" + (cur ? " in " + cur.name : "") + ", or start with + and the country code."),
-        React.createElement("p", { className: "sms-consent", style: { fontSize: 13, color: "var(--muted)", margin: "6px 0 0", lineHeight: 1.45 } }, SMS_CONSENT));
+        React.createElement("p", { className: "sms-consent", style: { fontSize: 14, color: "var(--muted)", margin: "6px 0 0", lineHeight: 1.45 } }, SMS_CONSENT));
 };
 
 const CodeInput = ({ value, onChange, autoFocus }) => React.createElement("input", {

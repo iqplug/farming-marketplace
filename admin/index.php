@@ -1002,7 +1002,6 @@ $adminNav = [
 </div><!-- /admin-wrap -->
 
 
-<script src="../assets/js/slider.js"></script>
 
 <script>
 function iqpUploadPhoto(inp, id) {

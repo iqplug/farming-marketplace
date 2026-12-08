@@ -80,7 +80,9 @@ sky.update = (dt, focus) => {
   const f = focus || { x: 0, z: 0 };
   sky.sun.position.set(f.x + dir.x * 150, Math.max(18, dir.y * 150), f.z + dir.z * 150); sky.sun.target.position.set(f.x, 0, f.z); sky.sun.target.updateMatrixWorld();
   // moon: opposite the sun, simple (phase not modelled)
-  sky.moon.position.set(-dir.x * 440, Math.max(30, -dir.y * 440), -dir.z * 440); sky.moon.visible = el < 2; sky.moon.material.opacity = 1;
+  const kf = FW.camera ? Math.min(1, (FW.camera.far * 0.9) / 540) : 1;   // keep the dome inside the camera's far plane (Low graphics uses far = 420): beyond it the sky was clipped to black
+  sky.dome.scale.setScalar(kf); sky.stars.scale.setScalar(kf); if (FW.scene && !FW.scene.background) FW.scene.background = sky.fog.color;
+  sky.moon.position.set(-dir.x * 440 * kf, Math.max(30, -dir.y * 440 * kf), -dir.z * 440 * kf); sky.moon.visible = el < 2; sky.moon.material.opacity = 1;
   sky.stars.material.opacity = FW.clamp(sky.night * 1.3 - 0.1, 0, 1); sky.group.position.set(f.x, 0, f.z);
   for (const c of sky.clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 420) c.position.x = -420; c.material.opacity = 0.15 + 0.5 * day; c.material.color.copy(tmp.set(0xffffff).lerp(C(0x394466), sky.night).lerp(C(0xffb88a), twi * 0.6)); }
   // night-time emissive things (windows, lanterns, lamp posts)

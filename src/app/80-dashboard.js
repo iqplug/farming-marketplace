@@ -2,10 +2,14 @@
 const SELLER_ROLES = ["farmer", "wholesaler", "seller", "admin", "superadmin"];
 const DashboardPage = ({ user, setNav }) => {
     // /dashboard#products opens the seller's listings (Farm World links here when a stall needs a product)
-    const [activeTab, setActiveTab] = React.useState(() => (window.location.hash === "#products" ? "products" : window.location.hash === "#reviews" ? "reviews" : window.location.hash === "#payouts" ? "payouts" : window.location.hash === "#bags" ? "bags" : window.location.hash === "#marketdays" ? "marketdays" : window.location.hash === "#groupbuys" ? "groupbuys" : window.location.hash === "#auctions" ? "auctions" : window.location.hash === "#partners" ? "partners" : window.location.hash === "#baskets" ? "baskets" : window.location.hash === "#agent" ? "agent" : window.location.hash === "#tools" ? "tools" : window.location.hash === "#farm" ? "farm" : window.location.hash === "#coop" ? "coop" : window.location.hash === "#export" ? "export" : window.location.hash === "#account" ? "account" : "overview"));
+    const DASH_TABS = ["overview", "products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "partners", "baskets", "agent", "tools", "farm", "coop", "export", "orders", "wallet", "iqpscore", "alerts", "account"];
+    const [tabWanted, setActiveTab] = React.useState(() => { const t = (window.location.hash || "").slice(1); return DASH_TABS.includes(t) ? t : "overview"; });
+    // seller-only tabs fall back to the overview for buyers (a /dashboard#payouts link used to call seller APIs and get 403s)
+    const SELLER_TABS = ["products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "tools", "farm", "coop", "export"];
+    const activeTab = SELLER_TABS.includes(tabWanted) && !(user && SELLER_ROLES.includes(user.role)) ? "overview" : tabWanted;
     // Links like /dashboard#account also work when the dashboard is already open
     React.useEffect(() => {
-        const follow = () => { const t = (window.location.hash || "").slice(1); if (["products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "partners", "baskets", "agent", "tools", "farm", "coop", "export", "account", "orders", "wallet", "overview"].includes(t)) setActiveTab(t); };
+        const follow = () => { const t = (window.location.hash || "").slice(1); if (["products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "partners", "baskets", "agent", "tools", "farm", "coop", "export", "account", "orders", "wallet", "overview", "alerts", "iqpscore"].includes(t)) setActiveTab(t); };
         window.addEventListener("hashchange", follow);
         return () => window.removeEventListener("hashchange", follow);
     }, []);
@@ -154,8 +158,9 @@ const DashboardPage = ({ user, setNav }) => {
                     React.createElement("div",{style:{fontSize:28,fontWeight:900,color:"var(--green)"}},(user&&user.wallet_ngn!=null)?("₦"+Number(user.wallet_ngn).toLocaleString()):"₦0"),
                     React.createElement("div",{style:{color:"var(--muted)",fontSize: 14,marginBottom:16}},"NGN Balance"),
                     React.createElement("div",{style:{display:"flex",gap:8,justifyContent:"center"}},
-                        React.createElement("button", { className:"btn btn-p btn-sm", onClick: () => window.__iqpToast("Wallet top-up is not available yet.","info") }, "+ Top Up"),
-                        React.createElement("button", { className:"btn btn-g btn-sm", onClick: () => window.__iqpToast("↓ Withdrawals open once your KYC tier is verified","info") }, "↓ Withdraw")
+                        (user && SELLER_ROLES.includes(user.role)) ? React.createElement("button", { className:"btn btn-p btn-sm", onClick: () => { setActiveTab("payouts"); window.location.hash = "payouts"; } }, "💸 Go to Payouts") : null
+                    ),
+                    React.createElement("p",{style:{color:"var(--muted)",fontSize:13,margin:"12px 0 0",lineHeight:1.45}},"You pay for each order on its own through escrow, so there is nothing to top up. Sellers are paid from Payouts once buyers confirm delivery."
                     )
                 )
             ),
@@ -228,33 +233,11 @@ const DashboardPage = ({ user, setNav }) => {
             React.createElement("div",{className:"card",style:{padding:22,marginBottom:16}},
                 React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}},
                     React.createElement("h3",{style:{color:"var(--ink)",fontSize:14,fontWeight:700}},"🔔 Price alerts"),
-                    React.createElement("button", { className:"btn btn-p btn-sm", onClick: () => { window.__iqpToast("Browse products and tap the 🔔 on any item to set a price alert"); setNav("shop"); } }, "+ Add Alert")
+                    React.createElement("button", { className:"btn btn-p btn-sm", onClick: () => { window.__iqpToast("Open any product and use 🔔 Price alert under its price"); setNav("shop"); } }, "+ Add Alert")
                 ),
-                [
-                    {crop:"Cassava",target:"₦45,000/MT",current:"₦42,500",status:"watching",e:"🍠"},
-                    {crop:"Moringa Powder",target:"₦200,000/MT",current:"₦185,000",status:"watching",e:"🌱"},
-                    {crop:"Scotch Pepper",target:"₦380,000/MT",current:"₦420,000",status:"triggered",e:"🌶️"},
-                ].map(a=>React.createElement("div",{key:a.crop,style:{display:"flex",alignItems:"center",gap:12,padding:"10px 0",borderBottom:"1px solid rgba(27,29,26,.12)"}},
-                    React.createElement("span",{style:{fontSize:22}},a.e),
-                    React.createElement("div",{style:{flex:1}},
-                        React.createElement("div",{style:{fontSize: 15,fontWeight:600,color:"var(--ink)"}},a.crop),
-                        React.createElement("div",{style:{fontSize: 14,color:"var(--muted)"}},"Target: "+a.target+" · Current: "+a.current)
-                    ),
-                    React.createElement("span",{className:"st "+(a.status==="triggered"?"st-a":"st-p")},a.status)
-                ))
+                React.createElement(PriceAlertList, { setNav })
             ),
-            React.createElement("div",{className:"card",style:{padding:22}},
-                React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"📲 Notification settings"),
-                [["📧 Email Notifications","Order updates, payment confirmations","on"],["📱 WhatsApp Updates","Shipment tracking, delivery confirmation","on"],["✈️ Telegram Alerts","Price alerts, weather warnings","on"],["📊 Weekly Market Report","Every Monday, crop price summary","off"]].map(([t,d,s])=>
-                    React.createElement("div",{key:t,style:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"12px 0",borderBottom:"1px solid rgba(27,29,26,.12)"}},
-                        React.createElement("div",null,
-                            React.createElement("div",{style:{fontSize: 15,color:"var(--ink)",fontWeight:600}},t),
-                            React.createElement("div",{style:{fontSize: 14,color:"var(--muted)"}},d)
-                        ),
-                        React.createElement(Toggle,{on:s==="on",onChange:()=>{}})
-                    )
-                )
-            )
+            React.createElement(NotifySettings, null)
         )
     );
 };

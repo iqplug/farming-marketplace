@@ -1,5 +1,16 @@
 # Changelog
 
+## v13.1 · Audit fixes (8 December 2026)
+- Price alerts are real: set one with "🔔 Price alert" on a product page; Dashboard → Alerts lists and removes them; the 10-minute cron sends one notification when a price falls to the target (`PriceAlertService`). The three sample alerts are gone.
+- Notification settings show only real channels (email, text, WhatsApp switch, in-app). The Telegram and weekly-report switches, which saved nothing, are gone.
+- Wallet: the Top Up and Withdraw buttons that only showed a message are gone; sellers get "Go to Payouts".
+- Seller-only dashboard tabs fall back to the overview for buyers; signed-out visitors are asked to sign in on Notifications.
+- Admin: no more missing `slider.js` on every page; the Price Alerts page reads the real columns (it used `direction`/`threshold`, which do not exist).
+- Farm World: the sky no longer turns black on Low graphics; the Today box sits top right, off the chat; welcome tips close when you switch city.
+- Export: the destination checker adds ECOWAS, AfCFTA, Ghana, South Africa and Kenya with official sources; export documents and RFQs add Ghana, South Africa, Kenya, Egypt, Morocco and other AfCFTA countries.
+- Text-message consent wording is 14 px (it was under the site's minimum size).
+- Tests: `tests/php/PriceAlertTest.php`, `tests/v14_fixes_ui.py`.
+
 ## v13 · Trust, the live market in Farm World, and growth (phases A, B and C of the v13 build prompt)
 
 **Phase A, trust at the handover**

@@ -190,7 +190,7 @@ function IQPBoxUltra() {
         privacy: React.createElement(PrivacyPage),
         terms: React.createElement(TermsPage),
         blog: React.createElement(BlogPage, { setNav, slug: navArg }),
-        product: React.createElement(ProductPage, { slug: navArg, onAddCart: addToCart, setNav }),
+        product: React.createElement(ProductPage, { slug: navArg, onAddCart: addToCart, setNav, user }),
         world3d: React.createElement(FarmWorldPage),
         notfound: React.createElement(NotFoundPage, { setNav }),
         "order-detail": React.createElement(OrderDetailPage, { user, setNav, orderId: navArg || orderId }),

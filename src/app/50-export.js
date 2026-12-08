@@ -13,6 +13,32 @@ const GlobalExportPage = () => {
     gulf: {
       list: ["Halal Certification (processed food)","Certificate of Origin","Phytosanitary Certificate","SASO Certificate (Saudi Arabia)","Health Certificate","Commercial Invoice"],
       note: "Gulf states require Halal certification for most processed agricultural products."
+    },
+    // ── Africa (v14): each with the official source it comes from ──
+    ecowas: {
+      list: ["Phytosanitary certificate from NAQS","ECOWAS certificate of origin (ETLS) if the buyer's customs asks for one","Commercial invoice and packing list","NEPC exporter registration"],
+      note: "Agricultural and livestock products from ECOWAS countries trade duty-free under the ECOWAS Trade Liberalisation Scheme (ETLS). The ECOWAS origin protocol says a certificate of origin is not required for agricultural and livestock products, and ECOWAS launched an electronic certificate of origin in November 2024.",
+      src: [["ECOWAS ETLS FAQ","https://etls.ecowas.int/faqs/"],["ECOWAS e-Certificate of Origin","https://www.ecowas.int/?p=108403"]]
+    },
+    afcfta: {
+      list: ["AfCFTA certificate of origin from the Nigeria Customs Service","Supplier/producer's declaration and origin declaration form","Permits from NEPC, NAQS, NAFDAC or SON as the product needs","Customs bill of entry, bill of lading, commercial invoice, packing list","Certificate of analysis"],
+      note: "To pay the lower AfCFTA tariff, goods must originate in an AfCFTA country and travel with an AfCFTA certificate of origin. Rules of origin differ by product, so check yours. Nigeria cut the processing time for AfCFTA certificates of origin to 24 hours in September 2026.",
+      src: [["AfCFTA rules of origin manual","https://au-afcfta.org/wp-content/uploads/2024/02/RoO-Manual-English.pdf"],["Nigeria's 24-hour AfCFTA certificate (Sep 2026)","https://allafrica.com/stories/202609110080.html"]]
+    },
+    ghana: {
+      list: ["Buyer registered with Ghana's PPRSD as an importer, with a PPRSD import permit","Phytosanitary certificate from NAQS","ECOWAS (ETLS) certificate of origin if asked","Commercial invoice and packing list"],
+      note: "In Ghana, importers of agricultural products must register with the Plant Protection and Regulatory Services Directorate (PPRSD) and get an import permit. Some products also need Ghana FDA approval.",
+      src: [["US trade.gov: Ghana import requirements","https://www.trade.gov/knowledge-product/ghana-import-requirements-and-documentation"]]
+    },
+    southafrica: {
+      list: ["South African plant import permit held by the buyer (from NPPOZA, valid one year)","Original phytosanitary certificate from NAQS, sent with the goods","AfCFTA certificate of origin for the AfCFTA tariff","Commercial invoice, packing list, bill of lading"],
+      note: "Most plant products need a South African import permit. Send a copy of the permit to NAQS before inspection; the original phytosanitary certificate must travel with the consignment, and inspectors check it at the port.",
+      src: [["gov.za: plant import permit","https://www.gov.za/services/export-permits-import/phytosanitary-permit"]]
+    },
+    kenya: {
+      list: ["KEPHIS import permit held by the buyer","Original phytosanitary certificate from NAQS","AfCFTA certificate of origin for the AfCFTA tariff","Commercial invoice and packing list"],
+      note: "Kenya's Plant Protection Rules say no one may import a plant or plant product without a KEPHIS import permit and the original phytosanitary certificate from the exporting country.",
+      src: [["Kenya Plant Protection (Importation) Rules","https://new.kenyalaw.org/akn/ke/act/ln/2009/108/eng@2022-12-31"]]
     }
   };
   const freight = [
@@ -32,11 +58,11 @@ const GlobalExportPage = () => {
     {id:"lend",icon:"🏦",name:"AgriLend™",tag:"Finance",color:"#1d4ed8",desc:"Embedded farm loan marketplace"},
     {id:"farmstore",icon:"🛒",name:"FarmStore Pro™",tag:"Inputs",color:"var(--green-dark)",desc:"Verified inputs + group buying pools"},
     {id:"farmwork",icon:"👷",name:"FarmWork Pro™",tag:"Labour",color:"#7c2d12",desc:"Labour & mechanization exchange"},
-    {id:"export",icon:"🌍",name:"GlobalExport™",tag:"Export",color:"#1e1b4b",desc:"Export intelligence hub EU/USA/Gulf"},
+    {id:"export",icon:"🌍",name:"GlobalExport™",tag:"Export",color:"#1e1b4b",desc:"Export rules for Africa, EU, USA and the Gulf"},
     {id:"community",icon:"💬",name:"AgriCommunity™",tag:"Community",color:"var(--line)",desc:"Multilingual farming knowledge network"},
   ].filter(m => m.id === "export" || ((window.__iqpSettings || {}).features || []).includes(m.id));  // unbuilt modules stay hidden
   return React.createElement("div", {className:"afade"},
-    React.createElement(SH, {title:"🌍 GlobalExport™", sub:"Export rules and documents for the EU, USA and the Gulf"}),
+    React.createElement(SH, {title:"🌍 GlobalExport™", sub:"Export rules and documents for Africa, the EU, USA and the Gulf"}),
     // Platform Modules
     React.createElement("div", {style:{marginBottom:36}},
       React.createElement("h3",{style:{fontSize:18,fontWeight:800,color:"var(--ink)",marginBottom:6}},"Platform modules"),
@@ -64,16 +90,17 @@ const GlobalExportPage = () => {
       React.createElement("div",null,
         React.createElement("div",{className:"card",style:{padding:22,marginBottom:18}},
           React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"🗺️ Destination checker"),
-          React.createElement("div",{style:{display:"flex",gap:8,marginBottom:18}},
-            [{id:"eu",l:"🇪🇺 EU"},{id:"usa",l:"🇺🇸 USA"},{id:"gulf",l:"🌙 Gulf"}].map(c=>
-              React.createElement("button",{key:c.id,onClick:()=>setCountry(c.id),style:{flex:1,padding:"10px 0",borderRadius:10,border:`2px solid ${country===c.id?"var(--green)":"var(--line)"}`,background:country===c.id?"rgba(18,99,58,.12)":"transparent",color:country===c.id?"var(--green)":"var(--ink)",fontWeight:700,fontSize: 15,cursor:"pointer",fontFamily:"inherit"}},c.l)
+          React.createElement("div",{style:{display:"flex",flexWrap:"wrap",gap:8,marginBottom:18}},
+            [{id:"eu",l:"🇪🇺 EU"},{id:"usa",l:"🇺🇸 USA"},{id:"gulf",l:"🌙 Gulf"},{id:"ecowas",l:"🌍 ECOWAS"},{id:"afcfta",l:"🌍 AfCFTA (rest of Africa)"},{id:"ghana",l:"🇬🇭 Ghana"},{id:"southafrica",l:"🇿🇦 South Africa"},{id:"kenya",l:"🇰🇪 Kenya"}].map(c=>
+              React.createElement("button",{key:c.id,onClick:()=>setCountry(c.id),"aria-pressed":country===c.id,style:{flex:"1 1 30%",padding:"10px 8px",borderRadius:10,border:`2px solid ${country===c.id?"var(--green)":"var(--line)"}`,background:country===c.id?"rgba(18,99,58,.12)":"transparent",color:country===c.id?"var(--green)":"var(--ink)",fontWeight:700,fontSize: 15,cursor:"pointer",fontFamily:"inherit"}},c.l)
             )
           ),
           reqs[country].list.map((r,i)=>React.createElement("div",{key:i,style:{display:"flex",gap:10,padding:"9px 0",borderBottom:"1px solid rgba(27,29,26,.12)"}},
             React.createElement("span",{style:{color:"var(--green)",fontWeight:700}},"✓"),
             React.createElement("span",{style:{fontSize: 15,color:"var(--ink)"}},r)
           )),
-          React.createElement("div",{style:{background:"rgba(59,130,246,.07)",borderRadius:10,padding:12,marginTop:14,fontSize: 14,color:"var(--info)",lineHeight:1.7}},"ℹ️ "+reqs[country].note)
+          React.createElement("div",{style:{background:"rgba(59,130,246,.07)",borderRadius:10,padding:12,marginTop:14,fontSize: 14,color:"var(--info)",lineHeight:1.7}},"ℹ️ "+reqs[country].note),
+          reqs[country].src ? React.createElement("p",{style:{fontSize:13,margin:"8px 0 0",color:"var(--muted)"}},"Sources: ",reqs[country].src.map(([t,u],i)=>React.createElement(React.Fragment,{key:u},i?" · ":"",React.createElement("a",{href:u,target:"_blank",rel:"noopener noreferrer"},t)))) : null
         ),
         React.createElement("div",{className:"card",style:{padding:22}},
           React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"📦 Incoterms wizard"),
