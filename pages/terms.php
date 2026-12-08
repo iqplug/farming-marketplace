@@ -19,6 +19,8 @@ require_once dirname(__DIR__) . '/config/database.php';
   <p>Order confirmations, payment milestones, and shipment updates are managed through the platform. Disputes are resolved according to our escrow and buyer protection policies.</p>
   <h2 style="margin-top:24px;color:#a7f3d0">Account responsibilities</h2>
   <p>Users are responsible for maintaining secure credentials and ensuring all contact and bank details are correct.</p>
+  <h2 style="margin-top:24px;color:#a7f3d0">Text messages (SMS)</h2>
+  <p>By adding a mobile number you agree that IQP Farms may text you about your account and orders: sign-in and confirmation codes, order, payment and payout updates, and delivery handover codes. No marketing texts are sent. Message frequency varies with your activity. Message and data rates may apply. Reply STOP to opt out at any time and HELP for help, or contact admin@iqpbox.com. Carriers are not liable for delayed or undelivered messages. See the Privacy Policy for how your number is used.</p>
 </main>
 <?php include dirname(__DIR__) . '/partials/floating_icons.php'; ?>
 </body></html>

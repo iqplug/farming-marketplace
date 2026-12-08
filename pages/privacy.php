@@ -24,6 +24,8 @@ require_once dirname(__DIR__) . '/config/database.php';
   <p>We use data to power marketplace matching, handle customer support, prevent fraud, and provide a secure trading environment for farms, buyers, and logistics partners.</p>
   <h2 style="margin-top:24px;color:#a7f3d0">Your rights</h2>
   <p>You may request access, correction, or deletion of your personal data by contacting our support team through the contact page.</p>
+  <h2 style="margin-top:24px;color:#a7f3d0">Text messages (SMS)</h2>
+  <p>If you give us a mobile number, we text you only about your account and orders: codes to confirm your number or sign in, order and payment confirmations, payout notices, and delivery handover codes. We do not send marketing texts. How often depends on what you do on the site, usually a few texts per order. Message and data rates may apply. Reply STOP to any text to stop them and HELP for help, or email admin@iqpbox.com and we will stop. Your mobile number and your agreement to receive texts are never sold, rented or shared with third parties or affiliates for their marketing. We pass your number only to the text provider (such as Twilio, Termii or Africa's Talking) to deliver our own messages. Gift recipients' numbers are used once, to text the handover code.</p>
 </main>
 <?php include dirname(__DIR__) . '/partials/floating_icons.php'; ?>
 </body></html>

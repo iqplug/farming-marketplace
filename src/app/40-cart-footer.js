@@ -125,7 +125,8 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                                 React.createElement("label", { className: "fl" }, l),
                                 k === "address"
                                     ? React.createElement("textarea", { "aria-label": l, className: "fi", rows: 2, value: shipping[k], onChange: e => setShipping(Object.assign({}, shipping, { [k]: e.target.value })) })
-                                    : React.createElement("input", { "aria-label": l, className: "fi", value: shipping[k], onChange: e => setShipping(Object.assign({}, shipping, { [k]: e.target.value })) })
+                                    : React.createElement("input", { "aria-label": l, className: "fi", type: k === "phone" ? "tel" : k === "email" ? "email" : "text", value: shipping[k], onChange: e => setShipping(Object.assign({}, shipping, { [k]: e.target.value })) }),
+                                k === "phone" ? React.createElement("p", { className: "sms-consent", style: { fontSize: 12, color: "var(--muted)", margin: "4px 0 0", lineHeight: 1.4 } }, SMS_CONSENT) : null
                             )
                         )
                     ),

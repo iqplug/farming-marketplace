@@ -21,6 +21,9 @@ const useCountries = () => {
     return list;
 };
 
+// Shown under every phone box whose number can receive texts (carriers and Twilio review this wording).
+const SMS_CONSENT = "By adding your number you agree to receive account and order texts from IQP Farms (sign-in codes, order, payment and delivery updates). No marketing. Message and data rates may apply. Reply STOP to opt out, HELP for help.";
+
 const PhoneField = ({ country, phone, onCountry, onPhone, label }) => {
     const list = useCountries();
     useEffect(() => { if (!country && list.length) onCountry(guessCountry(list)); }, [list.length]);
@@ -34,7 +37,8 @@ const PhoneField = ({ country, phone, onCountry, onPhone, label }) => {
             React.createElement("input", { id: "phone-number", className: "fi", type: "tel", inputMode: "tel", autoComplete: "tel-national", placeholder: cur && cur.iso === "NG" ? "0803 123 4567" : "Your number",
                 value: phone, onChange: e => onPhone(e.target.value), required: true, style: { flex: 1, minWidth: 0 } })),
         React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", marginTop: 4 } },
-            "Type it the way you dial it at home" + (cur ? " in " + cur.name : "") + ", or start with + and the country code."));
+            "Type it the way you dial it at home" + (cur ? " in " + cur.name : "") + ", or start with + and the country code."),
+        React.createElement("p", { className: "sms-consent", style: { fontSize: 13, color: "var(--muted)", margin: "6px 0 0", lineHeight: 1.45 } }, SMS_CONSENT));
 };
 
 const CodeInput = ({ value, onChange, autoFocus }) => React.createElement("input", {

@@ -114,7 +114,7 @@ const GiftFields = ({ gift, setGift }) => React.createElement("div", { style: { 
         React.createElement("input", { className: "fi", "aria-label": "Recipient's phone", placeholder: "Recipient's phone, e.g. 0803 123 4567", value: gift.recipient_phone, onChange: (e) => setGift(Object.assign({}, gift, { recipient_phone: e.target.value })) }),
         React.createElement("textarea", { className: "fi", "aria-label": "Recipient's address", rows: 2, placeholder: "Delivery address in Nigeria", value: gift.recipient_address, onChange: (e) => setGift(Object.assign({}, gift, { recipient_address: e.target.value })) }),
         React.createElement("input", { className: "fi", "aria-label": "Gift message", placeholder: "Message (optional)", value: gift.message, onChange: (e) => setGift(Object.assign({}, gift, { message: e.target.value })) }),
-        React.createElement("p", { style: { margin: 0, fontSize: 14, color: "var(--muted)" } }, "We text the recipient a handover code once you pay; you see the handover photo. On the order page you can pay by card in dollars, pounds, euros or Canadian dollars.")) : null);
+        React.createElement("p", { style: { margin: 0, fontSize: 14, color: "var(--muted)" } }, "We text the recipient a handover code once you pay (one text, no marketing); only add the number of someone who expects this gift. You see the handover photo. On the order page you can pay by card in dollars, pounds, euros or Canadian dollars.")) : null);
 
 const GiftPay = ({ order }) => {
     const [g, setG] = React.useState(null); const [cur, setCur] = React.useState("USD"); const [q, setQ] = React.useState(null); const [msg, setMsg] = React.useState("");
