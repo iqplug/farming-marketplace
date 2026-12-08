@@ -1,5 +1,33 @@
 # Changelog
 
+## v13 · Trust, the live market in Farm World, and growth (phases A, B and C of the v13 build prompt)
+
+**Phase A, trust at the handover**
+- **Handover code**: the buyer's order page shows a 6-digit code. The seller (or their dispatch rider) types it in with a photo when handing over; a right code marks that seller's part handed over and brings the escrow release forward to 48 hours from then (Admin setting `handover_release_hours`), so the buyer can still report a problem. 5 wrong tries lock it for an hour. Without the code a photo is recorded but changes nothing about the money.
+- **Quality grades**: staff write A/B/C grade guides per category (Admin → 🏷️ Quality grades). The seller grades each line with photos; staff or an inspection partner can grade too. The buyer can dispute a grade, which opens a normal problem report. Sellers' grade counts show on their farm page.
+- **Repeat baskets**: save a paid order as a basket, put it back in the cart in one tap, or set it to refill the cart every week or two weeks with a notification. It never pays by itself. Buyers can download their spending as CSV.
+- **Field agents**: anyone can apply (Dashboard → 🧑🏾‍🌾 Agent); staff approve and set a commission rate. An agent registers farmers who have no smartphone (with their spoken consent and, when SMS is on, a code to the farmer's phone), lists their produce, records handovers and sets up their bank account (the name must match). Admin → Agents shows commission owed; it is not taken from the farmer's money.
+- **Seller tools**: low-stock alerts, the checked market price beside your price, and 14-day numbers.
+- **Languages**: Pidgin, Yoruba, Hausa and Igbo for the main buttons, marked "draft" until a native speaker ticks them in Admin → Languages.
+- **Partner webhooks**: partner requests can also be POSTed to the partner, signed, and partners can answer at `/api/webhooks/partner.php` (docs/PARTNERS.md). USSD gets "My listings".
+
+**Phase B, the live market in Farm World**
+- A price board at each Trade Desk (checked prices only, with sources), auction stands and group-buy crates at the seller's stall (bid and pledge from inside the world), a live screen at a live stall (YouTube or Facebook, muted until tapped; a plain link on Data saver or Low graphics), trucks at the motor park for open haulage loads (no phone numbers), one "Today" box, and **shop with a friend**: a link that lets a friend add to a shared list and follow you; each person pays only for their own items.
+- Measurement: Farm World records visits, taps and orders against a random 30-day code (no IP address). **Admin → 📈 Farm World results** shows the share of orders that came through Farm World and the go/no-go line for Phase D.
+
+**Phase C, growth**
+- **Farm pages**: state and LGA (never the exact address), crops, harvest months, up to 6 photos, recent bag records and grade counts; shown on product pages and as **🌾 Visit the farm** from the Farm World stall.
+- **Quality corner** booth beside the Trade Desk when an inspection partner is on.
+- **Cooperatives**: start one or ask to join; staff verify it (Admin → 🏛️ Cooperatives) before others can join. Members keep selling and being paid separately; the cooperative gets a combined stock list, an RFQ inbox and a sign over its stall in Farm World.
+- **Gifts from abroad**: in the cart, "Send as a gift to someone in Nigeria" takes the recipient's name, phone and address. On the order page the giver can pay by card in US dollars, pounds, euros or Canadian dollars through Flutterwave at the dated rate in Admin → Currencies plus `GIFT_FX_MARGIN` (default 3%), shown before paying. Once paid, the recipient gets the handover code by SMS.
+- **Harvest calendar** (Admin → 🗓️ Harvest calendar): every entry needs a linked source; seeded with FAO GIEWS crop-calendar entries for Nigeria. The shop shows "In season now", product pages say when a product is in season, and stall lists put in-season produce first.
+- **Export documents** (Dashboard → 🚢 Export): sellers upload phytosanitary certificates, certificates of origin and other papers per product and destination (EU, UK, US, Canada, UAE, ECOWAS). Files are private. A product shows **Export-ready** for a destination only when staff have approved an in-date phytosanitary certificate and certificate of origin for it. RFQs can now be in naira or dollars, with a trade term (FOB, EXW, CIF, FCA) and destination.
+
+**Not built: Phase D** (voice ordering, AI guide in the world, headset mode, warehouse receipts). The v13 prompt says to build it only if, after 60 days live, Farm World brings at least 10% of orders out of at least 20. Admin → Farm World results shows that number.
+
+- Database migrations 031 to 033 (`php scripts/install_db.php`).
+- Tests: `tests/php/WorldEventTest.php`, `HandoverTest.php`, `QualityTest.php`, `BasketTest.php`, `AgentTest.php`, `SellerToolsTest.php`, `PartnerCallbackTest.php`, `WorldLiveTest.php`, `SharedCartTest.php`, `GrowthTest.php`, `GiftPayTest.php`; browser checks `tests/v13a_ui.py`, `tests/worldv13_ui.py`, `tests/v13c_ui.py`.
+
 ## v12 · "Later" phase: crypto, auctions, live selling, haulage, partners, USSD, installable app, partner API
 
 - **USDT / USDC through ForgeLayer** (on when `FORGELAYER_API_KEY` and `FORGELAYER_WEBHOOK_SECRET` are set). The buyer picks a token and network on the order page and gets a deposit address of its own, the exact amount, a QR code and a 15-minute countdown. The price is the order's naira total at the dated dollar rate in Admin → Currencies plus 1%. Only a signed, fresh `deposit_confirmed` message from ForgeLayer marks the order paid, and only for the right token and at least the amount; part payments wait for a top-up. A wrong token, an extra payment or a payment more than an hour after the quote expired is never accepted automatically: it waits for staff in **Admin → 🪙 Crypto payments** (Accept or Returned). Get legal advice first: the CBN rules on crypto from Nigerian customers apply.

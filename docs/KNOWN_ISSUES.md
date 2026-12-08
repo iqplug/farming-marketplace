@@ -1,5 +1,17 @@
 # Known issues
 
+## v13 (phases A, B and C)
+- **Phase D is not built** (voice ordering, AI guide, headset mode, warehouse receipts). The v13 prompt gates it on 60 days of live results: at least 20 orders and at least 10% of them through Farm World (Admin → 📈 Farm World results).
+- **Gifts paid by card abroad** go through Flutterwave in USD, GBP, EUR or CAD. Tested with recorded Flutterwave answers, not with a real foreign card. The recipient's handover code goes by SMS only when SMS sending is set up; otherwise the giver sees it on the order page and must pass it on.
+- **Languages** (Pidgin, Yoruba, Hausa, Igbo) are drafts written without a native speaker and cover only the main buttons. They show "(draft)" until ticked in Admin → Languages.
+- **Partner webhooks** are tested against a local test receiver only; no partner has connected yet.
+- **Field agents**: farmers' phone codes need SMS sending; without it the agent records the farmer's spoken consent only. Commission is a report for staff to pay by hand.
+- **Harvest calendar** starts with 4 FAO GIEWS entries for Nigeria (main-season maize in the south, millet and sorghum in the north, rice). Other crops show nothing until staff add an entry with a source.
+- **Export-ready** means IQP staff looked at the documents a seller uploaded. IQP does not ship abroad or clear customs.
+- **Farm visit** in Farm World is a small scene of the seller's own photos, not a 3D model of the farm. Live streams in the world are YouTube and Facebook embeds; Instagram and TikTok lives open as links.
+- In one full test run, tapping the Farm World prompt on a phone right after the world loaded did nothing the first time (the second tap worked). It could not be repeated on its own; the test now taps twice. Watch for it on real phones.
+- **Shop with a friend** follows the friend's position every 2 seconds through the server, not in real time, and an invite link lasts 1 hour (the list lasts 24 hours).
+
 ## v12 "Later" phase
 - **Crypto (ForgeLayer)** was built from ForgeLayer's own WooCommerce plugin because ForgeLayer publishes no API reference. It is tested against recorded answers, not against ForgeLayer's live service: make one small test payment with a `flk_test_` key first. Returning coins (wrong token, extra or late payment) is done by hand from your ForgeLayer account. Legal: the CBN rules on crypto from Nigerian customers apply; get advice before switching it on.
 - **Auctions** close when the 10-minute payments cron runs or when someone opens the product page, so the "sold" notice can arrive up to 10 minutes after the end. Bids after the end are always refused. The winner pays within the normal unpaid-order time (24 hours); if they do not, the order expires and the stock comes back, and the seller can auction again.

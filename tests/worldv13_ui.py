@@ -43,11 +43,15 @@ with sync_playwright() as p:
         check('price board lists checked prices with sources', 'Estimates are never shown' in w.inner_text('#side') and w.locator('#side table tr').count() >= 1)
     aid = w.evaluate("() => FW.v13.data.auctions[0].id")
     w.evaluate(f"() => FW.v13.open({{ type: 'v13auction', id: {aid} }})"); w.wait_for_timeout(400)
-    w.fill('#side input', '900'); w.click('#side button:has-text("Place bid")'); w.wait_for_timeout(2500)
+    w.fill('#side input', '900'); w.click('#side button:has-text("Place bid")')
+    try: w.wait_for_function("() => FW.v13.data.auctions[0].top == 900", timeout=20000)
+    except Exception: pass
     check('bid placed from the auction stand', w.evaluate("() => FW.v13.data.auctions[0].top") == 900, w.evaluate("() => FW.v13.data.auctions[0]"))
     gid = w.evaluate("() => FW.v13.data.group_buys[0].id")
     w.evaluate(f"() => FW.v13.open({{ type: 'v13group', id: {gid} }})"); w.wait_for_timeout(400)
-    w.fill('#side input', '4'); w.click('#side button:has-text("Pledge")'); w.wait_for_timeout(2500)
+    w.fill('#side input', '4'); w.click('#side button:has-text("Pledge")')
+    try: w.wait_for_function("() => FW.v13.data.group_buys[0].pledged == 4", timeout=20000)
+    except Exception: pass
     check('pledge filled the crate', w.evaluate("() => FW.v13.data.group_buys[0].pledged") == 4)
     st = w.evaluate("() => FW.v13.data.live_stalls[0].stall_id")
     w.evaluate(f"() => {{ FW.S.tier = 'medium'; FW.S.dataSaver = false; FW.v13.open({{ type: 'v13live', stall: {st} }}); }}"); w.wait_for_timeout(500)
@@ -56,7 +60,9 @@ with sync_playwright() as p:
     lid = w.evaluate("() => FW.v13.data.loads[0].id")
     w.evaluate(f"() => FW.v13.open({{ type: 'v13load', id: {lid} }})"); w.wait_for_timeout(400)
     check('motor park load shows no phone number', '+234' not in w.inner_text('#side') and 'Yam tubers UI' in w.inner_text('#side'))
-    w.fill('#side input[aria-label="Your price (₦)"]', '180000'); w.fill('#side input[aria-label="Vehicle"]', 'Mitsubishi Canter 5t'); w.click('#side button:has-text("Send quote")'); w.wait_for_timeout(2500)
+    w.fill('#side input[aria-label="Your price (₦)"]', '180000'); w.fill('#side input[aria-label="Vehicle"]', 'Mitsubishi Canter 5t'); w.click('#side button:has-text("Send quote")')
+    try: w.wait_for_function("() => (FW.v13.data.loads[0].my_quote || {}).price == 180000", timeout=20000)
+    except Exception: pass
     check('quote sent from the motor park', w.evaluate("() => (FW.v13.data.loads[0].my_quote || {}).price") == 180000, w.evaluate("() => FW.v13.data.loads[0]"))
     w.evaluate("() => FW.v13.openShare()"); w.wait_for_timeout(300); w.click('#side button:has-text("Make an invite link")'); w.wait_for_timeout(1500)
     link = w.input_value('#side input[aria-label="Invite link"]')

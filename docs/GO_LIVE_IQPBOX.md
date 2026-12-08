@@ -137,6 +137,18 @@ In a browser: home page and product images; **register a test buyer**, add to ca
 - The AI advisor now needs a signed-in account (20 questions per person per hour).
 - **Two-step sign-in for admins:** add `APP_KEY=` to your `.env` with a long random value (`php -r 'echo bin2hex(random_bytes(32));'`). At the next admin sign-in each admin scans a QR code with an authenticator app and saves 10 backup codes. Lost phone and codes: `php scripts/reset_2fa.php their@email`. Without `APP_KEY` the dashboard shows a red warning and two-step sign-in stays off.
 
+## Upgrading to v13 full engine (phases A, B and C)
+This is the whole site in one package, like v12. It contains `config/database.php` (no passwords; it reads `.env`), and never `.env`.
+1. Back up first: `bash ~/public_html/scripts/backup.sh ~/iqp-backups` (or cPanel → Backup). Keep a copy of your `.env` off the server.
+2. Extract the package over `public_html`, replacing files. Your `.env` and `uploads/` are not touched.
+3. Terminal: `cd ~/public_html && php scripts/install_db.php` (applies migrations up to 033; safe to re-run).
+4. Check that PHP can write the new upload folders: `uploads/handover`, `uploads/grades`, `uploads/farm`, `uploads/dispatch`, `uploads/export` (755, owned by your cPanel user). `https://iqpbox.com/uploads/export/` must answer **403**: export documents are served only through `/api/export.php` to their owner and staff.
+5. `.env`: make sure `APP_KEY` is set (handover codes are derived from it; if it is empty a random secret is saved in the database instead). Optional new lines are under "v13 optional" in `.env.example`: `GIFT_FX_MARGIN` and, per partner, `PARTNER_<KIND>_WEBHOOK` and `PARTNER_<KIND>_SECRET` (docs/PARTNERS.md).
+6. Cron: no new jobs. The existing 10-minute `cron/reconcile_payments.php` now also refills repeat baskets and sends low-stock alerts.
+7. Admin, once: write grade guides (🏷️ Quality grades) for the categories you sell most; check the harvest calendar (🗓️) and add entries with sources for your crops; ask a native speaker to read each language in 🗣️ Languages before ticking it.
+8. Gifts paid abroad need Flutterwave live keys and a current dollar, pound, euro and Canadian dollar rate in Admin → Currencies. Make one small real gift payment first. The recipient's SMS needs SMS sending switched on.
+9. Open Admin → 🚦 Go-live checklist and fix every ❌.
+
 ## Upgrading to v12 full engine ("Now", "Next" and "Later" phases)
 This is the whole site in one package. It contains `config/database.php` (it has no passwords: it reads them from `.env`), and never `.env`.
 1. Back up first: `bash ~/public_html/scripts/backup.sh ~/iqp-backups` (or cPanel → Backup). Keep a copy of your `.env` off the server.
