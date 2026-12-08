@@ -22,4 +22,8 @@ catch (\Throwable $e) { error_log('group buys cron: ' . $e->getMessage()); }
 try { echo date('c') . ' auctions ' . json_encode(\IqpBox\Services\AuctionService::closeDue()) . "\n"; }
 catch (\Throwable $e) { error_log('auctions cron: ' . $e->getMessage()); }
 
+// v13: repeat baskets that are due go into the cart (never charged), and low-stock alerts
+try { echo date('c') . ' baskets ' . \IqpBox\Services\BasketService::runDue() . ' low_stock ' . \IqpBox\Services\SellerToolsService::runLowStock() . "\n"; }
+catch (\Throwable $e) { error_log('v13 cron: ' . $e->getMessage()); }
+
 cronMark('reconcile_payments');

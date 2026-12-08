@@ -3,6 +3,15 @@
 require_once dirname(__DIR__) . '/config/helpers.php';
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: https://iqpbox.com');
+// v13 A5: a signed-in user's language choice (used for SMS and USSD once the language is checked)
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '') === 'lang') {
+    if (isLoggedIn()) {
+        verifyCsrf();
+        $l = (string)($_POST['lang'] ?? '');
+        if (in_array($l, ['en', 'pcm', 'yo', 'ha', 'ig'], true)) \DB::run('UPDATE users SET lang=? WHERE id=?', [$l, (int)(auth()['id'] ?? 0)]);
+    }
+    echo json_encode(['success' => true]); exit;
+}
 $out = [
     'site_name' => 'IQP Farms Limited',
     'whatsapp_number' => '2348148559017',
@@ -42,6 +51,7 @@ try {
             if (isset($s['gateway_'.$g]) && $s['gateway_'.$g] !== '1') { $out['gateways'][$g] = false; }
         }
         // features still in development stay hidden until listed here (comma list in app_settings.features_enabled)
+        $out['lang_checked'] = array_values(array_filter(explode(',', (string)($s['lang_checked'] ?? ''))));   // v13 A5
         $out['features'] = array_values(array_filter(array_map('trim', explode(',', (string)($s['features_enabled'] ?? '')))));
     }
 } catch (\Throwable) {}

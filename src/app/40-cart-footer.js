@@ -174,7 +174,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                             React.createElement("span", null, "Total"), React.createElement("span", null, "₦" + (cart.total || 0).toLocaleString())
                         )
                     ),
-                    React.createElement("button", { className: "btn btn-p", style: { width: "100%", marginTop: 14, padding: "14px 0", fontSize: 15 }, onClick: placeOrder, disabled: paying }, paying ? "Processing…" : "Place Order & Pay →")
+                    React.createElement("button", { className: "btn btn-p", style: { width: "100%", marginTop: 14, padding: "14px 0", fontSize: 15 }, onClick: placeOrder, disabled: paying }, paying ? "Processing…" : tr("Place Order & Pay") + " →")
                 )
             )
         )
@@ -261,6 +261,7 @@ const Footer = ({ setNav }) => {
                 React.createElement("div", null,
                     React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 10 } }, React.createElement(Logo, { size: 32 }), React.createElement("span", { style: { fontFamily: "var(--display)", color: "var(--green)", fontSize: 17 } }, "IQP Farms")),
                     React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", maxWidth: "34ch" } }, "Farm produce marketplace from Ibadan, Oyo State, with escrow-protected payments."),
+                    React.createElement("div", { style: { marginTop: 10 } }, React.createElement(LangPicker, null)),
                     Object.keys(((window.__iqpSettings || {}).currencies) || {}).length ? React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14, color: "var(--muted)", marginTop: 10, maxWidth: 240 } }, "Show prices also in",
                         React.createElement("select", { value: displayCurrency(), onChange: e => { try { localStorage.setItem("iqp.cur", e.target.value); } catch (_) {} window.location.reload(); }, style: { padding: "8px", borderRadius: 8, fontSize: 15 } },
                             React.createElement("option", { value: "NGN" }, "Naira only"),

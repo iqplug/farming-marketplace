@@ -162,6 +162,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=marketdays');
     }
 
+    if ($act === 'agent_update') {
+        try { \IqpBox\Services\AgentService::approve((int)($_POST['id'] ?? 0), (int)(auth()['id'] ?? 0), (float)($_POST['pct'] ?? 0), (string)($_POST['status'] ?? 'pending')); flash('success', 'Agent saved.'); }
+        catch (\DomainException $e) { flash('error', $e->getMessage()); }
+        redirect('/admin/?section=agents');
+    }
+    if ($act === 'quality_guide') {
+        try { \IqpBox\Services\QualityService::setGuide((int)(auth()['id'] ?? 0), (int)($_POST['category_id'] ?? 0), (string)($_POST['grade'] ?? ''), (string)($_POST['description'] ?? ''), (string)($_POST['source'] ?? '')); flash('success', 'Guide saved.'); }
+        catch (\DomainException $e) { flash('error', $e->getMessage()); }
+        redirect('/admin/?section=quality');
+    }
+    if ($act === 'quality_inspect') {
+        try { \IqpBox\Services\QualityService::grade((int)(auth()['id'] ?? 0), (int)($_POST['item'] ?? 0), (string)($_POST['grade'] ?? ''), [], true); flash('success', 'Inspector grade set. The buyer and seller see it.'); }
+        catch (\DomainException $e) { flash('error', $e->getMessage()); }
+        redirect('/admin/?section=quality');
+    }
+    if ($act === 'lang_checked') {
+        $ok = array_values(array_intersect(['pcm', 'yo', 'ha', 'ig'], (array)($_POST['langs'] ?? [])));
+        \DB::run("INSERT INTO app_settings (setting_key, setting_value) VALUES ('lang_checked', ?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)", [implode(',', $ok)]);
+        flash('success', 'Saved.');
+        redirect('/admin/?section=languages');
+    }
+
     if ($act === 'api_key_create') {
         try {
             [, $plainKey] = \IqpBox\Services\PartnerApiService::createKey((string)($_POST['name'] ?? ''), (array)($_POST['scopes'] ?? []), (int)(auth()['id'] ?? 0));
@@ -710,6 +732,10 @@ $adminNav = [
     'currencies' => ['💱', 'Currencies'],
     'crypto' => ['🪙', 'Crypto payments'],
     'partners' => ['🤝', 'Partners'],
+    'agents' => ['🧑🏾‍🌾', 'Agents'],
+    'quality' => ['🏷️', 'Quality grades'],
+    'worldresults' => ['📈', 'Farm World results'],
+    'languages' => ['🗣️', 'Languages'],
     'marketdays' => ['📅', 'Market days'],
     'worldperf'  => ['📱', 'Farm World speed'],
     'disputes'   => ['⚖️', 'Disputes'.($stats['disputes']>0?' ('.$stats['disputes'].')':'')],
@@ -790,7 +816,7 @@ $adminNav = [
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Marketing</div>
-    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','crypto','partners','marketdays','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
+    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','crypto','partners','agents','quality','worldresults','languages','marketdays','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">System</div>
@@ -903,6 +929,8 @@ $adminNav = [
       include __DIR__ . '/sections/crypto.php';
     elseif ($section === 'partners'):
       include __DIR__ . '/sections/partners.php';
+    elseif (in_array($section, ['agents', 'quality', 'worldresults', 'languages'], true)):
+      include __DIR__ . '/sections/' . $section . '.php';
     elseif ($section === 'prices'):
       include __DIR__ . '/sections/prices.php';
     elseif ($section === 'golive'):

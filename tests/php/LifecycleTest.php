@@ -54,6 +54,7 @@ return [
         $t0 = 1_900_000_000;
         OrderLifecycleService::markShipped($oid, ['id' => $f['superadmin'], 'role' => 'superadmin'], $t0);
         \DB::run('UPDATE escrow_wallets SET status="disputed" WHERE order_id=? AND seller_id=?', [$oid, $f['sellerB']]);
+        OrderLifecycleService::autoReleaseDue($t0 - 86400);   // drain other tests' escrows that fall due before this test's clock
         t_equal(OrderLifecycleService::autoReleaseDue($t0 + 6 * 86400), 0, 'nothing at 6 days');
         OrderLifecycleService::autoReleaseDue($t0 + 7 * 86400 + 1);
         t_equal(\DB::fetch('SELECT status FROM escrow_wallets WHERE order_id=? AND seller_id=?', [$oid, $f['sellerA']])['status'], 'released', 'A released');

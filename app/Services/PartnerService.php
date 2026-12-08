@@ -19,6 +19,8 @@ final class PartnerService
         'pay_later' => 'Pay later', 'cash_advance' => 'Cash advance', 'storage' => 'Storage', 'inspection' => 'Quality inspection',
     ];
     public const PAY_LATER_MIN = 20000;
+    /** @var callable|null fn(string $url, string $body, array $headers): int — for tests */
+    public static $http = null;
 
     /** kind => partner name, only for kinds that are switched on. */
     public static function enabled(): array
@@ -85,8 +87,45 @@ final class PartnerService
         foreach ($rows as $k => $v) $body .= '<tr><td><b>' . htmlspecialchars((string)$k) . '</b></td><td>' . htmlspecialchars((string)$v) . '</td></tr>';
         $body .= '</table><p>Please contact the customer directly, and reply to this email with your decision so IQP staff can record it.</p>';
         try { if (function_exists('sendEmail')) sendEmail($to, 'IQP Farms: ' . self::KINDS[$kind] . ' request #' . $id, $body, true); } catch (\Throwable $e) { error_log('partner email: ' . $e->getMessage()); }
+        self::postWebhook($kind, $id, $u, $amount, $details);
         if (function_exists('audit')) audit('partner.request', 'partner_request', (string)$id, null, ['kind' => $kind]);
         return $id;
+    }
+
+    /** v13 A7: optional signed JSON copy of the request to the partner's own system. */
+    private static function postWebhook(string $kind, int $id, array $u, ?float $amount, array $details): void
+    {
+        $K = 'PARTNER_' . strtoupper($kind);
+        $url = trim((string)getenv($K . '_WEBHOOK')); $secret = trim((string)getenv($K . '_SECRET'));
+        if (!str_starts_with($url, 'https://') || strlen($secret) < 16) return;
+        $site = rtrim((string)(getenv('SITE_URL') ?: 'https://iqpbox.com'), '/');
+        $body = json_encode(['request_id' => $id, 'kind' => $kind, 'created_at' => date('c'), 'user' => ['name' => $u['name'], 'email' => $u['email'], 'phone' => (string)$u['phone']],
+            'amount' => $amount, 'currency' => 'NGN', 'details' => $details, 'callback_url' => $site . '/api/webhooks/partner.php'], JSON_UNESCAPED_SLASHES);
+        $h = ['Content-Type' => 'application/json', 'X-IQP-Signature' => 'sha256=' . hash_hmac('sha256', $body, $secret)];
+        try {
+            if (is_callable(self::$http)) { (self::$http)($url, $body, $h); return; }
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15,
+                CURLOPT_HTTPHEADER => array_map(fn($k, $v) => "$k: $v", array_keys($h), $h)]);
+            curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+            if ($code < 200 || $code >= 300) error_log("partner webhook $kind #$id: HTTP $code");
+        } catch (\Throwable $e) { error_log('partner webhook: ' . $e->getMessage()); }
+    }
+
+    /** v13 A7: the partner answers {request_id, kind, status, note}, signed with that kind's PARTNER_<KIND>_SECRET. Returns [http code, message]. */
+    public static function callback(string $raw, string $sig): array
+    {
+        $p = json_decode($raw, true);
+        $kind = is_array($p) ? (string)($p['kind'] ?? '') : '';
+        if (!isset(self::KINDS[$kind])) return [400, 'unknown kind'];
+        $secret = trim((string)getenv('PARTNER_' . strtoupper($kind) . '_SECRET'));
+        $sig = str_starts_with($sig, 'sha256=') ? substr($sig, 7) : $sig;
+        if (strlen($secret) < 16 || $sig === '' || !hash_equals(hash_hmac('sha256', $raw, $secret), strtolower($sig))) return [401, 'bad signature'];
+        $id = (int)($p['request_id'] ?? 0); $status = (string)($p['status'] ?? '');
+        if (!in_array($status, ['approved', 'declined', 'done'], true)) return [400, 'status must be approved, declined or done'];
+        if (!\DB::fetch('SELECT id FROM partner_requests WHERE id=? AND kind=?', [$id, $kind])) return [404, 'request not found'];
+        self::staffUpdate($id, $status, mb_substr(trim((string)($p['note'] ?? '')), 0, 255), 0);
+        return [200, 'recorded'];
     }
 
     public static function mine(int $uid): array

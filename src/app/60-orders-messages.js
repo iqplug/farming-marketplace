@@ -80,6 +80,9 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                     React.createElement("button",{className:"btn btn-g",disabled:payBusy,onClick:()=>payWith("momo")},"📱 Mobile money")) : null),
             ((window.__iqpSettings || {}).gateways || {}).forgelayer === true ? React.createElement(CryptoPay,{order,onPaid:()=>{setPayMsg("✅ Payment confirmed. Funds are held in escrow until you confirm delivery.");loadOrder();}}) : null),
 
+        user && order && order.order_ref && React.createElement(HandoverBox, { order, onDone: loadOrder }),
+        user && order && order.order_ref && React.createElement(QualityBox, { order, user }),
+        user && order && order.order_ref && String(order.payment_status) === "paid" && React.createElement(SaveBasket, { order }),
         user && order && order.order_ref && React.createElement(OrderPartnerBox, { order, isBuyer: order.viewer_is_buyer === true }),
         // Progress bar
         React.createElement("div",{className:"card",style:{padding:22,marginBottom:20}},
@@ -152,7 +155,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                                     if (r && r.data && r.data.success) { window.__iqpToast("✅ " + r.data.message); if (typeof loadOrder === "function") loadOrder(); }
                                     else window.__iqpToast((r && r.data && r.data.message) || "Could not confirm","warn");
                                 } catch (_) { window.__iqpToast("Network error. Try again.","warn"); }
-                            } }, "✅ Confirm Delivery"),
+                            } }, "✅ " + tr("Confirm delivery")),
                             React.createElement("button", { className:"btn btn-danger btn-sm", onClick: () => window.__iqpToast("⚖️ Dispute filing is available on live orders from your Orders tab","info") }, "⚖️ Open Dispute")
                         )
                     )

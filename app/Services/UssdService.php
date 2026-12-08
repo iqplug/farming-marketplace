@@ -9,6 +9,7 @@ namespace IqpBox\Services;
  * callbacks, so the token in the address is what keeps others out. Nothing here moves money or changes an order.
  *   1  Market prices: the latest checked prices (no estimates)
  *   2  My orders: the 3 latest orders of the account whose verified phone number is the caller's
+ *   3  My listings (v13, for farmers registered by an agent): stock and price of their live products, and open orders
  */
 final class UssdService
 {
@@ -27,10 +28,11 @@ final class UssdService
     public static function handle(string $phone, string $text): string
     {
         $parts = $text === '' ? [] : explode('*', $text);
-        if (!$parts) return "CON IQP Farms\n1. Market prices\n2. My orders";
+        if (!$parts) return "CON IQP Farms\n1. Market prices\n2. My orders\n3. My listings";
         if ($parts[0] === '1') return self::end(self::prices());
         if ($parts[0] === '2') return self::end(self::orders($phone));
-        return "END Choose 1 or 2. Dial again to start.";
+        if ($parts[0] === '3') return self::end(self::listings($phone));
+        return "END Choose 1, 2 or 3. Dial again to start.";
     }
 
     private static function prices(): string
@@ -41,12 +43,27 @@ final class UssdService
         return "Market prices\n" . implode("\n", $lines) . "\nMore: iqpbox.com/prices";
     }
 
-    private static function orders(string $phone): string
+    private static function caller(string $phone): ?array
     {
         $c = self::candidates($phone);
-        if (!$c) return 'No account uses this number. Add and confirm it at iqpbox.com/dashboard';
+        if (!$c) return null;
         $in = implode(',', array_fill(0, count($c), '?'));
-        $u = \DB::fetch("SELECT id FROM users WHERE phone IN ($in) AND phone_verified_at IS NOT NULL AND status='active' ORDER BY id LIMIT 1", $c);
+        return \DB::fetch("SELECT id FROM users WHERE phone IN ($in) AND phone_verified_at IS NOT NULL AND status='active' ORDER BY id LIMIT 1", $c) ?: null;
+    }
+
+    private static function listings(string $phone): string
+    {
+        $u = self::caller($phone);
+        if (!$u) return 'No account has confirmed this number. Ask your IQP agent.';
+        $ps = \DB::fetchAll("SELECT name, stock, unit, price FROM products WHERE seller_id=? AND status='active' ORDER BY id DESC LIMIT 4", [(int)$u['id']]);
+        $open = (int)\DB::fetch("SELECT COUNT(DISTINCT o.id) n FROM orders o JOIN order_items oi ON oi.order_id=o.id AND oi.seller_id=? WHERE o.payment_status='paid' AND o.status IN ('processing','shipped')", [(int)$u['id']])['n'];
+        if (!$ps) return 'You have no live listings. Ask your IQP agent to list your produce.';
+        return "Your listings\n" . implode("\n", array_map(fn($p) => mb_substr((string)$p['name'], 0, 18) . ' ' . (int)$p['stock'] . $p['unit'] . ' N' . number_format((float)$p['price']), $ps)) . "\nOrders to send: " . $open;
+    }
+
+    private static function orders(string $phone): string
+    {
+        $u = self::caller($phone);
         if (!$u) return 'No account has confirmed this number. Confirm it at iqpbox.com/dashboard';
         $os = \DB::fetchAll('SELECT order_ref, status, payment_status, total FROM orders WHERE buyer_id=? ORDER BY id DESC LIMIT 3', [(int)$u['id']]);
         if (!$os) return 'You have no orders yet.';

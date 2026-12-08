@@ -10,7 +10,7 @@ const InfoRow = ({ l, v }) => React.createElement("div", { style: { display: "fl
 // ── Header ─────────────────────────────────────────────────
 const Header = ({ nav, setNav, cart, user, setUser, notifCount, globalSearch, setGlobalSearch }) => {
     // Main links show in the bar; the rest are under "More". On phones everything is in the menu, plus the bottom bar.
-    const main = [{ id: "shop", l: "Shop" }, { id: "marketplace", l: "Bulk buying" }, { id: "world3d", l: "Farm World" }];
+    const main = [{ id: "shop", l: tr("Shop") }, { id: "marketplace", l: tr("Bulk buying") }, { id: "world3d", l: "Farm World" }];
     const more = [{ id: "messages", l: "Messages" }, { id: "ai", l: "AI advisor" }, { id: "export", l: "Export hub" }, { id: "blog", l: "Blog" }, { id: "journey", l: "Our story" }, { id: "contact", l: "Contact" }, { id: "tracking", l: "Track an order" }];
     const [menuOpen, setMenuOpen] = React.useState(false);
     const [moreOpen, setMoreOpen] = React.useState(false);
@@ -49,7 +49,7 @@ const Header = ({ nav, setNav, cart, user, setUser, notifCount, globalSearch, se
 };
 // Phone bottom bar: the five places people go most.
 const BottomBar = ({ nav, setNav, user }) => {
-    const items = [{ id: "home", l: "Home", i: "🏠" }, { id: "shop", l: "Shop", i: "🛍️" }, { id: "world3d", l: "Farm World", i: "🌍" }, { id: user ? "dashboard" : "tracking", l: "Orders", i: "📦" }, { id: user ? "dashboard" : "login", l: user ? "Account" : "Sign in", i: "👤" }];
+    const items = [{ id: "home", l: tr("Home"), i: "🏠" }, { id: "shop", l: tr("Shop"), i: "🛍️" }, { id: "world3d", l: "Farm World", i: "🌍" }, { id: user ? "dashboard" : "tracking", l: tr("Orders"), i: "📦" }, { id: user ? "dashboard" : "login", l: user ? tr("Account") : tr("Sign in"), i: "👤" }];
     return React.createElement("nav", { className: "bottom-bar", "aria-label": "Quick links" }, items.map((it, k) => React.createElement("button", { key: k, "aria-current": nav === it.id && k !== 4 ? "page" : undefined, onClick: () => { if (it.id === "world3d") { location.href = "world/"; return; } setNav(it.id); window.scrollTo(0, 0); } }, React.createElement("span", { className: "ic", "aria-hidden": "true" }, it.i), it.l)));
 };
 // One help button (WhatsApp, AI advisor, back to top) instead of three floating buttons.

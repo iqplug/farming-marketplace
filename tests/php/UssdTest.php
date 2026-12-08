@@ -29,4 +29,11 @@ return [
         t_assert(str_contains($env($on, fn() => U::handle('08099990000', '2')), $ref), 'local number format also matches');
         \DB::run('UPDATE users SET phone=NULL, phone_verified_at=NULL WHERE id=?', [$i['buyer']]);
     },
+    'v13: a farmer sees their own listings and open orders by USSD' => function () use ($env, $on) {
+        $i = t_db_reset_fixture();
+        \DB::run('UPDATE users SET phone=?, phone_verified_at=NOW() WHERE id=?', ['+2348077770000', $i['sellerA']]);
+        $r = $env($on, fn() => U::handle('08077770000', '3'));
+        t_assert(str_starts_with($r, 'END Your listings') && str_contains($r, 'Orders to send:') && strlen($r) <= 182, $r);
+        \DB::run('UPDATE users SET phone=NULL, phone_verified_at=NULL WHERE id=?', [$i['sellerA']]);
+    },
 ];
