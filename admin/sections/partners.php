@@ -24,7 +24,7 @@ $idRows = dbTableExists('identity_checks') ? \DB::fetchAll('SELECT c.*, u.name, 
       <tr>
         <td><?= (int)$r['id'] ?></td><td style="font-size:12px"><?= h($r['created_at']) ?></td>
         <td><?= h(\IqpBox\Services\PartnerService::KINDS[$r['kind']] ?? $r['kind']) ?></td>
-        <td><?= h($r['name']) ?><br><span style="font-size:11px;color:#5E655C"><?= h($r['email']) ?></span></td>
+        <td><?= h($r['name']) ?><br><span style="font-size:13px;color:#5E655C"><?= h($r['email']) ?></span></td>
         <td><?= $r['amount'] !== null ? '₦' . h(number_format((float)$r['amount'], 2)) : '' ?> <?= h((string)$r['order_ref']) ?></td>
         <td style="font-size:12px;white-space:normal;max-width:220px"><?php foreach ($det as $k => $v): ?><?= h($k) ?>: <?= h(is_scalar($v) ? (string)$v : json_encode($v)) ?><br><?php endforeach; ?></td>
         <td><?= h($r['partner']) ?></td>
@@ -47,7 +47,7 @@ $idRows = dbTableExists('identity_checks') ? \DB::fetchAll('SELECT c.*, u.name, 
     <tbody>
     <?php if (!$idRows): ?><tr><td colspan="5" style="color:#5E655C">No identity checks yet.</td></tr><?php endif; ?>
     <?php foreach ($idRows as $c): ?>
-      <tr><td style="font-size:12px"><?= h($c['created_at']) ?></td><td><?= h($c['name']) ?> <span style="font-size:11px;color:#5E655C"><?= h($c['email']) ?></span></td>
+      <tr><td style="font-size:12px"><?= h($c['created_at']) ?></td><td><?= h($c['name']) ?> <span style="font-size:13px;color:#5E655C"><?= h($c['email']) ?></span></td>
         <td><?= h(strtoupper($c['id_type'])) ?> …<?= h($c['id_last4']) ?></td>
         <td><span class="badge <?= $c['result'] === 'match' ? 'badge-green' : ($c['result'] === 'no_match' ? 'badge-red' : 'badge-gray') ?>"><?= h(str_replace('_', ' ', $c['result'])) ?></span></td>
         <td><?= $c['name_score'] !== null ? (int)$c['name_score'] . '%' : '' ?></td></tr>

@@ -16,7 +16,8 @@ final class SecurityHeaders
         // The old browser XSS filter is gone from current browsers and could be abused in old ones; "0" is the advice.
         header('X-XSS-Protection: 0');
         header('Referrer-Policy: strict-origin-when-cross-origin');
-        header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+        // microphone=(self): the IQP assistant's voice input (speech recognition) needs it on our own pages (checkup F-01).
+        header('Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()');
 
         header('Content-Security-Policy: ' . self::csp());
 
@@ -43,7 +44,7 @@ final class SecurityHeaders
             "img-src 'self' data: blob: https:",
             "font-src 'self' data: https://fonts.gstatic.com",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com",
+            "script-src 'self' " . (self::legacyInline() ? "'unsafe-inline' " : '') . "'wasm-unsafe-eval' https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com",
             "connect-src 'self' blob: " . self::realtimeOrigin() . "https://www.instagram.com",
             "frame-src https://www.instagram.com https://checkout.paystack.com https://checkout.flutterwave.com https://www.youtube-nocookie.com https://www.facebook.com",
         ];
@@ -53,6 +54,16 @@ final class SecurityHeaders
             $csp .= ' report-uri ' . $report . ';';
         }
         return $csp;
+    }
+
+    /**
+     * The marketplace and Farm World run no inline script, so injected script cannot run there (checkup F-04).
+     * The admin area and the older pages in pages/ still use inline scripts and onclick attributes, so they keep 'unsafe-inline'.
+     */
+    private static function legacyInline(): bool
+    {
+        $script = (string)($_SERVER['SCRIPT_NAME'] ?? '');
+        return str_starts_with($script, '/admin/') || str_starts_with($script, '/pages/') || PHP_SAPI === 'cli';
     }
 
     private static function isHttps(): bool

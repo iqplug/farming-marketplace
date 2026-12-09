@@ -275,7 +275,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'ai_agent_save') {
-        $keys = ['ai_model' => '/^[a-z0-9.\-]{3,60}$/', 'ai_daily_user' => '/^\d{1,4}$/', 'ai_daily_visitor' => '/^\d{1,3}$/', 'ai_web_search' => '/^[01]$/', 'ai_price_in' => '/^(\d{1,4}(\.\d{1,4})?)?$/', 'ai_price_out' => '/^(\d{1,4}(\.\d{1,4})?)?$/', 'ai_price_search' => '/^(\d{1,4}(\.\d{1,4})?)?$/'];
+        $keys = ['ai_model' => '/^[a-z0-9.\-]{3,60}$/', 'ai_daily_user' => '/^\d{1,4}$/', 'ai_daily_visitor' => '/^\d{1,3}$/', 'ai_daily_visitor_ip' => '/^\d{1,4}$/', 'ai_daily_visitor_total' => '/^\d{1,6}$/', 'ai_web_search' => '/^[01]$/', 'ai_price_in' => '/^(\d{1,4}(\.\d{1,4})?)?$/', 'ai_price_out' => '/^(\d{1,4}(\.\d{1,4})?)?$/', 'ai_price_search' => '/^(\d{1,4}(\.\d{1,4})?)?$/'];
         $bad = [];
         foreach ($keys as $k => $re) {
             $v = trim((string)($_POST[$k] ?? ''));
@@ -836,11 +836,11 @@ $adminNav = [
     <span style="color:#E2E6DF;font-size:13px">|</span>
     <span style="color:#5E655C;font-size:13px"><?= date('D, d M Y H:i') ?></span>
     <?php if($stats['pending']>0): ?>
-      <a href="?section=products" style="background:#7A5A00;color:#7A5A00;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700">⚠️ <?=$stats['pending']?> pending</a>
+      <a href="?section=products" style="background:#FFF4D6;color:#7A5A00;padding:3px 10px;border-radius:20px;font-size:13px;font-weight:700">⚠️ <?=$stats['pending']?> pending</a>
     <?php endif; ?>
   </div>
   <div style="display:flex;gap:8px;align-items:center">
-    <span style="color:#5E655C;font-size:13px"><?= h(auth()['name']) ?></span><?php $__r = auth()['role'] ?? ''; if ($__r === 'superadmin'): ?><span style="background:linear-gradient(135deg,#7A5A00,#7A5A00);color:#F3F5F1;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:900;letter-spacing:.5px">★ CEO</span><?php else: ?><span style="background:rgba(18,99,58,.15);color:#12633A;border:1px solid #E2E6DF;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:800">ADMIN</span><?php endif; ?>
+    <span style="color:#5E655C;font-size:13px"><?= h(auth()['name']) ?></span><?php $__r = auth()['role'] ?? ''; if ($__r === 'superadmin'): ?><span style="background:linear-gradient(135deg,#7A5A00,#7A5A00);color:#F3F5F1;padding:2px 9px;border-radius:20px;font-size:13px;font-weight:900;letter-spacing:.5px">★ CEO</span><?php else: ?><span style="background:rgba(18,99,58,.15);color:#12633A;border:1px solid #E2E6DF;padding:2px 9px;border-radius:20px;font-size:13px;font-weight:800">ADMIN</span><?php endif; ?>
     <form method="POST" action="/admin/logout.php" style="display:inline;margin:0"><?=csrfField()?><button class="btn btn-red btn-sm" onclick="return confirm('Sign out?')">🚪 Sign Out</button></form>
   </div>
 </div>

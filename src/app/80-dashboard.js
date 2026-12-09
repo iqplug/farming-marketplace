@@ -2,6 +2,7 @@
 const SELLER_ROLES = ["farmer", "wholesaler", "seller", "admin", "superadmin"];
 const DashboardPage = ({ user, setNav }) => {
     // /dashboard#products opens the seller's listings (Farm World links here when a stall needs a product)
+    const DASH_TAB_NAMES = { overview: "Overview", products: "My products", reviews: "Reviews", payouts: "Payouts", bags: "Bag QR codes", marketdays: "Market days", groupbuys: "Group buys", auctions: "Auctions", partners: "Partner services", baskets: "Saved baskets", agent: "Agent", tools: "Tools", farm: "My farm", coop: "Cooperative", export: "Export", orders: "Orders", wallet: "Wallet", alerts: "Price alerts", score: "IQPScore", passport: "Farm passport", b2b: "Bulk buying" };
     const DASH_TABS = ["overview", "products", "reviews", "payouts", "bags", "marketdays", "groupbuys", "auctions", "partners", "baskets", "agent", "tools", "farm", "coop", "export", "orders", "wallet", "score", "passport", "alerts", "account"];
     const [tabWanted, setActiveTab] = React.useState(() => { const t = (window.location.hash || "").slice(1); return DASH_TABS.includes(t) ? t : "overview"; });
     // seller-only tabs fall back to the overview for buyers (a /dashboard#payouts link used to call seller APIs and get 403s)
@@ -35,7 +36,7 @@ const DashboardPage = ({ user, setNav }) => {
     if (!user)
         return React.createElement("div", { style: { maxWidth: 420, margin: "60px auto", textAlign: "center" }, className: "afade" },
             React.createElement("div", { style: { fontSize: 48, marginBottom: 16 } }, "🔒"),
-            React.createElement("h2", { style: { color: "var(--ink)", marginBottom: 12 } }, "Sign in to access your dashboard"),
+            React.createElement("h1", { style: { color: "var(--ink)", marginBottom: 12, fontSize: 24 } }, "Sign in to access your dashboard"),
             React.createElement("div", { style: { display: "flex", gap: 12, justifyContent: "center" } },
                 React.createElement("button", { className: "btn btn-p btn-lg", onClick: () => setNav("login") }, "Sign In"),
                 React.createElement("button", { className: "btn btn-o btn-lg", onClick: () => setNav("register") }, "Create Account")
@@ -76,6 +77,8 @@ const DashboardPage = ({ user, setNav }) => {
                 React.createElement("button", { key: t, className: `tab${activeTab===t?" act":""}`, "aria-pressed": activeTab === t, onClick: () => { setActiveTab(t); try { history.replaceState(null, "", "#" + t); } catch (_) {} } }, l)
             )
         ),
+        // A heading for the open tab, read by screen readers (keeps heading levels in order: h1, h2, h3; checkup F-13).
+        React.createElement("h2", { className: "sr-only" }, (DASH_TAB_NAMES[activeTab] || activeTab)),
 
         // Overview tab
         activeTab === "overview" && React.createElement("div", null,
@@ -87,9 +90,9 @@ const DashboardPage = ({ user, setNav }) => {
                         React.createElement("h3", { style: { color: "var(--ink)", fontSize: 14, fontWeight: 700 } }, "📦 Recent orders"),
                         React.createElement("button",{className:"btn btn-g btn-sm",onClick:()=>setActiveTab("orders")},"View all")
                     ),
-                    orders.slice(0,3).map(o => React.createElement("div", { key: o.id,
-                        style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 0", borderBottom: "1px solid rgba(27,29,26,.12)", cursor:"pointer" },
-                        onClick:()=>setNav("order-detail")},
+                    orders.slice(0,3).map(o => React.createElement("button", { key: o.id, type: "button",
+                        style: { display: "flex", width: "100%", font: "inherit", textAlign: "left", background: "transparent", border: 0, justifyContent: "space-between", alignItems: "center", padding: "9px 0", borderBottom: "1px solid rgba(27,29,26,.12)", cursor:"pointer" },
+                        onClick:()=>setNav("order-detail", o.id)},
                         React.createElement("div", null,
                             React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "var(--ink)" } }, o.product),
                             React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, o.id + " · " + o.date)
@@ -216,7 +219,7 @@ const DashboardPage = ({ user, setNav }) => {
                     )
                 )
             ),
-            React.createElement("h4",{style:{color:"var(--ink)",marginBottom:10,fontSize: 15,fontWeight:700}},"🌾 Active Crops"),
+            React.createElement("h3",{style:{color:"var(--ink)",marginBottom:10,fontSize: 15,fontWeight:700}},"🌾 Active Crops"),
             (passportCrops.length === 0 ? [React.createElement("div",{key:"none",style:{padding:"14px 0",color:"var(--muted)",fontSize: 14,textAlign:"center"}},"No crops added yet. Add your farm details to finish your Farm Passport.")] : passportCrops.map(c=>React.createElement("div",{key:c.crop,style:{display:"flex",alignItems:"center",gap:12,padding:"9px 0",borderBottom:"1px solid rgba(27,29,26,.12)"}},
                 React.createElement("span",{style:{fontSize:20}},c.e),
                 React.createElement("div",{style:{flex:1}},
@@ -250,7 +253,9 @@ const TrackingPage = ({ setNav }) => {
         const r = ref.trim();
         if (!r) return;
         try {
-            const res = await postJsonEndpoint("api/marketplace.php", { action: "order_detail", ref: r });
+            // "order" is the API's action; it returns an order only to its own buyer, seller or staff (checkup F-02).
+            const res = await postJsonEndpoint("api/marketplace.php", { action: "order", ref: r });
+            if (res && res.res && res.res.status === 401) { window.__iqpToast("Sign in to track your order.", "warn"); setNav("login"); return; }
             if (res && res.data && res.data.success && res.data.order) {
                 const o = res.data.order;
                 setResult({ id: o.order_ref || r, status: o.status || "pending", payment: o.payment_status, total: o.total, eta: "", carrier: "", tracking: "" });
@@ -261,7 +266,7 @@ const TrackingPage = ({ setNav }) => {
         } catch (_) { window.__iqpToast("Could not find that order. Check the reference and try again.", "warn"); }
     };
     return React.createElement("div", { className: "afade", style: { maxWidth: 580, margin: "0 auto" } },
-        React.createElement(SH, { title: "🔍 Track your order", sub: "Enter your order reference or tracking number" }),
+        React.createElement(SH, { title: "🔍 Track your order", sub: "Enter the order reference from your receipt. Sign in first: you can track orders on your own account." }),
         React.createElement("div", { className: "card", style: { padding: 32 } },
             React.createElement("div", { style: { display: "flex", gap: 10, marginBottom: 20 } },
                 React.createElement("input", { "aria-label": "IQP-2026-XXXX or MLS-XXXX", className: "fi", placeholder: "IQP-2026-XXXX or MLS-XXXX", value: ref, onChange: e => setRef(e.target.value), onKeyDown: e => e.key === "Enter" && track(), style: { flex: 1 } }),
@@ -282,7 +287,7 @@ const TrackingPage = ({ setNav }) => {
             ),
             React.createElement("div", { style: { textAlign: "center", marginTop: 20 } },
                 React.createElement("p", { style: { color: "var(--muted)", fontSize: 15, marginBottom: 10 } }, "Need help? Contact us via WhatsApp" ),
-                React.createElement("a", { href: "https://wa.me/2348148559017", target: "_blank", rel: "noopener noreferrer", className: "btn btn-sm", style: { background: "#25D366", color: "#fff" } }, "📱 WhatsApp Support")
+                React.createElement("a", { href: "https://wa.me/2348148559017", target: "_blank", rel: "noopener noreferrer", className: "btn btn-sm", style: { background: "#075E54", color: "#fff" } }, "📱 WhatsApp Support")
             )
         )
     );

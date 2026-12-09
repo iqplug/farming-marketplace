@@ -31,13 +31,15 @@ $aiActs = \DB::fetchAll("SELECT a.id, a.kind, a.summary, a.status, a.result, a.c
     <label>Model<input name="ai_model" class="admin-input" style="width:100%" value="<?= h($aiS('ai_model', 'claude-sonnet-4-6')) ?>"></label>
     <label>Questions a day (signed in)<input name="ai_daily_user" type="number" min="1" max="1000" class="admin-input" style="width:100%" value="<?= h($aiS('ai_daily_user', '40')) ?>"></label>
     <label>Questions a day (visitors, 0 = off)<input name="ai_daily_visitor" type="number" min="0" max="200" class="admin-input" style="width:100%" value="<?= h($aiS('ai_daily_visitor', '8')) ?>"></label>
+    <label>Visitor questions a day from one address<input name="ai_daily_visitor_ip" type="number" min="0" max="2000" class="admin-input" style="width:100%" value="<?= h($aiS('ai_daily_visitor_ip', (string)(\IqpBox\Services\AiAgentService::dailyLimit(false) * 3))) ?>"></label>
+    <label>Visitor questions a day, whole site<input name="ai_daily_visitor_total" type="number" min="0" max="100000" class="admin-input" style="width:100%" value="<?= h($aiS('ai_daily_visitor_total', '200')) ?>"></label>
     <label>Web search<select name="ai_web_search" class="admin-input" style="width:100%"><option value="1" <?= $aiS('ai_web_search', '1') === '1' ? 'selected' : '' ?>>On</option><option value="0" <?= $aiS('ai_web_search', '1') === '0' ? 'selected' : '' ?>>Off</option></select></label>
     <label>Price per million input tokens (USD)<input name="ai_price_in" class="admin-input" style="width:100%" value="<?= h($aiS('ai_price_in', '')) ?>" placeholder="from Anthropic's pricing page"></label>
     <label>Price per million output tokens (USD)<input name="ai_price_out" class="admin-input" style="width:100%" value="<?= h($aiS('ai_price_out', '')) ?>" placeholder="from Anthropic's pricing page"></label>
     <label>Price per 1,000 web searches (USD)<input name="ai_price_search" class="admin-input" style="width:100%" value="<?= h($aiS('ai_price_search', '')) ?>" placeholder="from Anthropic's pricing page"></label>
     <div style="align-self:end"><button class="btn btn-green">Save</button></div>
   </form>
-  <p style="color:#5E655C;font-size:13px;margin-top:8px">Costs below are estimates from the prices you enter here; your Anthropic console shows the real bill. Conversations are deleted after 90 days.</p>
+  <p style="color:#5E655C;font-size:13px;margin-top:8px">Costs below are estimates from the prices you enter here; your Anthropic console shows the real bill. Conversations are deleted after 90 days. Visitors who clear their cookies are still counted by a coded form of their internet address (the address itself is not stored).</p>
 </div>
 <div class="card" style="margin-bottom:20px">
   <h3>Use, last 14 days</h3>

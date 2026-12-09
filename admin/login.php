@@ -76,10 +76,10 @@ $flashes = getFlash();
          text-align:center;border-bottom:1px solid #E2E6DF}
     .top img{height:60px;object-fit:contain;margin:0 auto 14px;display:block;border-radius:10px}
     .top h1{font-size:22px;font-weight:900;color:#12633A;margin-bottom:3px}
-    .top p{font-size:11px;color:#5E655C;text-transform:uppercase;letter-spacing:1.5px}
+    .top p{font-size:13px;color:#5E655C;text-transform:uppercase;letter-spacing:1.5px}
     .dot-badge{display:inline-flex;align-items:center;gap:7px;background:rgba(18,99,58,.08);
                border:1px solid #E2E6DF;border-radius:999px;padding:5px 14px;
-               font-size:11px;color:#12633A;font-weight:700;margin-top:12px}
+               font-size:13px;color:#12633A;font-weight:700;margin-top:12px}
     .dot{width:7px;height:7px;border-radius:50%;background:#12633A;
          animation:pulse 2s ease-in-out infinite}
     @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
@@ -89,7 +89,7 @@ $flashes = getFlash();
     .flash-error{background:#E2E6DF;border:1px solid #C8341C;color:#0D4D2C}
     .err{background:#E2E6DF;border:1px solid #C8341C;color:#0D4D2C;
          padding:12px 14px;border-radius:10px;font-size:13px;font-weight:600;margin-bottom:14px}
-    label{display:block;font-size:11px;font-weight:700;color:#0D4D2C;
+    label{display:block;font-size:13px;font-weight:700;color:#0D4D2C;
           margin-bottom:5px;text-transform:uppercase;letter-spacing:.6px}
     .field{margin-bottom:16px}
     input[type=email],input[type=password],input[type=text]{
@@ -111,7 +111,7 @@ $flashes = getFlash();
     .foot{margin-top:18px;font-size:12px;color:#5E655C;text-align:center;line-height:1.9}
     .foot a{color:#12633A;text-decoration:none}
     .sec{display:flex;align-items:center;justify-content:center;gap:6px;
-         margin-top:14px;font-size:11px;color:#5E655C}
+         margin-top:14px;font-size:13px;color:#5E655C}
   </style>
 </head>
 <body>

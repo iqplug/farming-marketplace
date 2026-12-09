@@ -11,12 +11,12 @@
           $fire=(float)$a['current_price']<=(float)$a['target_price'];   // alerts fire when the price falls to the target (PriceAlertService)
         ?>
         <tr>
-          <td><div style="font-weight:600"><?=h($a['user_name'])?></div><div style="color:#5E655C;font-size:11px"><?=h($a['user_email'])?></div></td>
+          <td><div style="font-weight:600"><?=h($a['user_name'])?></div><div style="color:#5E655C;font-size:13px"><?=h($a['user_email'])?></div></td>
           <td style="color:#1B1D1A"><?=h($a['prod_name'])?></td>
           <td><span class="badge badge-blue">at or below ₦<?=number_format((float)$a['target_price'],0)?></span></td>
           <td style="color:<?=$fire?'#12633A':'#1B1D1A'?>;font-weight:700">₦<?=number_format($a['current_price'],0)?><?php if($fire): ?> ✅<?php endif; ?></td>
           <td><span class="badge <?=$a['active']?'badge-green':'badge-gray'?>"><?=$a['active']?'Watching':'Sent or removed'?></span></td>
-          <td style="color:#5E655C;font-size:11px;white-space:nowrap"><?=date('d M Y',strtotime($a['created_at']))?></td>
+          <td style="color:#5E655C;font-size:13px;white-space:nowrap"><?=date('d M Y',strtotime($a['created_at']))?></td>
           <td><form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="delete_alert"/><input type="hidden" name="aid" value="<?=$a['id']?>"/><button class="btn btn-red btn-sm" onclick="return confirm('Delete?')">🗑</button></form></td>
         </tr>
         <?php endforeach; ?>

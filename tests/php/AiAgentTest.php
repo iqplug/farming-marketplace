@@ -3,7 +3,7 @@ use IqpBox\Services\AiAgentService as A;
 // v14 Phase 3: the agent reads real data through tools, keeps the system prompt on the server, only proposes actions,
 // and does them through the site's own services when the person confirms. The Anthropic API is replaced by a fake here.
 function t_agent_user(string $role): array { $f = t_db_reset_fixture(); $id = $f[$role]; $u = \DB::fetch('SELECT id, name, role FROM users WHERE id=?', [$id]); return [$u, $f]; }
-function t_agent_reset(): void { A::$http = null; \DB::run("DELETE FROM ai_usage WHERE who LIKE 'u:%' OR who LIKE 'v:%'"); \DB::run("DELETE FROM app_settings WHERE setting_key LIKE 'ai_%'"); }
+function t_agent_reset(): void { A::$http = null; \DB::run("DELETE FROM ai_usage WHERE who LIKE 'u:%' OR who LIKE 'v:%' OR who LIKE 'ip:%' OR who LIKE 'site:%'"); \DB::run("DELETE FROM app_settings WHERE setting_key LIKE 'ai_%'"); }
 return [
     'a tool call runs on the server with real data and the answer cites its web sources' => function () {
         [$u, $f] = t_agent_user('buyer'); t_agent_reset();
@@ -96,5 +96,27 @@ return [
         $row = \DB::fetch("SELECT quantity, unit, status, delivery_state FROM rfqs WHERE buyer_id=? AND title LIKE 'Agent test%'", [$u['id']]);
         t_equal([(float)$row['quantity'], $row['unit'], $row['status'], $row['delivery_state']], [5.0, 'MT', 'open', 'Oyo'], 'posted as open RFQ');
         \DB::run("DELETE FROM rfqs WHERE buyer_id=? AND title LIKE 'Agent test%'", [$u['id']]);
+    },
+    'a visitor cannot get more questions by clearing cookies: the same address is capped (checkup F-03)' => function () {
+        t_agent_reset();
+        \DB::run("INSERT INTO app_settings (setting_key, setting_value) VALUES ('ai_daily_visitor','1') ON DUPLICATE KEY UPDATE setting_value='1'");
+        A::$http = fn(array $req) => ['stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => 'Hi']]];
+        try {
+            foreach (['aaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaa2', 'aaaaaaaaaaaaaaa3'] as $v) A::chat(null, $v, 'hi', null, [], null, 'ip:test-one');
+            $msg = ''; try { A::chat(null, 'aaaaaaaaaaaaaaa4', 'hi', null, [], null, 'ip:test-one'); } catch (\DomainException $e) { $msg = $e->getMessage(); }
+            t_assert(str_contains($msg, 'Sign in'), 'a fourth new cookie from the same address is refused (3 x the per-visitor limit)');
+            A::chat(null, 'aaaaaaaaaaaaaaa5', 'hi', null, [], null, 'ip:test-two');   // another address still works
+        } finally { t_agent_reset(); }
+    },
+    'visitor questions stop for the whole site at the daily total (checkup F-03)' => function () {
+        t_agent_reset();
+        \DB::run("INSERT INTO app_settings (setting_key, setting_value) VALUES ('ai_daily_visitor_total','2') ON DUPLICATE KEY UPDATE setting_value='2'");
+        A::$http = fn(array $req) => ['stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => 'Hi']]];
+        try {
+            A::chat(null, 'bbbbbbbbbbbbbbb1', 'hi', null, [], null, 'ip:a'); A::chat(null, 'bbbbbbbbbbbbbbb2', 'hi', null, [], null, 'ip:b');
+            $msg = ''; try { A::chat(null, 'bbbbbbbbbbbbbbb3', 'hi', null, [], null, 'ip:c'); } catch (\DomainException $e) { $msg = $e->getMessage(); }
+            t_assert(str_contains($msg, 'Sign in'), 'third visitor question of the day is refused');
+            [$u] = t_agent_user('buyer'); A::chat($u, 'bbbbbbbbbbbbbbb4', 'hi', null, [], null, 'ip:c');   // signed-in people are not affected
+        } finally { t_agent_reset(); }
     },
 ];

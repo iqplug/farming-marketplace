@@ -144,7 +144,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                         return React.createElement("div", { key: type, style: { marginBottom: 20 } },
                             React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", fontWeight: 700, marginBottom: 10 } }, type === "fiat" ? "💳 Card, bank or transfer" : type === "crypto" ? "🪙 Stablecoin" : "👛 IQP wallet"),
                             React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(160px,1fr))", gap: 10 } },
-                                ms.map(g => React.createElement("div", { key: g.id, onClick: () => setMethod(g.id), style: { background: "var(--card)", border: `2px solid ${method === g.id ? "var(--green)" : "var(--line)"}`, borderRadius: 14, padding: 14, cursor: "pointer", position: "relative" } },
+                                ms.map(g => React.createElement("button", { key: g.id, type: "button", "aria-pressed": method === g.id, onClick: () => setMethod(g.id), style: { display: "block", width: "100%", textAlign: "left", font: "inherit", color: "inherit", background: "var(--card)", border: `2px solid ${method === g.id ? "var(--green)" : "var(--line)"}`, borderRadius: 14, padding: 14, cursor: "pointer", position: "relative" } },
                                     method === g.id && React.createElement("span", { style: { position: "absolute", top: 10, right: 12, color: "var(--green)", fontWeight: 900 } }, "✓"),
                                     React.createElement("div", { style: { fontSize: 22, marginBottom: 5 } }, g.icon),
                                     React.createElement("div", { style: { fontWeight: 700, fontSize: 15, color: "var(--ink)", marginBottom: 2 } }, g.name),
@@ -260,10 +260,10 @@ const Footer = ({ setNav }) => {
     const cols = [
         { title: "Buy", links: [["shop", "Browse produce"], ["marketplace", "Bulk buying (RFQ)"], ["tracking", "Track an order"], ["haulage", "Haulage board"], ["cart", "Cart and checkout"]] },
         { title: "Sell", links: [["register", "Create a seller account"], ["dashboard", "Seller dashboard"], ["export", "Export hub"]] },
-        { title: "Company", links: [["journey", "Our story"], ["blog", "Blog"], ["contact", "Contact and help"], ["ai", "AI advisor"]] },
+        { title: "Company", links: [["journey", "Our story"], ["blog", "Blog"], ["contact", "Contact and help"], ["ai", "IQP assistant"]] },
         { title: "Legal", links: [["faq", "Questions and answers"], ["prices", "Market prices"], ["terms", "Terms and conditions"], ["privacy", "Privacy policy"]] },
     ];
-    const socials = [{ n: "Instagram", h: BRAND.igUrl, bg: "#C13584", svg: "instagram" }, { n: "WhatsApp", h: `https://wa.me/${BRAND.whatsapp}`, bg: "#25D366", svg: "whatsapp" }, { n: "Telegram", h: BRAND.telegram, bg: "#229ED9", svg: "telegram" }, { n: "TikTok", h: BRAND.tiktok, bg: "#010101", svg: "tiktok" }, { n: "YouTube", h: BRAND.youtube, bg: "#ff0000", svg: "youtube" }];
+    const socials = [{ n: "Instagram", h: BRAND.igUrl, bg: "#C13584", svg: "instagram" }, { n: "WhatsApp", h: `https://wa.me/${BRAND.whatsapp}`, bg: "#075E54", svg: "whatsapp" }, { n: "Telegram", h: BRAND.telegram, bg: "#229ED9", svg: "telegram" }, { n: "TikTok", h: BRAND.tiktok, bg: "#010101", svg: "tiktok" }, { n: "YouTube", h: BRAND.youtube, bg: "#ff0000", svg: "youtube" }];
     return React.createElement("footer", { style: { borderTop: "1px solid var(--line)", padding: "36px 0 28px", marginTop: 48, background: "var(--field)" } },
         React.createElement("div", { className: "wrapx" },
             React.createElement("div", { className: "foot-grid", style: { display: "grid", gridTemplateColumns: "1.4fr repeat(4,1fr)", gap: 24, marginBottom: 24 } },

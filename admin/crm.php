@@ -181,14 +181,14 @@ img{max-width:100%;height:auto}
           </div>
           <div class="form-grid" style="margin-top:14px;">
             <label>
-              <select class="form-select" name="type">
+              <select class="form-select" name="type" aria-label="Contact type">
                 <?php foreach ($typeLabels as $key => $label): ?>
                 <option value="<?= h($key) ?>"><?= h($label) ?></option>
                 <?php endforeach; ?>
               </select>
             </label>
             <label>
-              <select class="form-select" name="pipeline_stage">
+              <select class="form-select" name="pipeline_stage" aria-label="Pipeline stage">
                 <?php foreach ($stageLabels as $key => $label): ?>
                 <option value="<?= h($key) ?>"><?= h($label) ?></option>
                 <?php endforeach; ?>
@@ -205,7 +205,7 @@ img{max-width:100%;height:auto}
         <form method="GET" action="crm.php">
           <div class="form-grid">
             <label>
-              <select class="form-select" name="type">
+              <select class="form-select" name="type" aria-label="Contact type">
                 <option value="all">All Types</option>
                 <?php foreach ($typeLabels as $key => $label): ?>
                 <option value="<?= h($key) ?>" <?= $type === $key ? 'selected' : '' ?>><?= h($label) ?></option>
@@ -213,7 +213,7 @@ img{max-width:100%;height:auto}
               </select>
             </label>
             <label>
-              <select class="form-select" name="stage">
+              <select class="form-select" name="stage" aria-label="Pipeline stage">
                 <option value="all">All Stages</option>
                 <?php foreach ($stageLabels as $key => $label): ?>
                 <option value="<?= h($key) ?>" <?= $stage === $key ? 'selected' : '' ?>><?= h($label) ?></option>
@@ -407,7 +407,7 @@ img{max-width:100%;height:auto}
           <input type="hidden" name="contact_id" value="<?= $contactDetail['id'] ?>" />
           <div class="form-grid">
             <label>
-              <select class="form-select" name="channel">
+              <select class="form-select" name="channel" aria-label="Channel">
                 <option value="email">Email</option>
                 <option value="whatsapp">WhatsApp</option>
                 <option value="call">Call</option>
@@ -416,16 +416,16 @@ img{max-width:100%;height:auto}
               </select>
             </label>
             <label>
-              <select class="form-select" name="direction">
+              <select class="form-select" name="direction" aria-label="Direction">
                 <option value="outgoing">Outgoing</option>
                 <option value="incoming">Incoming</option>
               </select>
             </label>
           </div>
-          <label style="margin-top:12px;"><input class="form-input" type="text" name="subject" placeholder="Subject or summary"></label>
-          <label style="margin-top:12px;"><textarea class="form-textarea" name="message" placeholder="Message or log details"></textarea></label>
+          <label style="margin-top:12px;"><input class="form-input" type="text" name="subject" placeholder="Subject or summary" aria-label="Subject or summary"></label>
+          <label style="margin-top:12px;"><textarea class="form-textarea" name="message" placeholder="Message or log details" aria-label="Message or log details"></textarea></label>
           <label style="margin-top:12px;">
-            <select class="form-select" name="status">
+            <select class="form-select" name="status" aria-label="Follow-up status">
               <option value="">Status</option>
               <option value="sent">Sent</option>
               <option value="opened">Opened</option>

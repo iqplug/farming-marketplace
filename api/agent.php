@@ -26,15 +26,19 @@ if (!preg_match('/^[a-f0-9]{16}$/', $visitor)) {
     setcookie('iqp_v', $visitor, ['expires' => time() + 86400 * 365, 'path' => '/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Lax']);
 }
 $who = $user ? 'u:' . (int)$user['id'] : 'v:' . $visitor;
+// Visitors are also counted per address, so clearing cookies does not reset their allowance (checkup F-03).
+// Only a salted hash is kept, never the address itself.
+$ipKey = 'ip:' . substr(hash_hmac('sha256', \IqpBox\Security\ClientIp::get(), (string)(getenv('APP_KEY') ?: 'iqp')), 0, 16);
 $out = function (array $a, int $code = 200) { http_response_code($code); echo json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; };
 
 try {
     if ($action === 'status') {
         $limit = Agent::dailyLimit((bool)$user);
-        $out(['success' => true, 'enabled' => Agent::enabled() && $limit > 0, 'signed_in' => (bool)$user, 'left_today' => max(0, $limit - Agent::usedToday($who)), 'web_search' => Agent::webSearchOn()]);
+        if (!$user) $limit = min($limit, max(0, Agent::ipLimit() - Agent::usedToday($ipKey) + Agent::usedToday($who)));
+        $out(['success' => true, 'enabled' => Agent::enabled() && Agent::dailyLimit((bool)$user) > 0, 'signed_in' => (bool)$user, 'left_today' => max(0, $limit - Agent::usedToday($who)), 'web_search' => Agent::webSearchOn()]);
     }
     if ($method !== 'POST') $out(['success' => false, 'message' => 'Use POST.'], 405);
-    if (!rateLimit('agent:' . $who, 12, 60)) $out(['success' => false, 'message' => 'Slow down a little and try again in a minute.'], 429);
+    if (!rateLimit('agent:' . $who, 12, 60) || (!$user && !rateLimit('agent:' . $ipKey, 20, 60))) $out(['success' => false, 'message' => 'Slow down a little and try again in a minute.'], 429);
 
     if ($action === 'chat') {
         $ctx = array_map(fn($v) => mb_substr(trim((string)$v), 0, 120), array_intersect_key((array)($in['context'] ?? []), array_flip(['page', 'product', 'order', 'city'])));
@@ -48,7 +52,7 @@ try {
             if (!$info || $info['mime'] !== $mt) $out(['success' => false, 'message' => 'That file is not a photo.'], 422);
             $image = ['media_type' => $mt, 'data' => base64_encode($raw)];
         }
-        $r = Agent::chat($user, $visitor, (string)($in['text'] ?? ''), isset($in['conversation_id']) ? (int)$in['conversation_id'] : null, $ctx, $image);
+        $r = Agent::chat($user, $visitor, (string)($in['text'] ?? ''), isset($in['conversation_id']) ? (int)$in['conversation_id'] : null, $ctx, $image, $ipKey);
         $limit = Agent::dailyLimit((bool)$user);
         $out(['success' => true, 'left_today' => max(0, $limit - Agent::usedToday($who))] + $r);
     }

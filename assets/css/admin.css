@@ -24,10 +24,10 @@
     .sidebar{width:220px;background:#FFFFFF;border-right:1px solid #E2E6DF;padding:20px 0;flex-shrink:0;position:sticky;top:44px;height:calc(100vh - 44px);overflow-y:auto}
     .sidebar-logo{padding:0 18px 20px;border-bottom:1px solid #E2E6DF;margin-bottom:14px}
     .sidebar-logo .name{font-weight:900;font-size:17px;color:#12633A}
-    .sidebar-logo .sub{font-size:11px;color:#5E655C;margin-top:2px}
+    .sidebar-logo .sub{font-size:13px;color:#5E655C;margin-top:2px}
     .nav-item{display:flex;align-items:center;gap:9px;padding:9px 18px;font-size:13px;color:#0D4D2C;transition:background .15s;border-left:3px solid transparent;white-space:nowrap}
     .nav-item:hover,.nav-item.active{background:#F3F5F1;color:#12633A;border-left-color:#12633A}
-    .nav-section{padding:12px 18px 6px;font-size:10px;color:#5E655C;text-transform:uppercase;letter-spacing:1px;font-weight:700}
+    .nav-section{padding:12px 18px 6px;font-size:13px;color:#5E655C;text-transform:uppercase;letter-spacing:1px;font-weight:700}
     /* Topbar */
     .topbar{background:#FFFFFF;border-bottom:1px solid #E2E6DF;padding:8px 20px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:200;backdrop-filter:blur(10px)}
     /* Main */
@@ -40,8 +40,8 @@
     .stat-card{background:#FFFFFF;border:1px solid #E2E6DF;border-radius:14px;padding:18px;text-align:center;transition:border-color .2s}
     .stat-card:hover{border-color:#12633A}
     .stat-val{font-size:24px;font-weight:900;margin-bottom:4px}
-    .stat-lbl{color:#5E655C;font-size:11px}
-    .stat-sub{color:#5E655C;font-size:10px;margin-top:3px}
+    .stat-lbl{color:#5E655C;font-size:13px}
+    .stat-sub{color:#5E655C;font-size:13px;margin-top:3px}
     /* Buttons */
     .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 14px;border-radius:10px;border:none;font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;transition:opacity .2s}
     .btn:hover{opacity:.85}
@@ -51,14 +51,14 @@
     .btn-blue{background:#1F5FA8;color:#1F5FA8}
     .btn-gray{background:#1F5FA8;color:#5E655C}
     .btn-purple{background:#F1EAFB;color:#5B2C91}
-    .btn-sm{padding:5px 10px;font-size:11px;border-radius:8px}
+    .btn-sm{padding:5px 10px;font-size:13px;border-radius:8px}
     /* Table */
     table{width:100%;border-collapse:collapse}
-    th{text-align:left;color:#5E655C;font-size:11px;text-transform:uppercase;letter-spacing:1px;padding:11px 12px;border-bottom:1px solid #E2E6DF;white-space:nowrap}
+    th{text-align:left;color:#5E655C;font-size:13px;text-transform:uppercase;letter-spacing:1px;padding:11px 12px;border-bottom:1px solid #E2E6DF;white-space:nowrap}
     td{padding:11px 12px;border-bottom:1px solid #FFFFFF;vertical-align:middle;font-size:13px}
     tr:hover td{background:rgba(18,99,58,.06)}
     /* Badge */
-    .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;white-space:nowrap}
+    .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:13px;font-weight:700;white-space:nowrap}
     .badge-green{background:#F3F5F1;border:1px solid #12633A;color:#12633A}
     .badge-yellow{background:#F3F5F1;border:1px solid #7A5A00;color:#7A5A00}
     .badge-red{background:#FBEAE6;border:1px solid #C8341C;color:#C8341C}
@@ -85,7 +85,7 @@
     .bar-label{width:110px;color:#0D4D2C;text-align:right;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .bar-track{flex:1;background:#F3F5F1;border-radius:4px;height:20px;overflow:hidden;position:relative}
     .bar-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,#12633A,#12633A);transition:width .6s ease;min-width:2px;display:flex;align-items:center;padding-left:6px}
-    .bar-val{font-size:11px;color:#F3F5F1;font-weight:700;white-space:nowrap}
+    .bar-val{font-size:13px;color:#F3F5F1;font-weight:700;white-space:nowrap}
     /* Responsive */
     .admin-mobile-nav{display:none;overflow-x:auto;gap:8px;padding:10px 16px;background:#FFFFFF;border-bottom:1px solid #E2E6DF;-webkit-overflow-scrolling:touch}
     .admin-mobile-nav a{flex-shrink:0;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:600;color:#0D4D2C;text-decoration:none;white-space:nowrap}
@@ -231,3 +231,6 @@ code,pre,.url{white-space:pre-wrap;word-break:break-all}
 }
 .page-wrap td,.page-wrap th,.w td,.w th,.main td,.main th{min-width:5.5em;overflow-wrap:normal;word-break:normal}
 @media (max-width:900px){.topbar{display:none!important}}
+
+/* Checkup (Dec 2026): footer and header links big enough to tap (WCAG 2.2 target size). */
+.site-footer a, .site-header__nav a { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 6px; }

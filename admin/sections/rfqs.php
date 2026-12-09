@@ -14,7 +14,7 @@
             <td><?=h($r['cat']??'General')?></td><td><?=$r['quantity']?> <?=h($r['unit'])?></td>
             <td><?=$r['target_price']?'₦'.number_format($r['target_price'],2):'Negotiable'?></td>
             <td><span class="badge badge-blue"><?=h($r['status'])?></span></td>
-            <td style="font-size:11px;color:#5E655C"><?=h($r['expires_at']??'N/A')?></td>
+            <td style="font-size:13px;color:#5E655C"><?=h($r['expires_at']??'N/A')?></td>
           </tr>
         <?php endforeach; ?>
         </tbody>
@@ -33,7 +33,7 @@
             <td><span class="badge badge-yellow"><?=h($q['status'])?></span></td>
             <td>
               <form method="POST" style="display:flex;gap:4px;align-items:center"><?=csrfField()?><input type="hidden" name="act" value="quote_status"/><input type="hidden" name="qid" value="<?=$q['id']?>"/>
-                <select name="status" class="form-input" style="margin:0;padding:4px 6px;width:120px;font-size:11px"><?php foreach(['submitted','shortlisted','accepted','rejected','withdrawn'] as $s): ?><option value="<?=$s?>" <?=$q['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
+                <select name="status" class="form-input" style="margin:0;padding:4px 6px;width:120px;font-size:13px"><?php foreach(['submitted','shortlisted','accepted','rejected','withdrawn'] as $s): ?><option value="<?=$s?>" <?=$q['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
                 <button class="btn btn-blue btn-sm">Save</button>
               </form>
             </td>

@@ -197,7 +197,7 @@
           <td style="color:#5E655C"><?=h($p['cat'])?></td>
           <td style="color:#0D4D2C"><?=h($p['seller'])?></td>
           <td>₦<?=number_format($p['price'],0)?>/<?=h($p['unit'])?></td>
-          <td style="color:#5E655C;font-size:11px"><?=date('d M Y H:i',strtotime($p['created_at']))?></td>
+          <td style="color:#5E655C;font-size:13px"><?=date('d M Y H:i',strtotime($p['created_at']))?></td>
           <td>
             <div style="display:flex;gap:4px;flex-wrap:wrap">
               <?php if ((float)$p['price'] <= 0): ?><a class="btn btn-green btn-sm" href="?section=products&s=pricing">🏷️ Set price</a><?php else: ?>
@@ -231,7 +231,7 @@
           <td style="font-weight:600"><?=h($e['name'])?></td>
           <td><a href="mailto:<?=h($e['email'])?>" style="color:#12633A"><?=h($e['email'])?></a></td>
           <td style="color:#5E655C;max-width:180px"><?=h(mb_substr($e['subject']?:$e['message'],0,50))?>…</td>
-          <td style="color:#5E655C;font-size:11px;white-space:nowrap"><?=date('d M H:i',strtotime($e['created_at']))?></td>
+          <td style="color:#5E655C;font-size:13px;white-space:nowrap"><?=date('d M H:i',strtotime($e['created_at']))?></td>
           <td>
             <form method="POST" style="display:inline"><?=csrfField()?><input type="hidden" name="act" value="mark_enquiry_read"/><input type="hidden" name="eid" value="<?=$e['id']?>"/><button class="btn btn-blue btn-sm">Mark Read</button></form>
           </td>

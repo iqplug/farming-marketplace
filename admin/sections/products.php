@@ -70,7 +70,7 @@
                     </div>
                   </div>
                 <?php endif; ?>
-                <label class="btn btn-gray btn-sm" style="padding:2px 8px;font-size:10px;cursor:pointer;margin-top:3px;display:inline-block" id="plbl<?=$p['id']?>">📷 Photo
+                <label class="btn btn-gray btn-sm" style="padding:2px 8px;font-size:13px;cursor:pointer;margin-top:3px;display:inline-block" id="plbl<?=$p['id']?>">📷 Photo
                   <input type="file" accept="image/jpeg,image/png,image/webp" style="display:none"
                     onchange="iqpUploadPhoto(this, <?=$p['id']?>)"/>
                 </label>
@@ -86,22 +86,22 @@
             <span class="badge <?=$bc?>"><?=ucfirst($p['status'])?></span>
             <div style="margin-top:5px">
               <?php $isB2b = ($p['listing_type'] ?? 'company') === 'b2b'; ?>
-              <span class="badge <?= $isB2b ? 'badge-yellow' : 'badge-green' ?>" style="font-size:9px"><?= $isB2b ? '🤝 B2B' : '🏢 Market' ?></span>
+              <span class="badge <?= $isB2b ? 'badge-yellow' : 'badge-green' ?>" style="font-size:13px"><?= $isB2b ? '🤝 B2B' : '🏢 Market' ?></span>
               <form method="POST" style="display:inline;margin-left:3px">
                 <?= csrfField() ?>
                 <input type="hidden" name="act" value="product_listing"/>
                 <input type="hidden" name="product_id" value="<?=$p['id']?>"/>
                 <input type="hidden" name="listing_type" value="<?= $isB2b ? 'company' : 'b2b' ?>"/>
-                <button type="submit" class="btn btn-gray btn-sm" style="padding:1px 5px;font-size:9px" title="Switch platform">⇄</button>
+                <button type="submit" class="btn btn-gray btn-sm" style="padding:1px 5px;font-size:13px" title="Switch platform">⇄</button>
               </form>
             </div>
           </td>
-          <td style="color:#5E655C;font-size:11px"><?=h($p['badge']??'—')?></td>
+          <td style="color:#5E655C;font-size:13px"><?=h($p['badge']??'—')?></td>
           <td>
             <div style="display:flex;gap:3px;flex-wrap:wrap">
               <a href="<?= SITE_URL ?>/products.php?p=<?=$p['id']?>" target="_blank" class="btn btn-gray btn-sm">👁</a>
               <?php if($p['status']==='pending'): ?>
-                <form method="POST" style="margin:0;display:flex;gap:3px;align-items:center" title="Set the price and approve"><?=csrfField()?><input type="hidden" name="act" value="product_price_approve"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><span style="font-size:11px;color:#5E655C">₦</span><input type="number" name="price" min="1" step="any" required value="<?= (float)$p['price'] > 0 ? h((string)(float)$p['price']) : '' ?>" placeholder="Price" aria-label="Price per <?= h($p['unit']) ?> for <?= h($p['name']) ?>" style="width:86px;background:#fff;border:1px solid #E2E6DF;border-radius:7px;padding:4px 6px;font-size:12px"/><button class="btn btn-green btn-sm">✓ Approve</button></form>
+                <form method="POST" style="margin:0;display:flex;gap:3px;align-items:center" title="Set the price and approve"><?=csrfField()?><input type="hidden" name="act" value="product_price_approve"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><span style="font-size:13px;color:#5E655C">₦</span><input type="number" name="price" min="1" step="any" required value="<?= (float)$p['price'] > 0 ? h((string)(float)$p['price']) : '' ?>" placeholder="Price" aria-label="Price per <?= h($p['unit']) ?> for <?= h($p['name']) ?>" style="width:86px;background:#fff;border:1px solid #E2E6DF;border-radius:7px;padding:4px 6px;font-size:12px"/><button class="btn btn-green btn-sm">✓ Approve</button></form>
                 <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="product_status"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><input type="hidden" name="status" value="rejected"/><button class="btn btn-red btn-sm">✕</button></form>
               <?php elseif($p['status']==='active'): ?>
                 <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="product_status"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><input type="hidden" name="status" value="inactive"/><button class="btn btn-yellow btn-sm">Pause</button></form>
@@ -111,7 +111,7 @@
               <!-- Set badge -->
               <form method="POST" style="margin:0;display:flex;gap:3px">
                 <?=csrfField()?><input type="hidden" name="act" value="feature_product"/><input type="hidden" name="pid" value="<?=$p['id']?>"/>
-                <input type="text" name="badge" placeholder="Badge…" value="<?=h($p['badge']??'')?>" style="background:#F3F5F1;border:1px solid #E2E6DF;border-radius:7px;color:#1B1D1A;padding:4px 7px;font-size:11px;width:80px"/>
+                <input type="text" name="badge" placeholder="Badge…" value="<?=h($p['badge']??'')?>" style="background:#F3F5F1;border:1px solid #E2E6DF;border-radius:7px;color:#1B1D1A;padding:4px 7px;font-size:13px;width:80px"/>
                 <button class="btn btn-purple btn-sm">★</button>
               </form>
               <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="delete_product"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><button class="btn btn-red btn-sm" onclick="return confirm('Delete this product?')">🗑</button></form>

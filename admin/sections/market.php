@@ -16,7 +16,7 @@
               <td><span class="<?=$up?'up':'down'?>" style="font-weight:700"><?=$up?'▲':'▼'?> ₦<?=number_format(abs($m['change_amt']),2)?></span></td>
               <td><span class="badge <?=$up?'badge-green':($m['trend']==='down'?'badge-red':'badge-gray')?>"><?=ucfirst($m['trend'])?></span></td>
               <td style="color:#5E655C"><?=h($m['volume']??'')?></td>
-              <td style="color:#5E655C;font-size:11px;white-space:nowrap"><?=date('d M Y H:i',strtotime($m['recorded_at']))?></td>
+              <td style="color:#5E655C;font-size:13px;white-space:nowrap"><?=date('d M Y H:i',strtotime($m['recorded_at']))?></td>
             </tr>
             <?php endforeach; ?>
             </tbody>
@@ -28,14 +28,14 @@
         <form method="POST">
           <?=csrfField()?><input type="hidden" name="act" value="update_market"/>
           <label class="form-label">Crop *</label>
-          <input class="form-input" name="crop" list="crop-list" placeholder="e.g. Cassava" required/>
+          <input aria-label="Crop" class="form-input" name="crop" list="crop-list" placeholder="e.g. Cassava" required/>
           <datalist id="crop-list"><?php foreach($allPrices as $m): ?><option value="<?=h($m['crop'])?>"><?php endforeach; ?></datalist>
-          <label class="form-label">Price (₦/kg) *</label><input class="form-input" type="number" name="price" step="0.01" min="0" required/>
-          <label class="form-label">Change Amount (₦)</label><input class="form-input" type="number" name="change_amt" step="0.01" value="0"/>
+          <label class="form-label">Price (₦/kg) *</label><input aria-label="Price (₦/kg)" class="form-input" type="number" name="price" step="0.01" min="0" required/>
+          <label class="form-label">Change Amount (₦)</label><input aria-label="Change Amount (₦)" class="form-input" type="number" name="change_amt" step="0.01" value="0"/>
           <label class="form-label">Trend</label>
-          <select class="form-input" name="trend"><option value="up">▲ Up</option><option value="down">▼ Down</option><option value="stable">— Stable</option></select>
-          <label class="form-label">Volume (optional)</label><input class="form-input" name="volume" placeholder="e.g. 40 MT"/>
-          <label class="form-label">Source *</label><input class="form-input" name="source" required placeholder="e.g. Bodija market, 1 Dec visit"/>
+          <select aria-label="Trend" class="form-input" name="trend"><option value="up">▲ Up</option><option value="down">▼ Down</option><option value="stable">— Stable</option></select>
+          <label class="form-label">Volume (optional)</label><input aria-label="Volume (optional)" class="form-input" name="volume" placeholder="e.g. 40 MT"/>
+          <label class="form-label">Source *</label><input aria-label="Source" class="form-input" name="source" required placeholder="e.g. Bodija market, 1 Dec visit"/>
           <button class="btn btn-green" style="width:100%;padding:12px">Update →</button>
         </form>
       </div>

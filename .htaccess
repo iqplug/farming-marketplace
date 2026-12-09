@@ -77,6 +77,12 @@ RewriteRule ^index\.html$ page.php [L]
 # Public content pages live in pages/ but keep their classic URLs (/terms.php ...)
 # The FAQ moved to /faq (server-rendered with FAQPage data); keep old links working
 RewriteRule ^faq\.php$ /faq [R=301,L]
+# Older copies of pages that now live in the app: send visitors to the current page (checkup, December 2026).
+RewriteRule ^(contact|support)\.php$ /contact [R=301,L]
+RewriteRule ^terms\.php$ /terms [R=301,L]
+RewriteRule ^privacy\.php$ /privacy [R=301,L]
+RewriteRule ^(ai-agent|ai-farming)\.php$ /ai [R=301,L]
+RewriteRule ^export-services\.php$ /export [R=301,L]
 RewriteRule ^(marketplace|products|orders|dashboard|blog|careers|contact|support|terms|privacy|categories|buyer-registration|seller-registration|ai-agent|ai-farming|import-services|export-services)\.php$ pages/$1.php [L]
 
 # Real files and directories pass through
@@ -95,9 +101,9 @@ RewriteRule ^ page.php [L]
         Header always set X-Frame-Options "SAMEORIGIN"
         Header always set X-Content-Type-Options "nosniff"
         Header always set Referrer-Policy "strict-origin-when-cross-origin"
-        Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        Header always set Permissions-Policy "camera=(), microphone=(self), geolocation=(), payment=(), usb=()"
         Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
-        Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' blob: wss: https://www.instagram.com; frame-src https://www.instagram.com https://checkout.paystack.com https://checkout.flutterwave.com https://www.youtube-nocookie.com https://www.facebook.com;"
+        Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com https://www.instagram.com https://platform.instagram.com https://js.paystack.co https://checkout.flutterwave.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' blob: wss: https://www.instagram.com; frame-src https://www.instagram.com https://checkout.paystack.com https://checkout.flutterwave.com https://www.youtube-nocookie.com https://www.facebook.com;"
     </FilesMatch>
     # CORS is handled in PHP (app/Middleware/CorsMiddleware.php), not here.
     <FilesMatch "\.(css|js|woff2|webp|jpg|jpeg|png|svg|gif|ico|glb|exr)$">

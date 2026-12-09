@@ -1,5 +1,5 @@
 // ── Tiny components ────────────────────────────────────────
-const Logo = ({ size = 36 }) => React.createElement("img", { src: "/assets/images/logo-80.webp", srcSet: "/assets/images/logo-80.webp 1x, /assets/images/logo-160.webp 2x", alt: "IQP Farms", width: Math.round(size * 512 / 456), height: size, style: { display: "block" } });
+const Logo = ({ size = 36, alt = "IQP Farms" }) => React.createElement("img", { src: "/assets/images/logo-80.webp", srcSet: "/assets/images/logo-80.webp 1x, /assets/images/logo-160.webp 2x", alt, width: Math.round(size * 512 / 456), height: size, style: { display: "block" } });
 const Toggle = ({ on, onChange }) => React.createElement("button", { className: `tgl${on ? " on" : ""}`, onClick: () => onChange(!on) });
 const Pill = ({ label, cls = "bg", size = 11 }) => React.createElement("span", { className: `badge ${cls}`, style: { fontSize: size } }, label);
 const Stat = ({ icon, value, label, change, dir, color }) => React.createElement("div", { className: "sc" }, React.createElement("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 10 } }, React.createElement("span", { style: { fontSize: 20 } }, icon), change && React.createElement("span", { style: { fontSize: 14, fontWeight: 700, color: dir === "up" ? "var(--green)" : "var(--pepper)" } }, (dir === "up" ? "↑" : "↓") + " " + change)), React.createElement("div", { className: "sv", style: { color: color || "var(--green)" } }, value), React.createElement("div", { className: "sl" }, label));
@@ -11,7 +11,7 @@ const InfoRow = ({ l, v }) => React.createElement("div", { style: { display: "fl
 const Header = ({ nav, setNav, cart, user, setUser, notifCount, globalSearch, setGlobalSearch }) => {
     // Main links show in the bar; the rest are under "More". On phones everything is in the menu, plus the bottom bar.
     const main = [{ id: "shop", l: tr("Shop") }, { id: "marketplace", l: tr("Bulk buying") }, { id: "world3d", l: "Farm World" }];
-    const more = [{ id: "messages", l: "Messages" }, { id: "ai", l: "AI advisor" }, { id: "export", l: "Export hub" }, { id: "blog", l: "Blog" }, { id: "journey", l: "Our story" }, { id: "contact", l: "Contact" }, { id: "tracking", l: "Track an order" }];
+    const more = [{ id: "messages", l: "Messages" }, { id: "ai", l: "IQP assistant" }, { id: "export", l: "Export hub" }, { id: "blog", l: "Blog" }, { id: "journey", l: "Our story" }, { id: "contact", l: "Contact" }, { id: "tracking", l: "Track an order" }];
     const [menuOpen, setMenuOpen] = React.useState(false);
     const [moreOpen, setMoreOpen] = React.useState(false);
     const [searchOpen, setSearchOpen] = React.useState(false);
@@ -23,8 +23,9 @@ const Header = ({ nav, setNav, cart, user, setUser, notifCount, globalSearch, se
     const search = React.createElement("input", { className: "fi", type: "search", "aria-label": "Search produce", placeholder: "Search cassava, ginger, plantain…", value: globalSearch || "", onChange: e => setGlobalSearch && setGlobalSearch(e.target.value), onKeyDown: e => { if (e.key === "Enter") { setSearchOpen(false); go("shop"); } }, style: { background: "var(--field)", border: "1px solid var(--line)" } });
     return React.createElement("header", { style: { background: "#fff", borderBottom: "1px solid var(--line)", position: "sticky", top: 0, zIndex: 200 } },
         React.createElement("div", { className: "wrapx", style: { display: "flex", alignItems: "center", gap: "clamp(8px, 3vw, 18px)", minHeight: 64 } },
-            React.createElement("button", { onClick: () => go("home"), "aria-label": "IQP Farms home", style: { display: "flex", alignItems: "center", gap: 8, background: "none", border: 0, cursor: "pointer", padding: 0, flexShrink: 1, minWidth: 0 } },
-                React.createElement(Logo, { size: 36 }),
+            // Checkup F-10: the button is named by the words it shows ("IQP Farms Limited ..."), so voice control can reach it.
+            React.createElement("button", { onClick: () => go("home"), title: "Home", style: { display: "flex", alignItems: "center", gap: 8, background: "none", border: 0, cursor: "pointer", padding: 0, flexShrink: 1, minWidth: 0 } },
+                React.createElement(Logo, { size: 36, alt: "" }),
                 React.createElement("span", { style: { textAlign: "left", lineHeight: 1.1, minWidth: 0 } }, React.createElement("span", { style: { display: "block", fontFamily: "var(--display)", fontSize: "clamp(15px, 4.2vw, 19px)", whiteSpace: "nowrap", color: "var(--green)" } }, "IQP Farms Limited"), React.createElement("span", { style: { display: "block", fontSize: 14, color: "var(--muted)" } }, "Innovative Quality Productions"), React.createElement("span", { style: { display: "block", fontSize: 14, color: "var(--muted)" } }, "Ibadan, Nigeria"))),
             React.createElement("nav", { className: "hm", "aria-label": "Main", style: { display: "flex", gap: 20, alignItems: "center" } },
                 main.map(n => React.createElement("button", { key: n.id, onClick: () => go(n.id), "aria-current": nav === n.id ? "page" : undefined, style: linkStyle(nav === n.id) }, n.l)),
@@ -35,8 +36,9 @@ const Header = ({ nav, setNav, cart, user, setUser, notifCount, globalSearch, se
             React.createElement("div", { className: "hm", style: { flex: 1, maxWidth: 420 } }, search),
             React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 4, marginLeft: "auto" } },
                 React.createElement("button", { className: "mobile-toggle", style: Object.assign({}, iconBtn, { display: "none" }), onClick: () => setSearchOpen(v => !v), "aria-label": "Search", "aria-expanded": searchOpen }, "🔍"),
-                user && React.createElement("button", { onClick: () => go("notifications"), "aria-label": "Notifications" + (notifCount ? " (" + notifCount + " new)" : ""), style: iconBtn }, "🔔", badge(notifCount, "var(--pepper)")),
-                React.createElement("button", { onClick: () => go("cart"), "aria-label": "Cart" + (cart ? " (" + cart + " items)" : ""), style: iconBtn }, "🛒", React.createElement("span", { className: "hm" }, "Cart"), badge(cart, "var(--green)")),
+                // Names hold the words and numbers people see, separated by spaces, so voice control matches them (checkup F-10).
+                user && React.createElement("button", { onClick: () => go("notifications"), "aria-label": "Notifications" + (notifCount ? " " + notifCount + " new" : ""), style: iconBtn }, React.createElement("span", { "aria-hidden": "true" }, "🔔 "), badge(notifCount, "var(--pepper)")),
+                React.createElement("button", { onClick: () => go("cart"), "aria-label": "Cart" + (cart ? " " + cart + " " + (cart === 1 ? "item" : "items") : ""), style: iconBtn }, React.createElement("span", { "aria-hidden": "true" }, "🛒 "), React.createElement("span", { className: "hm" }, "Cart "), badge(cart, "var(--green)")),
                 user ? React.createElement("button", { className: "hm", onClick: () => go("dashboard"), style: Object.assign({}, iconBtn, { padding: "0 10px", border: "1px solid var(--line)" }) }, (user.name || "Account").split(" ")[0])
                      : React.createElement("button", { className: "hm btn btn-p btn-sm", onClick: () => go("login") }, "Sign in"),
                 React.createElement("button", { className: "mobile-toggle", style: Object.assign({}, iconBtn, { display: "none" }), onClick: () => setMenuOpen(v => !v), "aria-expanded": menuOpen, "aria-controls": "mobile-nav", "aria-label": menuOpen ? "Close menu" : "Open menu" }, menuOpen ? "✕" : "☰"))),
@@ -52,7 +54,7 @@ const BottomBar = ({ nav, setNav, user }) => {
     const items = [{ id: "home", l: tr("Home"), i: "🏠" }, { id: "shop", l: tr("Shop"), i: "🛍️" }, { id: "world3d", l: "Farm World", i: "🌍" }, { id: user ? "dashboard" : "tracking", l: tr("Orders"), i: "📦" }, { id: user ? "dashboard" : "login", l: user ? tr("Account") : tr("Sign in"), i: "👤" }];
     return React.createElement("nav", { className: "bottom-bar", "aria-label": "Quick links" }, items.map((it, k) => React.createElement("button", { key: k, "aria-current": nav === it.id && k !== 4 ? "page" : undefined, onClick: () => { if (it.id === "world3d") { location.href = "world/"; return; } setNav(it.id); window.scrollTo(0, 0); } }, React.createElement("span", { className: "ic", "aria-hidden": "true" }, it.i), it.l)));
 };
-// One help button (WhatsApp, AI advisor, back to top) instead of three floating buttons.
+// One help button (WhatsApp, IQP assistant, back to top) instead of three floating buttons.
 const HelpButton = ({ setNav }) => {
     const [open, setOpen] = React.useState(false);
     const item = { display: "flex", alignItems: "center", gap: 10, minHeight: 44, padding: "0 14px", background: "none", border: 0, borderRadius: 8, fontSize: 15, fontWeight: 600, color: "var(--ink)", cursor: "pointer", textDecoration: "none", fontFamily: "inherit", width: "100%", textAlign: "left" };
@@ -70,7 +72,7 @@ const PCard = ({ p, onAdd, setNav }) => React.createElement("article", { classNa
                     : React.createElement("span", { "aria-hidden": "true", style: { display: "flex", alignItems: "center", justifyContent: "center", height: "100%", fontSize: 48 } }, p.emoji || "🌾"),
         p.nafdac_badge && React.createElement("span", { title: "NAFDAC number " + (p.nafdac_no || "") + " checked by IQP Farms", style: { position: "absolute", bottom: 8, left: 8, background: "#fff", color: "var(--green-dark)", padding: "3px 8px", borderRadius: 6, fontSize: 13, fontWeight: 800 } }, "✓ NAFDAC approved")),
     React.createElement("div", { style: { padding: "12px 14px 14px", display: "flex", flexDirection: "column", flex: 1 } },
-        React.createElement("h3", { style: { fontSize: 17, lineHeight: 1.25, marginBottom: 2 } }, React.createElement("a", { href: p.slug ? "/product/" + encodeURIComponent(p.slug) : "/shop", style: { color: "var(--ink)", textDecoration: "none" } }, p.name)),
+        React.createElement("h2", { style: { fontSize: 17, lineHeight: 1.25, marginBottom: 2 } }, React.createElement("a", { href: p.slug ? "/product/" + encodeURIComponent(p.slug) : "/shop", style: { color: "var(--ink)", textDecoration: "none" } }, p.name)),
         React.createElement("p", { style: { color: "var(--muted)", fontSize: 14, marginBottom: 8 } }, [p.seller, p.origin].filter(Boolean).join(" · ")),
         React.createElement("p", { style: { marginBottom: 2 } }, React.createElement("span", { style: { fontFamily: "var(--display)", fontSize: 22, color: "var(--pepper)" } }, "₦" + Number(p.price).toLocaleString()), altPrice(p.price) ? React.createElement("span", { style: { fontSize: 13, color: "var(--muted)", marginLeft: 6 } }, altPrice(p.price)) : null, React.createElement("span", { style: { color: "var(--muted)", fontSize: 14 } }, " per " + (p.unit || "unit"))),
         React.createElement("p", { style: { color: "var(--muted)", fontSize: 14, marginBottom: 12 } }, (p.moq ? "Minimum order " + p.moq + " " + (p.unit || "") : "") + (p.reviews > 0 ? (p.moq ? " · " : "") + "★ " + Number(p.rating).toFixed(1) + " (" + p.reviews + ")" : "")),
@@ -91,9 +93,17 @@ const JourneySection = () => {
 
 // ── Lightweight markdown renderer for AI answers ────────────
 const renderMD = (text) => {
+    // [text](https://...) links (checkup F-14): https only, never javascript: or data:; other sites open in a new tab.
+    const links = (s, k) => String(s).split(/\[([^\]]{1,200})\]\((https:\/\/[^\s)]{1,500})\)/g).map((p, i, arr) => {
+        if (i % 3 === 0) return p;
+        if (i % 3 === 2) return null;
+        const url = arr[i + 1]; let own = false;
+        try { own = new URL(url).hostname.replace(/^www\./, "") === location.hostname.replace(/^www\./, ""); } catch (_) { return p; }
+        return React.createElement("a", own ? { key: k + "-" + i, href: url } : { key: k + "-" + i, href: url, target: "_blank", rel: "nofollow noopener noreferrer" }, p);
+    });
     const bold = (s) => {
         const parts = String(s).split(/\*\*(.+?)\*\*/g);
-        return parts.map((p, i) => i % 2 ? React.createElement("strong", { key: i, style: { color: "var(--green-dark)" } }, p) : p);
+        return parts.map((p, i) => i % 2 ? React.createElement("strong", { key: i, style: { color: "var(--green-dark)" } }, links(p, i)) : links(p, i));
     };
     return String(text).split("\n").map((ln, i) => {
         const t = ln.trim();

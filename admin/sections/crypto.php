@@ -19,12 +19,12 @@ $flBadge = ['paid' => 'badge-green', 'pending' => 'badge-blue', 'partial' => 'ba
     <?php foreach ($flRows as $r): ?>
       <tr>
         <td style="font-size:12px"><?= h($r['created_at']) ?></td>
-        <td><?= h($r['order_ref']) ?><br><span style="font-size:11px;color:#5E655C">order <?= h($r['payment_status']) ?></span></td>
-        <td><?= h($r['symbol']) ?> <span style="font-size:11px;color:#5E655C"><?= h(\IqpBox\Services\ForgeLayerService::CHAINS[$r['chain']] ?? $r['chain']) ?></span></td>
+        <td><?= h($r['order_ref']) ?><br><span style="font-size:13px;color:#5E655C">order <?= h($r['payment_status']) ?></span></td>
+        <td><?= h($r['symbol']) ?> <span style="font-size:13px;color:#5E655C"><?= h(\IqpBox\Services\ForgeLayerService::CHAINS[$r['chain']] ?? $r['chain']) ?></span></td>
         <td><?= h(number_format((float)$r['amount_expected'], 2)) ?></td>
-        <td><?= h(rtrim(rtrim(number_format((float)$r['amount_received'], 6), '0'), '.')) ?> <span style="font-size:11px;color:#5E655C">(<?= (int)$r['deposits'] ?> tx)</span></td>
-        <td>₦<?= h(number_format((float)$r['naira'], 2)) ?><br><span style="font-size:11px;color:#5E655C">₦<?= h(number_format((float)$r['usd_rate'], 2)) ?>/$</span></td>
-        <td style="font-size:11px;word-break:break-all;max-width:180px"><?= h($r['address']) ?><?php if ($r['tx_hash']): ?><br>tx <?= h($r['tx_hash']) ?><?php endif; ?></td>
+        <td><?= h(rtrim(rtrim(number_format((float)$r['amount_received'], 6), '0'), '.')) ?> <span style="font-size:13px;color:#5E655C">(<?= (int)$r['deposits'] ?> tx)</span></td>
+        <td>₦<?= h(number_format((float)$r['naira'], 2)) ?><br><span style="font-size:13px;color:#5E655C">₦<?= h(number_format((float)$r['usd_rate'], 2)) ?>/$</span></td>
+        <td style="font-size:13px;word-break:break-all;max-width:180px"><?= h($r['address']) ?><?php if ($r['tx_hash']): ?><br>tx <?= h($r['tx_hash']) ?><?php endif; ?></td>
         <td><span class="badge <?= $flBadge[$r['status']] ?? 'badge-gray' ?>"><?= h(str_replace('_', ' ', $r['status'])) ?></span></td>
         <td>
           <?php if ($r['status'] === 'late_review'): ?>

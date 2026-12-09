@@ -383,9 +383,10 @@ final class PageRenderer
             }
         }
         if (!empty($page['data'])) {
-            $head .= '  <script>window.__iqpData=' . json_encode($page['data'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ";</script>\n";
+            // A JSON data block, not a script: the browser never runs it, so the CSP needs no 'unsafe-inline' (checkup F-04).
+            $head .= '  <script type="application/json" id="iqp-data">' . json_encode($page['data'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "</script>\n";
         }
-        $head .= '  <script>window.__iqpRoute=' . json_encode($page['route'] ?? ['tab' => 'home'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ";</script>\n";
+        $head .= '  <script type="application/json" id="iqp-route">' . json_encode($page['route'] ?? ['tab' => 'home'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "</script>\n";
 
         $out = preg_replace_callback('/<!--meta:start-->.*?<!--meta:end-->/s', fn() => $head, $shell, 1) ?? $shell;   // callback: "$1" in a title stays text
         return str_replace('<!--ssr-->', (string)($page['html'] ?? ''), $out);

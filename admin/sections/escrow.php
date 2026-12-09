@@ -22,7 +22,7 @@
             <td><span class="badge badge-blue"><?=h($w['status'])?></span></td>
             <td>
               <form method="POST" style="display:flex;gap:4px;align-items:center"><?=csrfField()?><input type="hidden" name="act" value="escrow_wallet_status"/><input type="hidden" name="wid" value="<?=$w['id']?>"/>
-                <select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:11px;width:130px"><?php foreach(array_merge([$w['status']], \IqpBox\Support\StateMachine::allowed('escrow', (string)$w['status'])) as $s): ?><option value="<?=$s?>" <?=$w['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
+                <select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:13px;width:130px"><?php foreach(array_merge([$w['status']], \IqpBox\Support\StateMachine::allowed('escrow', (string)$w['status'])) as $s): ?><option value="<?=$s?>" <?=$w['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
                 <button class="btn btn-blue btn-sm">Save</button>
               </form>
             </td>
@@ -41,7 +41,7 @@
             <td><span class="badge badge-yellow"><?=h($m['status'])?></span></td>
             <td>
               <form method="POST" style="display:flex;gap:4px;align-items:center"><?=csrfField()?><input type="hidden" name="act" value="escrow_milestone_status"/><input type="hidden" name="mid" value="<?=$m['id']?>"/>
-                <select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:11px;width:120px"><?php foreach(array_merge([$m['status']], \IqpBox\Support\StateMachine::allowed('milestone', (string)$m['status'])) as $s): ?><option value="<?=$s?>" <?=$m['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
+                <select name="status" class="form-input" style="margin:0;padding:4px 6px;font-size:13px;width:120px"><?php foreach(array_merge([$m['status']], \IqpBox\Support\StateMachine::allowed('milestone', (string)$m['status'])) as $s): ?><option value="<?=$s?>" <?=$m['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
                 <button class="btn btn-blue btn-sm">Save</button>
               </form>
             </td>

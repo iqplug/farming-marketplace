@@ -126,11 +126,11 @@ img{max-width:100%;height:auto}
     <form method="GET" action="documents.php" style="display:grid;grid-template-columns:1fr 1fr auto;gap:16px;align-items:end;">
       <div>
         <label class="form-label">Search by title, reference, description, file name or uploader</label>
-        <input class="form-input" type="text" name="q" value="<?= h($searchQuery) ?>" placeholder="Search documents..." />
+        <input aria-label="Search by title, reference, description, file name or uploader" class="form-input" type="text" name="q" value="<?= h($searchQuery) ?>" placeholder="Search documents..." />
       </div>
       <div>
         <label class="form-label">Type</label>
-        <select class="select" name="type">
+        <select aria-label="Type" class="select" name="type">
           <?php foreach ($validTypes as $type): ?>
             <option value="<?= h($type) ?>" <?= $typeFilter === $type ? 'selected' : '' ?>><?= h(ucfirst($type)) ?></option>
           <?php endforeach; ?>

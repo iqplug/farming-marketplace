@@ -11,7 +11,7 @@ $agRows = dbTableExists('agents') ? \IqpBox\Services\AgentService::all() : [];
     <?php if (!$agRows): ?><tr><td colspan="6" style="color:#5E655C">No agent applications yet.</td></tr><?php endif; ?>
     <?php foreach ($agRows as $a): $c = \IqpBox\Services\AgentService::commission((int)$a['user_id']); ?>
       <tr>
-        <td><?= h($a['name']) ?><br><span style="font-size:11px;color:#5E655C"><?= h($a['email']) ?> · <?= h((string)$a['phone']) ?></span></td>
+        <td><?= h($a['name']) ?><br><span style="font-size:13px;color:#5E655C"><?= h($a['email']) ?> · <?= h((string)$a['phone']) ?></span></td>
         <td><?= h($a['area']) ?></td><td><?= (int)$a['farmers'] ?></td>
         <td>₦<?= h(number_format($c['released'], 2)) ?></td><td>₦<?= h(number_format($c['commission'], 2)) ?></td>
         <td>

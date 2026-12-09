@@ -122,7 +122,7 @@ function sopStatusClass(string $status): string {
     .card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;}
     .badge{display:inline-flex;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;}
     .status-ok{background:#E2E6DF;color:#0D4D2C;}
-    .status-pending{background:#7A5A00;color:#7A5A00;}
+    .status-pending{background:#FFF4D6;color:#7A5A00;}
     .status-draft{background:#1F5FA8;color:#0D4D2C;}
     .status-missing{background:#E2E6DF;color:#0D4D2C;}
     .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:14px;background:#12633A;color:#fff;font-weight:700;font-size:14px;border:none;cursor:pointer;text-decoration:none;}
@@ -172,11 +172,11 @@ img{max-width:100%;height:auto}
     <form method="GET" action="sop-library.php" style="display:grid;grid-template-columns:1fr 1fr auto;gap:16px;align-items:end;">
       <div>
         <label class="form-label">Search by title, version or summary</label>
-        <input class="form-input" type="text" name="q" value="<?= h($searchQuery) ?>" placeholder="Search SOPs..." />
+        <input aria-label="Search by title, version or summary" class="form-input" type="text" name="q" value="<?= h($searchQuery) ?>" placeholder="Search SOPs..." />
       </div>
       <div>
         <label class="form-label">Category</label>
-        <select class="select" name="category">
+        <select aria-label="Category" class="select" name="category">
           <option value="all">All categories</option>
           <?php foreach ($sopCategories as $cat): ?>
             <option value="<?= h($cat) ?>" <?= $categoryFilter === $cat ? 'selected' : '' ?>><?= h($cat) ?></option>
@@ -391,21 +391,21 @@ img{max-width:100%;height:auto}
         <?= csrfField() ?>
         <input type="hidden" name="action" value="record_sop_training" />
         <label class="form-label">Select SOP</label>
-        <select class="select" name="sop_id" required>
+        <select aria-label="Select SOP" class="select" name="sop_id" required>
           <?php foreach ($sops as $sop): ?>
             <option value="<?= h((string)$sop['id']) ?>"><?= h($sop['title'] . ' (' . $sop['version'] . ')') ?></option>
           <?php endforeach; ?>
         </select>
         <label class="form-label">Trainee User ID</label>
-        <input class="form-input" type="number" name="trainee_id" placeholder="Leave blank for current user" />
+        <input aria-label="Trainee User ID" class="form-input" type="number" name="trainee_id" placeholder="Leave blank for current user" />
         <label class="form-label">Training status</label>
-        <select class="select" name="status">
+        <select aria-label="Training status" class="select" name="status">
           <option value="completed">Completed</option>
           <option value="in_progress">In progress</option>
           <option value="scheduled">Scheduled</option>
         </select>
         <label class="form-label">Remarks</label>
-        <textarea class="form-input" name="remarks" rows="3" placeholder="Training notes"></textarea>
+        <textarea aria-label="Remarks" class="form-input" name="remarks" rows="3" placeholder="Training notes"></textarea>
         <button type="submit" class="btn">Record Training</button>
       </form>
 
@@ -413,20 +413,20 @@ img{max-width:100%;height:auto}
         <?= csrfField() ?>
         <input type="hidden" name="action" value="record_sop_compliance" />
         <label class="form-label">Select SOP</label>
-        <select class="select" name="sop_id" required>
+        <select aria-label="Select SOP" class="select" name="sop_id" required>
           <?php foreach ($sops as $sop): ?>
             <option value="<?= h((string)$sop['id']) ?>"><?= h($sop['title'] . ' (' . $sop['version'] . ')') ?></option>
           <?php endforeach; ?>
         </select>
         <label class="form-label">Audit result</label>
-        <select class="select" name="result">
+        <select aria-label="Audit result" class="select" name="result">
           <option value="pass">Pass</option>
           <option value="fail">Fail</option>
         </select>
         <label class="form-label">Follow-up by (User ID)</label>
-        <input class="form-input" type="number" name="follow_up_by" placeholder="Optional user ID" />
+        <input aria-label="Follow-up by (User ID)" class="form-input" type="number" name="follow_up_by" placeholder="Optional user ID" />
         <label class="form-label">Audit notes</label>
-        <textarea class="form-input" name="notes" rows="3" placeholder="Compliance observations"></textarea>
+        <textarea aria-label="Audit notes" class="form-input" name="notes" rows="3" placeholder="Compliance observations"></textarea>
         <button type="submit" class="btn">Record Compliance</button>
       </form>
     </div>

@@ -2,6 +2,10 @@
 require_once dirname(__DIR__) . '/config/helpers.php';
 require_once dirname(__DIR__) . '/config/database.php';
 
+// Staff only (checkup, December 2026): this page exports every order, payment, CRM contact and staff record.
+// It used to check only that someone was signed in, so any buyer could download all orders with names, phones and addresses.
+requireAdmin('/admin/login.php');
+
 $inventoryCount = dbTableExists('inventory_adjustments') ? \DB::fetch('SELECT COUNT(*) AS n FROM inventory_adjustments')['n'] ?? 0 : null;
 $orderCount = \DB::fetch('SELECT COUNT(*) AS n FROM orders')['n'] ?? 0;
 $financeCount = dbTableExists('finance_transactions') ? \DB::fetch('SELECT COUNT(*) AS n FROM finance_transactions')['n'] ?? 0 : null;
@@ -48,7 +52,6 @@ if ($downloadTemplate && isset($excelEntities[$downloadTemplate])) {
 }
 
 if ($exportData && isset($excelEntities[$exportData])) {
-    requireLogin('/index.html?tab=login');
     header('Content-Type: text/csv');
     header('Content-Disposition: attachment; filename="iqp_' . $exportData . '_export_' . date('Ymd') . '.csv"');
     $out = fopen('php://output', 'w');
@@ -187,12 +190,16 @@ if ($exportData && isset($excelEntities[$exportData])) {
     .form-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #16442e;background:#04120a;color:#e3fcec;font-size:13px;}
     .form-input:focus{outline:none;border-color:#22c55e;}
     .select { width:100%;padding:10px 12px;border-radius:12px;border:1px solid #16442e;background:#04120a;color:#e3fcec;font-size:13px; }
-    .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:14px;background:#16a34a;color:#fff;font-weight:700;font-size:14px;border:none;cursor:pointer;text-decoration:none;}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:14px;background:#12633A;color:#fff;font-weight:700;font-size:14px;border:none;cursor:pointer;text-decoration:none;}
     .btn-secondary{background:#112f1f;color:#86efac;}
     .alert{padding:18px;border-radius:16px;background:#10221a;border:1px solid #16442e;color:#c7f9d1;margin-bottom:20px;}
     .doc-list{margin-left:18px;color:#c7f9d1;}
     .doc-list li{margin-bottom:10px;}
     .doc-list a{color:#93c5fd;}
+    /* Checkup (Dec 2026): readable links on the dark page, and focus rings */
+    a{color:#93c5fd;} a:focus-visible,.btn:focus-visible{outline:3px solid #fde68a;outline-offset:2px;}
+    .site-header,.site-footer{background:#08110b;} .site-header a,.site-footer a,.skip-link{color:#c7f9d1;}
+    .site-footer a,.site-header__nav a{display:inline-flex;align-items:center;min-height:28px;padding:2px 6px;}
     @media(max-width:900px){.section-header{align-items:flex-start;}.form-grid{grid-template-columns:1fr;}}
   </style>
 </head>

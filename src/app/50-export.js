@@ -17,7 +17,7 @@ const GlobalExportPage = ({ setNav }) => {
     React.createElement(SH, {title:"🌍 GlobalExport™", sub:"Export rules and documents for Africa, the EU, USA and the Gulf"}),
     // Tools (v14: real features only)
     React.createElement("div", {style:{marginBottom:36}},
-      React.createElement("h3",{style:{fontSize:18,fontWeight:800,color:"var(--ink)",marginBottom:6}},"Tools for farmers and buyers"),
+      React.createElement("h2",{style:{fontSize:18,fontWeight:800,color:"var(--ink)",marginBottom:6}},"Tools for farmers and buyers"),
       React.createElement(ToolTiles, { setNav })
     ),
     // Payment Methods Strip

@@ -111,8 +111,31 @@ const AgentPanel = ({ user, setNav, nav }) => {
         return () => { window.removeEventListener("iqp-agent", h); window.removeEventListener("iqp-agent-open", o); };
     }, []);
     useEffect(() => { if (!open) return; const k = (e) => { if (e.key === "Escape") setOpen(false); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [open]);
+    // Checkup F-08: focus moves into the panel when it opens and back to where it was when it closes.
+    const panelRef = useRef(null), opener = useRef(null);
+    const isPhone = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 768px)").matches;
+    useEffect(() => {
+        if (open) {
+            opener.current = document.activeElement || document.body;
+            const t = setTimeout(() => { const i = panelRef.current && panelRef.current.querySelector("input[aria-label='Ask the assistant'], button"); if (i) i.focus(); }, 0);
+            return () => clearTimeout(t);
+        }
+        if (!opener.current) return;   // first render: the panel was never open, so focus stays where it is
+        // The menu item that opened the panel is gone once its menu closes, so fall back to the Help button.
+        const back = opener.current && opener.current !== document.body && document.contains(opener.current) ? opener.current : document.querySelector(".help-fab button[aria-label='Help']");
+        if (back) { try { back.focus(); } catch (_) {} }
+        opener.current = null;
+    }, [open]);
+    // On phones the panel covers the page, so Tab stays inside it.
+    const trap = (e) => {
+        if (!isPhone || e.key !== "Tab" || !panelRef.current) return;
+        const f = [...panelRef.current.querySelectorAll("button, input, select, textarea, a[href]")].filter(x => !x.disabled && x.offsetParent);
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    };
     if (!open || nav === "ai") return null;
-    return React.createElement("aside", { className: "agent-panel", role: "dialog", "aria-label": "IQP assistant" },
+    return React.createElement("aside", { ref: panelRef, onKeyDown: trap, className: "agent-panel", role: "dialog", "aria-modal": isPhone ? "true" : undefined, "aria-label": "IQP assistant" },
         React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, padding: "10px 14px", borderBottom: "1px solid var(--line)", background: "var(--field)" } },
             React.createElement("strong", { style: { flex: 1 } }, "🤖 IQP assistant"),
             React.createElement("button", { className: "btn btn-sm", onClick: () => { setOpen(false); setNav("ai"); } }, "Full page"),

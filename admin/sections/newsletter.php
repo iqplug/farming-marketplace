@@ -15,7 +15,7 @@
           <?php foreach($subs as $s): ?>
           <tr>
             <td style="color:#1B1D1A"><?=h($s['email'])?></td>
-            <td style="color:#5E655C;font-size:11px"><?=date('d M Y H:i',strtotime($s['subscribed_at']))?></td>
+            <td style="color:#5E655C;font-size:13px"><?=date('d M Y H:i',strtotime($s['subscribed_at']))?></td>
           </tr>
           <?php endforeach; ?>
           </tbody>
@@ -26,8 +26,8 @@
         <div class="flash flash-info" style="font-size:12px">Sends plain text email to all <?=$stats['subscribers']?> active subscribers.</div>
         <form method="POST" style="margin-top:12px">
           <?=csrfField()?><input type="hidden" name="act" value="send_newsletter"/>
-          <label class="form-label">Subject *</label><input class="form-input" name="subject" placeholder="Weekly Market Prices — IQP Farms" required/>
-          <label class="form-label">Body *</label><textarea class="form-input" name="body" rows="8" placeholder="Write your newsletter content here…" required></textarea>
+          <label class="form-label">Subject *</label><input aria-label="Subject" class="form-input" name="subject" placeholder="Weekly Market Prices — IQP Farms" required/>
+          <label class="form-label">Body *</label><textarea aria-label="Body" class="form-input" name="body" rows="8" placeholder="Write your newsletter content here…" required></textarea>
           <button class="btn btn-green" style="width:100%;padding:12px" onclick="return confirm('Send to <?=$stats['subscribers']?> subscribers?')">Send Newsletter →</button>
         </form>
       </div>

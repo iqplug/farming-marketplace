@@ -29,9 +29,9 @@
         <h3 style="color:#1B1D1A;font-weight:700;margin-bottom:16px">+ Add Category</h3>
         <form method="POST">
           <?=csrfField()?><input type="hidden" name="act" value="add_category"/>
-          <label class="form-label">Name *</label><input class="form-input" name="cat_name" placeholder="e.g. Groundnuts" required/>
-          <label class="form-label">Icon (emoji)</label><input class="form-input" name="cat_icon" placeholder="🥜" maxlength="4"/>
-          <label class="form-label">Color</label><input class="form-input" type="color" name="cat_color" value="#12633A" style="height:40px;padding:4px"/>
+          <label class="form-label">Name *</label><input aria-label="Name" class="form-input" name="cat_name" placeholder="e.g. Groundnuts" required/>
+          <label class="form-label">Icon (emoji)</label><input aria-label="Icon (emoji)" class="form-input" name="cat_icon" placeholder="🥜" maxlength="4"/>
+          <label class="form-label">Color</label><input aria-label="Color" class="form-input" type="color" name="cat_color" value="#12633A" style="height:40px;padding:4px"/>
           <button class="btn btn-green" style="width:100%;padding:12px">Add Category</button>
         </form>
       </div>

@@ -187,7 +187,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                     React.createElement("h3",{style:{color:"var(--ink)",marginBottom:10,fontSize:14,fontWeight:700}},"📱 Get updates"),
                     React.createElement("p",{style:{fontSize: 14,color:"var(--muted)",marginBottom:14}},"Receive shipment updates via WhatsApp or Telegram"),
                     React.createElement("div",{style:{display:"flex",gap:8}},
-                        React.createElement("a",{href:"https://wa.me/2348148559017?text=Track+order+"+display.id,target:"_blank",rel:"noopener noreferrer",className:"btn btn-sm",style:{background:"#25D366",color:"#fff",flex:1}},"📱 WhatsApp"),
+                        React.createElement("a",{href:"https://wa.me/2348148559017?text=Track+order+"+display.id,target:"_blank",rel:"noopener noreferrer",className:"btn btn-sm",style:{background:"#075E54",color:"#fff",flex:1,fontSize:14}},"📱 WhatsApp"),
                         React.createElement("a",{href:"https://t.me/iqplug_bot",target:"_blank",rel:"noopener noreferrer",className:"btn btn-sm",style:{background:"#229ED9",color:"#fff",flex:1}},"✈️ Telegram")
                     )
                 )
@@ -242,21 +242,21 @@ const MessagesPage = ({ user, setNav }) => {
     };
     if (!user) return React.createElement("div", { className: "card", style: { padding: 40, textAlign: "center", maxWidth: 480, margin: "40px auto" } },
         React.createElement("div", { style: { fontSize: 40, marginBottom: 12 } }, "💬"),
-        React.createElement("div", { style: { color: "var(--ink)", fontWeight: 700, marginBottom: 8 } }, "Sign in to message sellers"),
+        React.createElement("h1", { style: { color: "var(--ink)", fontWeight: 700, marginBottom: 8, fontSize: 20 } }, "Sign in to message sellers"),
         React.createElement("button", { className: "btn btn-p", onClick: () => setNav("login") }, "Sign In"));
     return React.createElement("div", { style: { display: "grid", gridTemplateColumns: "300px 1fr", gap: 0, height: "70vh", maxHeight: 640, border: "1px solid var(--line)", borderRadius: 14, overflow: "hidden" }, className: "msg-grid" },
         React.createElement("div", { style: { borderRight: "1px solid var(--line)", overflowY: "auto", background: "var(--field)" } },
-            React.createElement("div", { style: { padding: 14, fontWeight: 800, color: "var(--ink)", borderBottom: "1px solid var(--line)" } }, "💬 Messages"),
+            React.createElement("h1", { style: { padding: 14, fontWeight: 800, fontSize: 18, margin: 0, color: "var(--ink)", borderBottom: "1px solid var(--line)" } }, "💬 Messages"),
             threads.length === 0 ? React.createElement("div", { style: { padding: 20, color: "var(--muted)", fontSize: 15, textAlign: "center" } }, "No conversations yet. Message a seller from a product or RFQ.") :
-            threads.map(t => React.createElement("div", { key: t.id, onClick: () => setActive(t.id),
-                style: { padding: "12px 14px", cursor: "pointer", borderBottom: "1px solid rgba(27,29,26,.12)", background: active === t.id ? "rgba(18,99,58,.08)" : "transparent" } },
+            threads.map(t => React.createElement("button", { key: t.id, type: "button", onClick: () => setActive(t.id), "aria-pressed": active === t.id,
+                style: { display: "block", width: "100%", textAlign: "left", font: "inherit", border: 0, padding: "12px 14px", cursor: "pointer", borderBottom: "1px solid rgba(27,29,26,.12)", background: active === t.id ? "rgba(18,99,58,.08)" : "transparent" } },
                 React.createElement("div", { style: { display: "flex", justifyContent: "space-between" } },
                     React.createElement("span", { style: { fontWeight: 700, color: "var(--ink)", fontSize: 15 } }, t.with),
                     t.unread > 0 && React.createElement("span", { style: { background: "var(--green)", color: "#000", borderRadius: 999, fontSize: 13, padding: "1px 7px", fontWeight: 700 } }, t.unread)),
                 React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, t.preview),
                 React.createElement("div", { style: { fontSize: 13, color: "var(--muted)", marginTop: 2 } }, t.time)))),
         React.createElement("div", { style: { display: "flex", flexDirection: "column", background: "var(--board)" } },
-            !active ? React.createElement("div", { style: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)", flexDirection: "column", gap: 10 } },
+            !active ? React.createElement("div", { style: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "#E2E6DF", flexDirection: "column", gap: 10 } },
                 React.createElement("div", { style: { fontSize: 44 } }, "💬"), React.createElement("div", null, "Select a conversation")) :
             React.createElement(React.Fragment, null,
                 React.createElement("div", { style: { flex: 1, overflowY: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 8 } },

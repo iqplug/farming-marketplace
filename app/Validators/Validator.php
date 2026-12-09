@@ -352,8 +352,12 @@ final class Validator
         $table = $parts[0];
         $column = $parts[1];
         $ignoreId = $parts[2] ?? null;
+        // Names go into the SQL itself, so only plain identifiers are accepted (checkup F-06).
+        if (!preg_match('/^[a-z_][a-z0-9_]{0,63}$/', $table) || !preg_match('/^[a-z_][a-z0-9_]{0,63}$/', $column)) {
+            throw new \InvalidArgumentException('Invalid unique rule: ' . $params);
+        }
 
-        $query = "SELECT COUNT(*) as cnt FROM {$table} WHERE {$column} = ?";
+        $query = "SELECT COUNT(*) as cnt FROM `{$table}` WHERE `{$column}` = ?";
         $bindings = [$value];
 
         if ($ignoreId) {
@@ -379,8 +383,12 @@ final class Validator
 
         $table = $parts[0];
         $column = $parts[1];
+        // Names go into the SQL itself, so only plain identifiers are accepted (checkup F-06).
+        if (!preg_match('/^[a-z_][a-z0-9_]{0,63}$/', $table) || !preg_match('/^[a-z_][a-z0-9_]{0,63}$/', $column)) {
+            throw new \InvalidArgumentException('Invalid exists rule: ' . $params);
+        }
 
-        $result = \DB::fetch("SELECT COUNT(*) as cnt FROM {$table} WHERE {$column} = ? LIMIT 1", [$value]);
+        $result = \DB::fetch("SELECT COUNT(*) as cnt FROM `{$table}` WHERE `{$column}` = ? LIMIT 1", [$value]);
         return ($result['cnt'] ?? 0) > 0;
     }
 

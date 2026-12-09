@@ -30,7 +30,7 @@ $checks = $hasCompliance ? \DB::fetchAll('SELECT * FROM compliance_checks ORDER 
     tr:hover td{background:rgba(18,99,58,0.06);}
     .badge{display:inline-flex;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;}
     .badge-open{background:#12633A;color:#0D4D2C;}
-    .badge-progress{background:#7A5A00;color:#7A5A00;}
+    .badge-progress{background:#FFF4D6;color:#7A5A00;}
     .badge-completed{background:#1F5FA8;color:#1B1D1A;}
     .btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:12px;background:#12633A;color:#fff;font-weight:700;font-size:13px;}
     .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}

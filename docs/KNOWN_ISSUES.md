@@ -1,5 +1,10 @@
 # Known issues
 
+## v14.1 (checkup fixes)
+- The admin area still allows inline scripts (`'unsafe-inline'`), because its pages use inline scripts and onclick attributes. Moving them out is a larger change.
+- `tests/e2e` runs locally through `tests/run_all.sh`, not in GitHub Actions: it needs Apache with the site's `.htaccess`, which the current workflow does not set up.
+- Screen readers (NVDA, TalkBack) and real phones were not tested; the checks are automated (axe-core) and keyboard-only.
+
 ## v14 (phases 1 to 4)
 - **The assistant has not been run against the real Anthropic API.** Every test replaces the API with a fake answer. Before telling customers, ask it a few real questions yourself (a price, a harvest month, "where is my order", a photo) with your key set. Web search must also be switched on for your organisation in the Anthropic Console, or searches fail (the assistant then answers without them).
 - **Costs**: each question can make up to 6 calls to the API (tool rounds) and up to 3 web searches. Admin → 🤖 AI shows tokens and searches per day; the cost shown is only an estimate from prices you type in. Start with low daily limits.

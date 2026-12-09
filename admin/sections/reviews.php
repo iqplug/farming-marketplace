@@ -36,7 +36,7 @@ $rvRows = \DB::fetchAll(
         <td style="max-width:320px;font-size:12px;white-space:normal"><?= h((string)$r['comment']) ?>
           <?php if ($r['photo_path']): ?><br><img src="/<?= h(ltrim((string)$r['photo_path'], '/')) ?>" alt="Buyer's photo" style="width:56px;height:56px;object-fit:cover;border-radius:6px;margin-top:4px"/><?php endif; ?>
           <?php if ($r['seller_reply']): ?><div style="color:#5E655C;margin-top:4px">Seller: <?= h((string)$r['seller_reply']) ?></div><?php endif; ?></td>
-        <td><?php if ($r['status'] === 'hidden'): ?><span class="badge badge-red">Hidden</span><div style="font-size:11px;color:#5E655C"><?= h((string)$r['hidden_reason']) ?></div><?php else: ?><span class="badge badge-green">Visible</span><?php endif; ?></td>
+        <td><?php if ($r['status'] === 'hidden'): ?><span class="badge badge-red">Hidden</span><div style="font-size:13px;color:#5E655C"><?= h((string)$r['hidden_reason']) ?></div><?php else: ?><span class="badge badge-green">Visible</span><?php endif; ?></td>
         <td>
           <form method="POST" style="margin:0;display:flex;gap:4px;flex-wrap:wrap"><?= csrfField() ?>
             <input type="hidden" name="act" value="review_visibility"/><input type="hidden" name="rid" value="<?= (int)$r['id'] ?>"/>

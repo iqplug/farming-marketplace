@@ -115,12 +115,16 @@ function IQPBoxUltra() {
             }
         } catch (_) { window.__iqpToast && window.__iqpToast("Could not add to cart.", "warn"); }
     }, [user, setNav, products]);
-    useEffect(() => {
+    const [productsState, setProductsState] = useState("loading");   // loading | ok | error (checkup F-07)
+    const loadProducts = useCallback(() => {
+        setProductsState("loading");
         (async () => {
             try {
                 try { const sres = await getJsonEndpoint("api/settings.php", {}); if (sres && sres.data && sres.data.success && sres.data.settings) { window.__iqpSettings = Object.assign(window.__iqpSettings, sres.data.settings); } } catch(_) {}
                 const { data } = await getJsonEndpoint("api/marketplace.php", { action: "products", listing: "company" });
-                if (data && data.success && data.products && data.products.length) {
+                if (!data || !data.success) throw new Error("products not loaded");
+                setProductsState("ok");
+                if (data.products && data.products.length) {
                     setProducts(data.products.map(p => Object.assign({}, p, {
                         id: Number(p.id), price: Number(p.price), moq: Number(p.moq || 1), stock: Number(p.stock || 0),
                         rating: Number(p.rating || 0),
@@ -131,9 +135,10 @@ function IQPBoxUltra() {
                         cat: p.cat || p.category_name || "Farm Produce",
                     })));
                 }
-            } catch (_) {}
+            } catch (_) { setProductsState("error"); }
         })();
     }, []);
+    useEffect(() => { loadProducts(); }, [loadProducts]);
     useEffect(() => {
         let cancelled = false;
         (async () => {
@@ -163,7 +168,7 @@ function IQPBoxUltra() {
     useEffect(() => { const h = () => refreshCart(); window.addEventListener("iqp-cart-changed", h); return () => window.removeEventListener("iqp-cart-changed", h); }, [refreshCart]);
     const pages = {
         home: React.createElement(HomePage, { setNav, onAddCart: addToCart, products }),
-        shop: React.createElement(ShopPage, { onAddCart: addToCart, setNav, products , globalSearch, initialCat: (navArg && window.__iqpData && window.__iqpData.category && window.__iqpData.category.slug === navArg) ? window.__iqpData.category.name : null }),
+        shop: React.createElement(ShopPage, { onAddCart: addToCart, setNav, products, productsState, reloadProducts: loadProducts, globalSearch, initialCat: (navArg && window.__iqpData && window.__iqpData.category && window.__iqpData.category.slug === navArg) ? window.__iqpData.category.name : null }),
         faq: React.createElement(FaqPage, { setNav }),
         prices: React.createElement(PricesPage, { setNav }),
         bag: React.createElement(BagPage, { setNav }),

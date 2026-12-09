@@ -44,7 +44,7 @@
           <label><span style="color:#0D4D2C;font-size:12px;display:block;margin-bottom:5px">Max Tokens</span><input name="ai_max_tokens" type="number" value="<?= $sv('ai_max_tokens','900') ?>" class="admin-input" style="width:100%"/></label>
           <label><span style="color:#0D4D2C;font-size:12px;display:block;margin-bottom:5px">Temperature</span><input name="ai_temperature" value="<?= $sv('ai_temperature','0.7') ?>" class="admin-input" style="width:100%"/></label>
         </div>
-        <p style="color:#5E655C;font-size:11px;margin-top:10px">API key stays in server environment (<code>ANTHROPIC_API_KEY</code>), never in the database.</p>
+        <p style="color:#5E655C;font-size:13px;margin-top:10px">API key stays in server environment (<code>ANTHROPIC_API_KEY</code>), never in the database.</p>
       </div>
       <div class="card" style="padding:22px;margin-bottom:18px">
         <h3 style="color:#1B1D1A;font-weight:700;margin-bottom:16px;font-size:15px">💳 Payment Gateways</h3>
@@ -60,7 +60,7 @@
       </div>
       <div class="card" style="padding:22px;margin-bottom:18px">
         <h3 style="color:#1B1D1A;font-weight:700;margin-bottom:16px;font-size:15px">📧 Email Delivery (SMTP)</h3>
-        <p style="color:#5E655C;font-size:11px;margin-bottom:14px">Recommended: create <code>noreply@iqpbox.com</code> in cPanel → Email Accounts, then enter host <code>mail.iqpbox.com</code>, port 465 (SSL). Blank host = PHP mail() fallback (poor deliverability).</p>
+        <p style="color:#5E655C;font-size:13px;margin-bottom:14px">Recommended: create <code>noreply@iqpbox.com</code> in cPanel → Email Accounts, then enter host <code>mail.iqpbox.com</code>, port 465 (SSL). Blank host = PHP mail() fallback (poor deliverability).</p>
         <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:12px">
           <label><span style="color:#0D4D2C;font-size:12px;display:block;margin-bottom:5px">SMTP Host</span><input name="smtp_host" value="<?= $sv('smtp_host') ?>" placeholder="mail.iqpbox.com" class="admin-input" style="width:100%"/></label>
           <label><span style="color:#0D4D2C;font-size:12px;display:block;margin-bottom:5px">Port</span><input name="smtp_port" value="<?= $sv('smtp_port','465') ?>" class="admin-input" style="width:100%"/></label>
@@ -96,7 +96,7 @@
         <input type="hidden" name="act" value="email_test"/>
         <input type="email" name="test_to" placeholder="you@iqpbox.com" class="admin-input" style="min-width:240px"/>
         <button class="btn btn-green btn-sm" type="submit">📧 Send test email</button>
-        <span style="color:#5E655C;font-size:11px">Uses the SMTP settings above (save first).</span>
+        <span style="color:#5E655C;font-size:13px">Uses the SMTP settings above (save first).</span>
       </form>
       <?php $elog = dbTableExists('email_log') ? \DB::fetchAll('SELECT to_email, subject, status, error, created_at FROM email_log ORDER BY id DESC LIMIT 12') : []; ?>
       <?php if (!$elog): ?>

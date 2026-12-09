@@ -14,7 +14,7 @@ $currentUser = auth();
   <nav class="site-header__nav" aria-label="Main navigation">
     <a href="/">Home</a>
     <a href="/index.html">Marketplace</a>
-    <a href="/contact.php">Contact</a>
+    <a href="/contact">Contact</a>
     <?php if ($currentUser): ?>
       <a href="/index.html" aria-current="page"><?= h($currentUser['name']) ?></a>
     <?php else: ?>

@@ -1,5 +1,30 @@
 # Changelog
 
+## v14.1 · Website checkup fixes (9 December 2026)
+
+All 17 findings of the December 2026 checkup are fixed, plus four problems found while fixing them.
+
+**Security**
+- **Data exports were open to every signed-in user.** `/import-services.php?export_data=orders` (and finance, CRM, staff, inventory) let any buyer download every order with names, emails, phones and addresses. The page is now staff-only.
+- Visitors can no longer get unlimited assistant questions by clearing cookies: they are also counted per internet address (only a coded form is kept) and there is a site-wide daily total for visitors (Admin → AI, default 200).
+- The marketplace and Farm World no longer allow inline scripts (`'unsafe-inline'` removed from `script-src`); page data now travels in JSON blocks the browser does not run. The admin area keeps inline scripts for now.
+- The assistant is told that seller-written text in tool results is data, not instructions. `unique`/`exists` validation rules accept only plain table and column names.
+
+**Fixed features**
+- Voice input in the assistant works: the microphone is allowed on our own pages (`Permissions-Policy: microphone=(self)`).
+- Track your order works (it asked the API for an action that did not exist) and asks visitors to sign in.
+- The shop says "Loading produce…" while loading, and "Could not load produce" with a Try again button when the network fails, instead of "0 verified products".
+- The dashboard's recent orders open the right order. Older copies of Contact, Support, Terms, Privacy, AI and Export pages now redirect to the current pages.
+
+**Accessibility**
+- Keyboard users can choose a payment method and open message threads (both were clickable boxes a keyboard could not reach).
+- The assistant panel takes focus when it opens and gives it back when it closes; on phones Tab stays inside it.
+- Readable admin "pending" badges (three were brown on brown); 400+ admin menus and fields are labelled; admin text is at least 13 px; scrolling log tables can be reached by keyboard.
+- Header buttons are named by what they show; WhatsApp buttons pass contrast (#075E54); one h1 per page and no skipped heading levels; bigger "Source" and footer links; links in assistant answers are real links (https only).
+- Menu and footer say "IQP assistant"; Privacy and Terms describe what the assistant keeps and that it never pays or moves money.
+
+**Tests**: new `tests/e2e` (pytest + Playwright + axe-core, 74 tests: main flows with success, loading, validation and error cases; axe on public, signed-in and every admin page; keyboard focus; 200% zoom; phone widths; the export leak). `tests/run_all.sh` runs them. New PHP tests for the visitor caps and the validator check.
+
 ## v14 · Finish, open world, IQP assistant, Africa export (phases 1 to 4 of the v14 build prompt, 9 December 2026)
 
 **Phase 1, finish what was half done**

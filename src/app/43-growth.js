@@ -159,5 +159,5 @@ const InSeason = ({ setSearch }) => {
     return React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 14, fontSize: 14 }, "aria-label": "In season now" },
         React.createElement("b", null, "🌱 In season now:"),
         c.map((x) => React.createElement("button", { key: x.crop + x.region, className: "btn btn-g btn-sm", title: x.region + " · " + x.source, onClick: () => setSearch(x.keywords[0]) }, x.crop + " (" + x.region + ")")),
-        React.createElement("a", { href: c[0].url, target: "_blank", rel: "noopener noreferrer", style: { fontSize: 14 } }, "Source"));
+        React.createElement("a", { href: c[0].url, target: "_blank", rel: "noopener noreferrer", style: { fontSize: 14, display: "inline-flex", alignItems: "center", minHeight: 28, padding: "2px 6px" }, "aria-label": "Source of the harvest calendar (opens in a new tab)" }, "Source"));
 };

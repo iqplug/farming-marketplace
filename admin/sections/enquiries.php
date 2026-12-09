@@ -19,7 +19,7 @@
           <td style="color:#0D4D2C;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?=h($e['subject']??'—')?></td>
           <td style="max-width:220px;color:#5E655C;font-size:12px"><?=h(mb_substr($e['message'],0,80))?>…</td>
           <td><span class="badge <?=$bc?>"><?=ucfirst($e['status'])?></span></td>
-          <td style="color:#5E655C;font-size:11px;white-space:nowrap"><?=date('d M Y',strtotime($e['created_at']))?></td>
+          <td style="color:#5E655C;font-size:13px;white-space:nowrap"><?=date('d M Y',strtotime($e['created_at']))?></td>
           <td>
             <div style="display:flex;gap:3px">
               <?php if($e['status']==='new'): ?>
