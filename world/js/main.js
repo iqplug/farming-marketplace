@@ -92,6 +92,10 @@ async function loadCity(slug, keepPos, openStallId) {
     FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) FW.sky.setWeather(w.weather); }).catch(() => {});
     S.sinceSale = c.sales.reduce((m, s) => Math.max(m, +s.id), 0); for (const s of c.sales.slice().reverse().slice(-4)) UI.sale(s);
     if (FW.v13) FW.v13.city(c); else { FW.marketDays(c); FW.liveNow(c); }
+    { S.cineSeen = S.cineSeen || new Set(); const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!S.cineSeen.has(c.slug) && !reduce && !/[?&]notour\b/.test(location.search) && (!navigator.webdriver || /[?&]cine=1\b/.test(location.search))) { S.cineSeen.add(c.slug); S.cine = { t0: performance.now(), dur: 4200, a: FW.cam.yaw };
+        const stop = () => { S.cine = null; ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => removeEventListener(ev, stop, true)); };
+        ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, stop, true)); } }
     { const tb = document.getElementById('tour'); if (tb && !tb.hidden && S.tourCity && S.tourCity !== c.slug) tb.hidden = true; S.tourCity = S.tourCity || c.slug; }   // tips named the previous city
     UI.logLine('', 'Entered ' + c.name + ', ' + c.country + '. Market and landmark names are real places used for orientation only; stalls belong to registered IQP sellers.', 't');
     document.title = c.name + ' · IQP Farm World'; history.replaceState(null, '', '#' + c.slug + (openStallId ? '/s' + openStallId : ''));
@@ -100,14 +104,20 @@ async function loadCity(slug, keepPos, openStallId) {
   } finally { S.pause = false; }
 }
 function stallPos(mk, st) {
-  const k = S.city.markets.indexOf(mk), m = S.city.markets.length, rows = Math.ceil(mk.slots / 6), mx = (k - (m - 1) / 2) * 82, mz = -45, col = +st.slot % 6, row = Math.floor(+st.slot / 6);
+  const P = (FW.build.mpos && FW.build.mpos[mk.id]) || { mx: 0, mz: -45, rows: Math.ceil(mk.slots / 6) };   // v14: positions come from the build (square or district grid)
+  const rows = P.rows, mx = P.mx, mz = P.mz, col = +st.slot % 6, row = Math.floor(+st.slot / 6);
   return { x: mx + (col - 2.5) * 9.8, z: mz + (row - (rows - 1) / 2) * 13 - 1 + (row % 2 ? -4.6 : 4.6) };
 }
 
 /* ───────────── waypoint beacon ───────────── */
 const beacon = new THREE.Group(); { const bm = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const col = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 60, 14, 1, true), bm); col.position.y = 30; const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.9, 32), bm.clone()); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.1; beacon.add(col, ring); beacon.visible = false; scene.add(beacon); beacon.userData.ring = ring; }
-function gotoChanged() { beacon.visible = !!S.goto; if (S.goto) beacon.position.set(S.goto.x, 0, S.goto.z); $('goto').classList.toggle('on', !!S.goto); }
+// v14 route line on the ground from you to the destination (dashed, redrawn as you move)
+const routeLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]), new THREE.LineDashedMaterial({ color: 0xfacc15, dashSize: 1.2, gapSize: 0.8, transparent: true, opacity: 0.9, depthWrite: false }));
+routeLine.visible = false; routeLine.renderOrder = 3; scene.add(routeLine);
+function drawRoute() { if (!S.goto) { routeLine.visible = false; return; } const a = new THREE.Vector3(S.me.x, 0.25, S.me.z), b = new THREE.Vector3(S.goto.x, 0.25, S.goto.z);
+  routeLine.geometry.setFromPoints([a, b]); routeLine.computeLineDistances(); routeLine.visible = a.distanceTo(b) > 4; }
+function gotoChanged() { beacon.visible = !!S.goto; if (S.goto) beacon.position.set(S.goto.x, 0, S.goto.z); $('goto').classList.toggle('on', !!S.goto); drawRoute(); }
 const tapRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.7, 24), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.8, depthWrite: false })); tapRing.rotation.x = -Math.PI / 2; tapRing.visible = false; scene.add(tapRing);
 const hoverRing = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.5, 40), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85, depthWrite: false })); hoverRing.rotation.x = -Math.PI / 2; hoverRing.visible = false; scene.add(hoverRing);
 
@@ -263,12 +273,18 @@ function frame(now) {
     // keep the camera out of stalls/buildings: shorten the boom until the point is free
     let ft = 1, hx = S.me.x, hy = 1.8, hz = S.me.z; for (; ft > 0.12; ft -= 0.08) { const px = hx + (tx - hx) * ft, py = hy + (ty - hy) * ft, pz = hz + (tz - hz) * ft; if (camFree(px, py, pz)) break; }
     const cx2 = hx + (tx - hx) * ft, cy2 = hy + (ty - hy) * ft, cz2 = hz + (tz - hz) * ft;
-    if (frames < 3) cam.pos.set(cx2, cy2, cz2); else { const kk = ft < 1 ? Math.min(1, k2 * 2.5) : k2; cam.pos.x += (cx2 - cam.pos.x) * kk; cam.pos.y += (cy2 - cam.pos.y) * kk; cam.pos.z += (cz2 - cam.pos.z) * kk; } cam.pos.y = Math.max(cam.pos.y, 0.8); camera.position.copy(cam.pos); camera.lookAt(S.me.x, fy, S.me.z); }
+    if (frames < 3) cam.pos.set(cx2, cy2, cz2); else { const kk = ft < 1 ? Math.min(1, k2 * 2.5) : k2; cam.pos.x += (cx2 - cam.pos.x) * kk; cam.pos.y += (cy2 - cam.pos.y) * kk; cam.pos.z += (cz2 - cam.pos.z) * kk; } cam.pos.y = Math.max(cam.pos.y, 0.8); camera.position.copy(cam.pos); camera.lookAt(S.me.x, fy, S.me.z);
+    // v14 arrival shot: a slow descent from above the city that ends behind you; any key, click or tap skips it
+    if (S.cine) { const u = Math.min(1, (now - S.cine.t0) / S.cine.dur), e = u * u * (3 - 2 * u), a = S.cine.a + (1 - e) * 1.2;
+      const sx = S.me.x + Math.sin(a) * 150, sy = 95, sz = S.me.z + Math.cos(a) * 150;
+      camera.position.set(sx + (cam.pos.x - sx) * e, sy + (cam.pos.y - sy) * e, sz + (cam.pos.z - sz) * e); camera.lookAt(S.me.x, fy * e, S.me.z); if (u >= 1) S.cine = null; } }
+  if (FW.fade) { FW.fade.u.uFadeA.value.copy(camera.position); FW.fade.u.uFadeB.value.set(S.me.x, 1.55, S.me.z); FW.fade.u.uFadeOn.value = cam.first || driving ? 0 : 1; }
   rtSend(now); FW.sky.update(dt, S.me); if (FW.look) FW.look.update(dt); if (FW.stream) FW.stream.update(S.me, camera.far);
   for (const fn of FW.build.anim) fn(t, dt);
   if (S.goto) { beacon.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.2); const d = Math.hypot(S.goto.x - S.me.x, S.goto.z - S.me.z); if (d < 3.5 && !S.goto.auto) { S.goto = null; gotoChanged(); toast('You have arrived.'); } else { $('gotoTxt').textContent = (S.goto.label || 'Destination') + ' · ' + Math.round(d) + ' m'; const ang = Math.atan2(S.goto.x - S.me.x, S.goto.z - S.me.z) - cam.yaw + Math.PI; $('gotoArrow').style.transform = 'rotate(' + (-ang * 180 / Math.PI + 180) + 'deg)'; } }
   if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? (TOUCH ? '👆 Tap here · ' : 'F · ') + (pk.prompt ? pk.prompt : pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
   if (frames % 4 === 0) UI.drawMini();
+  if (frames % 10 === 0) drawRoute();
   // honest ad metrics: a billboard counts as viewed after 1.2 s on screen within 60 m
   camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
   for (const b of S.boards) { if (!b.id || b.sent) continue; if (Math.hypot(b.x - S.me.x, b.z - S.me.z) < 60 && frustum.containsPoint(b.g.userData.panel.getWorldPosition(new THREE.Vector3()))) { b.seen += dt; if (b.seen > 1.2) { b.sent = true; api(FW.API, { action: 'ad_event', kind: 'view', id: b.id }).catch(() => {}); } } }

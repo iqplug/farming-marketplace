@@ -95,52 +95,7 @@ const MarketplacePage = ({ user, setNav }) => {
                 React.createElement("input", { type: "file", accept: "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime", style: { display: "none" }, onChange: e => { const fl = e.target.files[0]; if (fl && fl.size > 25 * 1024 * 1024) { window.__iqpToast("Max 25MB video / 8MB photo", "warn"); return; } setQuoteSample(fl); } })),
             React.createElement("button", { className: "btn btn-p btn-sm", style: { width: "100%" }, onClick: submitQuote }, "Send Quote →")))))), tab === "prices" && (livePrices.length === 0 ? React.createElement("div", { className: "card", style: { padding: 28, textAlign: "center", color: "var(--green-dark)", fontSize: 14 } }, "No market prices yet. They appear here when IQP staff record them on market visits.") : React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 12 } }, livePrices.map(m => React.createElement("div", { key: m.crop, className: "card", style: { padding: 16 } }, React.createElement("div", { style: { fontSize: 24, marginBottom: 5 } }, m.emoji || "🌾"), React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, m.crop), React.createElement("div", { style: { fontSize: 20, fontWeight: 900, color: "var(--green)" } }, "₦" + m.price.toLocaleString()), React.createElement("div", { style: { fontSize: 14, color: "var(--muted)", marginBottom: 6 } }, "per MT · Vol: " + m.volume), React.createElement("span", { style: { fontSize: 14, fontWeight: 700, color: m.change >= 0 ? "var(--green)" : "var(--pepper)" } }, (m.trend === "up" ? "↑" : "↓") + " ₦" + Math.abs(m.change).toLocaleString()))))), (tab === "offers" || tab === "escrow") && React.createElement("div", { className: "card", style: { padding: 28, textAlign: "center" } }, React.createElement("div", { style: { fontSize: 40, marginBottom: 12 } }, tab === "offers" ? "🤝" : "🔒"), React.createElement("div", { style: { fontWeight: 700, color: "var(--ink)", marginBottom: 8 } }, user ? "No active " + (tab === "offers" ? "offers" : "escrow") + " yet" : "Sign in to access this feature"), React.createElement("button", { className: "btn btn-p", onClick: () => setNav(user ? "home" : "login") }, user ? "Browse Products →" : "Sign In →")));
 };
-// ── AI PAGE ───────────────────────────────────────────────
-const AIPage = ({ user, setNav }) => {
-    if (!user) return React.createElement("div", { className: "afade", style: { maxWidth: 520, margin: "60px auto", textAlign: "center", padding: 20 } },
-        React.createElement("h1", { style: { fontSize: 24, marginBottom: 10 } }, "AI farm advisor"),
-        React.createElement("p", { style: { color: "var(--muted)", marginBottom: 18 } }, "Sign in to ask the AI advisor about prices, crops and exports."),
-        React.createElement("button", { className: "btn btn-p", onClick: () => setNav("login") }, "Sign in"));
-    return React.createElement(AIChat);
-};
-const AIChat = () => {
-    const [msgs, setMsgs] = useState([{ role: "assistant", content: "Ẹ káàbọ̀! I'm the IQP AI advisor. Ask me about crops, pests, soil, harvest timing or export papers. Báwo ni mo ṣe lè ràn ọ́ lọ́wọ́?" }]);
-    const [input, setInput] = useState("");
-    const [loading, setLoading] = useState(false);
-    const endRef = useRef(null);
-    const tools = [
-        { l: "Market Brief", i: "📈", p: "Give me a current market intelligence brief for cassava, moringa, and pepper in Nigeria." },
-        { l: "Export Prep", i: "🌍", p: "What documents do I need to export organic moringa powder from Nigeria to the EU in 2026?" },
-        { l: "Disease Scan", i: "🔬", p: "Top 5 diseases affecting cassava in southwest Nigeria and how to treat them organically?" },
-        { l: "Harvest Plan", i: "🗓️", p: "Create a complete harvest and post-harvest checklist for cassava being sold to export buyers." },
-        { l: "Fertilizer", i: "🌱", p: "What NPK fertilizer schedule should I use for moringa production in Oyo State Nigeria?" },
-        { l: "Export docs", i: "📄", p: "Which documents do I need to export dried ginger from Nigeria to the EU?" },
-        { l: "Weather Action", i: "🌦️", p: "Heavy rain forecast for 3 days. What should I do on my cassava and pepper farm before it starts?" },
-        { l: "Seller Strategy", i: "💡", p: "How can I position my cassava products to attract international buyers on IQP Farms Marketplace?" },
-    ];
-    const send = async (text) => {
-        const msg = text || input;
-        if (!msg.trim() || loading)
-            return;
-        setMsgs(m => [...m, { role: "user", content: msg }]);
-        setInput("");
-        setLoading(true);
-        try {
-            const { data } = await postJsonEndpoint("api/ai.php", {
-                action: "chat",
-                prompt: msg,
-                history: JSON.stringify(msgs.slice(-12).map(m => ({ role: m.role, content: m.content }))),
-                system: "You are IQP AI Farm Advisor for IQP Farms Limited, an agricultural B2B marketplace in Ibadan, Nigeria. Help with market prices, crop advisory, export guidance, pest and disease diagnosis, soil management, fertilizer schedules, harvest planning, farm finance, and IQPBox platform features. Be concise, practical, Nigeria-market-aware, and encouraging."
-            });
-            setMsgs(m => [...m, { role: "assistant", content: data?.text || data?.message || "Connection issue. Please retry." }]);
-        }
-        catch (_a) {
-            setMsgs(m => [...m, { role: "assistant", content: "⚠️ Network error. Check connection and try again." }]);
-        }
-        finally {
-            setLoading(false);
-            setTimeout(() => { var _a; return (_a = endRef.current) === null || _a === void 0 ? void 0 : _a.scrollIntoView({ behavior: "smooth" }); }, 100);
-        }
-    };
-    return React.createElement("div", { className: "afade", style: { maxWidth: 780, margin: "0 auto" } }, React.createElement(SH, { title: "🤖 IQP AI advisor", sub: "Powered by Claude · 24/7 agricultural intelligence for Nigerian farmers" }), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 10, marginBottom: 20 } }, tools.map(t => React.createElement("button", { key: t.l, onClick: () => send(t.p), className: "card card-h", style: { padding: 14, background: "none", border: "1px solid var(--line)", cursor: "pointer", textAlign: "center", width: "100%", fontFamily: "inherit" } }, React.createElement("div", { style: { fontSize: 20, marginBottom: 5 } }, t.i), React.createElement("div", { style: { fontSize: 14, fontWeight: 600, color: "var(--ink)" } }, t.l)))), React.createElement("div", { className: "card" }, React.createElement("div", { style: { background: "var(--field)", padding: "12px 18px", borderBottom: "1px solid var(--line)", display: "flex", alignItems: "center", gap: 10 } }, React.createElement("div", { className: "apulse", style: { width: 8, height: 8, borderRadius: "50%", background: "var(--green)" } }), React.createElement("span", { style: { fontSize: 15, fontWeight: 700, color: "var(--ink)" } }, "AI Farm Advisor"), React.createElement(Pill, { label: "Online", cls: "bg", size: 10 }), React.createElement("span", { style: { marginLeft: "auto", fontSize: 13, color: "var(--muted)" } }, "claude-sonnet-4-6")), React.createElement("div", { style: { height: 360, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column", gap: 12 } }, msgs.map((m, i) => React.createElement("div", { key: i, style: { display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start" } }, React.createElement("div", { style: { maxWidth: "82%", padding: "11px 15px", borderRadius: m.role === "user" ? "18px 18px 4px 18px" : "18px 18px 18px 4px", background: m.role === "user" ? "linear-gradient(135deg,var(--green),var(--green-dark))" : "var(--field)", border: m.role === "assistant" ? "1px solid var(--line)" : "none", fontSize: 15, lineHeight: 1.65, color: m.role === "user" ? "#fff" : "var(--ink)" } }, m.role === "assistant" && React.createElement("div", { style: { fontSize: 13, color: "var(--muted)", marginBottom: 4 } }, "🤖 IQP AI"), m.role === "assistant" ? renderMD(m.content) : m.content))), loading && React.createElement("div", { style: { display: "flex" } }, React.createElement("div", { style: { padding: "12px 16px", borderRadius: "18px 18px 18px 4px", background: "var(--field)", border: "1px solid var(--line)", display: "flex", gap: 4 } }, [0, 1, 2].map(i => React.createElement("div", { key: i, className: "apulse", style: { width: 6, height: 6, borderRadius: "50%", background: "var(--green)", animationDelay: `${i * .15}s` } })))), React.createElement("div", { ref: endRef })), React.createElement("div", { style: { padding: "12px 16px", borderTop: "1px solid var(--line)", display: "flex", gap: 10 } }, React.createElement("input", { "aria-label": "Ask about crops, prices, export, loans, weather", className: "fi", placeholder: "Ask about crops, prices, export, loans, weather…", value: input, onChange: e => setInput(e.target.value), onKeyDown: e => e.key === "Enter" && !e.shiftKey && send(), style: { borderRadius: 999 } }), React.createElement("button", { className: "btn btn-p", onClick: () => send(), disabled: !input.trim() || loading, style: { borderRadius: 999, flexShrink: 0 } }, loading ? React.createElement("span", { className: "aspin" }, "⟳") : "Send →"))), React.createElement("div", { style: { marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8 } }, ["Best cassava price this week?", "Prepare moringa for EU export?", "Why are my cassava leaves yellow?", "How to get AgriLend loan?"].map(p => React.createElement("button", { key: p, onClick: () => send(p), style: { fontSize: 14, padding: "6px 12px", border: "1px solid var(--line)", borderRadius: 999, background: "transparent", color: "var(--green-dark)", cursor: "pointer", fontFamily: "inherit" } }, p))));
-};
+// ── AI PAGE (v14: the IQP assistant, see 46-agent.js; the system prompt lives only on the server) ──
+const AIPage = ({ user, setNav }) => React.createElement("div", { className: "afade", style: { maxWidth: 820, margin: "0 auto" } },
+    React.createElement(SH, { title: "🤖 IQP assistant", sub: "Ask about crops, pests, prices, harvest seasons, weather, export papers or your orders. It looks things up and shows its sources." }),
+    React.createElement("div", { className: "card", style: { overflow: "hidden" } }, React.createElement(AgentChat, { user, setNav, ctx: { page: "ai" }, height: "min(70vh, 640px)" })));

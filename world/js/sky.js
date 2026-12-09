@@ -88,7 +88,7 @@ sky.update = (dt, focus) => {
   // night-time emissive things (windows, lanterns, lamp posts)
   const glow = FW.clamp(sky.night * 1.4, 0, 1);
   for (const m of sky.emissive) m.emissiveIntensity = (m.userData.base || 1) * glow;
-  for (const s of sky.lamps) s.material.opacity = glow * 0.9;
+  for (const s of sky.lamps) { s.material.opacity = glow * 0.9; s.visible = glow > 0.01; }   // v14: unlit lamp glows cost no draw call by day
   const tm = $clock(hour), wi = { rain: '🌧', storm: '⛈', overcast: '☁', partly: '⛅', haze: '🌫' }[W.kind] || (el > 0 ? '☀' : '🌙'); if (tm + wi !== sky.lastClock) { sky.lastClock = tm + wi; FW.$('clock').textContent = '🕒 ' + tm + ' · ' + wi + (W.temp != null ? ' ' + Math.round(W.temp) + '°C' : el > 0 ? ' ' + Math.round(el) + '°' : ''); }
   FW.$('clock').title = 'Local time in ' + city.name + '. Sun elevation ' + el.toFixed(1) + '°, ' + ((city.sun && city.sun.day_length_h) || '?') + ' h of daylight today (computed from latitude and date).';
 };

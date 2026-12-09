@@ -396,7 +396,8 @@ UI.drawMini = () => {
   for (const q of S.markets) { const [u, v] = P(q.cx, q.cz); g.fillText(q.name.replace(/ Market$/, '').slice(0, 12), u, v); } g.shadowBlur = 0;
   g.fillStyle = '#60a5fa'; for (const o of S.peers.values()) { const [u, v] = P(o.g.position.x, o.g.position.z); g.beginPath(); g.arc(u, v, W / 42, 0, 7); g.fill(); }
   if (S.goto) { let [u, v] = P(S.goto.x, S.goto.z); const d = Math.hypot(u - R, v - R), lim = R - W / 16; if (d > lim) { u = R + (u - R) / d * lim; v = R + (v - R) / d * lim; }
-    g.strokeStyle = '#facc15'; g.lineWidth = 3; g.beginPath(); g.arc(u, v, W / 26 + Math.sin(performance.now() / 200) * 2, 0, 7); g.stroke(); }
+    g.strokeStyle = '#facc15'; g.lineWidth = 3; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(R, R); g.lineTo(u, v); g.stroke(); g.setLineDash([]);   // v14: route line from you
+    g.beginPath(); g.arc(u, v, W / 26 + Math.sin(performance.now() / 200) * 2, 0, 7); g.stroke(); }
   // you: arrow pointing the way you face, relative to the camera
   g.save(); g.translate(R, R); g.rotate(-(S.me.ry - yaw)); g.fillStyle = '#22c55e'; g.strokeStyle = '#04210f'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -W / 18); g.lineTo(W / 26, W / 26); g.lineTo(0, W / 60); g.lineTo(-W / 26, W / 26); g.closePath(); g.fill(); g.stroke(); g.restore();
   g.restore();
@@ -472,7 +473,7 @@ FW.marketDays = function (c) {
     d.description ? h('div', { class: 'note' }, d.description) : null,
     d.sellers.length ? h('div', { class: 'note' }, d.sellers.length + ' seller(s) taking part' + (d.sellers.some((s) => s.offer) ? ': ' + d.sellers.filter((s) => s.offer).slice(0, 3).map((s) => s.name + ' (' + s.offer + ')').join(', ') : '')) : null,
     h('div', { style: 'display:flex;gap:8px;margin-top:8px' },
-      k >= 0 ? h('button', { class: 'pri', onclick: () => { FW.ui.setGoto({ x: (k - (n - 1) / 2) * 82, z: -45, label: d.market, auto: true }); FW.S.goto.auto = true; box.remove(); } }, 'Go there') : null,
+      k >= 0 ? h('button', { class: 'pri', onclick: () => { const P = (FW.build.mpos && FW.build.mpos[d.market_id]) || { mx: 0, mz: -45 }; FW.ui.setGoto({ x: P.mx, z: P.mz, label: d.market, auto: true }); FW.S.goto.auto = true; box.remove(); } }, 'Go there') : null,
       h('button', { onclick: () => box.remove() }, 'Close')));
   document.body.appendChild(box);
 };

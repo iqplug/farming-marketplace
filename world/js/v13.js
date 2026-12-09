@@ -109,6 +109,7 @@ function build(d) {
     g.add(bed, cab, sp);
     add(g, { mesh: cab, data: { type: 'v13load', name: 'Load ' + ld.from_place + ' → ' + ld.to_place, prompt: 'Haulage load: quote', id: +ld.id } }, { x0: x - 1.3, x1: x + 1.3, z0: z - 3.2, z1: z + 3.2 });
   });
+  if (FW.fade) for (const o of V.objs) FW.fade.patch(o);   // v14: v13 objects fade when they stand in the way too
 }
 
 /* ── panels ── */
@@ -191,11 +192,15 @@ V.followUser = (uid, name) => {
 V.today = () => {
   const c = S.city, d = V.data; if (!c) return;
   let box = document.getElementById('today');
+  if (!box && V.todayClosed === c.id && !(innerWidth <= 640)) return;
+  if (!box && V.todayBox && V.todayBox.dataset.city === String(c.id)) { box = V.todayBox; box.style.cssText = V.todayCss; const x = box.querySelector('button[aria-label=Close]'); if (x) x.style.display = ''; document.body.appendChild(box); }   // back from the side panel
   if (box && box.dataset.city && box.dataset.city !== String(c.id)) { box.remove(); box = null; }
-  if (!box) { box = h('div', { id: 'today', class: 'panel', role: 'region', 'aria-label': 'Today in this market', style: 'position:fixed;top:64px;right:12px;z-index:30;max-width:min(92vw,380px);max-height:46vh;overflow:auto;padding:10px 12px;font-size:14px;line-height:1.45' }); document.body.appendChild(box); }
+  const narrow = innerWidth <= 640;   // v14: on phones the Today panel lives in the menu (📅 Today), so it never covers the minimap, prompt or chat
+  V.todayCss = 'position:fixed;top:64px;right:12px;z-index:5;max-width:min(92vw,380px);max-height:46vh;overflow:auto;padding:10px 12px;font-size:14px;line-height:1.45';
+  if (!box) { box = h('div', { id: 'today', class: 'panel', role: 'region', 'aria-label': 'Today in this market', style: (narrow ? 'display:none;' : '') + 'position:fixed;top:64px;right:12px;z-index:5;max-width:min(92vw,380px);max-height:46vh;overflow:auto;padding:10px 12px;font-size:14px;line-height:1.45' }); document.body.appendChild(box); } V.todayBox = box;
   if (!box.dataset.city || box.dataset.city !== String(c.id)) {
     box.textContent = ''; box.dataset.city = String(c.id);
-    box.append(h('div', { class: 'row2' }, h('b', null, 'Today in ' + c.name), h('button', { 'aria-label': 'Close', onclick: () => box.remove() }, '✕')), h('div', { id: 'todayFixed' }), h('div', { id: 'todayLive' }));
+    const panel = box; box.append(h('div', { class: 'row2' }, h('b', null, 'Today in ' + c.name), h('button', { 'aria-label': 'Close', onclick: () => { V.todayClosed = c.id; panel.remove(); } }, '✕')), h('div', { id: 'todayFixed' }), h('div', { id: 'todayLive' }));   // v14: ✕ closes the whole panel (it used to empty only its live part) and it stays closed in this city
   }
   const fixed = document.getElementById('todayFixed');
   for (const id of ['mday', 'livenow']) { const el = document.getElementById(id); if (el && el.parentNode !== fixed) { el.style.position = 'static'; el.style.transform = 'none'; el.style.maxWidth = 'none'; el.style.boxShadow = 'none'; el.style.margin = '6px 0'; const x = el.querySelector('button:last-child'); if (x && /Close/.test(x.textContent)) x.remove(); fixed.append(el); } }
@@ -205,6 +210,15 @@ V.today = () => {
     if (d.loads.length) box.append(h('div', null, h('b', null, 'Loads at the motor park: '), String(d.loads.length)));
   }
   box.append(h('div', { class: 'actions', style: 'margin-top:6px' }, h('button', { onclick: V.openShare }, V.shared ? '👥 Shared cart (' + V.shared.members.length + ')' : '👥 Shop with a friend')));
+  const tb = document.getElementById('today'), menu = document.getElementById('menu');
+  if (tb && tb.parentNode === document.body) tb.style.display = narrow ? 'none' : '';
+  if (menu && !document.getElementById('bToday')) {
+    // phones: the real panel (its buttons keep working) moves into the side panel; it stays there and keeps updating
+    const b = h('button', { id: 'bToday', role: 'menuitem', onclick: () => { menu.hidden = true; const t = document.getElementById('today'); if (!t) return;
+      t.style.cssText = 'font-size:14px;line-height:1.45'; const x = t.querySelector('button[aria-label=Close]'); if (x) x.style.display = 'none';
+      FW.openSide(h('h3', null, '📅 Today in ' + S.city.name), t); } }, '📅 Today in this city');
+    menu.insertBefore(b, menu.firstChild);
+  }
 };
 
 /* ── 2D list: the same live data as plain text ── */
@@ -265,6 +279,7 @@ V.visitFarm = async (sellerId) => {
 };
 
 /* ── load and refresh ── */
+V.rebuild = () => { if (V.data) build(V.data); };   // v14: after a district market is built near the player
 V.refresh = async () => {
   if (!S.city) return; const cid = S.city.id;
   try { const r = await FW.api(LIVE + '?city_id=' + cid); if (!S.city || S.city.id !== cid) return; V.data = r; V.shared = r.shared || null; build(r); V.today(); } catch (_) {}

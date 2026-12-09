@@ -81,8 +81,27 @@ const ExportTab = () => {
             v13lab("File (PDF or photo)", React.createElement("input", { type: "file", accept: "application/pdf,image/*", onChange: (e) => setFile(e.target.files[0] || null) })),
             React.createElement("button", { className: "btn btn-p", disabled: !file || !f.product_id, onClick: async () => { const r = await v13post("api/export.php", Object.assign({ action: "upload" }, f), { file }); setMsg(r.message || "Could not upload."); if (r.success) load(); } }, "Upload"),
             msg ? React.createElement("p", { role: "status", style: { fontWeight: 600, margin: 0 } }, msg) : null),
+        React.createElement(ExportReadiness, { prods }),
         React.createElement("div", { className: "card", style: { padding: 22 } }, !d.documents.length ? "No documents yet." : d.documents.map((x) => React.createElement("div", { key: x.id, style: { padding: "4px 0" } },
             x.product + " · " + x.destination + " · " + (d.types[x.doc_type] || x.doc_type) + " · " + x.status + (x.note ? " (" + x.note + ")" : "") + " ", React.createElement("a", { href: "/api/export.php?action=file&id=" + x.id, target: "_blank", rel: "noopener" }, "View")))));
+};
+
+// v14 Phase 4: for one product, which destinations it is ready for and what is missing
+const ExportReadiness = ({ prods }) => {
+    const [pid, setPid] = React.useState(""); const [t, setT] = React.useState(null);
+    React.useEffect(() => { if (!pid) { setT(null); return; } getJsonEndpoint("api/export.php", { action: "table", product_id: pid }).then(({ data }) => setT(data && data.success ? data : null)).catch(() => setT(null)); }, [pid]);
+    const word = { approved: "✓ approved", pending: "⏳ waiting for review", rejected: "✕ rejected", expired: "⚠ expired", missing: "— missing" };
+    return React.createElement("div", { className: "card", style: { padding: 22 }, "aria-label": "Export readiness" },
+        React.createElement("h3", { style: { margin: "0 0 8px" } }, "Ready for which destinations?"),
+        v13lab("Product", React.createElement("select", { value: pid, onChange: (e) => setPid(e.target.value), style: v13inp }, React.createElement("option", { value: "" }, "Choose"), prods.map((p) => React.createElement("option", { key: p.id, value: p.id }, p.name)))),
+        t ? React.createElement("div", { style: { overflowX: "auto", marginTop: 10 } }, React.createElement("table", { style: { width: "100%", fontSize: 14, borderCollapse: "collapse" } },
+            React.createElement("thead", null, React.createElement("tr", null, ["Destination", t.types.phytosanitary || "Phytosanitary", t.types.origin || "Origin", "Export-ready", ""].map((h) => React.createElement("th", { key: h, style: { textAlign: "left", padding: "6px 8px", borderBottom: "1px solid var(--line)" } }, h)))),
+            React.createElement("tbody", null, t.rows.map((r) => React.createElement("tr", { key: r.code },
+                React.createElement("td", { style: { padding: "6px 8px" } }, r.name),
+                React.createElement("td", { style: { padding: "6px 8px" } }, word[r.docs.phytosanitary] || r.docs.phytosanitary),
+                React.createElement("td", { style: { padding: "6px 8px" } }, word[r.docs.origin] || r.docs.origin),
+                React.createElement("td", { style: { padding: "6px 8px", fontWeight: 700 } }, r.ready ? "Yes" : "No"),
+                React.createElement("td", { style: { padding: "6px 8px" } }, r.rule ? React.createElement("a", { href: "/export" }, "What else it needs") : null)))))) : null);
 };
 
 // product page: farm, grade record, export badges, in season

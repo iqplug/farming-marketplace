@@ -5,6 +5,7 @@ namespace IqpBox\Services;
 /** Farm World: shared 3D marketplace state (cities, markets, stalls, presence, chat, avatars). No gameplay. */
 final class WorldService
 {
+    public const MAX_MARKETS = 100;
     public const VEHICLES = ['car', 'danfo', 'keke', 'okada', 'lorry'];
     /** Positions are metres from the main market; big OpenStreetMap towns open up to 1.2 km (world/js/main.js BOUND). */
     public const MAX_POS = 1200.0;
@@ -103,7 +104,13 @@ final class WorldService
         if (!$c) return null;
         $c['local_hour'] = self::localHour($c['tz']);
         $c['utc_offset'] = self::utcOffset($c['tz']);
-        $markets = \DB::fetchAll('SELECT id,slug,name,kind,market_days,blurb,slots,verified FROM world_markets WHERE city_id=? AND active=1 ORDER BY verified DESC, id LIMIT 4', [$c['id']]);
+        // v14 open world: every active market in the city (up to MAX_MARKETS). The first four form the IQP market square at
+        // the centre: markets where sellers have stalls come first, then verified names. The rest stand on a street grid
+        // north of the square and are built when a player comes near (world/js/build.js).
+        $markets = \DB::fetchAll('SELECT m.id,m.slug,m.name,m.kind,m.market_days,m.blurb,m.slots,m.verified,m.source,m.osm_id,
+                (SELECT COUNT(*) FROM world_stalls s WHERE s.market_id=m.id) AS claimed
+            FROM world_markets m WHERE m.city_id=? AND m.active=1 ORDER BY claimed > 0 DESC, m.verified DESC, m.id LIMIT ' . self::MAX_MARKETS, [$c['id']]);
+        foreach ($markets as $k => &$mm) { $mm['square'] = $k < 4 ? 1 : 0; $mm['claimed'] = (int)$mm['claimed']; } unset($mm);
         $ids = array_column($markets, 'id');
         $stalls = [];
         if ($ids) {

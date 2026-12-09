@@ -57,4 +57,13 @@ try {
 // Stage 1: drop rate-limit counters older than a day
 try { \DB::run('DELETE FROM rate_limits WHERE window_start < ?', [time() - 86400]); } catch (\Throwable $e) { error_log('rate_limits purge: ' . $e->getMessage()); }
 
+// v14: AI assistant conversations are kept 90 days, action cards 180 days; cards left unanswered for an hour expire.
+try {
+    if (dbTableExists('ai_conversations')) {
+        $n = \IqpBox\Services\AiAgentService::prune();
+        \DB::run("UPDATE ai_actions SET status='expired', decided_at=NOW() WHERE status='proposed' AND created_at < NOW() - INTERVAL 1 HOUR");
+        echo "[" . date('Y-m-d H:i:s') . "] AI conversations removed (older than 90 days): {$n}\n";
+    }
+} catch (\Throwable $e) { error_log('cron ai prune: ' . $e->getMessage()); }
+
 cronMark('daily');

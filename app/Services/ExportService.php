@@ -10,7 +10,7 @@ namespace IqpBox\Services;
  */
 final class ExportService
 {
-    public const DESTINATIONS = ['ECOWAS' => 'ECOWAS countries', 'GH' => 'Ghana', 'ZA' => 'South Africa', 'KE' => 'Kenya', 'EG' => 'Egypt', 'MA' => 'Morocco', 'AFCFTA' => 'Other AfCFTA countries', 'EU' => 'European Union', 'UK' => 'United Kingdom', 'US' => 'United States', 'CA' => 'Canada', 'UAE' => 'United Arab Emirates', 'OTHER' => 'Other'];
+    public const DESTINATIONS = ['ECOWAS' => 'ECOWAS countries', 'GH' => 'Ghana', 'ZA' => 'South Africa', 'KE' => 'Kenya', 'EG' => 'Egypt', 'MA' => 'Morocco', 'AES' => 'Mali, Burkina Faso, Niger', 'AFCFTA' => 'Other AfCFTA countries', 'EU' => 'European Union', 'UK' => 'United Kingdom', 'US' => 'United States', 'CA' => 'Canada', 'UAE' => 'United Arab Emirates', 'OTHER' => 'Other'];
     public const TYPES = ['phytosanitary' => 'Phytosanitary certificate', 'origin' => 'Certificate of origin', 'lab' => 'Lab test results', 'other' => 'Other document'];
     public const REQUIRED = ['phytosanitary', 'origin'];
 
@@ -44,6 +44,32 @@ final class ExportService
         }
         sort($out); return $out;
     }
+
+    /**
+     * v14: for each destination, the two documents that make a product "Export-ready" and their state for this product:
+     * approved (in date), pending (waiting for staff), expired, rejected or missing. Rows: [code, name, docs => [type => state], ready].
+     */
+    public static function readinessTable(int $productId): array
+    {
+        $rows = \DB::fetchAll('SELECT destination, doc_type, status, expires_on FROM export_documents WHERE product_id=? ORDER BY id', [$productId]);
+        $out = [];
+        foreach (self::DESTINATIONS as $code => $name) {
+            if ($code === 'OTHER') continue;
+            $docs = [];
+            foreach (self::REQUIRED as $t) {
+                $st = 'missing';
+                foreach ($rows as $r) { if ($r['destination'] !== $code || $r['doc_type'] !== $t) continue;
+                    $s = $r['status'] === 'approved' && $r['expires_on'] !== null && $r['expires_on'] < date('Y-m-d') ? 'expired' : $r['status'];
+                    if ($s === 'approved' || $st === 'missing' || ($st !== 'approved' && $s === 'pending')) $st = $s; }
+                $docs[$t] = $st;
+            }
+            $out[] = ['code' => $code, 'name' => $name, 'docs' => $docs, 'ready' => !in_array(false, array_map(fn($s) => $s === 'approved', $docs), true), 'rule' => self::RULE_FOR[$code] ?? null];
+        }
+        return $out;
+    }
+
+    /** Which checker entry (export_rules.code) explains each destination's import rules. */
+    public const RULE_FOR = ['ECOWAS' => 'ecowas', 'AES' => 'aes', 'AFCFTA' => 'afcfta', 'GH' => 'ghana', 'ZA' => 'southafrica', 'KE' => 'kenya', 'EG' => 'egypt', 'MA' => 'morocco', 'EU' => 'eu', 'US' => 'usa', 'UAE' => 'gulf'];
 
     public static function mine(int $sellerId): array
     {

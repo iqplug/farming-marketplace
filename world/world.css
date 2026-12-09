@@ -69,7 +69,7 @@ a{color:var(--acc)}
 @media (max-width:640px){#top{flex-wrap:wrap}#loc{flex:1 1 100%;order:2}#hud{order:1;margin-left:auto}#online{display:none}#loc select{max-width:none;flex:1}
   .ic{padding:0 10px}#menu{top:104px}#where,#goto{top:108px;max-width:calc(100% - 124px)}#side{top:auto;bottom:8px;max-height:62%}#toast{top:150px}
   #mini{width:96px;height:96px;bottom:auto;top:108px}#chat{width:calc(100% - 16px)}#chat #log,#chat #feed{height:56px}#emotes button{font-size:17px;padding:2px 4px}
-  #joy{bottom:210px;left:14px}#touchBtns{bottom:220px;right:10px;flex-direction:row}body.chatopen #joy{bottom:250px}body.chatopen #touchBtns{bottom:260px}#touchBtns button{padding:10px 12px;font-size:14px}#prompt{bottom:auto;top:160px}}
+  #joy{bottom:210px;left:14px}#touchBtns{bottom:220px;right:10px;flex-direction:row}body.chatopen #joy{bottom:250px}body.chatopen #touchBtns{bottom:260px}#touchBtns button{padding:10px 12px;font-size:14px}#prompt{bottom:auto;top:212px;max-width:calc(100% - 16px)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 .paybox{border:1px dashed var(--gold);border-radius:10px;padding:8px;margin:8px 0;background:rgba(250,204,21,.05)}
 .rates{display:flex;flex-direction:column;gap:4px}.rate{display:flex;justify-content:space-between;gap:8px;font-size:13px}.rate b{color:var(--gold);white-space:nowrap}

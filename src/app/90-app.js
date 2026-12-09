@@ -160,6 +160,7 @@ function IQPBoxUltra() {
             try { const n = await getJsonEndpoint("api/notifications.php", { action: "list" }); if (n && n.data && n.data.success) setNotifCount(n.data.unread || 0); } catch (_) {}
         })();
     }, [user, refreshCart]);
+    useEffect(() => { const h = () => refreshCart(); window.addEventListener("iqp-cart-changed", h); return () => window.removeEventListener("iqp-cart-changed", h); }, [refreshCart]);
     const pages = {
         home: React.createElement(HomePage, { setNav, onAddCart: addToCart, products }),
         shop: React.createElement(ShopPage, { onAddCart: addToCart, setNav, products , globalSearch, initialCat: (navArg && window.__iqpData && window.__iqpData.category && window.__iqpData.category.slug === navArg) ? window.__iqpData.category.name : null }),
@@ -199,7 +200,7 @@ function IQPBoxUltra() {
     const isAdmin = nav === "admin";
     const featureOff = ["insurance","lend"].includes(nav) && !partnersOn();   // loans and insurance exist only through partners
     const content = (!featureOff && pages[nav]) || pages.notfound;
-    return React.createElement(React.Fragment, null, React.createElement("style", null, css), React.createElement("div", { style: { minHeight: "100vh", background: "var(--paper)" } }, React.createElement(Header, { nav, setNav, cart, user, setUser, notifCount, globalSearch, setGlobalSearch }), React.createElement("main", { id: "main", tabIndex: -1, className: "wrapx", style: { paddingTop: 24, paddingBottom: 60 } }, content), React.createElement(Footer, { setNav }), React.createElement(HelpButton, { setNav }), React.createElement(BottomBar, { nav, setNav, user })));
+    return React.createElement(React.Fragment, null, React.createElement("style", null, css), React.createElement("div", { style: { minHeight: "100vh", background: "var(--paper)" } }, React.createElement(Header, { nav, setNav, cart, user, setUser, notifCount, globalSearch, setGlobalSearch }), React.createElement("main", { id: "main", tabIndex: -1, className: "wrapx", style: { paddingTop: 24, paddingBottom: 60 } }, content), React.createElement(Footer, { setNav }), React.createElement(HelpButton, { setNav }), React.createElement(AgentPanel, { user, setNav, nav }), React.createElement(BottomBar, { nav, setNav, user })));
 }
 // Mount
 (function () {

@@ -59,7 +59,7 @@ const HelpButton = ({ setNav }) => {
     return React.createElement("div", { className: "help-fab", style: { position: "fixed", right: 16, zIndex: 850 } },
         open && React.createElement("div", { role: "menu", style: { position: "absolute", right: 0, bottom: 56, background: "#fff", border: "1px solid var(--line)", borderRadius: 12, boxShadow: "0 10px 30px rgba(27,29,26,.15)", padding: 6, width: 220 } },
             React.createElement("a", { role: "menuitem", style: item, href: `https://wa.me/${BRAND.whatsapp}`, target: "_blank", rel: "noopener" }, "💬 Chat on WhatsApp"),
-            React.createElement("button", { role: "menuitem", style: item, onClick: () => { setOpen(false); setNav("ai"); } }, "🤖 Ask the AI advisor"),
+            React.createElement("button", { role: "menuitem", style: item, onClick: () => { setOpen(false); try { window.dispatchEvent(new Event("iqp-agent-open")); } catch (_) { setNav("ai"); } } }, "🤖 Ask the IQP assistant"),
             React.createElement("button", { role: "menuitem", style: item, onClick: () => { setOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); } }, "↑ Back to top")),
         React.createElement("button", { onClick: () => setOpen(v => !v), "aria-expanded": open, "aria-label": "Help", style: { width: 48, height: 48, borderRadius: "50%", background: "var(--board)", color: "#fff", border: 0, fontSize: 20, fontWeight: 800, cursor: "pointer", boxShadow: "0 4px 14px rgba(27,29,26,.25)" } }, open ? "✕" : "?"));
 };

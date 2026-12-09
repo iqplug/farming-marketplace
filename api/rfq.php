@@ -64,34 +64,11 @@ $uid = (int)(auth()['id'] ?? 0);
 
 // ── CREATE RFQ ──────────────────────────────────────────────
 if ($action === 'create') {
-    if (!rateLimit('rfq_create_' . $uid, 5, 3600)) {
-        echo json_encode(['success' => false, 'message' => 'Limit reached: max 5 RFQs per hour.']); exit;
-    }
-    $title = trim(sanitize($in['title'] ?? ''));
-    $qty   = (float)($in['qty'] ?? 0);
-    $unit  = in_array(($in['unit'] ?? 'MT'), ['MT','kg','L','units'], true) ? $in['unit'] : 'MT';
-    $budget = ($in['budget'] ?? '') !== '' ? (float)$in['budget'] : null;
-    $desc  = trim(sanitize($in['description'] ?? ''));
-    $state = trim(sanitize($in['delivery_state'] ?? ''));
-    $days  = min(60, max(3, (int)($in['expires_days'] ?? 14)));
-    // v13 C6: buyers abroad state their budget in US dollars, the trade term and the destination
-    $cur   = ($in['currency'] ?? 'NGN') === 'USD' ? 'USD' : 'NGN';
-    $inco  = in_array($in['incoterm'] ?? '', ['FOB', 'EXW', 'CIF', 'FCA'], true) ? $in['incoterm'] : null;
-    $dest  = array_key_exists((string)($in['destination'] ?? ''), \IqpBox\Services\ExportService::DESTINATIONS) ? (string)$in['destination'] : null;
-
-    if (mb_strlen($title) < 8)  { echo json_encode(['success'=>false,'message'=>'Title too short (min 8 chars).']); exit; }
-    if ($qty <= 0)              { echo json_encode(['success'=>false,'message'=>'Quantity must be greater than 0.']); exit; }
-    if (mb_strlen($desc) < 15)  { echo json_encode(['success'=>false,'message'=>'Describe your requirement (min 15 chars).']); exit; }
-
     try {
-        \DB::insert(
-            "INSERT INTO rfqs (buyer_id, title, description, target_price, quantity, unit, delivery_state, expires_at, status, created_at, currency, incoterm, export_destination)
-             VALUES (?,?,?,?,?,?,?, DATE_ADD(NOW(), INTERVAL ? DAY), 'open', NOW(), ?, ?, ?)",
-            [$uid, $title, $desc, $budget, $qty, $unit, $state, $days, $cur, $inco, $dest]
-        );
-        if (function_exists('logActivity')) { logActivity('rfq_create', "RFQ posted: {$title}"); }
-        if (function_exists('notifyAdmin')) { notifyAdmin('New RFQ posted', "{$title} — qty {$qty}{$unit}" . ($budget ? ", budget " . ($cur === 'USD' ? '$' : '₦') . number_format($budget) : '') . ($inco ? " {$inco}" : '') . ($dest ? " to {$dest}" : '')); }
+        \IqpBox\Services\RfqService::create($uid, $in);
         echo json_encode(['success' => true, 'message' => 'RFQ posted. Sellers can now quote.']);
+    } catch (\DomainException $e) {
+        echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     } catch (\Throwable $e) {
         error_log('rfq create: ' . $e->getMessage());
         echo json_encode(['success' => false, 'message' => 'Could not post RFQ. Try again.']);

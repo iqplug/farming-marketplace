@@ -9,7 +9,10 @@ UI.open2D = () => { const box = $('list2d'); S.paused3d = true; box.hidden = fal
   const close = () => { box.hidden = true; S.paused3d = false; };
   box.append(h('div', { class: 'row2 l2head' }, h('b', null, '📋 ' + S.city.name + ' · ' + FW.i18n.t('list2d')), h('button', { onclick: close }, '✕ Back to 3D')),
     h('p', { class: 'note' }, '3D is paused, so this uses almost no battery or data. Tap a stall to shop.'));
-  for (const mk of S.city.markets) { box.append(h('h4', null, mk.name + (+mk.verified === 0 ? ' (name to confirm)' : '')), h('small', { class: 'note' }, mk.blurb || ''));
+  box.append(h('p', { class: 'note' }, S.city.markets.length + ' market(s) in ' + S.city.name + '. The four in the middle form the IQP market square; the rest are on the streets north of it.'));
+  for (const mk of S.city.markets) { const P = FW.build.mpos && FW.build.mpos[mk.id];
+    box.append(h('div', { class: 'row2' }, h('h4', null, mk.name + (+mk.verified === 0 ? ' (name to confirm)' : '')),
+      P ? h('button', { onclick: () => { close(); UI.setGoto({ x: P.mx, z: P.mz + 4, label: mk.name }); } }, '🚶 Walk there') : null), h('small', { class: 'note' }, mk.blurb || ''));
     const grid = h('div', { class: 'l2grid' }); const taken = mk.stalls || [];
     if (!taken.length) grid.append(h('p', { class: 'note' }, 'No stalls open yet.'));
     for (const st of taken) { const live = S.liveStalls && S.liveStalls.has(+st.id);

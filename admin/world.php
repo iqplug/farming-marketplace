@@ -33,6 +33,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($act === 'promo_end') {
             \DB::run("UPDATE world_promos SET status='ended', ends_at=NOW() WHERE id=? AND status='live'", [$id]);
             flash('success', 'Promotion ended (no refund).');
+        } elseif ($act === 'osm_import') {
+            $r = \IqpBox\Services\MarketImportService::fromOsm((int)($_POST['city_id'] ?? 0));
+            flash('success', 'OpenStreetMap: ' . $r['found'] . ' named market(s) found, ' . $r['added'] . ' added as "to be confirmed", ' . $r['skipped'] . ' already listed or skipped.');
         } elseif ($act === 'market_save') {
             $name = trim(mb_substr((string)($_POST['name'] ?? ''), 0, 120));
             if ($name === '') throw new \InvalidArgumentException('Name required.');
@@ -68,7 +71,7 @@ $payments = \DB::fetchAll('SELECT i.reference,i.gateway,i.purpose,i.amount,i.sta
 $events = \DB::fetchAll('SELECT gateway,event_type,reference,result,received_at FROM payment_events ORDER BY id DESC LIMIT 25');
 $promos = \DB::fetchAll("SELECT p.*,s.title AS stall,u.name AS seller FROM world_promos p JOIN world_stalls s ON s.id=p.stall_id JOIN users u ON u.id=p.seller_id WHERE p.status IN ('live','pending_payment') ORDER BY p.id DESC LIMIT 50");
 $reports = \DB::fetchAll("SELECT r.*, (SELECT COUNT(*) FROM world_chat_reports r2 WHERE r2.author_id=r.author_id) AS times FROM world_chat_reports r WHERE r.status='open' ORDER BY r.id DESC LIMIT 100");
-$unverified = \DB::fetchAll('SELECT m.id,m.name,m.verified,m.active,m.source,c.name AS city,c.country,r.name AS region FROM world_markets m JOIN world_cities c ON c.id=m.city_id LEFT JOIN world_regions r ON r.code=c.region_code WHERE m.verified=0 OR m.active=0 ORDER BY c.country="Nigeria" DESC, c.country, r.name, c.name LIMIT 300');
+$unverified = \DB::fetchAll('SELECT m.id,m.name,m.verified,m.active,m.source,m.osm_id,c.name AS city,c.country,r.name AS region FROM world_markets m JOIN world_cities c ON c.id=m.city_id LEFT JOIN world_regions r ON r.code=c.region_code WHERE m.verified=0 OR m.active=0 ORDER BY c.country="Nigeria" DESC, c.country, r.name, c.name LIMIT 300');
 $hasKeys = ['Paystack secret' => getenv('PAYSTACK_SECRET_KEY') !== false && getenv('PAYSTACK_SECRET_KEY') !== '', 'Flutterwave secret' => getenv('FLW_SECRET_KEY') !== false && getenv('FLW_SECRET_KEY') !== '', 'Flutterwave webhook hash' => getenv('FLW_SECRET_HASH') !== false && getenv('FLW_SECRET_HASH') !== ''];
 $site = \IqpBox\Services\PaymentGatewayService::siteUrl();
 $boards = \DB::fetchAll("SELECT b.*,u.name AS seller,m.name AS market FROM world_billboards b JOIN users u ON u.id=b.seller_id JOIN world_markets m ON m.id=b.market_id ORDER BY b.ends_at DESC LIMIT 100");
@@ -136,11 +139,17 @@ Keys present: <?php foreach ($hasKeys as $k => $ok) echo h($k) . ' ' . ($ok ? '�
 <td><?= $btn('report_dismiss', (int)$r['id'], 'Dismiss') ?><?= $btn('report_ban', (int)$r['id'], 'Mute 7 days', '', 'btn x') ?></td></tr><?php endforeach; if (!$reports) echo '<tr><td colspan="5" class="m">None.</td></tr>'; ?>
 </table>
 
+<h2>Add real markets from OpenStreetMap</h2>
+<p class="m">Finds every market with a name in OpenStreetMap within 15 km of the city centre and adds the ones not listed yet, as "Name to be confirmed". Check each one below before ticking Verified. Data © OpenStreetMap contributors (ODbL).</p>
+<form method="post" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="osm_import">
+<label for="osm-city">City</label><select id="osm-city" name="city_id" style="padding:6px;border-radius:8px"><?php foreach (\DB::fetchAll('SELECT c.id, c.name, c.country, (SELECT COUNT(*) FROM world_markets m WHERE m.city_id=c.id) n FROM world_cities c WHERE c.lat IS NOT NULL ORDER BY c.country, c.name') as $oc): ?><option value="<?= (int)$oc['id'] ?>"><?= h($oc['name'] . ', ' . $oc['country'] . ' (' . $oc['n'] . ' markets)') ?></option><?php endforeach; ?></select>
+<button class="btn">Find markets</button></form>
+
 <h2>Market names to confirm (<?= count($unverified) ?>)</h2>
 <p class="m">Markets added in v3 come from a curated list and show "Name to be confirmed" in the world until you tick Verified. Rename any that are wrong; untick Active to hide one. Use "Check on OpenStreetMap" to see whether the market exists where it says.</p>
 <table><tr><th>Country · state · city</th><th>Market name</th><th>Verified</th><th>Active</th><th></th></tr>
 <?php foreach ($unverified as $u): ?><tr><form method="post"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="market_save"><input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
-<td><?= h($u['country']) ?> · <?= h((string)$u['region']) ?> · <?= h($u['city']) ?><br><a class="m" target="_blank" rel="noopener" href="https://www.openstreetmap.org/search?query=<?= rawurlencode($u['name'] . ', ' . $u['city'] . ', ' . $u['country']) ?>">Check on OpenStreetMap</a><?php if (str_starts_with((string)$u['source'], 'http')): ?> · <a class="m" target="_blank" rel="noopener" href="<?= h($u['source']) ?>">source</a><?php elseif (!empty($u['source'])): ?> · <span class="m">source: <?= h($u['source']) ?></span><?php endif; ?></td><td><input name="name" value="<?= h($u['name']) ?>" style="width:100%;padding:6px;border-radius:8px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C"></td>
+<td><?= h($u['country']) ?> · <?= h((string)$u['region']) ?> · <?= h($u['city']) ?><br><a class="m" target="_blank" rel="noopener" href="https://www.openstreetmap.org/search?query=<?= rawurlencode($u['name'] . ', ' . $u['city'] . ', ' . $u['country']) ?>">Check on OpenStreetMap</a><?php $ou = \IqpBox\Services\MarketImportService::osmUrl($u['source'] ?? null, $u['osm_id'] ?? null); if ($ou): ?> · <a class="m" target="_blank" rel="noopener" href="<?= h($ou) ?>">OpenStreetMap entry</a><?php elseif (!empty($u['source'])): ?> · <span class="m">source: <?= h($u['source']) ?></span><?php endif; ?></td><td><input name="name" value="<?= h($u['name']) ?>" style="width:100%;padding:6px;border-radius:8px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C"></td>
 <td><input type="checkbox" name="verified" <?= (int)$u['verified'] ? 'checked' : '' ?>></td><td><input type="checkbox" name="active" <?= (int)$u['active'] ? 'checked' : '' ?>></td><td><button class="btn">Save</button></td></form></tr><?php endforeach; ?>
 </table>
 

@@ -63,7 +63,7 @@ function stallMesh(data, slot, marketId) {
   if (taken && +data.featured) { // paid "featured stall": gold marker that bobs above the sign (labelled in the stall panel)
     const star = T.labelSprite('★ Featured', null, 0.5, { bg: 'rgba(250,204,21,.95)', fg: '#1a1400' }); star.position.set(0, 6.3, 1.2); g.add(star); g.userData.dynamic = true;
     B.anim.push((t) => { star.position.y = 6.3 + Math.sin(t * 2 + slot) * 0.15; }); }
-  const hit = new THREE.Mesh(new THREE.BoxGeometry(6.4, 4.4, 3.8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); B.geos.push(hit.geometry); B.mats.push(hit.material);
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(6.4, 4.4, 3.8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, visible: false })); B.geos.push(hit.geometry); B.mats.push(hit.material);
   hit.position.set(0, 2.2, 0.4); hit.userData.pick = { type: 'stall', marketId, slot, data, name: taken ? data.title : 'Open stall' }; g.add(hit); S.pickables.push(hit);
   return g;
 }
@@ -86,7 +86,7 @@ function billboardMesh(slotData, slot, marketId, mk) {
   const p = new THREE.Mesh(geo(new THREE.PlaneGeometry(10, 5.625)), mat); p.position.set(0, 8.825, 0.1); p.userData.noBatch = true; g.add(p);
   if (slotData && slotData.image_path) { const im = new Image(); im.onload = () => { const c2 = T.board(slotData, im); mat.map = c2; mat.emissiveMap = c2; mat.needsUpdate = true; B.texs.push(c2); }; im.src = FW.siteImg(slotData.image_path); }
   const lamp = new THREE.Mesh(unitSph, std({ color: 0xffffff, emissive: 0xfff0c0, emissiveIntensity: 0 })); lamp.scale.setScalar(0.2); lamp.position.set(0, 12.4, 0.5); lamp.material.userData.base = 3; FW.sky.emissive.push(lamp.material); g.add(lamp);
-  const hit = new THREE.Mesh(new THREE.BoxGeometry(10.4, 6, 1.2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); B.geos.push(hit.geometry); B.mats.push(hit.material);
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(10.4, 6, 1.2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, visible: false })); B.geos.push(hit.geometry); B.mats.push(hit.material);
   hit.position.set(0, 8.82, 0.2); hit.userData.pick = { type: 'board', marketId, slot, data: slotData, name: slotData ? slotData.headline : 'Advertise here' }; g.add(hit); S.pickables.push(hit);
   g.userData.panel = p; g.userData.board = slotData; return g;
 }
@@ -142,15 +142,22 @@ const PAINT = [0xf3e9d2, 0xcfe3f2, 0xf6d7b0, 0xd9ecc6, 0xffffff, 0xf0c987, 0xefc
 const AWN = [0xc0392b, 0x1f7a4d, 0x1f4e9c, 0xe67e22, 0xf1c40f, 0x7d3c98, 0x16a085, 0x2c3e50];
 
 /** Collects building specs, then emits instanced meshes grouped by (floors, width) so facade windows are never stretched. */
-const STYLE = { coastal: { paint: PAINT, pitched: 0.8 }, sahel: { paint: [0xc98f5a, 0xb87a4b, 0xd9a874, 0xe3c193, 0xc4834f, 0xd7b58a], pitched: 0.12 }, north: { paint: [0xf4f1ea, 0xeee6d4, 0xe9dcc0, 0xffffff, 0xd9e6ee, 0xf1e5cf], pitched: 0.02 } };
+const STYLE = { coastal: { paint: PAINT, pitched: 0.8 }, sahel: { paint: [0xc98f5a, 0xb87a4b, 0xd9a874, 0xe3c193, 0xc4834f, 0xd7b58a], pitched: 0.12 }, north: { paint: [0xf4f1ea, 0xeee6d4, 0xe9dcc0, 0xffffff, 0xd9e6ee, 0xf1e5cf], pitched: 0.02 },
+  // v14 regional kits: wall colours, share of pitched roofs and roof colour (multiplied over the zinc texture)
+  yoruba: { paint: [0xe8d2b0, 0xd9b48a, 0xf0e0c4, 0xc9a37a, 0xefe6d6, 0xdcc6a6], pitched: 0.9, roof: 0x9c6b4e, maxF: 3 },
+  delta: { paint: [0xf2e4cc, 0xcfe0d6, 0xf6d9b8, 0xe6efe0, 0xffffff, 0xd8e8ee], pitched: 0.75, roof: 0xb0b6b8, maxF: 4 },
+  highland: { paint: [0xc8b9a6, 0xb5a28c, 0xd9cdbd, 0xa98f76, 0xe2d8c8, 0x9f8d7b], pitched: 0.95, roof: 0x8e3b2a, maxF: 5 },
+  south: { paint: [0xf1ede4, 0xe5ddcf, 0xd9d2c4, 0xf7f3ec, 0xcfc6b6, 0xe9e2d6], pitched: 0.97, roof: 0x7d4a37, maxF: 2 } };
 /** Regional building style from the city's location: North African white cubes, Sahel earth tones with flat roofs, zinc roofs elsewhere. */
-B.styleFor = (c) => ['MA', 'DZ', 'TN', 'LY', 'EG', 'MR'].includes(c.cc) ? 'north' : (+c.lat > 10.5 && ['NG', 'NE', 'ML', 'BF', 'TD', 'SD', 'SN', 'GM', 'CM', 'ER', 'DJ'].includes(c.cc)) ? 'sahel' : 'coastal';
+B.styleFor = (c) => ['MA', 'DZ', 'TN', 'LY', 'EG', 'MR'].includes(c.cc) ? 'north' : (+c.lat > 10.5 && ['NG', 'NE', 'ML', 'BF', 'TD', 'SD', 'SN', 'GM', 'CM', 'ER', 'DJ'].includes(c.cc)) ? 'sahel'
+  : ['ZA', 'BW', 'NA', 'LS', 'SZ', 'ZW', 'MZ', 'ZM', 'MW'].includes(c.cc) ? 'south' : ['KE', 'ET', 'RW', 'UG', 'BI', 'TZ'].includes(c.cc) ? 'highland'
+  : c.cc === 'NG' && +c.lng < 5.2 ? 'yoruba' : c.cc === 'NG' ? 'delta' : 'coastal';
 function District(seed, style = 'coastal') {
   const r = rng(seed), list = [], ST = STYLE[style] || STYLE.coastal;
   return {
     /** A row of buildings whose fronts sit on a line from (ax,az) going (dx,dz) for `len` metres; (nx,nz) points from the building to the road. */
     row(ax, az, dx, dz, len, nx, nz, o = {}) {
-      let s = 0; const minF = o.minF || 1, maxF = o.maxF || 4;
+      let s = 0; const minF = o.minF || 1, maxF = Math.min(o.maxF || 4, ST.maxF || 9);
       while (s < len - 6) { const wi = Math.floor(r() * 3), w = [8, 10, 12][wi]; if (s + w > len) break; const depth = 9 + r() * 5, fl = minF + Math.floor(Math.pow(r(), 1.4) * (maxF - minF + 1));
         const cxl = s + w / 2; if (!(o.skip && o.skip(ax + dx * cxl, az + dz * cxl))) list.push({ x: ax + dx * cxl - nx * (depth / 2 + (o.setback || 0)), z: az + dz * cxl - nz * (depth / 2 + (o.setback || 0)), w, d: depth, fl, wi, ry: Math.atan2(nx, nz), nx, nz, paint: ST.paint[Math.floor(r() * ST.paint.length)], r: r(), solid: o.solid !== false });
         s += w + 0.6 + r() * 2.2; }
@@ -161,7 +168,7 @@ function District(seed, style = 'coastal') {
       for (const q of list) { if (q.fl <= 2 && q.r < ST.pitched) pitched++; else { flat++; tanks++; if (q.r > 0.55) dishes++; } if (q.r < 0.7 || q.fl === 1) awn++; if (q.fl >= 2 && q.r > 0.4) balc += q.fl - 1; }
       for (const [k, arr] of groups) { const [fl, wi] = k.split('_').map(Number), f = T.storey(fl, [3, 4, 5][wi], fl * 7 + wi), m = std({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.92 }); m.userData.base = 1.2; FW.sky.emissive.push(m);
         const im = inst(unitBox, m, arr.length); im.castShadow = im.receiveShadow = true; arr.forEach((q, i) => put(im, i, q.x, (fl * FH + 0.3) / 2, q.z, q.w, fl * FH + 0.3, q.d, q.ry, q.paint)); im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; grp.add(im); }
-      const zinc = std({ map: T.zinc(0.6), roughness: 0.55, metalness: 0.45, side: THREE.DoubleSide }), conc = std({ map: T.concrete(), color: 0xd8d2c4 }), black = std({ color: 0x1d1f22, roughness: 0.5 }), white = std({ color: 0xe8e8e8, roughness: 0.4, metalness: 0.3 });
+      const zinc = std({ map: T.zinc(0.6), color: ST.roof || 0xffffff, roughness: 0.55, metalness: 0.45, side: THREE.DoubleSide }), conc = std({ map: T.concrete(), color: 0xd8d2c4 }), black = std({ color: 0x1d1f22, roughness: 0.5 }), white = std({ color: 0xe8e8e8, roughness: 0.4, metalness: 0.3 });
       const roofs = inst(prism, zinc, pitched), para = inst(unitBox, conc, flat), tank = inst(unitCyl, black, tanks), dish = inst(unitSph, white, dishes), aw = inst(unitBox, std({ roughness: 0.9 }), awn), slab = inst(unitBox, conc, balc), rail = inst(unitBox, std({ color: 0x2b2b2b, metalness: 0.4, roughness: 0.6 }), balc);
       let a = 0, b2 = 0, c = 0, d = 0, e2 = 0, f2 = 0;
       for (const q of list) { const H = q.fl * FH + 0.3, sy = Math.sin(q.ry), cy = Math.cos(q.ry);
@@ -288,6 +295,23 @@ B.batch = (W, dynamicRoots) => {
   B.batchStats = { before, after }; return B.batchStats;
 };
 
+/* ───────────── v14: see-through for whatever stands between the camera and you ─────────────
+   Every world material gets a small shader addition: fragments above ground level that sit within about a metre of the
+   line from the camera to the player's head are cut away (a dithered edge, a clear centre). It works on merged and
+   instanced meshes too, so poles, trees, stalls and signs never hide the player. */
+const FU = { uFadeA: { value: new THREE.Vector3() }, uFadeB: { value: new THREE.Vector3() }, uFadeOn: { value: 0 } };
+function fadeMat(m) {
+  if (!m || (m.userData && (m.userData.fade || m.userData.noFade)) || !(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial)) return;
+  m.userData.fade = true; const prev = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+    sh.uniforms.uFadeA = FU.uFadeA; sh.uniforms.uFadeB = FU.uFadeB; sh.uniforms.uFadeOn = FU.uFadeOn;
+    sh.vertexShader = 'varying vec3 vFadeW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 fw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nfw = instanceMatrix * fw;\n#endif\nvFadeW = (modelMatrix * fw).xyz; }');
+    sh.fragmentShader = 'varying vec3 vFadeW;\nuniform vec3 uFadeA;\nuniform vec3 uFadeB;\nuniform float uFadeOn;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\nif (uFadeOn > 0.5 && vFadeW.y > 0.3) { vec3 ab = uFadeB - uFadeA; float L = length(ab); vec3 dd = ab / max(L, 0.001); float tt = dot(vFadeW - uFadeA, dd);\n if (tt > 0.2 && tt < L - 1.2) { float dist = length(vFadeW - (uFadeA + dd * tt)); if (dist < 1.15 && (dist < 0.7 || mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 1.0)) discard; } }');
+  };
+  m.customProgramCacheKey = () => key() + '|fade'; m.needsUpdate = true;
+}
+FW.fade = { u: FU, patch(root) { root.traverse((o) => { const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(fadeMat); }); } };
+
 /* ───────────── main city build ───────────── */
 /** "Live now" marker over a stall whose seller is in the world (green pulsing pill, removed when they leave). */
 B.setLive = (id, on) => { const g = S.stallObjs && S.stallObjs[id]; if (!g) return; if (on && !g.userData.live) { const sp = T.labelSprite('● LIVE · seller here', null, 0.45, { bg: 'rgba(22,163,74,.95)', fg: '#ffffff' }); sp.position.set(0, 5.9, 1.25); g.add(sp); g.userData.live = sp; B.texs.push(sp.material.map); B.mats.push(sp.material); }
@@ -298,7 +322,7 @@ B.buildCity = (c) => {
   if (FW.stream) FW.stream.reset();
   B.dispose(); const scene = FW.scene, W = (B.world = new THREE.Group()); scene.add(W);
   S.solids = []; S.pickables = []; S.markets = []; S.boards = []; S.landmarks = []; S.featured = []; S.stallObjs = {}; S.liveStalls && S.liveStalls.clear();
-  const biome = T.biome(c), m = c.markets.length, ZM = 20;
+  const biome = T.biome(c), SQ = c.markets.slice(0, 4), EXTRA = c.markets.slice(4), m = Math.max(1, SQ.length), ZM = 20;   // v14: the first four are the market square; the rest stand on the district grid
   // ground: laterite with grass verges in tropical/savanna cities, sand in desert ones
   const gt = biome === 'desert' ? T.ground('desert') : T.laterite(1).clone(); if (biome !== 'desert') { gt.needsUpdate = true; gt.repeat.set(80, 80); B.texs.push(gt); }
   const ground = new THREE.Mesh(geo(new THREE.PlaneGeometry(1600, 1600)), std({ map: gt, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; W.add(ground);
@@ -307,10 +331,14 @@ B.buildCity = (c) => {
     for (let i = 0; i < 60; i++) { const a = rr() * 6.283, d = 120 + rr() * 260; E.set(-Math.PI / 2, 0, 0); Q.setFromEuler(E); M4.compose(V.set(Math.cos(a) * d, 0.012, Math.sin(a) * d * 0.8), Q, SC.set(14 + rr() * 30, 10 + rr() * 22, 1)); patches.setMatrixAt(i, M4); }
     patches.receiveShadow = true; W.add(patches); }
   // market geometry (positions unchanged from v2 so stall links and search keep working)
-  const mks = c.markets.map((mk, k) => { const rows = Math.ceil(mk.slots / 6), depth = rows * 13 + 10, mx = (k - (m - 1) / 2) * 82, mz = -45; return { mk, k, rows, depth, mx, mz, zS: mz + depth / 2, z0: mz - depth / 2 }; });
+  B.mpos = {}; B.district = [];
+  const mks = SQ.map((mk, k) => { const rows = Math.ceil(mk.slots / 6), depth = rows * 13 + 10, mx = (k - (m - 1) / 2) * 82, mz = -45; B.mpos[mk.id] = { mx, mz, rows }; return { mk, k, rows, depth, mx, mz, zS: mz + depth / 2, z0: mz - depth / 2 }; });
   const zFore = Math.max(...mks.map((q) => q.zS)) + 9, zBack = Math.min(...mks.map((q) => q.z0)) - 9, streetsX = Array.from({ length: m + 1 }, (_, j) => -(m * 82) / 2 + j * 82);
   const XE = 300, roads = [], real = c.tile && Array.isArray(c.tile.roads) ? c.tile : null; B.buildings = [];
   const core = { x0: streetsX[0] - 14, x1: streetsX.at(-1) + 14, z0: zBack - 10, z1: ZM + 22 };
+  // v14 district grid: the city's other markets on streets north of the square (GC columns, GP metres between rows)
+  const GC = 6, GW = 90, GP = 100, gRows = Math.ceil(EXTRA.length / GC), gx = (j) => (j - (GC - 1) / 2) * GW, zNorth = zBack - gRows * GP;
+  if (EXTRA.length) { core.z0 = zNorth - 10; core.x0 = Math.min(core.x0, gx(0) - GW / 2); core.x1 = Math.max(core.x1, gx(GC - 1) + GW / 2); }
   B.core = core;   // v4: market cores are walk-only for vehicles (drive.js)
   const XR = real ? Math.max(core.x1, -core.x0) + 6 : XE;   // with real streets, generated roads stop at the edge of the market core
   // roads: main road (with roundabout), market front road, back road, north-south streets between markets
@@ -354,7 +382,9 @@ B.buildCity = (c) => {
     clutter(W, mrec, c.id * 31 + k);
     // billboards: 4 per market on the main-road verge, facing the traffic (no longer blocking the market view)
     const bx = [-30, -19, 19, 30];
-    for (let b = 0; b < (mk.board_slots || 4); b++) { const data = (mk.boards || []).find((q) => +q.slot === b) || null, bm = billboardMesh(data, b, mk.id, mk), x = mx + bx[b % 4], z = ZM - 13; bm.position.set(x, 0, z); W.add(bm);
+    // v14: only booked boards stand, plus the first free slot so a seller can still book one; no rows of empty "Advertise here" boards
+    const freeSlot = Array.from({ length: mk.board_slots || 4 }, (_, b) => b).find((b) => !(mk.boards || []).some((q) => +q.slot === b));
+    for (let b = 0; b < (mk.board_slots || 4); b++) { const data = (mk.boards || []).find((q) => +q.slot === b) || null; if (!data && b !== freeSlot) continue; const bm = billboardMesh(data, b, mk.id, mk), x = mx + bx[b % 4], z = ZM - 13; bm.position.set(x, 0, z); W.add(bm);
       S.boards.push({ id: data ? +data.id : 0, g: bm, x, z, seen: 0, sent: false }); S.solids.push({ cx: x - 3.2, cz: z - 0.2, r: 0.35 }, { cx: x + 3.2, cz: z - 0.2, r: 0.35 }); }
     for (const lx of [-31, -10, 10, 31]) W.add(lamp(mx + lx, zS + 3.2));
   });
@@ -364,13 +394,15 @@ B.buildCity = (c) => {
   for (const q of parks) { const pm = new THREE.Mesh(geo(new THREE.PlaneGeometry(q.x1 - q.x0, q.z1 - q.z0)), std({ map: parkTex, roughness: 1 })); pm.rotation.x = -Math.PI / 2; pm.position.set((q.x0 + q.x1) / 2, 0.04, (q.z0 + q.z1) / 2); pm.receiveShadow = true; W.add(pm); }
   // lamp posts along the main road
   for (let x = -161; x <= 168; x += 28) { if (Math.abs(x) < 12) continue; W.add(lamp(x, ZM - 9.6)); W.add(lamp(x + 14, ZM + 9.6)); }
+  if (EXTRA.length) districtGrid(W, EXTRA, { GC, GW, GP, gx, zBack, zNorth, roads, ZM });
   // surroundings: real streets and buildings from OpenStreetMap when this city has a tile, otherwise a generated district
   if (real) { B.realCount = realLayer(W, real, mks[0].mx, mks[0].mz, core); B.real = true; }
   else { B.real = false;
     const D = District(c.id * 131 + 5, B.styleFor(c)), outer = streetsX.at(-1) + 4 + 3, sideZ = ZM + 11.2;
     const onStreet = (x) => streetsX.some((sx) => Math.abs(x - sx) < 10) || Math.abs(x + 48) < 6;
     D.row(-XE + 20, sideZ, 1, 0, 2 * XE - 40, 0, -1, { skip: (x) => onStreet(x), maxF: 4 });                    // south side of the main road, facing north
-    D.row(-XE + 20, zBack - 4 - 3 - 0.3, 1, 0, 2 * XE - 40, 0, 1, { skip: (x) => onStreet(x), maxF: 3 });       // north side of the back road
+    if (EXTRA.length) D.row(-XE + 20, zNorth - 4 - 3 - 0.3, 1, 0, 2 * XE - 40, 0, 1, { maxF: 3 });             // north of the district grid
+    else D.row(-XE + 20, zBack - 4 - 3 - 0.3, 1, 0, 2 * XE - 40, 0, 1, { skip: (x) => onStreet(x), maxF: 3 });  // north side of the back road
     D.row(-XE + 20, ZM - 11.2, 1, 0, -outer - (-XE + 20) - 4, 0, 1, { maxF: 3 });                        // north side of the main road, west of the markets
     D.row(outer + 4, ZM - 11.2, 1, 0, XE - 20 - outer - 4, 0, 1, { maxF: 3 });                           // ... and east
     D.row(-XE + 20, zBack + 4 + 3 + 0.3, 1, 0, -outer - (-XE + 20) - 4, 0, -1, { maxF: 2 });                    // south side of the back road, outskirts
@@ -385,7 +417,7 @@ B.buildCity = (c) => {
   const L = c.landmarks.length;
   c.landmarks.forEach((lm, k) => { const g = landmark(lm.kind, FW.hash(lm.slug || lm.name) + k), x = (k - (L - 1) / 2) * (L > 3 ? 62 : 74), z = 92 + (k % 2 ? 8 : 0); g.position.set(x, 0, z); W.add(g);
     const sp2 = T.labelSprite(lm.name, 'Landmark · simplified model', 1.3); sp2.position.set(x, (g.userData.h || 20) + 4, z); W.add(sp2);
-    const pickBox = new THREE.Mesh(new THREE.BoxGeometry((g.userData.r || 8) * 2, g.userData.h || 20, (g.userData.r || 8) * 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); B.geos.push(pickBox.geometry); B.mats.push(pickBox.material);
+    const pickBox = new THREE.Mesh(new THREE.BoxGeometry((g.userData.r || 8) * 2, g.userData.h || 20, (g.userData.r || 8) * 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, visible: false })); B.geos.push(pickBox.geometry); B.mats.push(pickBox.material);
     pickBox.position.set(x, (g.userData.h || 20) / 2, z); pickBox.userData.pick = { type: 'landmark', data: lm, name: lm.name }; W.add(pickBox); S.pickables.push(pickBox);
     if (g.userData.rects) for (const [x0, x1, z0, z1] of g.userData.rects) S.solids.push({ x0: x + x0, x1: x + x1, z0: z + z0, z1: z + z1 }); else if (g.userData.pillars) for (const [px, pr] of g.userData.pillars) S.solids.push({ cx: x + px, cz: z, r: pr }); else S.solids.push({ cx: x, cz: z, r: g.userData.r || 6 });
     S.landmarks.push({ x, z, name: lm.name, kind: lm.kind }); });
@@ -403,8 +435,72 @@ B.buildCity = (c) => {
   FW.sky.setCity(c, biome); S.biome = biome;
   if (FW.life) FW.life.build(c, B.layout, W);
   { const dyn = []; W.traverse((o) => { if (o.userData.dynamic || o.userData.vehicle) dyn.push(o); }); B.batch(W, dyn); }
-  S.me.x = 0; S.me.z = ZM + 9.2; S.me.ry = Math.PI; FW.cam.yaw = Math.PI;
+  // v14 spawn: on open ground in front of the most central market's gate, facing it (no pole or monument in the view)
+  { const q = mks.slice().sort((a, b) => Math.abs(a.mx) - Math.abs(b.mx))[0]; S.me.x = q ? q.mx : 0; S.me.z = zFore + 2.5; S.me.ry = Math.PI; FW.cam.yaw = Math.PI; }
+  FW.fade.patch(W);
 };
+/* ───────────── v14 district grid: every other market in the city, built when you come near ───────────── */
+function districtGrid(W, list, g) {
+  const rowsN = Math.ceil(list.length / g.GC), wDist = std({ map: T.concrete(), color: 0xd8cbb0 }), gm = std({ color: 0x5b3a1a, map: T.wood() });
+  // streets: an east-west road in front of each row after the first (the first row faces the square's back road) and north-south streets between columns
+  for (let r = 1; r <= rowsN; r++) g.roads.push(roadStrip(W, 'x', g.zBack - r * g.GP, g.gx(0) - g.GW / 2 - 4, g.gx(g.GC - 1) + g.GW / 2 + 4, 8, 2.6, []));
+  for (let j = 0; j <= g.GC; j++) { const x = g.gx(0) - g.GW / 2 + j * g.GW; g.roads.push(roadStrip(W, 'z', x, g.zNorth - 4, g.zBack - 4.5, 8, 2.6, [])); }
+  // one instanced set of stall roofs so far markets read as markets before they are built
+  const roofCount = list.length * 12, roofs = inst(unitBox, std({ roughness: 0.9 }), roofCount); let ri = 0;
+  const padMats = [0, 1, 2].map((k) => { const t = T.laterite(k).clone(); t.repeat.set(5, 5); t.needsUpdate = true; B.texs.push(t); return std({ map: t, roughness: 1 }); });
+  list.forEach((mk, i) => {
+    const r = Math.floor(i / g.GC), col = i % g.GC, rows = Math.max(1, Math.min(6, Math.ceil((+mk.slots || 24) / 6))), depth = rows * 13 + 10, mx = g.gx(col), road = g.zBack - r * g.GP, zS = road - 6, mz = zS - depth / 2;
+    B.mpos[mk.id] = { mx, mz, rows };
+    const pad = new THREE.Mesh(geo(new THREE.PlaneGeometry(68, depth + 4)), padMats[i % 3]); pad.rotation.x = -Math.PI / 2; pad.position.set(mx, 0.05, mz); pad.receiveShadow = true; W.add(pad);   // shared materials merge into 3 draws
+    for (const x of [-6.5, 6.5]) W.add(cyl(0.45, 9, gm, mx + x, 0, zS + 1)); W.add(box(15, 0.9, 1.2, gm, mx, 9, zS + 1));
+    const gs = T.sign(mk.name, +mk.verified === 0 ? 'Name to be confirmed · not affiliated' : (mk.market_days === 'Daily' ? 'Open daily' : (mk.market_days || 'Market')) + ' · not affiliated', i + 7); B.texs.push(gs);
+    const gsm = new THREE.MeshBasicMaterial({ map: gs, transparent: true }); B.mats.push(gsm);
+    const gp = new THREE.Mesh(geo(new THREE.PlaneGeometry(12, 3.75)), gsm); gp.position.set(mx, 11.4, zS + 1.05); gp.userData.noBatch = true; W.add(gp); const gp2 = gp.clone(); gp2.rotation.y = Math.PI; gp2.position.z = zS + 0.95; W.add(gp2);
+    for (const [x0, x1] of [[mx - 34, mx - 7], [mx + 7, mx + 34]]) { W.add(box(x1 - x0, 1.1, 0.35, wDist, (x0 + x1) / 2, 0, zS + 1.6)); S.solids.push({ x0, x1, z0: zS + 1.4, z1: zS + 1.8 }); }
+    S.solids.push({ x0: mx - 7, x1: mx - 6, z0: zS + 0.5, z1: zS + 1.5 }, { x0: mx + 6, x1: mx + 7, z0: zS + 0.5, z1: zS + 1.5 });
+    const mrec = { id: mk.id, name: mk.name, kind: mk.kind, days: mk.market_days, blurb: mk.blurb, x0: mx - 33, x1: mx + 33, z0: mz - depth / 2, z1: mz + depth / 2, cx: mx, cz: mz, district: true }; S.markets.push(mrec);
+    const r0 = ri; for (let k = 0; k < 12; k++) { const cx = mx + ((k % 6) - 2.5) * 9.8, cz = mz + (Math.floor(k / 6) - 0.5) * 13; put(roofs, ri++, cx, 2.6, cz, 6.2, 0.25, 3.6, 0, AWN[(i + k) % AWN.length]); }
+    B.district.push({ mk, mx, mz, rows, depth, zS, built: null, roofs: [r0, ri], rec: mrec, signs: [gp, gp2] });
+  });
+  roofs.count = ri; roofs.instanceMatrix.needsUpdate = true; if (roofs.instanceColor) roofs.instanceColor.needsUpdate = true; roofs.castShadow = true; W.add(roofs); B.districtRoofs = roofs;
+  B.layoutDistrict = { rows: rowsN };
+  let last = 0;
+  B.anim.push((t) => { if (t - last < 0.5) return; last = t; districtTick(W); });
+}
+const Z4 = new THREE.Matrix4().makeScale(0, 0, 0);
+function districtTick(W) {
+  let builds = 0;
+  for (const d of B.district) {
+    const dist = Math.hypot(S.me.x - d.mx, S.me.z - d.mz);
+    const sv = dist < 240; if (d.signs[0].visible !== sv) { d.signs[0].visible = sv; d.signs[1].visible = sv; }   // far signs are unreadable anyway; they cost a draw each
+    if (!d.built && dist < 75 && builds < 1) { buildDistrictMarket(W, d); builds++; }   // about 45 m before its gate: built before you arrive, not drawn from across the city
+    else if (d.built && dist > 150) unbuildDistrictMarket(W, d);
+  }
+}
+function buildDistrictMarket(W, d) {
+  const grp = new THREE.Group(), s0 = S.solids.length, p0 = S.pickables.length, ids = [];
+  for (let s = 0; s < d.rows * 6 && s < (+d.mk.slots || 24); s++) {
+    const col = s % 6, row = Math.floor(s / 6), data = (d.mk.stalls || []).find((x) => +x.slot === s) || null, st = stallMesh(data, s, d.mk.id), x = d.mx + (col - 2.5) * 9.8, z = d.mz + (row - (d.rows - 1) / 2) * 13 - 1;
+    st.position.set(x, 0, z); if (row % 2) st.rotation.y = Math.PI; grp.add(st); S.solids.push({ x0: x - 3.2, x1: x + 3.2, z0: z - 1.9, z1: z + 1.9 }); st.userData.pos = { x, z }; if (data) ids.push(+data.id);
+  }
+  for (let row = 0; row < d.rows - 1; row++) grp.add(bunting(d.mx - 30, d.mx + 30, d.mz + (row - (d.rows - 1) / 2) * 13 + 5.5, 5.6, d.mk.id * 7 + row));
+  for (const lx of [-31, 31]) grp.add(lamp(d.mx + lx, d.zS + 3.2));
+  W.add(grp); const g0 = B.geos.length; B.batch(grp, []);
+  d.built = { grp, solids: S.solids.slice(s0), picks: S.pickables.slice(p0), ids, geos: B.geos.slice(g0) };
+  for (let i = d.roofs[0]; i < d.roofs[1]; i++) B.districtRoofs.setMatrixAt(i, Z4); B.districtRoofs.instanceMatrix.needsUpdate = true;
+  if (FW.fade) FW.fade.patch(grp);
+  if (FW.v13 && FW.v13.rebuild) FW.v13.rebuild();
+}
+function unbuildDistrictMarket(W, d) {
+  const b = d.built; if (!b) return; W.remove(b.grp);
+  const so = new Set(b.solids), pk = new Set(b.picks), gs = new Set(b.geos);
+  S.solids = S.solids.filter((q) => !so.has(q)); S.pickables = S.pickables.filter((q) => !pk.has(q));
+  for (const id of b.ids) delete S.stallObjs[id];
+  b.geos.forEach((g) => g.dispose()); B.geos = B.geos.filter((g) => !gs.has(g));
+  for (let i = d.roofs[0], k = 0; i < d.roofs[1]; i++, k++) { const cx = d.mx + ((k % 6) - 2.5) * 9.8, cz = d.mz + (Math.floor(k / 6) - 0.5) * 13; put(B.districtRoofs, i, cx, 2.6, cz, 6.2, 0.25, 3.6, 0, AWN[(d.mk.id + k) % AWN.length]); }
+  B.districtRoofs.instanceMatrix.needsUpdate = true; d.built = null;
+}
+B.districtStats = () => ({ total: (B.district || []).length, built: (B.district || []).filter((d) => d.built).length });
 function lamp(x, z) { const g = new THREE.Group(), m = std({ color: 0x2a2f33, metalness: 0.5, roughness: 0.5 }); g.add(cyl(0.12, 6.4, m, 0, 0, 0)); g.add(box(1.4, 0.12, 0.12, m, 0.6, 6.3, 0));
   const hm = std({ color: 0xffffff, emissive: 0xffe2a0, emissiveIntensity: 0 }); hm.userData.base = 3; FW.sky.emissive.push(hm); const hd = new THREE.Mesh(unitSph, hm); hd.scale.set(0.35, 0.18, 0.35); hd.position.set(1.2, 6.2, 0); g.add(hd);
   const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); gl.scale.set(3.4, 3.4, 1); gl.position.set(1.2, 6.1, 0); g.add(gl); FW.sky.lamps.push(gl);

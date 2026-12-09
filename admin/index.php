@@ -274,6 +274,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=products&s=changes');
     }
 
+    if ($act === 'ai_agent_save') {
+        $keys = ['ai_model' => '/^[a-z0-9.\-]{3,60}$/', 'ai_daily_user' => '/^\d{1,4}$/', 'ai_daily_visitor' => '/^\d{1,3}$/', 'ai_web_search' => '/^[01]$/', 'ai_price_in' => '/^(\d{1,4}(\.\d{1,4})?)?$/', 'ai_price_out' => '/^(\d{1,4}(\.\d{1,4})?)?$/', 'ai_price_search' => '/^(\d{1,4}(\.\d{1,4})?)?$/'];
+        $bad = [];
+        foreach ($keys as $k => $re) {
+            $v = trim((string)($_POST[$k] ?? ''));
+            if (!preg_match($re, $v)) { $bad[] = $k; continue; }
+            \DB::run('INSERT INTO app_settings (setting_key, setting_value) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)', [$k, $v]);
+        }
+        if (function_exists('audit')) audit('ai.settings', 'app_settings', 0, null, array_intersect_key($_POST, $keys));
+        $bad ? flash('error', 'Not saved (check the value): ' . implode(', ', $bad)) : flash('success', 'Assistant settings saved.');
+        redirect('/admin/?section=ai#assistant');
+    }
+
+    if ($act === 'export_rule_save') {
+        try { \IqpBox\Services\ExportRuleService::save((string)($_POST['code'] ?? ''), $_POST, (int)(auth()['id'] ?? 0)); flash('success', 'Export rule saved.'); }
+        catch (\DomainException $e) { flash('error', $e->getMessage()); }
+        redirect('/admin/?section=exportrules');
+    }
+
     if ($act === 'product_bulk_price_approve') {
         // Bulk price-and-approve: only ticked rows with a price above ₦0 go live; each one is audited.
         $ok = 0; $skipped = [];
@@ -771,6 +790,7 @@ $adminNav = [
     'coops' => ['🏛️', 'Cooperatives'],
     'harvest' => ['🗓️', 'Harvest calendar'],
     'exportdocs' => ['🚢', 'Export documents'],
+    'exportrules' => ['🗺️', 'Export rules'],
     'marketdays' => ['📅', 'Market days'],
     'worldperf'  => ['📱', 'Farm World speed'],
     'disputes'   => ['⚖️', 'Disputes'.($stats['disputes']>0?' ('.$stats['disputes'].')':'')],
@@ -851,7 +871,7 @@ $adminNav = [
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Marketing</div>
-    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','crypto','partners','agents','quality','worldresults','languages','coops','harvest','exportdocs','marketdays','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
+    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','crypto','partners','agents','quality','worldresults','languages','coops','harvest','exportdocs','exportrules','marketdays','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">System</div>
@@ -964,7 +984,7 @@ $adminNav = [
       include __DIR__ . '/sections/crypto.php';
     elseif ($section === 'partners'):
       include __DIR__ . '/sections/partners.php';
-    elseif (in_array($section, ['agents', 'quality', 'worldresults', 'languages', 'coops', 'harvest', 'exportdocs'], true)):
+    elseif (in_array($section, ['agents', 'quality', 'worldresults', 'languages', 'coops', 'harvest', 'exportdocs', 'exportrules'], true)):
       include __DIR__ . '/sections/' . $section . '.php';
     elseif ($section === 'prices'):
       include __DIR__ . '/sections/prices.php';
