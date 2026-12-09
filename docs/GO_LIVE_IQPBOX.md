@@ -137,6 +137,19 @@ In a browser: home page and product images; **register a test buyer**, add to ca
 - The AI advisor now needs a signed-in account (20 questions per person per hour).
 - **Two-step sign-in for admins:** add `APP_KEY=` to your `.env` with a long random value (`php -r 'echo bin2hex(random_bytes(32));'`). At the next admin sign-in each admin scans a QR code with an authenticator app and saves 10 backup codes. Lost phone and codes: `php scripts/reset_2fa.php their@email`. Without `APP_KEY` the dashboard shows a red warning and two-step sign-in stays off.
 
+## Upgrading to v14 (phases 1 to 4)
+This is the whole site in one package, like v13. It contains `config/database.php` (no passwords; it reads `.env`), and never `.env`.
+1. Back up first: `bash ~/public_html/scripts/backup.sh ~/iqp-backups` (or cPanel → Backup). Keep a copy of your `.env` off the server.
+2. Extract the package over `public_html`, replacing files. Your `.env` and `uploads/` are not touched.
+3. Terminal: `cd ~/public_html && php scripts/install_db.php` (applies migrations up to 034: export rules, weather cache, assistant tables; safe to re-run).
+4. `.env`: no new lines. The assistant uses the existing `ANTHROPIC_API_KEY` (or `CLAUDE_API`); without it the chat says it is not switched on. In the Anthropic Console, switch on web search for your organisation if you want the assistant to search the web.
+5. Cron: no new jobs. The daily `cron/daily.php` now deletes assistant conversations older than 90 days.
+6. Admin → 🤖 AI → IQP assistant: set the daily questions (start low, for example 20 signed in and 5 for visitors), type Anthropic's current prices if you want an estimated cost, and ask it a few real questions.
+7. Admin → Products → Price and approve: price and approve the pending products.
+8. Admin → 🗺️ Export rules: check each rule's sources and tick "I checked the sources today" for the ones you confirm.
+9. Admin → Farm World: per city, "Add real markets from OpenStreetMap", then verify the names (each has a link to check on the map). Unverified markets show as "to be confirmed".
+10. Open Admin → 🚦 Go-live checklist and fix every ❌.
+
 ## Upgrading to v13 full engine (phases A, B and C)
 This is the whole site in one package, like v12. It contains `config/database.php` (no passwords; it reads `.env`), and never `.env`.
 1. Back up first: `bash ~/public_html/scripts/backup.sh ~/iqp-backups` (or cPanel → Backup). Keep a copy of your `.env` off the server.

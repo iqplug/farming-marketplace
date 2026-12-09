@@ -1,5 +1,34 @@
 # Changelog
 
+## v14 · Finish, open world, IQP assistant, Africa export (phases 1 to 4 of the v14 build prompt, 9 December 2026)
+
+**Phase 1, finish what was half done**
+- Admin → Products → **Price and approve**: a table of pending products with the checked market price beside each; only ticked rows with a price above ₦0 go live, each one audited. The admin dashboard offers "🏷️ Set price" instead of Approve for ₦0 products.
+- Migration 034: unpaid orders that older code saved as "processing" become "pending"; new orders default to pending.
+- Dashboard: heading with your name and role, quick actions only to real features, "Track →" opens that order, tabs keep their address (`/dashboard#orders`).
+- **Farm weather** page (`/weather`): 7-day Open-Meteo forecast for any Farm World city, with farm reminders worked out from the numbers (rain, heat, wind).
+- Old placeholder addresses open the real feature: `/farmpass` and `/cropchain` → Bag QR records, `/iqpscore` → IQPScore, `/lend` and `/insurance` → Partner services (when partners are on). Farm store, farm work and community pages are gone.
+
+**Phase 2, Farm World open world**
+- Every active market in a city is loaded (up to 100). The first four form the central square; the rest stand on a district grid with roads, gates and signs, and each district market is built only when you come within 75 m and taken down past 150 m, so phones keep under 300 draw calls.
+- **Add real markets from OpenStreetMap** (Admin → Farm World): named marketplaces within 15 km of the city are added as "to be confirmed", with a link to their OpenStreetMap entry; nothing already listed is added twice.
+- The camera sees through walls and roofs that block your character; you start in front of the most central market gate; a short arrival shot (skipped on any key, with reduced motion, or `?notour`); a dashed route line on the ground and on the minimap to where you are going; regional building styles (south-west, south-east and south-south, East African highland, southern Africa).
+- Billboards: only booked ones, plus one free board per market to book. The 2D list has "🚶 Walk there" per market. On phones the Today box moves into the menu.
+
+**Phase 3, the IQP assistant**
+- One assistant (`AiAgentService`, `api/agent.php`): the chat button on every page, the AI page, "🤖 Is this a fair price?" on product pages and "🤖 Ask the guide" in the Farm World menu. The system prompt lives only on the server; the old one sent from the browser is gone.
+- It looks things up with tools that run on the server with the person's own permissions: live products, checked market prices, the harvest calendar, the weather, export rules, haulage loads (no phone numbers), group buys and auctions, Farm World stalls, and (signed in) the person's own orders with escrow release time. It can search the web (Anthropic web search) and shows the sources it used. It reads crop and pest photos.
+- It can only **propose**: add to cart, a price alert, a request for quotes, or a new listing sent for staff review. Each is a card with Confirm and Cancel; nothing happens until the person confirms, a card expires after an hour, and it runs through the same code as the website (RFQs now go through `RfqService` for both). It cannot pay, release escrow, refund or move money.
+- In Farm World it marks a stall (beam and dashed line) and walks you there; in the marketplace it links to the stall in Farm World.
+- Voice input where the browser supports it (English, Yorùbá, Hausa, Igbo, French); answers in the language you write in.
+- Admin → 🤖 AI: model, questions a day for signed-in people and visitors (0 turns visitors off), web search on or off, your prices per million tokens for an estimated cost, daily use, and every action card with its result. Conversations are deleted after 90 days and cards after 180 (daily cron).
+
+**Phase 4, export to Africa**
+- Export rules are now kept in the database and edited in Admin → 🗺️ Export rules: ECOWAS, Mali/Burkina Faso/Niger (AES, which left ECOWAS on 29 January 2025), AfCFTA with its e-Tariff link, Ghana, South Africa, Kenya, Egypt, Morocco, EU, USA and the Gulf. Each shows its documents, a note and its official sources. Every rule says **"Not yet checked by IQP staff"** until a staff member ticks "I checked the sources today"; then it shows the date.
+- The destination checker groups Africa and the rest of the world. Sellers see, per product, which destinations its uploaded documents are ready for (Dashboard → Export). The assistant answers from the same rules.
+
+**Tests**: `AiAgentTest`, `ExportRulesTest`, `MarketImportTest`, `WeatherForecastTest`; browser tests `v14_phase1_ui`, `world_v14_ui`, `v14_agent_export_ui` and `crawl_ui` (clicks every button for guest, buyer and seller, and opens every admin section). The Anthropic API and OpenStreetMap are replaced by fakes in tests.
+
 ## v13.1 · Audit fixes (8 December 2026)
 - Price alerts are real: set one with "🔔 Price alert" on a product page; Dashboard → Alerts lists and removes them; the 10-minute cron sends one notification when a price falls to the target (`PriceAlertService`). The three sample alerts are gone.
 - Notification settings show only real channels (email, text, WhatsApp switch, in-app). The Telegram and weekly-report switches, which saved nothing, are gone.

@@ -168,3 +168,10 @@ it is shown once and stored only as a SHA-256 hash. Send it in the `X-API-Key` h
 
 Errors: 401 missing or revoked key, 403 the key may not read that resource, 429 over the hourly limit.
 No buyer, seller contact or order data is available through this API.
+
+## v14 endpoints
+- `GET /api/weather.php?action=cities` and `GET /api/weather.php?city=<id or slug>`: 7-day forecast (Open-Meteo) with farm reminders, cached 3 hours.
+- `GET /api/export.php?action=rules` (public): export rules by destination with documents, note, sources and `checked_at` (null = not yet checked by staff). `GET ?action=table&product_id=` (seller, own product): which destinations its documents are ready for.
+- `GET /api/agent.php?action=status`: `{enabled, signed_in, left_today, web_search}`.
+- `POST /api/agent.php` (JSON or form, with CSRF token) `{action:"chat", text, conversation_id?, context?{page,product,order,city}, image?{media_type,data}}` → `{reply, sources:[[title,url]], actions:[{id,kind,title,summary}], client:[{kind:"walk_to",city,stall_id?,market_id?,label}], conversation_id, left_today}`. Photos up to 4 MB (JPG, PNG, WebP, GIF).
+- `POST /api/agent.php {action:"confirm"|"cancel", id}` (signed in): runs or cancels an action card through the site's own services. Cards expire after 1 hour and run once.

@@ -1,5 +1,15 @@
 # Known issues
 
+## v14 (phases 1 to 4)
+- **The assistant has not been run against the real Anthropic API.** Every test replaces the API with a fake answer. Before telling customers, ask it a few real questions yourself (a price, a harvest month, "where is my order", a photo) with your key set. Web search must also be switched on for your organisation in the Anthropic Console, or searches fail (the assistant then answers without them).
+- **Costs**: each question can make up to 6 calls to the API (tool rounds) and up to 3 web searches. Admin → 🤖 AI shows tokens and searches per day; the cost shown is only an estimate from prices you type in. Start with low daily limits.
+- **AI answers can be wrong.** Photo diagnosis is a best guess; the assistant is told to say how sure it is and to suggest an extension officer, and never to give a chemical dose beyond the label.
+- **Voice input** depends on the browser (Chrome on Android works best). Yorùbá, Hausa and Igbo recognition may not be offered; the person is told to type instead.
+- **OpenStreetMap import** has been tested only with recorded answers, not against the live Overpass service, which can be busy or slow. Imported markets stay "to be confirmed" until staff verify them. Many Nigerian towns have few named marketplaces mapped, so a city may get fewer than 50.
+- **Export rules** start "not yet checked": they were written from the listed official sources but no IQP staff member has checked them. Rules change; staff should check each before relying on it.
+- **Farm World**: the route line is a straight dashed line to the destination, not along the roads. District markets far away are shown as plain roofs until you walk near. The glTF/Draco model pipeline from the v14 prompt is not built; buildings are still made in code. Draw calls were measured in a software renderer (under 300), not on a real low-end phone.
+- **The arrival shot** is skipped in automated browsers, so it is checked only with `?cine=1`.
+
 ## v13 (phases A, B and C)
 - **Phase D is not built** (voice ordering, AI guide, headset mode, warehouse receipts). The v13 prompt gates it on 60 days of live results: at least 20 orders and at least 10% of them through Farm World (Admin → 📈 Farm World results).
 - **Gifts paid by card abroad** go through Flutterwave in USD, GBP, EUR or CAD. Tested with recorded Flutterwave answers, not with a real foreign card. The recipient's handover code goes by SMS only when SMS sending is set up; otherwise the giver sees it on the order page and must pass it on.
