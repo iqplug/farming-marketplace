@@ -23,7 +23,7 @@ try:
         pg = b.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(B + '/product/fresh-cassava-root', wait_until='networkidle')
         check('no approximate price until a currency is chosen', '≈' not in pg.inner_text('main') if pg.query_selector('main') else '≈' not in pg.inner_text('body'))
-        pg.select_option('footer select', 'USD'); pg.wait_for_load_state('networkidle'); pg.wait_for_timeout(800)
+        pg.select_option('footer select:not([aria-label=Language])', 'USD'); pg.wait_for_load_state('networkidle'); pg.wait_for_timeout(800)
         t = pg.inner_text('body')
         check('product shows its dollar equivalent', '≈ $0.03' in t, [l for l in t.split('\n') if '₦' in l][:4])
         check('footer says payment stays in naira', 'you always pay in naira' in t)

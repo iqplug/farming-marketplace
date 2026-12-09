@@ -25,14 +25,15 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
     const urlRef = (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("ref")) || null;
     const savedRef = (typeof window !== "undefined" && localStorage.getItem("iqp_last_order")) || null;
     const effRef = orderId || urlRef || savedRef;
+    const [loadState, setLoadState] = React.useState(user && effRef ? "loading" : "none");
+    const [problem, setProblem] = React.useState(null);   // null = closed, string = reason being typed
     const loadOrder = React.useCallback(async () => {
-        if (!user || !effRef) return;
-
-            try {
-                const { data } = await postJsonEndpoint("api/marketplace.php", { action: "order", ref: effRef });
-                if (data && data.success && data.order) { setOrder(data.order); try { localStorage.setItem("iqp_last_order", data.order.order_ref || effRef); } catch (_) {} }
-            } catch (_) {}
-        
+        if (!user || !effRef) { setLoadState("none"); return; }
+        try {
+            const { data } = await postJsonEndpoint("api/marketplace.php", { action: "order", ref: effRef });
+            if (data && data.success && data.order) { setOrder(data.order); setLoadState("ok"); try { localStorage.setItem("iqp_last_order", data.order.order_ref || effRef); } catch (_) {} }
+            else { setLoadState("missing"); if (!orderId && !urlRef) { try { localStorage.removeItem("iqp_last_order"); } catch (_) {} } }
+        } catch (_) { setLoadState("missing"); }
     }, [user, effRef]);
     React.useEffect(() => { loadOrder(); }, [loadOrder]);
     const norm = order ? Object.assign({}, order, {
@@ -61,6 +62,15 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
     const [momoCur, setMomoCur] = React.useState("");
     const payWith = async (g) => { if (g === "momo" && !momoCur) { setPayMsg("Choose your mobile money currency first."); return; } setPayBusy(true); setPayMsg(""); try { const r = await startOrderPayment(order.order_ref, g, g === "momo" ? momoCur : "NGN"); if (r.paid) { setPayMsg("✅ " + (r.message || "Paid.")); loadOrder(); } else if (r.error) setPayMsg(r.error); } catch (_) { setPayMsg("Payment could not start. Please try again."); } finally { setPayBusy(false); } };
 
+    if (!order) return React.createElement("div", { className: "afade", style: { maxWidth: 580, margin: "0 auto" } },
+        React.createElement(SH, { title: "📦 Your order", sub: loadState === "loading" ? "Loading…" : "" }),
+        React.createElement("div", { className: "card", style: { padding: 24 } },
+            loadState === "loading" ? React.createElement("p", null, "Loading your order…")
+            : React.createElement(React.Fragment, null,
+                React.createElement("p", { style: { marginBottom: 14 } }, !user ? "Sign in to see your orders, or track one by its reference." : loadState === "missing" ? "We could not find that order on your account." : "No order is open. Pick one from your orders, or track one by its reference."),
+                React.createElement("div", { style: { display: "flex", gap: 10, flexWrap: "wrap" } },
+                    user ? React.createElement("button", { className: "btn btn-p", onClick: () => { window.location.href = "/dashboard#orders"; } }, "My orders") : React.createElement("button", { className: "btn btn-p", onClick: () => setNav("login") }, "Sign in"),
+                    React.createElement("button", { className: "btn btn-g", onClick: () => setNav("tracking") }, "Track by reference")))));
     return React.createElement("div", {className:"afade", style:{maxWidth:820,margin:"0 auto"}},
         React.createElement(SH, {title:"📦 Order Details & Tracking",
             sub:(display.order_ref || display.id)+" · "+(display.date || ""),
@@ -133,7 +143,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                     React.createElement("p",{style:{fontSize: 14,color:"var(--muted)",marginBottom:14}},"Enter your order reference or tracking number"),
                     React.createElement("div",{style:{display:"flex",gap:10}},
                         React.createElement("input",{ "aria-label": "IQP-2026-XXXX or MLS-XXXX",className:"fi",placeholder:"IQP-2026-XXXX or MLS-XXXX",value:trackRef,onChange:e=>setTrackRef(e.target.value),style:{flex:1}}),
-                        React.createElement("button",{className:"btn btn-p btn-sm",onClick:async()=>{setTracked(true);setTrackData(null);try{const r=await postJsonEndpoint("api/marketplace.php",{action:"order",ref:trackRef.trim()});if(r&&r.data&&r.data.success&&r.data.order){const o=r.data.order;setTrackData({ref:o.order_ref||trackRef,status:o.status||"pending",payment:o.payment_status||"unpaid",total:o.total||0});}}catch(_){}}},"Track")
+                        React.createElement("button",{className:"btn btn-p btn-sm",onClick:async()=>{if(!trackRef.trim()){window.__iqpToast("Type an order reference first, for example IQP-B92AC1DF.","warn");return;}setTracked(true);setTrackData(null);try{const r=await postJsonEndpoint("api/marketplace.php",{action:"order",ref:trackRef.trim()});if(r&&r.data&&r.data.success&&r.data.order){const o=r.data.order;setTrackData({ref:o.order_ref||trackRef,status:o.status||"pending",payment:o.payment_status||"unpaid",total:o.total||0});}}catch(_){}}},"Track")
                     ),
                     tracked&&React.createElement("div",{style:{marginTop:14,background:"rgba(18,99,58,.06)",border:"1px solid var(--line)",borderRadius:10,padding:12,fontSize: 14,color:"var(--green-dark)",lineHeight:1.7}},
                         (trackData ? ("✅ Found: " + trackData.ref + " · Status: " + trackData.status + " · Payment: " + trackData.payment + " · Total: ₦" + Number(trackData.total || 0).toLocaleString()) : "❌ No order found for \"" + trackRef + "\" — check the reference.")
@@ -157,8 +167,19 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                                     else window.__iqpToast((r && r.data && r.data.message) || "Could not confirm","warn");
                                 } catch (_) { window.__iqpToast("Network error. Try again.","warn"); }
                             } }, "✅ " + tr("Confirm delivery")),
-                            React.createElement("button", { className:"btn btn-danger btn-sm", onClick: () => window.__iqpToast("⚖️ Dispute filing is available on live orders from your Orders tab","info") }, "⚖️ Open Dispute")
-                        )
+                            order.viewer_is_buyer === true && String(order.payment_status) === "paid" ? React.createElement("button", { className:"btn btn-danger btn-sm", "aria-expanded": problem !== null, onClick: () => setProblem(problem === null ? "" : null) }, "⚖️ Report a problem") : null
+                        ),
+                        problem !== null && React.createElement("div", { style: { marginTop: 12, textAlign: "left" } },
+                            React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14 } }, "What went wrong? The payment stays in escrow while IQP staff look at it with you and the seller.",
+                                React.createElement("textarea", { className: "fi", rows: 3, maxLength: 2000, value: problem, onChange: e => setProblem(e.target.value) })),
+                            React.createElement("button", { className: "btn btn-danger btn-sm", style: { marginTop: 8 }, onClick: async () => {
+                                if (problem.trim().length < 10) { window.__iqpToast("Say what went wrong (at least 10 characters).", "warn"); return; }
+                                try {
+                                    const r = await postJsonEndpoint("api/trade.php", { action: "report", ref: order.order_ref, reason: problem.trim() });
+                                    if (r && r.data && r.data.success) { window.__iqpToast(r.data.message); setProblem(null); loadOrder(); }
+                                    else window.__iqpToast((r && r.data && r.data.message) || "Could not send the report.", "warn");
+                                } catch (_) { window.__iqpToast("Network error. Try again.", "warn"); }
+                            } }, "Send the report"))
                     )
                 ),
                 // WhatsApp update

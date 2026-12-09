@@ -40,7 +40,7 @@ def crawl(pg, where):
         pg.wait_for_timeout(600); pg.remove_listener('request', h)
         for extra in pg.context.pages[1:]: extra.close()
         after = pg.evaluate("() => [location.href, (document.querySelector('main')||document.body).outerHTML]")
-        toast = pg.evaluate("() => !!document.querySelector('[role=status], [role=alert], .toast, #iqp-toast')")
+        toast = pg.evaluate("() => [...document.querySelectorAll('[role=status], [role=alert], .toast, .iqp-toast')].some((e) => e.textContent.trim())")
         if before == after and not reqs and not toast: fail(where, f'button does nothing: "{txt}"')
         if after[0] != before[0]:
             pg.go_back(); pg.wait_for_timeout(700); pg.evaluate(MARK)

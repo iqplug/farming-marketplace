@@ -88,6 +88,19 @@ try:
         u.goto(B + '/ai', wait_until='networkidle')
         check('the AI page is the same assistant', u.locator('input[aria-label="Ask the assistant"]').count() == 1 and u.locator('.agent-panel').count() == 0)
         php('\\DB::run("DELETE FROM cart WHERE user_id=' + str(info['buyer']) + '");')
+        # ── order page: an honest empty state and a real problem report (no fake escrow, no fake dispute button) ──
+        g.goto(B + '/orders', wait_until='networkidle'); t = g.inner_text('main')
+        check('a visitor on /orders sees no made-up order or escrow', 'Held in escrow' not in t and 'Sign in' in t, t[:200])
+        ref = php('''$f = t_db_reset_fixture(); $ref = "T-" . bin2hex(random_bytes(5)); $p = \\DB::fetch("SELECT id,name,price,seller_id FROM products WHERE id=?", [$f["products"]["sellerA"][0]]);
+$oid = (int)\\DB::insert("INSERT INTO orders (order_ref,buyer_id,subtotal,shipping_cost,total,status,payment_status) VALUES (?,?,?,0,?,'processing','paid')", [$ref, $f["buyer"], $p["price"], $p["price"]]);
+\\DB::run("INSERT INTO order_items (order_id,product_id,seller_id,product_name,unit,price,qty,subtotal) VALUES (?,?,?,?,'kg',?,1,?)", [$oid, $p["id"], $p["seller_id"], $p["name"], $p["price"], $p["price"]]);
+\\DB::run("INSERT INTO escrow_wallets (order_id,buyer_id,seller_id,amount_total,amount_released,amount_held,status) VALUES (?,?,?,?,0,?,'holding')", [$oid, $f["buyer"], $p["seller_id"], $p["price"], $p["price"]]);
+echo $ref;''')
+        u.goto(B + '/orders/' + ref, wait_until='networkidle'); u.wait_for_timeout(800)
+        u.click('button:has-text("Report a problem")'); u.fill('textarea', 'The bags arrived wet and half empty.'); u.click('button:has-text("Send the report")'); u.wait_for_timeout(1500)
+        st = php('echo \\DB::fetch("SELECT e.status FROM escrow_wallets e JOIN orders o ON o.id=e.order_id WHERE o.order_ref=?", ["' + ref + '"])["status"] . "|" . \\DB::fetch("SELECT COUNT(*) n FROM disputes d JOIN orders o ON o.id=d.order_id WHERE o.order_ref=?", ["' + ref + '"])["n"];')
+        check('Report a problem opens a dispute and holds the escrow', st == 'disputed|1', st)
+        php('$o = \\DB::fetch("SELECT id FROM orders WHERE order_ref=?", ["' + ref + '"]); foreach (["disputes","order_events","escrow_wallets","order_items"] as $t) \\DB::run("DELETE FROM $t WHERE order_id=?", [$o["id"]]); \\DB::run("DELETE FROM orders WHERE id=?", [$o["id"]]);')
         # ── Farm World guide ──
         wc = b.new_context(viewport={'width': 1280, 'height': 720}); wc.route('**/world/tiles/index.json', lambda rt: rt.fulfill(status=200, content_type='application/json', body='{"tiles": []}'))
         def wagent(route):

@@ -3,7 +3,7 @@ console.log("%cIQP-BUILD-v5.8-20260715","color:var(--green);font-weight:bold");
 // ── Global toast (no dead buttons) ──
 window.__iqpToast = function(msg, kind){
   var wrap = document.getElementById("iqp-toast-wrap");
-  if(!wrap){ wrap=document.createElement("div"); wrap.id="iqp-toast-wrap"; wrap.className="iqp-toast-wrap"; document.body.appendChild(wrap); }
+  if(!wrap){ wrap=document.createElement("div"); wrap.id="iqp-toast-wrap"; wrap.className="iqp-toast-wrap"; wrap.setAttribute("role","status"); wrap.setAttribute("aria-live","polite"); document.body.appendChild(wrap); }
   var t=document.createElement("div"); t.className="iqp-toast "+(kind||""); t.textContent=msg; wrap.appendChild(t);
   setTimeout(function(){ t.style.transition="opacity .4s"; t.style.opacity="0"; setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); },400); }, 3200);
 };

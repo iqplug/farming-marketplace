@@ -157,7 +157,7 @@ final class AiAgentService
                 case 'search_products': {
                     $q = '%' . trim(mb_substr((string)($in['query'] ?? ''), 0, 60)) . '%'; $max = (float)($in['max_price'] ?? 0);
                     $rows = \DB::fetchAll("SELECT p.id, p.name, p.slug, p.price, p.unit, p.stock, p.moq, u.name AS seller, c.name AS category FROM products p JOIN users u ON u.id=p.seller_id LEFT JOIN categories c ON c.id=p.category_id
-                        WHERE p.status='active' AND p.price > 0 AND (p.name LIKE ? OR c.name LIKE ?)" . ($max > 0 ? ' AND p.price <= ' . $max : '') . ' ORDER BY p.price LIMIT 10', [$q, $q]);
+                        WHERE p.status='active' AND p.price > 0 AND (p.name LIKE ? OR c.name LIKE ?)" . ($max > 0 ? ' AND p.price <= ?' : '') . ' ORDER BY p.price LIMIT 10', $max > 0 ? [$q, $q, $max] : [$q, $q]);
                     return ['products' => array_map(fn($r) => ['id' => (int)$r['id'], 'name' => $r['name'], 'price_naira' => (float)$r['price'], 'unit' => $r['unit'], 'stock' => (int)$r['stock'], 'min_order' => (int)$r['moq'], 'seller' => $r['seller'], 'category' => $r['category'], 'link' => SITE_URL . '/product/' . $r['slug']], $rows)];
                 }
                 case 'market_prices': {
