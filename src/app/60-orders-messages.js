@@ -188,7 +188,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                     React.createElement("p",{style:{fontSize: 14,color:"var(--muted)",marginBottom:14}},"Receive shipment updates via WhatsApp or Telegram"),
                     React.createElement("div",{style:{display:"flex",gap:8}},
                         React.createElement("a",{href:"https://wa.me/2348148559017?text=Track+order+"+display.id,target:"_blank",rel:"noopener noreferrer",className:"btn btn-sm",style:{background:"#075E54",color:"#fff",flex:1,fontSize:14}},"📱 WhatsApp"),
-                        React.createElement("a",{href:"https://t.me/iqplug_bot",target:"_blank",rel:"noopener noreferrer",className:"btn btn-sm",style:{background:"#229ED9",color:"#fff",flex:1}},"✈️ Telegram")
+                        React.createElement("a",{href:"https://t.me/iqplug_bot",target:"_blank",rel:"noopener noreferrer",className:"btn btn-sm",style:{background:"#1A6FA0",color:"#fff",flex:1}},"✈️ Telegram")
                     )
                 )
             )

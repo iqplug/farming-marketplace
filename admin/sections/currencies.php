@@ -24,7 +24,7 @@ $fxMomo = \IqpBox\Services\CurrencyService::momoEnabled();
         <td>
           <form method="POST" style="margin:0;display:flex;gap:4px;flex-wrap:wrap"><?= csrfField() ?>
             <input type="hidden" name="act" value="fx_rate"/><input type="hidden" name="code" value="<?= h($code) ?>"/>
-            <input name="rate" inputmode="decimal" placeholder="₦ per 1 <?= h($code) ?>" aria-label="Naira per one <?= h($code) ?>" style="width:110px;padding:6px" required/>
+            <input name="rate" aria-label="Naira per 1 <?= h($code) ?>" inputmode="decimal" placeholder="₦ per 1 <?= h($code) ?>" aria-label="Naira per one <?= h($code) ?>" style="width:110px;padding:6px" required/>
             <input name="source" placeholder="Source (bank, CBN…)" aria-label="Where the rate came from" style="width:150px;padding:6px"/>
             <button class="btn btn-green btn-sm">Save</button>
           </form>

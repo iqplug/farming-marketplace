@@ -7,7 +7,8 @@ final class RedirectHelper
     public static function afterPost(string $fallback = '/'): never
     {
         $target = sanitize($_POST['redirect'] ?? '');
-        if ($target !== '' && str_starts_with($target, '/')) {
+        // Full scan (Dec 2026): "//other-site.example" also starts with "/" but leaves the site; only same-site paths pass.
+        if ($target !== '' && str_starts_with($target, '/') && !str_starts_with($target, '//') && !preg_match('#^/\\\\|[\\r\\n\\\\]#', $target)) {
             self::bustAdminCacheIfNeeded($target, $fallback);
             redirect($target);
         }

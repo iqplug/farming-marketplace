@@ -156,7 +156,7 @@ img{max-width:100%;height:auto}
       <div class="form-grid">
         <label>
           <span class="form-label">Document type</span>
-          <select class="select" name="doc_type" required>
+          <select class="select" name="doc_type" aria-label="Document type" required>
             <option value="sop">SOP</option>
             <option value="policy">Policy</option>
             <option value="contract">Contract</option>

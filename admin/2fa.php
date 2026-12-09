@@ -58,7 +58,7 @@ $secret = (!$enrolled && !$backup) ? (TwoFactor::pendingSecret($uid) ?? TwoFacto
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FFFFFF;color:#1B1D1A;font-family:system-ui,sans-serif;padding:16px}
 .box{max-width:440px;width:100%;background:#E2E6DF;border:1px solid #12633A;border-radius:14px;padding:24px}
 h1{font-size:20px;margin:0 0 8px}p{color:#5E655C;font-size:15px;line-height:1.5}
-label{display:block;font-size:14px;margin:14px 0 6px}input{width:100%;box-sizing:border-box;font-size:20px;letter-spacing:4px;padding:12px;border-radius:10px;border:1px solid #12633A;background:#F3F5F1;color:#fff}
+label{display:block;font-size:14px;margin:14px 0 6px}input{width:100%;box-sizing:border-box;font-size:20px;letter-spacing:4px;padding:12px;border-radius:10px;border:1px solid #12633A;background:#F3F5F1;color:#1B1D1A}
 button{margin-top:14px;width:100%;padding:13px;font-size:16px;font-weight:600;border:0;border-radius:10px;background:#12633A;color:#fff;cursor:pointer}
 button.link{background:none;color:#0D4D2C;font-weight:500;margin-top:8px}
 .err{background:#E2E6DF;color:#0D4D2C;padding:10px;border-radius:8px}.ok{background:#E2E6DF;color:#0D4D2C;padding:10px;border-radius:8px}

@@ -123,7 +123,7 @@ function sopStatusClass(string $status): string {
     .badge{display:inline-flex;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;}
     .status-ok{background:#E2E6DF;color:#0D4D2C;}
     .status-pending{background:#FFF4D6;color:#7A5A00;}
-    .status-draft{background:#1F5FA8;color:#0D4D2C;}
+    .status-draft{background:#E7F0FA;color:#1F5FA8;}
     .status-missing{background:#E2E6DF;color:#0D4D2C;}
     .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:14px;background:#12633A;color:#fff;font-weight:700;font-size:14px;border:none;cursor:pointer;text-decoration:none;}
     .btn-secondary{background:#E2E6DF;color:#0D4D2C;}
@@ -222,7 +222,7 @@ img{max-width:100%;height:auto}
       <div class="form-grid">
         <label>
           <span class="form-label">Category</span>
-          <select class="select" name="category" required>
+          <select class="select" name="category" aria-label="Category" required>
             <option value="">Select category</option>
             <?php foreach ($sopCategories as $cat): ?>
               <option value="<?= h($cat) ?>"><?= h($cat) ?></option>

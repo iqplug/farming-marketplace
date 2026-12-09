@@ -110,7 +110,7 @@ final class HealthService
 
     public static function sendAlert(string $subject, string $text): void
     {
-        notifyAdmin($subject, '<p>' . h($text) . '</p>');
+        notifyAdmin($subject, '<p>' . h($text) . '</p>', true);
         $phone = getenv('SUPPORT_PHONE');
         if ($phone && PhoneCodeService::smsReady()) {
             try { sendSms($phone, $subject . ': ' . $text); } catch (\Throwable $e) { error_log('health sms: ' . $e->getMessage()); }

@@ -251,7 +251,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (\InvalidArgumentException $e) {
             flash('error', $e->getMessage());
         }
-        redirect('/admin/?section=prices' . (($_POST['only'] ?? '') !== '' ? '&only=' . urlencode((string)$_POST['only']) : ''));
+        redirect('/admin/?section=prices' . (($_POST['only'] ?? '') !== '' ? '&only=' . urlencode((string)($_POST['only'] ?? '')) : ''));
     }
 
     if ($act === 'review_visibility') {
@@ -322,8 +322,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'product_status') {
-        $pid    = (int)$_POST['pid'];
-        $status = in_array($_POST['status'],['active','rejected','inactive','pending']) ? $_POST['status'] : 'inactive';
+        $pid    = (int)($_POST['pid'] ?? '');
+        $status = in_array(($_POST['status'] ?? ''),['active','rejected','inactive','pending']) ? ($_POST['status'] ?? '') : 'inactive';
         $before = \DB::fetch('SELECT id,name,status,price,stock,badge,seller_id FROM products WHERE id=?', [$pid]);
         if ($status === 'active' && $before && (float)$before['price'] <= 0) {
             flash('error', '"' . $before['name'] . '" has no price. Set a price before it goes live.');
@@ -338,7 +338,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'order_status') {
-        $oid    = (int)$_POST['oid'];
+        $oid    = (int)($_POST['oid'] ?? '');
         $status = (string)($_POST['status'] ?? '');
         $old = \DB::fetch('SELECT id,status,payment_status FROM orders WHERE id=?', [$oid]);
         if (!$old) { flash('error', 'Order not found.'); redirect('/admin/?section=orders'); }
@@ -406,8 +406,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'user_status') {
-        $uid    = (int)$_POST['uid'];
-        $status = $_POST['status']==='suspended' ? 'suspended' : 'active';
+        $uid    = (int)($_POST['uid'] ?? '');
+        $status = ($_POST['status'] ?? '')==='suspended' ? 'suspended' : 'active';
         $target = \DB::fetch('SELECT id,role,status FROM users WHERE id=?', [$uid]);
         if (!$target || !\IqpBox\Security\Permission::canManageUser(auth(), $target)) {
             flash('error', 'You cannot change this account.');
@@ -425,8 +425,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'user_role') {
-        $uid  = (int)$_POST['uid'];
-        $role = in_array($_POST['role'] ?? '', ['buyer','farmer','wholesaler','admin','superadmin'], true) ? $_POST['role'] : 'buyer';
+        $uid  = (int)($_POST['uid'] ?? '');
+        $role = in_array($_POST['role'] ?? '', ['buyer','farmer','wholesaler','admin','superadmin'], true) ? ($_POST['role'] ?? '') : 'buyer';
         $target = \DB::fetch('SELECT id,role,status FROM users WHERE id=?', [$uid]);
         if (!$target || !\IqpBox\Security\Permission::canManageUser(auth(), $target, $role)) {
             flash('error', 'You cannot give this account that role.');
@@ -443,7 +443,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'delete_product') {
-        $pid = (int)$_POST['pid'];
+        $pid = (int)($_POST['pid'] ?? '');
         $before = \DB::fetch('SELECT id,name,status,price,stock,seller_id FROM products WHERE id=?', [$pid]);
         $refs = \DB::fetch('SELECT COUNT(*) AS n FROM order_items WHERE product_id=?', [$pid])['n'] ?? 0;
         if ($refs > 0) {
@@ -459,7 +459,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'delete_enquiry') {
-        $eid = (int)$_POST['eid'];
+        $eid = (int)($_POST['eid'] ?? '');
         $before = \DB::fetch('SELECT * FROM enquiries WHERE id=?', [$eid]);
         \DB::run('DELETE FROM enquiries WHERE id=?', [$eid]);
         audit('deletion', 'enquiry', $eid, $before, null);
@@ -468,7 +468,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'mark_enquiry_read') {
-        \DB::run('UPDATE enquiries SET status="read" WHERE id=?', [(int)$_POST['eid']]);
+        \DB::run('UPDATE enquiries SET status="read" WHERE id=?', [(int)($_POST['eid'] ?? '')]);
         flash('success', 'Marked as read.');
         redirect('/admin/?section=enquiries');
     }
@@ -487,7 +487,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $crop    = sanitize($_POST['crop']   ?? '');
         $price   = (float)($_POST['price']   ?? 0);
         $change  = (float)($_POST['change_amt'] ?? 0);
-        $trend   = in_array($_POST['trend'],['up','down','stable']) ? $_POST['trend'] : 'stable';
+        $trend   = in_array(($_POST['trend'] ?? ''),['up','down','stable']) ? ($_POST['trend'] ?? '') : 'stable';
         $volume  = sanitize($_POST['volume'] ?? '');
         $source  = mb_substr(sanitize($_POST['source'] ?? ''), 0, 120);
         if (!$crop || $price <= 0) { flash('error','Invalid data.'); redirect('/admin/?section=market'); }
@@ -550,7 +550,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'toggle_category') {
-        $cid = (int)$_POST['cid'];
+        $cid = (int)($_POST['cid'] ?? '');
         $before = \DB::fetch('SELECT id,name,slug,active FROM categories WHERE id=?', [$cid]);
         \DB::run('UPDATE categories SET active = 1-active WHERE id=?', [$cid]);
         $after = \DB::fetch('SELECT id,name,slug,active FROM categories WHERE id=?', [$cid]);
@@ -586,7 +586,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'delete_alert') {
-        $aid = (int)$_POST['aid'];
+        $aid = (int)($_POST['aid'] ?? '');
         $before = \DB::fetch('SELECT * FROM price_alerts WHERE id=?', [$aid]);
         \DB::run('DELETE FROM price_alerts WHERE id=?', [$aid]);
         audit('deletion', 'price_alert', $aid, $before, null);
@@ -595,7 +595,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($act === 'feature_product') {
-        $pid   = (int)$_POST['pid'];
+        $pid   = (int)($_POST['pid'] ?? '');
         $badge = sanitize($_POST['badge'] ?? '');
         $before = \DB::fetch('SELECT id,name,badge,price,status FROM products WHERE id=?', [$pid]);
         \DB::run('UPDATE products SET badge=? WHERE id=?', [$badge ?: null, $pid]);
@@ -608,7 +608,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'quote_status') {
         $qid = (int)($_POST['qid'] ?? 0);
         $status = in_array($_POST['status'] ?? '', ['submitted','shortlisted','accepted','rejected','withdrawn'], true)
-            ? $_POST['status'] : 'submitted';
+            ? ($_POST['status'] ?? '') : 'submitted';
         \DB::run('UPDATE rfq_quotes SET status=?, updated_at=NOW() WHERE id=?', [$status, $qid]);
         flash('success', 'Quote status updated.');
         redirect('/admin/?section=rfqs');
@@ -617,7 +617,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'offer_status') {
         $oid = (int)($_POST['oid'] ?? 0);
         $status = in_array($_POST['status'] ?? '', ['pending','countered','accepted','declined','expired','cancelled'], true)
-            ? $_POST['status'] : 'pending';
+            ? ($_POST['status'] ?? '') : 'pending';
         \DB::run('UPDATE offers SET status=?, updated_at=NOW() WHERE id=?', [$status, $oid]);
         flash('success', 'Offer updated.');
         redirect('/admin/?section=offers');
@@ -645,8 +645,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($act === 'verification_level') {
         $sid = (int)($_POST['seller_id'] ?? 0);
+        if (!\DB::fetch('SELECT id FROM users WHERE id=?', [$sid])) { flash('error', 'That seller was not found.'); redirect('/admin/?section=verifications'); }
         $level = in_array($_POST['verification_level'] ?? '', ['none','basic','premium'], true)
-            ? $_POST['verification_level'] : 'none';
+            ? ($_POST['verification_level'] ?? '') : 'none';
         $before = \DB::fetch('SELECT seller_id,verification_level FROM seller_verification WHERE seller_id=?', [$sid])
             ?: ['seller_id' => $sid, 'verification_level' => 'none'];
         \DB::run(

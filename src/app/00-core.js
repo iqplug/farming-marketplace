@@ -49,12 +49,25 @@ const setCsrfToken = (token) => {
     if (!meta) { meta = document.createElement('meta'); meta.name = 'csrf-token'; document.head.appendChild(meta); }
     meta.setAttribute('content', token);
 };
+// Full scan (Dec 2026): 40 places load data with an empty catch, so a dropped connection showed nothing at all.
+// Every request now goes through here: a network failure or a server error (5xx) shows one short message, at most every 8 s.
+let __iqpNetWarned = 0;
+const __iqpFetch = async (url, opts) => {
+    let res;
+    try { res = await fetch(url, opts); }
+    catch (e) {
+        if (Date.now() - __iqpNetWarned > 8000) { __iqpNetWarned = Date.now(); try { window.__iqpToast(navigator.onLine === false ? "You are offline. Check your connection." : "Network problem. Check your connection and try again.", "warn"); } catch (_) {} }
+        throw e;
+    }
+    if (res.status >= 500 && Date.now() - __iqpNetWarned > 8000) { __iqpNetWarned = Date.now(); try { window.__iqpToast("Something went wrong on our side. Please try again.", "warn"); } catch (_) {} }
+    return res;
+};
 const postJsonEndpoint = async (endpoint, data, retried) => {
     const fd = new FormData();
     Object.entries(data).forEach(([k, v]) => fd.append(k, v));
     const token = getCsrfToken();
     if (token) fd.append('csrf_token', token);
-    const res = await fetch(endpoint, { method: 'POST', body: fd, credentials: 'same-origin' });
+    const res = await __iqpFetch(endpoint, { method: 'POST', body: fd, credentials: 'same-origin' });
     const text = await res.text();
     let parsed = null;
     try { parsed = JSON.parse(text); } catch (_) {}
@@ -76,7 +89,7 @@ const startOrderPayment = async (orderRef, gateway, currency) => {
 const getJsonEndpoint = async (endpoint, params = {}) => {
     const qs = new URLSearchParams(params).toString();
     const url = qs ? endpoint + '?' + qs : endpoint;
-    const res = await fetch(url, { credentials: 'same-origin' });
+    const res = await __iqpFetch(url, { credentials: 'same-origin' });
     const text = await res.text();
     let parsed = null;
     try { parsed = JSON.parse(text); } catch (_) {}

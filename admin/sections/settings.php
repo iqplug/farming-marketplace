@@ -94,7 +94,7 @@
       <form method="POST" style="display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
         <?= csrfField() ?>
         <input type="hidden" name="act" value="email_test"/>
-        <input type="email" name="test_to" placeholder="you@iqpbox.com" class="admin-input" style="min-width:240px"/>
+        <input type="email" name="test_to" aria-label="Send a test email to" placeholder="you@iqpbox.com" class="admin-input" style="min-width:240px"/>
         <button class="btn btn-green btn-sm" type="submit">📧 Send test email</button>
         <span style="color:#5E655C;font-size:13px">Uses the SMTP settings above (save first).</span>
       </form>
@@ -137,7 +137,7 @@
       <form method="POST" style="display:flex;gap:8px;align-items:center;margin:12px 0 14px;flex-wrap:wrap">
         <?= csrfField() ?>
         <input type="hidden" name="act" value="sms_test"/>
-        <input type="tel" name="test_phone" placeholder="0803 123 4567" class="admin-input" style="min-width:200px" required/>
+        <input type="tel" name="test_phone" aria-label="Send a test text message to" placeholder="0803 123 4567" class="admin-input" style="min-width:200px" required/>
         <button class="btn btn-green btn-sm" type="submit">📱 Send test SMS</button>
       </form>
       <?php if (!$slog): ?>

@@ -1,5 +1,28 @@
 # Changelog
 
+## v14.2 · Whole-engine scan (9 December 2026)
+
+Every entry point was checked, read from the code rather than a hand-made list: 50 API files with 209 actions,
+52 admin actions, 25 back-office form actions, 13 Farm World admin actions and every admin page. About 30,000 requests
+were sent as a visitor, a buyer and a second seller, pointing at another customer's private data, and with hostile input.
+The tools are in `tests/security_sweep/` and run with `tests/run_all.sh`, so the same check can be repeated after every change.
+
+**Found and fixed**
+- Forms could send people to another website after saving ("redirect" of `//other-site`).
+- Staff emails took text people typed as HTML (RFQ titles, names, notes could carry links or hidden content).
+- The Farm World trade desk's seller orders and an agent's farmer orders always failed (they asked for a database column that does not exist).
+- Adding to the cart or wishlist with an unknown or mistyped product id crashed; a request for quotes without a unit crashed.
+- The contact form accepted any text as an email address and crashed on long names.
+- 31 API actions crashed when a field was sent as a list, and some on out-of-range numbers; every API now answers 400 with the field's name.
+- 7 admin actions and 12 back-office forms (CRM, HR, finance, SOPs, inventory) crashed on missing fields, long text or a record that no longer exists; they now show what to check.
+- Anyone could fill the measurement table by inventing session codes; it is now also limited per address.
+- When a request fails because of the network or a server error, the site now says so once, instead of failing silently in 40 places.
+- The admin two-step sign-in box showed the typed code in white on a near-white background; it is now dark text.
+- Ten more colour pairs below the 4.5:1 contrast minimum, found by checking every background/text pair in the code (admin buttons and badges, Telegram and YouTube buttons), and 20 more unlabelled admin fields that only appear when there is data (offers, escrow, quotes, payouts, verifications, prices, agents, partners).
+- Pages saved for offline use now also keep `boot.js`, so a page opened before still shows its content without a connection.
+
+**Checked and found sound**: no endpoint showed one customer's orders, messages, payouts, wallet, disputes, AI chats or documents to another; no endpoint let a non-staff user change anything staff-only; payments take amounts from the server, never the browser; webhooks check signatures; password reset links are random, single-use and expire after an hour.
+
 ## v14.1 · Website checkup fixes (9 December 2026)
 
 All 17 findings of the December 2026 checkup are fixed, plus four problems found while fixing them.

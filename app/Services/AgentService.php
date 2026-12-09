@@ -117,7 +117,7 @@ final class AgentService
     public static function farmerOrders(int $agentUserId, int $farmerId): array
     {
         self::assertFarmer($agentUserId, $farmerId);
-        return \DB::fetchAll("SELECT o.order_ref, o.status, o.payment_status, o.created_at, o.shipping_state, SUM(oi.subtotal) AS total, GROUP_CONCAT(CONCAT(oi.qty, ' ', oi.unit, ' ', oi.product_name) SEPARATOR ', ') AS items
+        return \DB::fetchAll("SELECT o.order_ref, o.status, o.payment_status, o.created_at, NULL AS shipping_state, SUM(oi.subtotal) AS total, GROUP_CONCAT(CONCAT(oi.qty, ' ', oi.unit, ' ', oi.product_name) SEPARATOR ', ') AS items
             FROM orders o JOIN order_items oi ON oi.order_id=o.id AND oi.seller_id=? WHERE o.payment_status='paid' GROUP BY o.id ORDER BY o.id DESC LIMIT 50", [$farmerId]);
     }
 

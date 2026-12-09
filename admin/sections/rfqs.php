@@ -33,7 +33,7 @@
             <td><span class="badge badge-yellow"><?=h($q['status'])?></span></td>
             <td>
               <form method="POST" style="display:flex;gap:4px;align-items:center"><?=csrfField()?><input type="hidden" name="act" value="quote_status"/><input type="hidden" name="qid" value="<?=$q['id']?>"/>
-                <select name="status" class="form-input" style="margin:0;padding:4px 6px;width:120px;font-size:13px"><?php foreach(['submitted','shortlisted','accepted','rejected','withdrawn'] as $s): ?><option value="<?=$s?>" <?=$q['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
+                <select name="status" aria-label="Status for quote #<?= (int)$q['id'] ?>" class="form-input" style="margin:0;padding:4px 6px;width:120px;font-size:13px"><?php foreach(['submitted','shortlisted','accepted','rejected','withdrawn'] as $s): ?><option value="<?=$s?>" <?=$q['status']===$s?'selected':''?>><?=$s?></option><?php endforeach; ?></select>
                 <button class="btn btn-blue btn-sm">Save</button>
               </form>
             </td>

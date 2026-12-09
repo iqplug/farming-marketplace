@@ -29,9 +29,9 @@ $checks = $hasCompliance ? \DB::fetchAll('SELECT * FROM compliance_checks ORDER 
     th{color:#0D4D2C;text-align:left;font-weight:700;}
     tr:hover td{background:rgba(18,99,58,0.06);}
     .badge{display:inline-flex;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;}
-    .badge-open{background:#12633A;color:#0D4D2C;}
+    .badge-open{background:#E8F0EB;color:#0D4D2C;}
     .badge-progress{background:#FFF4D6;color:#7A5A00;}
-    .badge-completed{background:#1F5FA8;color:#1B1D1A;}
+    .badge-completed{background:#E7F0FA;color:#1F5FA8;}
     .btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:12px;background:#12633A;color:#fff;font-weight:700;font-size:13px;}
     .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
     .form-label{display:block;color:#0D4D2C;font-size:13px;margin-bottom:6px}

@@ -1,5 +1,9 @@
 # Known issues
 
+## v14.2 (whole-engine scan)
+- The sweep checks what the code exposes; it cannot judge business rules nobody wrote down (for example, who should see a booked haulage load's hauler phone: today the poster does, which looks intended).
+- JSON-only fields deeper than the top level are not checked by the list-value guard; the agent's `context` and `image` are read as lists on purpose.
+
 ## v14.1 (checkup fixes)
 - The admin area still allows inline scripts (`'unsafe-inline'`), because its pages use inline scripts and onclick attributes. Moving them out is a larger change.
 - `tests/e2e` runs locally through `tests/run_all.sh`, not in GitHub Actions: it needs Apache with the site's `.htaccess`, which the current workflow does not set up.

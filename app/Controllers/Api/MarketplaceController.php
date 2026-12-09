@@ -88,7 +88,7 @@ final class MarketplaceController
             JsonResponse::validationFailure($error);
         }
         $user = auth();
-        $productId = (int)$_POST['product_id'];
+        $productId = (int)($_POST['product_id'] ?? $_POST['id'] ?? 0);   // same keys the validator accepts (full scan, Dec 2026)
         $qty = max(1, (int)($_POST['qty'] ?? 1));
         $cart = $this->market->addToCart((int)$user['id'], $productId, $qty);
         JsonResponse::success(['cart' => $cart, 'message' => 'Added to cart.']);
@@ -100,7 +100,7 @@ final class MarketplaceController
             JsonResponse::validationFailure($error);
         }
         $user = auth();
-        $productId = (int)$_POST['product_id'];
+        $productId = (int)($_POST['product_id'] ?? $_POST['id'] ?? 0);   // same keys the validator accepts (full scan, Dec 2026)
         $qty = (int)($_POST['qty'] ?? 0);
         $cart = $this->market->updateCartQty((int)$user['id'], $productId, $qty);
         JsonResponse::success(['cart' => $cart]);
@@ -112,7 +112,7 @@ final class MarketplaceController
             JsonResponse::validationFailure($error);
         }
         $user = auth();
-        $productId = (int)$_POST['product_id'];
+        $productId = (int)($_POST['product_id'] ?? $_POST['id'] ?? 0);   // same keys the validator accepts (full scan, Dec 2026)
         $cart = $this->market->updateCartQty((int)$user['id'], $productId, 0);
         JsonResponse::success(['cart' => $cart]);
     }
@@ -129,7 +129,7 @@ final class MarketplaceController
             JsonResponse::validationFailure($error);
         }
         $user = auth();
-        $productId = (int)$_POST['product_id'];
+        $productId = (int)($_POST['product_id'] ?? $_POST['id'] ?? 0);   // same keys the validator accepts (full scan, Dec 2026)
         $result = $this->market->toggleWishlist((int)$user['id'], $productId);
         JsonResponse::success($result);
     }

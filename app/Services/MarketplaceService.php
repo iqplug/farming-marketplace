@@ -116,6 +116,10 @@ final class MarketplaceService
             $this->wishlist->remove((int)$exists['id']);
             return ['wishlist' => $this->wishlist->productIdsForUser($userId), 'message' => 'Removed from wishlist.'];
         }
+        // Full scan (Dec 2026): an unknown product id crashed here (foreign key); say so instead.
+        if (!\DB::fetch("SELECT id FROM products WHERE id=? AND status='active'", [$productId])) {
+            throw new \InvalidArgumentException('That product is not available.');
+        }
         $this->wishlist->add($userId, $productId);
         return ['wishlist' => $this->wishlist->productIdsForUser($userId), 'message' => 'Added to wishlist.'];
     }

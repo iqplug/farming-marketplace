@@ -22,4 +22,8 @@ php tests/php/run.php > "$O/php.log" 2>&1 || fail=1; echo "php: $(tail -1 "$O/ph
 php tests/clear_rate_limits.php >/dev/null 2>&1
 IQP_BASE="$BASE" IQP_ROOT="$(pwd)" AXE_JS="${AXE_JS:-node_modules/axe-core/axe.min.js}" timeout 2400 python3 -m pytest -q -p no:cacheprovider tests/e2e > "$O/e2e.log" 2>&1 || fail=1
 echo "e2e: $(tail -1 "$O/e2e.log")"
+# Whole-engine security and bad-input sweep (tests/security_sweep/README.md)
+php tests/clear_rate_limits.php >/dev/null 2>&1
+SWEEP_DIR="$O/sweep" timeout 3600 bash tests/security_sweep/run.sh "$BASE" > "$O/security_sweep.log" 2>&1 || fail=1
+echo "security_sweep: $(tail -1 "$O/security_sweep.log")"
 exit $fail

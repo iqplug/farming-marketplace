@@ -101,7 +101,7 @@
             <div style="display:flex;gap:3px;flex-wrap:wrap">
               <a href="<?= SITE_URL ?>/products.php?p=<?=$p['id']?>" target="_blank" class="btn btn-gray btn-sm">👁</a>
               <?php if($p['status']==='pending'): ?>
-                <form method="POST" style="margin:0;display:flex;gap:3px;align-items:center" title="Set the price and approve"><?=csrfField()?><input type="hidden" name="act" value="product_price_approve"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><span style="font-size:13px;color:#5E655C">₦</span><input type="number" name="price" min="1" step="any" required value="<?= (float)$p['price'] > 0 ? h((string)(float)$p['price']) : '' ?>" placeholder="Price" aria-label="Price per <?= h($p['unit']) ?> for <?= h($p['name']) ?>" style="width:86px;background:#fff;border:1px solid #E2E6DF;border-radius:7px;padding:4px 6px;font-size:12px"/><button class="btn btn-green btn-sm">✓ Approve</button></form>
+                <form method="POST" style="margin:0;display:flex;gap:3px;align-items:center" title="Set the price and approve"><?=csrfField()?><input type="hidden" name="act" value="product_price_approve"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><span style="font-size:13px;color:#5E655C">₦</span><input type="number" name="price" aria-label="Price for product #<?= (int)$p['id'] ?>" min="1" step="any" required value="<?= (float)$p['price'] > 0 ? h((string)(float)$p['price']) : '' ?>" placeholder="Price" aria-label="Price per <?= h($p['unit']) ?> for <?= h($p['name']) ?>" style="width:86px;background:#fff;border:1px solid #E2E6DF;border-radius:7px;padding:4px 6px;font-size:12px"/><button class="btn btn-green btn-sm">✓ Approve</button></form>
                 <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="product_status"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><input type="hidden" name="status" value="rejected"/><button class="btn btn-red btn-sm">✕</button></form>
               <?php elseif($p['status']==='active'): ?>
                 <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="product_status"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><input type="hidden" name="status" value="inactive"/><button class="btn btn-yellow btn-sm">Pause</button></form>
@@ -111,7 +111,7 @@
               <!-- Set badge -->
               <form method="POST" style="margin:0;display:flex;gap:3px">
                 <?=csrfField()?><input type="hidden" name="act" value="feature_product"/><input type="hidden" name="pid" value="<?=$p['id']?>"/>
-                <input type="text" name="badge" placeholder="Badge…" value="<?=h($p['badge']??'')?>" style="background:#F3F5F1;border:1px solid #E2E6DF;border-radius:7px;color:#1B1D1A;padding:4px 7px;font-size:13px;width:80px"/>
+                <input type="text" name="badge" aria-label="Badge for product #<?= (int)$p['id'] ?>" placeholder="Badge…" value="<?=h($p['badge']??'')?>" style="background:#F3F5F1;border:1px solid #E2E6DF;border-radius:7px;color:#1B1D1A;padding:4px 7px;font-size:13px;width:80px"/>
                 <button class="btn btn-purple btn-sm">★</button>
               </form>
               <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="delete_product"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><button class="btn btn-red btn-sm" onclick="return confirm('Delete this product?')">🗑</button></form>
@@ -126,7 +126,7 @@
       <form method="GET" action="/admin/" style="display:flex;gap:6px;align-items:center">
         <input type="hidden" name="section" value="products"/>
         <?php if ($sf): ?><input type="hidden" name="s" value="<?=h($sf)?>"/><?php endif; ?>
-        <input type="text" name="q" value="<?=h($pq)?>" placeholder="Search product name…" style="padding:7px 10px;border-radius:8px;border:1px solid #E2E6DF;background:#F3F5F1;color:#1B1D1A;font-size:12px"/>
+        <input type="text" name="q" aria-label="Search products" value="<?=h($pq)?>" placeholder="Search product name…" style="padding:7px 10px;border-radius:8px;border:1px solid #E2E6DF;background:#F3F5F1;color:#1B1D1A;font-size:12px"/>
         <button class="btn btn-green btn-sm" type="submit">🔍 Search</button>
         <?php if ($pq !== ''): ?><a class="btn btn-gray btn-sm" href="/admin/?section=products<?= $sf ? '&s='.h($sf) : '' ?>">✕ Clear</a><?php endif; ?>
       </form>

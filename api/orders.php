@@ -17,7 +17,7 @@ $action = $in['action'] ?? ($_GET['action'] ?? '');
 try {
     if ($action === 'seller_orders') {
         $rows = \DB::fetchAll(
-            "SELECT o.id, o.order_ref, o.status, o.payment_status, o.created_at, u.name AS buyer_name, o.shipping_state,
+            "SELECT o.id, o.order_ref, o.status, o.payment_status, o.created_at, u.name AS buyer_name, NULL AS shipping_state,
                     SUM(oi.subtotal) AS my_total, COUNT(oi.id) AS my_items
              FROM orders o JOIN order_items oi ON oi.order_id = o.id AND oi.seller_id = ?
              LEFT JOIN users u ON u.id = o.buyer_id

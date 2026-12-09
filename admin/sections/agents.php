@@ -18,7 +18,7 @@ $agRows = dbTableExists('agents') ? \IqpBox\Services\AgentService::all() : [];
           <form method="POST" style="margin:0;display:flex;gap:4px;align-items:center"><?= csrfField() ?>
             <input type="hidden" name="act" value="agent_update"/><input type="hidden" name="id" value="<?= (int)$a['id'] ?>"/>
             <select name="status" aria-label="Status"><?php foreach (['pending', 'approved', 'suspended'] as $s): ?><option <?= $a['status'] === $s ? 'selected' : '' ?>><?= $s ?></option><?php endforeach; ?></select>
-            <input name="pct" value="<?= h((string)$a['commission_pct']) ?>" aria-label="Commission percent" style="width:60px;padding:6px"/>%
+            <input name="pct" aria-label="Commission percent for <?= h($a['name'] ?? (string)$a['id']) ?>" value="<?= h((string)$a['commission_pct']) ?>" aria-label="Commission percent" style="width:60px;padding:6px"/>%
             <button class="btn btn-green btn-sm">Save</button>
           </form>
         </td>

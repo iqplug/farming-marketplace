@@ -11,7 +11,7 @@ final class RfqService
         if (!rateLimit('rfq_create_' . $uid, 5, 3600)) throw new \DomainException('Limit reached: max 5 RFQs per hour.');
         $title = trim(sanitize((string)($in['title'] ?? '')));
         $qty   = (float)($in['qty'] ?? 0);
-        $unit  = in_array(($in['unit'] ?? 'MT'), ['MT', 'kg', 'L', 'units'], true) ? (string)$in['unit'] : 'MT';
+        $unit  = in_array(($in['unit'] ?? 'MT'), ['MT', 'kg', 'L', 'units'], true) ? (string)($in['unit'] ?? 'MT') : 'MT';
         $budget = ($in['budget'] ?? '') !== '' && $in['budget'] !== null ? (float)$in['budget'] : null;
         $desc  = trim(sanitize((string)($in['description'] ?? '')));
         $state = trim(sanitize((string)($in['delivery_state'] ?? '')));

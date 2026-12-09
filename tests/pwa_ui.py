@@ -23,7 +23,8 @@ with sync_playwright() as p:
     pg.goto(B + '/terms', wait_until='domcontentloaded')
     check('unvisited page offline shows the offline page', 'You are offline' in pg.inner_text('body'), pg.inner_text('body')[:200])
     pg.goto(B + '/prices', wait_until='domcontentloaded')
-    check('a public page opened before still opens offline', 'You are offline' not in pg.inner_text('body') and 'rice' in pg.inner_text('body').lower())
+    # The page's own content, not the offline page (the app's "You are offline" message may show as a notice on top).
+    check('a public page opened before still opens offline', 'Farm produce prices' in pg.inner_text('main') and 'rice' in pg.inner_text('main').lower(), pg.inner_text('body')[:200])
     api = pg.evaluate("async () => { try { await fetch('/api/settings.php'); return 'served'; } catch (e) { return 'failed'; } }")
     check('API calls are never answered from the cache', api == 'failed', api)
     ctx.set_offline(False)

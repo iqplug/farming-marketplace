@@ -36,13 +36,20 @@ final class ProcessController
             RedirectHelper::afterPost('/');
         }
 
-        if (in_array($action, self::PUBLIC_ACTIONS, true)) {
-            $this->dispatchPublic($action, $post, $files);
-            return;
+        $public = in_array($action, self::PUBLIC_ACTIONS, true);
+        if (!$public) ActionGuard::requireAdmin();
+        try {
+            if ($public) { $this->dispatchPublic($action, $post, $files); return; }
+            $this->dispatchAdmin($action, $post, $files);
+        } catch (\PDOException $e) {
+            // Full scan (Dec 2026): a value too long, out of range, or pointing at a record that no longer exists made these
+            // forms show a server error. The database refuses it either way; tell the person what to check instead.
+            $state = (string)($e->errorInfo[0] ?? $e->getCode());
+            if (!in_array($state, ['22001', '22003', '23000', '22007', 'HY000'], true)) throw $e;
+            error_log('process ' . $action . ': ' . $e->getMessage());
+            flash('error', 'Not saved: a value is too long or too large, or it refers to something that no longer exists. Check the form and try again.');
+            RedirectHelper::afterPost($public ? '/' : '/admin/');
         }
-
-        ActionGuard::requireAdmin();
-        $this->dispatchAdmin($action, $post, $files);
 
         flash('error', 'Unknown action: ' . $action);
         RedirectHelper::afterPost('/admin/');

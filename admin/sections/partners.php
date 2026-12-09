@@ -32,7 +32,7 @@ $idRows = dbTableExists('identity_checks') ? \DB::fetchAll('SELECT c.*, u.name, 
           <form method="POST" style="margin:0;display:flex;gap:4px;flex-wrap:wrap"><?= csrfField() ?>
             <input type="hidden" name="act" value="partner_update"/><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"/>
             <select name="status" aria-label="Status"><?php foreach (['sent', 'approved', 'declined', 'done', 'withdrawn'] as $s): ?><option <?= $r['status'] === $s ? 'selected' : '' ?>><?= $s ?></option><?php endforeach; ?></select>
-            <input name="note" value="<?= h((string)$r['staff_note']) ?>" placeholder="Partner's answer" aria-label="Note for the user" style="width:160px;padding:6px"/>
+            <input name="note" aria-label="Staff note for request #<?= (int)$r['id'] ?>" value="<?= h((string)$r['staff_note']) ?>" placeholder="Partner's answer" aria-label="Note for the user" style="width:160px;padding:6px"/>
             <button class="btn btn-green btn-sm">Save</button>
           </form>
         </td>

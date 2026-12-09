@@ -106,7 +106,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 <div class="t"><b><?= h($r['headline']) ?></b><br><?= h((string)$r['body']) ?><br><span class="m"><?= h($r['seller']) ?> · <?= h($r['market']) ?> · board <?= (int)$r['slot'] + 1 ?> · <?= (int)$r['days'] ?> days · paid ₦<?= number_format((float)$r['price_total'], 2) ?> (<?= h((string)$r['paid_ref']) ?>)</span>
 <?php if ($r['image_status'] === 'pending'): ?><br><span class="m">Image also needs approval below.</span><?php endif; ?></div>
 <div><?= $btn('ad_approve', (int)$r['id'], 'Approve & go live') ?>
-<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="ad_reject"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><input name="reason" placeholder="Reason (shown to seller)" style="padding:7px;border-radius:8px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C"> <button class="btn x">Reject & refund</button></form></div></div>
+<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="ad_reject"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><input name="reason" aria-label="Reason (shown to seller)" placeholder="Reason (shown to seller)" style="padding:7px;border-radius:8px;border:1px solid #12633A;background:#F3F5F1;color:#0D4D2C"> <button class="btn x">Reject & refund</button></form></div></div>
 <?php endforeach; if (!$review) echo '<p class="m">Nothing waiting.</p>'; ?>
 
 <h2>Ad prices</h2>

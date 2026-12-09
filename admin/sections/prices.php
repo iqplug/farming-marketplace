@@ -45,7 +45,7 @@ $mpLabel = ['quoted' => ['Published', 'badge-green'], 'derived' => ['Worked out'
         <td>
           <form method="POST" style="margin:0;display:grid;gap:4px;min-width:220px"><?= csrfField() ?>
             <input type="hidden" name="act" value="price_check"/><input type="hidden" name="pid" value="<?= (int)$r['id'] ?>"/><input type="hidden" name="only" value="<?= h($mpOnly) ?>"/>
-            <input name="price" inputmode="decimal" placeholder="₦ per <?= h($r['unit']) ?>" aria-label="Price you checked, naira per <?= h($r['unit']) ?>" required style="padding:6px"/>
+            <input name="price" aria-label="Checked market price for <?= h($r['name'] ?? '') ?>" inputmode="decimal" placeholder="₦ per <?= h($r['unit']) ?>" aria-label="Price you checked, naira per <?= h($r['unit']) ?>" required style="padding:6px"/>
             <input name="basis" placeholder="Where and when (e.g. Bodija market, 3 Dec)" aria-label="Where and when you checked" required minlength="5" style="padding:6px"/>
             <input name="region" placeholder="State (optional)" aria-label="State" style="padding:6px"/>
             <input name="url" placeholder="Link (optional, https://)" aria-label="Source link" style="padding:6px"/>

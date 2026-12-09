@@ -21,6 +21,32 @@ require_once __DIR__ . '/../app/bootstrap.php';
 // Security headers
 \IqpBox\Security\SecurityHeaders::send();
 
+// Full scan (Dec 2026): API fields are single values. A field sent as a list (name[]=x, or a JSON array/object) made
+// 31 API actions fail with a server error instead of a clear message. Refuse it once, here, for every API request.
+(function (): void {
+    $script = (string)($_SERVER['SCRIPT_NAME'] ?? '');
+    if (PHP_SAPI === 'cli' || !str_starts_with($script, '/api/') || str_starts_with($script, '/api/webhooks/')) return;
+    $allowed = ['context' => 1, 'image' => 1];   // api/agent.php: page context and a photo, read as arrays on purpose
+    $bad = null;
+    // Also refuse ID-like numbers beyond the database's range (they crashed inserts with "out of range").
+    $check = function ($arr) use (&$bad, $allowed) {
+        foreach ((array)$arr as $k => $v) {
+            if (is_array($v) && !isset($allowed[$k])) { $bad = (string)$k; return; }
+            if (is_string($k) && preg_match('/(^id$|_id$|^since|^qty$|^page$|^limit$|^month$|^year$)/', $k) && is_scalar($v) && is_numeric($v) && abs((float)$v) > 2147483647) { $bad = $k; return; }
+        }
+    };
+    $check($_GET); $check($_POST);
+    if ($bad === null && str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json')) {
+        $j = json_decode((string)file_get_contents('php://input'), true);
+        if (is_array($j)) $check($j);
+    }
+    if ($bad !== null) {
+        http_response_code(400); header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'message' => 'Field "' . mb_substr(preg_replace('/[^a-z0-9_]/i', '', $bad), 0, 40) . '" is not valid.', 'code' => 'VALIDATION_FAILED']);
+        exit;
+    }
+})();
+
 function sendSecurityHeaders(): void {
     \IqpBox\Security\SecurityHeaders::send();
 }
@@ -611,7 +637,7 @@ function sendEmail(string $to, string $subject, string $body, bool $isHtml = fal
 function notifySecurityAlert(string $subject, string $message): void {
     $alertEmail = getenv('ADMIN_EMAIL') ?: getenv('SUPPORT_EMAIL') ?: null;
     if ($alertEmail) {
-        sendEmail($alertEmail, $subject, $message, true);
+        sendEmail($alertEmail, $subject, nl2br(h($message)), true);
     }
     $tgChat = getenv('TELEGRAM_ADMIN_CHAT_ID') ?: getenv('TELEGRAM_CHAT_ID') ?: null;
     if ($tgChat && getenv('TELEGRAM_BOT_TOKEN')) {
@@ -755,10 +781,15 @@ function sendTelegram(string $chatId, string $message): bool {
     return $code >= 200 && $code < 300;
 }
 
-function notifyAdmin(string $subject, string $message): void {
+/**
+ * Email (and Telegram) to staff. $message is plain text and is escaped here, because callers pass text that people typed
+ * (RFQ titles, names, notes): sent as raw HTML it could carry links or hidden content into staff email (full scan, Dec 2026).
+ * Pass $isHtml = true only for HTML the caller built and escaped itself.
+ */
+function notifyAdmin(string $subject, string $message, bool $isHtml = false): void {
     $adminEmail = getenv('ADMIN_EMAIL') ?: getenv('SUPPORT_EMAIL') ?: null;
     if ($adminEmail) {
-        sendEmail($adminEmail, $subject, $message, true);
+        sendEmail($adminEmail, $subject, $isHtml ? $message : nl2br(h($message)), true);
     }
     $tgChat = getenv('TELEGRAM_ADMIN_CHAT_ID') ?: getenv('TELEGRAM_CHAT_ID') ?: null;
     if ($tgChat && getenv('TELEGRAM_BOT_TOKEN')) {
