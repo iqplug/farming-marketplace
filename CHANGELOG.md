@@ -27,6 +27,8 @@
 - Export rules are now kept in the database and edited in Admin → 🗺️ Export rules: ECOWAS, Mali/Burkina Faso/Niger (AES, which left ECOWAS on 29 January 2025), AfCFTA with its e-Tariff link, Ghana, South Africa, Kenya, Egypt, Morocco, EU, USA and the Gulf. Each shows its documents, a note and its official sources. Every rule says **"Not yet checked by IQP staff"** until a staff member ticks "I checked the sources today"; then it shows the date.
 - The destination checker groups Africa and the rest of the world. Sellers see, per product, which destinations its uploaded documents are ready for (Dashboard → Export). The assistant answers from the same rules.
 
+**Also fixed**: the order page no longer shows a made-up order with "₦0 held in escrow" when no order is open; it says what to do instead. "⚖️ Open Dispute" only showed a message; it is now **Report a problem** (buyers, paid orders), which opens a real dispute and holds that seller's escrow. Pop-up messages are read out by screen readers.
+
 **Tests**: `AiAgentTest`, `ExportRulesTest`, `MarketImportTest`, `WeatherForecastTest`; browser tests `v14_phase1_ui`, `world_v14_ui`, `v14_agent_export_ui` and `crawl_ui` (clicks every button for guest, buyer and seller, and opens every admin section). The Anthropic API and OpenStreetMap are replaced by fakes in tests.
 
 ## v13.1 · Audit fixes (8 December 2026)
