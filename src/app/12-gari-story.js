@@ -1,17 +1,19 @@
-// v14.3 · Homepage story: "From cassava to gari", a 3D slider through each stage of gari making.
-// Stages follow IITA's illustrated guide for smallholder processors (2012). Phones and data-saver users get
+// v14.3 · Homepage story: "From cassava to gari", a 3D slider through an automated gari factory.
+// The machine line follows a garri plant animation by Henan Doing (YouTube); the stages match IITA's guide (2012). Phones and data-saver users get
 // still pictures of the same 3D scene (about 15 KB each); "View in 3D" loads the live scene on request.
 // Wide screens load the live scene (three.js from our own server) once the story is on screen.
+const GARI_VIDEO = "https://www.youtube.com/watch?v=ypfh4RUFqg0";
 const GARI_SOURCE = "https://www.iita.org/wp-content/uploads/2016/06/Producing_gari_from_cassava_an_illustrated_guide_for_smallholder_cassava_processors.pdf";
 const GARI_STEPS = [
-    { t: "Harvest the cassava", d: "Farmers dig up mature cassava roots. Fresh roots start to spoil within a few days, so they go to the processing centre quickly." },
-    { t: "Bring the roots in", d: "A truck carries the fresh roots from the farm. It takes around five tons of fresh roots to make one ton of gari." },
-    { t: "Peel and wash", d: "Workers peel each root by hand and wash the white flesh clean in basins of water. The peels are kept apart from the clean roots." },
-    { t: "Grate into mash", d: "A motor-driven grater turns the peeled roots into a wet, white mash." },
-    { t: "Press and ferment", d: "The mash is packed in sacks, left to ferment and pressed to squeeze the water out, leaving a firm wet cake. The liquid is drained away." },
-    { t: "Sieve into grits", d: "The pressed cake is broken up and pushed through a sieve, giving even grits ready for roasting." },
-    { t: "Roast into gari", d: "The grits are stirred in wide pans over a fire until they are dry and crisp. Adding red palm oil before roasting gives yellow gari." },
-    { t: "Cool and bag", d: "The hot gari is spread out to cool, sieved by grain size, weighed and packed into sacks for storage." },
+    { t: "Harvest the cassava", d: "Farmers dig up mature cassava roots. Fresh roots start to spoil within a few days, so they go to the factory quickly." },
+    { t: "Into the factory", d: "A belt lifts the fresh roots into a turning drum sieve that shakes off sand and soil. It takes around five tons of fresh roots to make one ton of gari." },
+    { t: "Wash and peel", d: "A paddle washer scrubs the roots in water, then a peeling machine with turning rollers takes the skins off." },
+    { t: "Grate into mash", d: "A belt carries the peeled roots up to the grater, which turns them into a wet white mash. The mash runs down a chute into sacks." },
+    { t: "Ferment for 2 to 3 days", d: "The sacks of mash rest on racks for two to three days to ferment." },
+    { t: "Press out the water", d: "A hydraulic press squeezes the water out of the fermented mash, leaving a firm cake. The water drains away." },
+    { t: "Break up the cake", d: "A screw conveyor lifts the pressed cake into a breaker that crumbles it back into loose grits." },
+    { t: "Fry into gari", d: "A row of fryers with mechanical stirrers roasts the grits until they are dry and crisp. Adding red palm oil before frying gives yellow gari." },
+    { t: "Sieve and pack", d: "The gari passes through a cyclone, a vibrating sieve sorts it by grain size, and a packing machine fills and weighs the bags." },
     { t: "To market", d: "Bags of gari go to traders and buyers. On IQP Farms you can buy gari straight from the people who make it, paid through escrow." },
 ];
 const gariMQ = (q) => typeof matchMedia === "function" && matchMedia(q).matches;
@@ -102,5 +104,5 @@ const GariStory = ({ setNav, setGlobalSearch }) => {
                 // Progress dots are a picture of where you are; the arrows, swipe and arrow keys move between steps.
                 h("ol", { className: "gs-dots", "aria-hidden": "true" }, GARI_STEPS.map((s, k) => h("li", { key: k, className: "gs-dot" + (k === i ? " gs-dot-on" : "") }))),
                 h("button", { type: "button", className: "gs-arrow", "aria-label": "Next step", onClick: () => go(i + 1) }, "›")),
-            h("p", { className: "gs-src" }, "Steps from ", h("a", { href: GARI_SOURCE, target: "_blank", rel: "noopener" }, "IITA's illustrated guide to producing gari"), ".")));
+            h("p", { className: "gs-src" }, "Machines as in ", h("a", { href: GARI_VIDEO, target: "_blank", rel: "noopener" }, "a gari factory animation"), "; steps checked against ", h("a", { href: GARI_SOURCE, target: "_blank", rel: "noopener" }, "IITA's gari guide"), ".")));
 };

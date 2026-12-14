@@ -14,7 +14,7 @@ def wait_until(pg, js, timeout=30000):
 
 def test_every_poster_image_exists():
     for kind in ("wide", "small"):
-        for i in range(9):
+        for i in range(10):
             r = urllib.request.urlopen(f"{BASE}/assets/images/gari/{kind}-{i}.webp")
             assert r.status == 200 and r.headers.get("Content-Type", "").startswith("image/webp")
 
@@ -22,29 +22,29 @@ def test_story_is_on_the_homepage_under_one_h2(page):
     page.goto(BASE + "/", wait_until="networkidle")
     assert page.locator("#gs-title").evaluate("e => e.tagName") == "H2"
     assert page.locator("#gs-title").inner_text() == "From cassava to gari"
-    assert page.evaluate(STEP) == "Step 1 of 9"
-    assert page.locator(".gs-dot").count() == 9
+    assert page.evaluate(STEP) == "Step 1 of 10"
+    assert page.locator(".gs-dot").count() == 10
     assert page.locator(".gs-dot.gs-dot-on").count() == 1
 
 def test_buttons_and_arrow_keys_move_between_steps(page):
     page.goto(BASE + "/", wait_until="networkidle")
     page.get_by_role("button", name="Pause the story").click()
     page.get_by_role("button", name="Next step").click()
-    assert page.evaluate(STEP) == "Step 2 of 9"
+    assert page.evaluate(STEP) == "Step 2 of 10"
     assert page.locator(".gs-dot").nth(1).get_attribute("class") == "gs-dot gs-dot-on"
     page.get_by_role("button", name="Previous step").click()
-    assert page.evaluate(STEP) == "Step 1 of 9"
+    assert page.evaluate(STEP) == "Step 1 of 10"
     page.get_by_role("button", name="Previous step").click()          # wraps round to the last step
-    assert page.evaluate(STEP) == "Step 9 of 9"
+    assert page.evaluate(STEP) == "Step 10 of 10"
     page.get_by_role("button", name="Next step").focus()
     page.keyboard.press("ArrowLeft")
-    assert page.evaluate(STEP) == "Step 8 of 9"
+    assert page.evaluate(STEP) == "Step 9 of 10"
     page.keyboard.press("ArrowLeft")
-    assert page.locator(".gs-step").inner_text() == "Roast into gari"
+    assert page.locator(".gs-step").inner_text() == "Fry into gari"
     page.keyboard.press("Home")
-    assert page.evaluate(STEP) == "Step 1 of 9"
+    assert page.evaluate(STEP) == "Step 1 of 10"
     page.keyboard.press("End")
-    assert page.evaluate(STEP) == "Step 9 of 9"
+    assert page.evaluate(STEP) == "Step 10 of 10"
 
 def test_pause_stops_autoplay(page):
     page.goto(BASE + "/", wait_until="networkidle")
@@ -54,12 +54,12 @@ def test_pause_stops_autoplay(page):
     assert btn.get_attribute("aria-pressed") == "true" and "Play" in btn.inner_text()
     page.mouse.move(5, 5); page.locator("body").evaluate("b => document.activeElement && document.activeElement.blur()")
     page.wait_for_timeout(9000)
-    assert page.evaluate(STEP) == "Step 1 of 9"
+    assert page.evaluate(STEP) == "Step 1 of 10"
 
 def test_autoplay_advances_when_left_alone(page):
     page.goto(BASE + "/", wait_until="networkidle")
     page.mouse.move(5, 5)
-    wait_until(page, "() => document.querySelector('.gs-count').textContent === 'Step 2 of 9'", 12000)
+    wait_until(page, "() => document.querySelector('.gs-count').textContent === 'Step 2 of 10'", 12000)
 
 def test_reduced_motion_does_not_autoplay(browser, fixture_ids):
     ctx = browser.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
@@ -108,5 +108,5 @@ def test_phone_swipe_changes_step(browser, fixture_ids):
         const t = (x) => new Touch({ identifier: 1, target: s, clientX: x, clientY: y });
         s.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(300)], changedTouches: [t(300)] }));
         s.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(150)] })); }""")
-    assert pg.evaluate(STEP) == "Step 2 of 9"
+    assert pg.evaluate(STEP) == "Step 2 of 10"
     ctx.close()

@@ -3,8 +3,8 @@
 ## v14.3 (cassava to gari story)
 - The 3D story was tested in headless Chromium with software rendering only. It has not been tried on real phones or
   on Safari/Firefox; check frame rate on a mid-range Android phone after "View in 3D".
-- The YouTube video given as a reference could not be opened from the build machine, so the scenes follow IITA's
-  illustrated guide rather than that video.
+- v14.4 follows the reference video's machine line; machine shapes are simplified low-poly versions, not models of
+  any one maker's equipment.
 
 ## v14.2 (whole-engine scan)
 - The sweep checks what the code exposes; it cannot judge business rules nobody wrote down (for example, who should see a booked haulage load's hauler phone: today the poster does, which looks intended).

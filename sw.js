@@ -1,7 +1,7 @@
 // IQP Farms service worker (v12 Later): makes the site installable and gives a clear offline page.
 // It never stores API answers, admin pages, payments or Farm World. Hashed app files are cached once; public pages
 // are fetched fresh and only fall back to the last copy (or the offline page) when there is no connection.
-const VERSION = 'iqp-v14-3';
+const VERSION = 'iqp-v14-4';
 const PRECACHE = ['/offline.html', '/assets/images/icon-192.png', '/site.webmanifest'];
 const PUBLIC_PAGE = /^\/($|shop(\/|$)|prices$|faq$|haulage$|product\/|blog(\/|$))/;
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting())); });

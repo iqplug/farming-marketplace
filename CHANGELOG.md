@@ -1,5 +1,19 @@
 # Changelog
 
+## v14.4 · The gari story now shows an automated factory (14 December 2026)
+
+The 3D story was rebuilt to follow the garri plant animation the owner pointed to
+(youtube.com/watch?v=ypfh4RUFqg0, by Henan Doing Mechanical Equipment). The farm and the market stay; in between, one
+cut-away factory hall now holds the machine line in the video's order, in ten steps:
+harvest, intake belt and drum sieve, paddle washer and roller peeler, grater with mash bagging, fermentation racks
+(2 to 3 days, as the video says), hydraulic press, screw conveyor and cake breaker, a row of fryers with stirrers,
+cyclone, vibrating sieve and packing machine, then market.
+
+- Product moves on every belt: roots, peeled roots, grits and finished bags. The drum sieve, washer paddles, peeling
+  rollers, grater, press, breaker, fryer stirrers and vibrating sieve all move; the fryers steam.
+- New poster pictures for phones (20 WebP files). The phone homepage first view is still 297 KB (budget 300 KB).
+- The story links both the video and IITA's guide.
+
 ## v14.3 · "From cassava to gari" 3D story on the homepage (14 December 2026)
 
 A new interactive story below the homepage hero walks through gari making in a 3D processing village, in nine steps:
