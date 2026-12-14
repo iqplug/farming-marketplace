@@ -167,7 +167,7 @@ function IQPBoxUltra() {
     }, [user, refreshCart]);
     useEffect(() => { const h = () => refreshCart(); window.addEventListener("iqp-cart-changed", h); return () => window.removeEventListener("iqp-cart-changed", h); }, [refreshCart]);
     const pages = {
-        home: React.createElement(HomePage, { setNav, onAddCart: addToCart, products }),
+        home: React.createElement(HomePage, { setNav, onAddCart: addToCart, products, setGlobalSearch }),
         shop: React.createElement(ShopPage, { onAddCart: addToCart, setNav, products, productsState, reloadProducts: loadProducts, globalSearch, initialCat: (navArg && window.__iqpData && window.__iqpData.category && window.__iqpData.category.slug === navArg) ? window.__iqpData.category.name : null }),
         faq: React.createElement(FaqPage, { setNav }),
         prices: React.createElement(PricesPage, { setNav }),

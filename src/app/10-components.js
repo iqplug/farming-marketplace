@@ -205,7 +205,7 @@ const PriceBoard = () => {
             : React.createElement("p", { style: { color: "#C9D1C5", fontSize: 15 } }, "Prices appear here when IQP staff add them from market visits.")),
         list.length && !list[0].stale ? React.createElement("p", { style: { color: "#B9C2B6", fontSize: 14, marginTop: 10 } }, "Updated " + day(list[0].recorded_at) + (list[0].source ? " · " + list[0].source : "")) : null);
 };
-const HomePage = ({ setNav, onAddCart, products }) => {
+const HomePage = ({ setNav, onAddCart, products, setGlobalSearch }) => {
     const catalog = products && products.length ? products : PRODUCTS_FALLBACK;
     const step = (t, d) => React.createElement("div", { className: "card", style: { padding: 20 } }, React.createElement("h3", { style: { fontSize: 18, color: "var(--green)", marginBottom: 6 } }, t), React.createElement("p", { style: { fontSize: 15 } }, d));
     return React.createElement("div", { className: "afade" },
@@ -217,6 +217,7 @@ const HomePage = ({ setNav, onAddCart, products }) => {
                     React.createElement("button", { className: "btn btn-p btn-lg", onClick: () => setNav("shop") }, "Shop produce"),
                     React.createElement("button", { className: "btn btn-o btn-lg", onClick: () => setNav("marketplace") }, "Ask for a bulk quote"))),
             React.createElement(PriceBoard)),
+        React.createElement(GariStory, { setNav, setGlobalSearch }),
         React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, margin: "8px 0 14px", flexWrap: "wrap" } },
             React.createElement("h2", { style: { fontSize: 28 } }, "Fresh from our sellers"),
             React.createElement("button", { className: "btn btn-g btn-sm", onClick: () => setNav("shop") }, "See all produce")),

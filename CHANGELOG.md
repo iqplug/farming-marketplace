@@ -1,5 +1,24 @@
 # Changelog
 
+## v14.3 · "From cassava to gari" 3D story on the homepage (14 December 2026)
+
+A new interactive story below the homepage hero walks through gari making in a 3D processing village, in nine steps:
+harvest, bringing the roots in, peeling and washing, grating, pressing and fermenting, sieving, roasting, cooling and
+bagging, and market. The steps follow IITA's *Producing gari from cassava: an illustrated guide for smallholder cassava
+processors* (2012), linked under the story; the "five tons of roots for one ton of gari" figure is from CGIAR's RTB programme.
+
+- The scene is built in code (assets/js/gari-story.js) with the three.js copy Farm World already uses; no new libraries.
+  Moving parts: the truck, the grater drum, the press, water drips, falling grits, stirring roasters, fire light and smoke.
+- Wide screens: the live 3D scene loads once the story is on screen, and the camera glides from station to station.
+- Phones and data-saver users: a still picture of each step (10–40 KB) and a "View in 3D (about 1 MB)" button.
+  The homepage first view on a phone stays inside the 300 KB budget (297 KB measured).
+- Controls: previous/next buttons, arrow keys, Home/End, swipe on phones, and a Pause button. It moves on by itself every
+  8 seconds, waits while the pointer or keyboard focus is inside, and does not move by itself for people who ask for reduced motion.
+- Without WebGL the pictures and text still work. The animation only runs while the story is visible.
+- The last step has "Shop gari" (opens the shop searching for gari) and a link to Farm World.
+- New tests: tests/e2e/test_gari_story.py (10 tests).
+- Poster pictures can be rendered again with tools/gari-posters/.
+
 ## v14.2 · Whole-engine scan (9 December 2026)
 
 Every entry point was checked, read from the code rather than a hand-made list: 50 API files with 209 actions,

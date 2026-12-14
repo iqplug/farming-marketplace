@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%}#h{position:relative;width:100vw;height:100vh}</style></head>
+<body><div id="h"></div><script type="module">
+const h = document.getElementById('h'); h.dataset.frame = new URLSearchParams(location.search).get('frame') || 'side';
+const m = await import('/assets/js/gari-story.js?v=' + Date.now());
+window.story = await m.mount(h, { stills: true, quality: 'high' });
+window.ready = true;
+</script></body></html>

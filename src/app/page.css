@@ -63,3 +63,41 @@ header a,nav a,.bottom-bar a,a.btn{min-height:44px!important;display:inline-flex
 
 /* Text for screen readers only (checkup F-13) */
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* v14.3 · "From cassava to gari" 3D story on the homepage */
+.gari-story{position:relative;border-radius:var(--r-card,16px);overflow:hidden;background:#dfe7de;margin:0 0 32px;color:#fff}
+.gs-stage{position:relative;aspect-ratio:4/3;background:#dfe7de;touch-action:pan-y}
+.gs-poster,.gs-3d{position:absolute;inset:0;width:100%;height:100%}
+.gs-poster{object-fit:cover;transition:opacity .6s}
+.gs-poster.gs-hide{opacity:0}
+.gs-3d{opacity:0;transition:opacity .8s}
+.gs-3d.gs-on{opacity:1}
+.gs-3dbtn{position:absolute;right:12px;bottom:12px;min-height:44px;padding:8px 14px;border-radius:999px;border:0;background:rgba(17,42,28,.88);color:#fff;font:600 14px/1.2 var(--body,inherit);cursor:pointer}
+.gs-3dbtn:disabled{cursor:default;opacity:.92}
+.gs-panel{position:relative;background:#14301f;padding:22px 20px 18px}
+.gs-kicker{font:700 14px/1.2 var(--body,inherit);letter-spacing:.14em;text-transform:uppercase;color:#f2c94c;margin:0 0 6px}
+.gs-title{color:#fff;font-size:clamp(28px,4.4vw,52px);line-height:1.02;margin:0 0 14px}
+.gs-count{color:#c9dccd;font-size:14px;margin:0 0 4px}
+.gs-step{color:#fff;font-size:22px;margin:0 0 6px}
+.gs-text{color:#e3eee6;font-size:16px;line-height:1.5;margin:0;max-width:44ch;min-height:4.5em}
+.gs-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.gs-ghost{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.75)}
+.gs-ctrls{display:flex;align-items:center;gap:0;margin-top:14px;max-width:100%}
+.gs-arrow{flex:0 0 44px;width:44px;height:44px;border-radius:999px;border:2px solid rgba(255,255,255,.6);background:transparent;color:#fff;font:600 20px/1 var(--body,inherit);cursor:pointer}
+.gs-play{position:absolute;top:12px;right:12px;z-index:2;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:rgba(17,42,28,.88);color:#fff;font:600 14px/1 var(--body,inherit);cursor:pointer}
+.gs-arrow:hover{background:rgba(255,255,255,.12)}.gs-play:hover{background:#0e2418}
+.gs-dots{display:flex;gap:0;list-style:none;margin:0 2px;padding:0}.gs-dots li{margin:0;padding:0}
+.gs-dot{width:22px;height:44px;position:relative}
+.gs-dot::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:rgba(255,255,255,.45);transition:transform .2s,background .2s}
+.gs-dot.gs-dot-on::after{background:#f2c94c;transform:scale(1.35)}
+.gari-story button:focus-visible,.gari-story a:focus-visible{outline:3px solid #f2c94c;outline-offset:2px}
+.gs-src{font-size:14px;color:#c9dccd;margin:12px 0 0}
+.gs-src a{color:#fff;text-decoration:underline}
+@media(min-width:900px){
+ .gari-story.gs-side .gs-stage{aspect-ratio:auto;height:clamp(540px,72vh,680px)}
+ .gari-story.gs-side .gs-title{font-size:clamp(34px,3.6vw,48px)}
+ .gari-story.gs-side .gs-panel{position:absolute;left:0;top:0;bottom:0;width:min(460px,42%);display:flex;flex-direction:column;justify-content:center;padding:32px 34px;
+   background:linear-gradient(90deg,rgba(14,36,24,.94) 0%,rgba(14,36,24,.86) 70%,rgba(14,36,24,0) 100%)}
+ .gari-story.gs-side .gs-panel{padding-right:56px}
+}
+@media(prefers-reduced-motion:reduce){.gs-poster,.gs-3d,.gs-dot::after{transition:none}}
+@media(max-width:379px){.gs-dot{width:16px}}
