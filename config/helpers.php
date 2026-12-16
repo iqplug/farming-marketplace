@@ -643,8 +643,8 @@ function notifySecurityAlert(string $subject, string $message): void {
     if ($tgChat && getenv('TELEGRAM_BOT_TOKEN')) {
         sendTelegram($tgChat, "<b>" . h($subject) . "</b>\n" . h(strip_tags($message)));
     }
-    if (getenv('SMS_PROVIDER') && getenv('SUPPORT_PHONE')) {
-        sendSms(getenv('SUPPORT_PHONE'), strip_tags($subject . ' - ' . $message), getenv('SMS_PROVIDER'));
+    if (getenv('SUPPORT_PHONE') && smsProvidersReady()) {
+        sendSms(getenv('SUPPORT_PHONE'), strip_tags($subject . ' - ' . $message));
     }
 }
 
@@ -681,13 +681,69 @@ function userSmsPhone(int $userId, string $fallback = ''): string {
     return '';
 }
 
+/** The .env settings each SMS provider needs. */
+function smsProviderNeeds(string $provider): ?array {
+    return ['twilio' => ['TWILIO_SID', 'TWILIO_TOKEN', 'TWILIO_FROM'], 'termii' => ['TERMII_API_KEY', 'TERMII_FROM'],
+            'africastalking' => ['AT_USERNAME', 'AT_API_KEY'], 'vonage' => ['VONAGE_API_KEY', 'VONAGE_API_SECRET'],
+            'nexmo' => ['VONAGE_API_KEY', 'VONAGE_API_SECRET']][strtolower($provider)] ?? null;
+}
+
+/** True when $provider is supported and all its settings are in .env. */
+function smsProviderConfigured(string $provider): bool {
+    $need = smsProviderNeeds($provider);
+    if ($need === null || !function_exists('curl_init')) return false;
+    foreach ($need as $k) if ((string)getenv($k) === '') return false;
+    return true;
+}
+
 /**
- * Send a text message. Provider from SMS_PROVIDER: twilio (default), termii, africastalking or vonage.
- * Every attempt is written to sms_log (Admin → Settings shows it). Never throws; returns true when the provider accepted it.
+ * v14.6: the providers named in .env (SMS_PROVIDER, then each SMS_PROVIDER_<country code>) that have their settings,
+ * in that order, without repeats.
+ */
+function smsProvidersReady(): array {
+    $named = [strtolower((string)(getenv('SMS_PROVIDER') ?: ''))];
+    foreach (array_merge($_ENV, $_SERVER, getenv() ?: []) as $k => $v) {
+        if (is_string($k) && preg_match('/^SMS_PROVIDER_\d{1,4}$/', $k) && is_string($v)) $named[] = strtolower(trim($v));
+    }
+    $out = [];
+    foreach (array_unique(array_filter($named)) as $p) if (smsProviderConfigured($p)) $out[] = $p;
+    return array_values($out);
+}
+
+/**
+ * v14.6: the provider for a number. SMS_PROVIDER_<country code> wins (the longest matching code, up to 4 digits,
+ * so SMS_PROVIDER_1514 can differ from SMS_PROVIDER_1); otherwise SMS_PROVIDER; otherwise twilio.
+ */
+function smsProviderFor(string $e164): string {
+    $digits = ltrim($e164, '+');
+    for ($len = min(4, strlen($digits)); $len >= 1; $len--) {
+        $p = getenv('SMS_PROVIDER_' . substr($digits, 0, $len));
+        if (is_string($p) && trim($p) !== '') return strtolower(trim($p));
+    }
+    return strtolower((string)(getenv('SMS_PROVIDER') ?: 'twilio'));
+}
+
+/**
+ * Send a text message. The provider is chosen per number (smsProviderFor). If it refuses, the text is tried once more
+ * through another provider that has its settings, unless SMS_FALLBACK=0. Passing $provider sends through that one only.
+ * Every attempt is written to sms_log (Admin → Settings shows it). Never throws; returns true when a provider accepted it.
  * Requests give up after 10 seconds so a slow provider cannot hold up checkout.
  */
 function sendSms(string $to, string $message, ?string $provider = null): bool {
-    $provider = strtolower($provider ?: (getenv('SMS_PROVIDER') ?: 'twilio'));
+    $num = smsNumber($to);
+    if ($provider !== null && $provider !== '') return smsSendVia(strtolower($provider), $to, $message);
+    $first = smsProviderFor($num !== '' ? $num : $to);
+    if (smsSendVia($first, $to, $message)) return true;
+    if ($num === '' || trim($message) === '' || (string)getenv('SMS_FALLBACK') === '0') return false;
+    foreach (smsProvidersReady() as $other) {
+        if ($other !== $first) return smsSendVia($other, $to, $message);
+    }
+    return false;
+}
+
+/** One attempt through one provider, logged to sms_log. */
+function smsSendVia(string $provider, string $to, string $message): bool {
+    $provider = strtolower($provider);
     $num = smsNumber($to);
     $message = trim($message);
     $err = '';
@@ -731,7 +787,7 @@ function sendSms(string $to, string $message, ?string $provider = null): bool {
             } else {
                 $base = rtrim((string)(getenv('TERMII_BASE_URL') ?: 'https://api.ng.termii.com'), '/');
                 $ok = $post($base . '/api/sms/send', json_encode(['api_key' => $key, 'to' => ltrim($num, '+'), 'from' => $from,
-                    'sms' => $message, 'type' => 'plain', 'channel' => (string)(getenv('TERMII_CHANNEL') ?: 'generic')]), ['Content-Type: application/json']);
+                    'sms' => $message, 'type' => 'plain', 'channel' => (string)(getenv('TERMII_CHANNEL') ?: 'dnd')]), ['Content-Type: application/json']);
             }
         } elseif ($provider === 'africastalking') {
             $user = (string)getenv('AT_USERNAME'); $key = (string)getenv('AT_API_KEY');

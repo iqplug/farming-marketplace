@@ -19,15 +19,17 @@ final class PhoneCodeService
     public const TTL = 600;
     public const MAX_TRIES = 5;
 
-    /** True when the site can send texts (SMS provider and its settings are in .env). */
-    public static function smsReady(): bool
+    /**
+     * True when the site can send texts. With a number: when its provider (SMS_PROVIDER_<country code> or SMS_PROVIDER)
+     * has its settings, or another provider can take the retry (unless SMS_FALLBACK=0). Without one: any provider is set up.
+     */
+    public static function smsReady(?string $phone = null): bool
     {
-        $p = strtolower((string)(getenv('SMS_PROVIDER') ?: ''));
-        $need = ['twilio' => ['TWILIO_SID', 'TWILIO_TOKEN', 'TWILIO_FROM'], 'termii' => ['TERMII_API_KEY', 'TERMII_FROM'],
-                 'africastalking' => ['AT_USERNAME', 'AT_API_KEY'], 'vonage' => ['VONAGE_API_KEY', 'VONAGE_API_SECRET']][$p] ?? null;
-        if ($need === null) return false;
-        foreach ($need as $k) if ((string)getenv($k) === '') return false;
-        return function_exists('curl_init');
+        $ready = smsProvidersReady();
+        if (!$ready) return false;
+        if ($phone === null || $phone === '') return true;
+        if (smsProviderConfigured(smsProviderFor($phone))) return true;
+        return (string)getenv('SMS_FALLBACK') !== '0';
     }
 
     /**
@@ -40,8 +42,8 @@ final class PhoneCodeService
         if (!$u) throw new \DomainException('Account not found.');
         $phone = (string)($u['phone'] ?? '');
         if ($channel === 'sms') {
-            if (!self::smsReady()) throw new \DomainException('Text messages are not set up on this site yet.');
             if (!str_starts_with($phone, '+')) throw new \DomainException('Add your phone number with its country first.');
+            if (!self::smsReady($phone)) throw new \DomainException('Text messages are not set up for this country yet.');
         } elseif ($channel !== 'email' || $purpose !== 'login') {
             throw new \DomainException('Codes can only be emailed for signing in.');
         }

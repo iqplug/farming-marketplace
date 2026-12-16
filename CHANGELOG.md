@@ -1,5 +1,18 @@
 # Changelog
 
+## v14.6 · Text messages: a provider per country, with one retry (16 December 2026)
+
+- New `.env` lines: `SMS_PROVIDER_<country code>` picks the provider for that country (the longest matching code wins,
+  so `SMS_PROVIDER_1` and `SMS_PROVIDER_1514` can differ); `SMS_PROVIDER` covers everyone else. Example:
+  `SMS_PROVIDER=twilio` and `SMS_PROVIDER_234=termii`.
+- If a provider refuses a text, it is tried once more through another provider that has its settings. Both attempts
+  are logged. `SMS_FALLBACK=0` turns the retry off. A bad number is never retried.
+- Termii now uses the `dnd` (transactional) route unless `TERMII_CHANNEL` says otherwise: Termii's generic route is
+  for promotions and can fail for codes. `.env.example` no longer suggests `generic`.
+- Codes are refused with "not set up for this country yet" only when no provider can reach that number.
+- Admin → Settings → SMS lists each route with what it is missing, and the log shows which provider sent each text.
+- New tests: tests/php/SmsRoutingTest.php (9 tests).
+
 ## v14.5 · Dashboard wallet and totals show real numbers (16 December 2026)
 
 - Wallet Balance (overview card and Wallet tab) showed ₦0 for everyone: it read a field the server never sent.

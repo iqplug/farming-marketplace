@@ -103,7 +103,7 @@ final class GoLive
         $lastSms = self::one("SELECT CONCAT(status, ' ', created_at, IF(error IS NULL, '', CONCAT(' (', error, ')'))) x FROM sms_log ORDER BY id DESC LIMIT 1");
         $add('sms', 'Messages', 'Text messages', $sms ? (str_starts_with((string)$lastSms, 'failed') ? 'warn' : 'ok') : 'warn',
             ($sms ? 'Set up.' : 'Not set up: phone codes and order texts are off.') . ($lastSms ? ' Last text: ' . $lastSms . '.' : ''),
-            'Add SMS_PROVIDER and its keys to .env, then Admin → Settings → SMS → Send test SMS.');
+            'Add SMS_PROVIDER and its keys to .env (and SMS_PROVIDER_234=termii etc. per country), then Admin → Settings → SMS → Send test SMS.');
         $smtp = self::one("SELECT setting_value FROM app_settings WHERE setting_key='smtp_host'") ?: $env('SMTP_HOST');
         $lastMail = self::one("SELECT CONCAT(status, ' ', created_at) x FROM email_log ORDER BY id DESC LIMIT 1");
         $wa = \IqpBox\Services\WhatsAppService::enabled();
