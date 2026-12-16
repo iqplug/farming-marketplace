@@ -61,10 +61,23 @@ try {
             $tx[] = ['desc' => ($r['entry_type'] === 'HOLD' ? 'Escrow hold — ' : ($r['entry_type'] === 'RELEASE' ? 'Escrow release — ' : 'Refund — ')) . ($r['order_ref'] ?: ''),
                 'type' => $credit ? 'credit' : 'debit',
                 'amt'  => ($credit ? '+' : '-') . '₦' . number_format(((int)$r['amount_kobo']) / 100, 2),
-                'date' => date('M j', strtotime($r['created_at']))];
+                'date' => date('M j', strtotime($r['created_at'])), 'ts' => strtotime($r['created_at'])];
         }
-        $bal = dbTableExists('wallet_ledger') ? \DB::fetch("SELECT COALESCE(SUM(amount_kobo),0) AS k FROM wallet_ledger WHERE seller_id = ? AND entry_type = 'RELEASE'", [$uid]) : ['k'=>0];
-        echo json_encode(['success' => true, 'transactions' => $tx, 'balance_ngn' => ((int)($bal['k'] ?? 0)) / 100]); exit;
+        // v14.5: the naira wallet (top-ups, refunds, wallet payments) is the balance people can spend; show it and its history.
+        // Before this, the dashboard read a field nobody sent and always showed ₦0.
+        $kinds = ['topup' => 'Wallet top-up', 'staff_credit' => 'Top-up', 'staff_debit' => 'Adjustment', 'refund' => 'Refund',
+                  'ad_payment' => 'Advert payment', 'order_payment' => 'Order payment'];
+        foreach (\IqpBox\Services\WalletService::history($uid, 30) as $w) {
+            $a = (float)$w['amount'];
+            $tx[] = ['desc' => trim(($kinds[$w['kind']] ?? ucfirst(str_replace('_', ' ', (string)$w['kind']))) . ($w['note'] ? ' — ' . $w['note'] : '')),
+                'type' => $a >= 0 ? 'credit' : 'debit', 'amt' => ($a >= 0 ? '+' : '-') . '₦' . number_format(abs($a), 2),
+                'date' => date('M j', strtotime($w['created_at'])), 'ts' => strtotime($w['created_at'])];
+        }
+        usort($tx, fn($x, $y) => ($y['ts'] ?? 0) <=> ($x['ts'] ?? 0));
+        $released = dbTableExists('wallet_ledger') ? \DB::fetch("SELECT COALESCE(SUM(amount_kobo),0) AS k FROM wallet_ledger WHERE seller_id = ? AND entry_type = 'RELEASE'", [$uid]) : ['k'=>0];
+        echo json_encode(['success' => true, 'transactions' => array_slice($tx, 0, 30),
+            'wallet_ngn' => \IqpBox\Services\WalletService::balance($uid),
+            'balance_ngn' => ((int)($released['k'] ?? 0)) / 100]); exit;
     }
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'Unknown action.']);

@@ -175,6 +175,24 @@ final class MarketplaceService
         return array_map([$this, 'formatOrder'], $rows);
     }
 
+    /**
+     * v14.5: dashboard totals over ALL the user's orders (the list itself stops at the newest 50).
+     * Sellers: orders that include their items, and the paid value of their own lines.
+     * Buyers: their orders, and what they have paid. Unpaid, cancelled and refunded orders add no money.
+     */
+    public function orderStats(int $userId, string $role): array
+    {
+        if (in_array($role, ['farmer', 'wholesaler', 'seller', 'admin', 'superadmin'], true)) {
+            $r = \DB::fetch("SELECT COUNT(DISTINCT i.order_id) AS n,
+                                     COALESCE(SUM(CASE WHEN o.payment_status = 'paid' THEN i.subtotal END), 0) AS paid
+                              FROM order_items i JOIN orders o ON o.id = i.order_id WHERE i.seller_id = ?", [$userId]);
+            return ['kind' => 'seller', 'orders' => (int)($r['n'] ?? 0), 'paid' => round((float)($r['paid'] ?? 0), 2)];
+        }
+        $r = \DB::fetch("SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total END), 0) AS paid
+                          FROM orders WHERE buyer_id = ?", [$userId]);
+        return ['kind' => 'buyer', 'orders' => (int)($r['n'] ?? 0), 'paid' => round((float)($r['paid'] ?? 0), 2)];
+    }
+
     public function getOrder(string $ref, int $userId, bool $isAdmin, string $role): ?array
     {
         $order = $this->orders->findByRefForUser($ref, $userId, $isAdmin, $role);

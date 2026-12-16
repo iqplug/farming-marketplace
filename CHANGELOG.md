@@ -1,5 +1,14 @@
 # Changelog
 
+## v14.5 · Dashboard wallet and totals show real numbers (16 December 2026)
+
+- Wallet Balance (overview card and Wallet tab) showed ₦0 for everyone: it read a field the server never sent.
+  It now shows the naira wallet that checkout spends ("IQP wallet") and its history (top-ups, refunds, payments).
+- `scripts/credit_wallet.php` now records each top-up or debit in the wallet history with its note, not only in the activity log.
+- Total Orders and the money card counted only the newest 50 orders, including unpaid and cancelled ones.
+  They now come from the server over all orders: buyers see "Total spent" (paid orders), sellers "Paid sales" (their own paid lines).
+- New tests: tests/e2e/test_wallet_balance.py (4 tests).
+
 ## v14.4 · The gari story now shows an automated factory (14 December 2026)
 
 The 3D story was rebuilt to follow the garri plant animation the owner pointed to

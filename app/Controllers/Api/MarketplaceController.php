@@ -157,7 +157,7 @@ final class MarketplaceController
             isAdmin(),
             (string)($user['role'] ?? 'buyer')
         );
-        JsonResponse::success(['orders' => $orders]);
+        JsonResponse::success(['orders' => $orders, 'stats' => $this->market->orderStats((int)$user['id'], (string)($user['role'] ?? 'buyer'))]);
     }
 
     private function order(): void

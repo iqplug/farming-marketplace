@@ -16,19 +16,21 @@ const DashboardPage = ({ user, setNav }) => {
     }, []);
     const [walletTx, setWalletTx] = React.useState([]);
     const [sellerBal, setSellerBal] = React.useState(0);
+    const [walletNgn, setWalletNgn] = React.useState(null);     // v14.5: the real naira wallet, from api/orders.php
     const passportCrops = [];
     React.useEffect(() => { if (!user) return; (async () => { try {
         const r = await postJsonEndpoint("api/orders.php", { action: "wallet" });
-        if (r && r.data && r.data.success) { setWalletTx(r.data.transactions || []); setSellerBal(r.data.balance_ngn || 0); }
+        if (r && r.data && r.data.success) { setWalletTx(r.data.transactions || []); setSellerBal(r.data.balance_ngn || 0); if (r.data.wallet_ngn != null) setWalletNgn(Number(r.data.wallet_ngn)); }
     } catch (_) {} })(); }, [user]);
     const [orders, setOrders] = React.useState([]);
+    const [orderStats, setOrderStats] = React.useState(null);   // v14.5: true totals from the server (the list holds the newest 50)
     const [iqpScore, setIqpScore] = React.useState(null);
     React.useEffect(() => {
         if (!user) return;
         (async () => {
             try {
                 const { data } = await postJsonEndpoint("api/marketplace.php", { action: "orders" });
-                if (data && data.success && data.orders) setOrders(data.orders);
+                if (data && data.success && data.orders) setOrders(data.orders); if (data && data.success && data.stats) setOrderStats(data.stats);
                 try { const sc = await getJsonEndpoint("api/score.php", { action: "me" }); if (sc && sc.data && sc.data.success && sc.data.iqpscore) setIqpScore(sc.data.iqpscore); } catch(_) {}
             } catch (_) {}
         })();
@@ -64,10 +66,11 @@ const DashboardPage = ({ user, setNav }) => {
         // Stats
         React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(155px,1fr))", gap: 14, marginBottom: 24 } },
             [
-                { icon: "📦", v: String(orders.length || 0), l: "Total Orders" },
-                { icon: "💰", v: "₦" + (orders.reduce((s,o)=>s+Number(o.total||0),0)).toLocaleString(), l: "Total Sales" },
+                { icon: "📦", v: orderStats ? orderStats.orders.toLocaleString("en-NG") : "…", l: "Total Orders" },
+                { icon: "💰", v: orderStats ? ("₦" + orderStats.paid.toLocaleString("en-NG", { minimumFractionDigits: orderStats.paid % 1 ? 2 : 0, maximumFractionDigits: 2 })) : "…",
+                  l: (orderStats ? orderStats.kind === "seller" : (user && SELLER_ROLES.includes(user.role))) ? "Paid sales" : "Total spent" },
                 { icon: "⭐", v: iqpScore ? String(iqpScore.score) : "—", l: "IQPScore™" },
-                { icon: "👛", v: (user && user.wallet_ngn!=null) ? ("₦"+Number(user.wallet_ngn).toLocaleString()) : "₦0", l: "Wallet Balance" },
+                { icon: "👛", v: walletNgn!=null ? ("₦"+walletNgn.toLocaleString("en-NG",{minimumFractionDigits:walletNgn%1?2:0,maximumFractionDigits:2})) : "…", l: "Wallet Balance" },
             ].map(s => React.createElement(Stat, { key: s.l, icon: s.icon, value: s.v, label: s.l }))
         ),
 
@@ -157,12 +160,12 @@ const DashboardPage = ({ user, setNav }) => {
             React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20,marginBottom:20},className:"gr2"},
                 React.createElement("div",{className:"card",style:{padding:24,textAlign:"center"}},
                     React.createElement("div",{style:{fontSize:40,marginBottom:8}},"💰"),
-                    React.createElement("div",{style:{fontSize:28,fontWeight:900,color:"var(--green)"}},(user&&user.wallet_ngn!=null)?("₦"+Number(user.wallet_ngn).toLocaleString()):"₦0"),
+                    React.createElement("div",{style:{fontSize:28,fontWeight:900,color:"var(--green)"}},walletNgn!=null?("₦"+walletNgn.toLocaleString("en-NG",{minimumFractionDigits:walletNgn%1?2:0,maximumFractionDigits:2})):"…"),
                     React.createElement("div",{style:{color:"var(--muted)",fontSize: 14,marginBottom:16}},"NGN Balance"),
                     React.createElement("div",{style:{display:"flex",gap:8,justifyContent:"center"}},
                         (user && SELLER_ROLES.includes(user.role)) ? React.createElement("button", { className:"btn btn-p btn-sm", onClick: () => { setActiveTab("payouts"); window.location.hash = "payouts"; } }, "💸 Go to Payouts") : null
                     ),
-                    React.createElement("p",{style:{color:"var(--muted)",fontSize:13,margin:"12px 0 0",lineHeight:1.45}},"You pay for each order on its own through escrow, so there is nothing to top up. Sellers are paid from Payouts once buyers confirm delivery."
+                    React.createElement("p",{style:{color:"var(--muted)",fontSize:13,margin:"12px 0 0",lineHeight:1.45}},"This is money you can spend at checkout (choose IQP wallet). It comes from top-ups and refunds. Card payments go through escrow for each order. Sellers are paid from Payouts once buyers confirm delivery."
                     )
                 )
             ),
