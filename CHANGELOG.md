@@ -1,5 +1,12 @@
 # Changelog
 
+## v14.8 · Phone numbers from about 170 countries (17 December 2026)
+
+- The country list in every phone box (sign-up, account, checkout) grew from 77 to 172 countries: the rest of Europe
+  (including Poland), the Middle East, Asia, Oceania and the Americas, each with its dialling code and number length.
+- Numbers are still read as local to the chosen country first, so existing Nigerian numbers are read exactly as before.
+- Tests: PhoneTest gains a worldwide case (Poland, Sweden, Australia, Mexico, the Philippines).
+
 ## v14.7 · Read and accept the Terms and Privacy Policy when creating an account (17 December 2026)
 
 - The sign-up form has a tick box: "Click to read and accept our Terms & Conditions and Privacy Policy". It opens the

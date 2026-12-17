@@ -17,6 +17,24 @@ return [
         ];
         foreach ($cases as [$raw, $iso, $want]) t_equal(Phone::e164($raw, $iso), $want, "$raw in $iso");
     },
+    'v14.8: customers worldwide, for example Poland, Sweden, Australia, Mexico and the Philippines' => function () {
+        $cases = [
+            ['512 345 678', 'PL', '+48512345678'],
+            ['070-123 45 67', 'SE', '+46701234567'],
+            ['0412 345 678', 'AU', '+61412345678'],
+            ['55 1234 5678', 'MX', '+525512345678'],
+            ['0917 123 4567', 'PH', '+639171234567'],
+            ['+48 512 345 678', 'NG', '+48512345678'],
+        ];
+        foreach ($cases as [$raw, $iso, $want]) t_equal(Phone::e164($raw, $iso), $want, "$raw in $iso");
+        $isos = array_column(Phone::countries(), 'iso');
+        t_assert(count($isos) >= 170, 'about 170 countries listed, got ' . count($isos));
+        t_equal(count($isos), count(array_unique($isos)), 'no country twice');
+        t_equal(Phone::countryOf('+48512345678'), 'PL', 'a Polish number is Polish');
+        t_equal(Phone::countryOf('+2348031234567'), 'NG', 'Nigeria still Nigeria');
+        t_equal(Phone::e164('0803 123 4567', 'NG'), '+2348031234567', 'Nigerian local form unchanged');
+        t_equal(Phone::e164('703 123 4567', 'NG'), '+2347031234567', 'Nigerian number without its 0 is not read as Russian (+7)');
+    },
     'numbers typed with their country code keep it, whatever country is chosen' => function () {
         t_equal(Phone::e164('+254 712 345 678', 'NG'), '+254712345678', 'plus form');
         t_equal(Phone::e164('00254712345678', 'NG'), '+254712345678', '00 form');
