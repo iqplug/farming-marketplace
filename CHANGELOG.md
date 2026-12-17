@@ -1,5 +1,16 @@
 # Changelog
 
+## v14.7 · Read and accept the Terms and Privacy Policy when creating an account (17 December 2026)
+
+- The sign-up form has a tick box: "Click to read and accept our Terms & Conditions and Privacy Policy". It opens the
+  full text in a window; **Accept** works only after scrolling to the end ("Scroll to the end to continue."). Ticking
+  happens only through Accept. Pressing Create Account without it opens the window.
+- The server refuses a sign-up without acceptance of the current version, and stores `terms_version` and
+  `terms_accepted_at` on the account (migration 035). Change `Legal::VERSION` and `LEGAL_VERSION` together when the text changes.
+- The Terms and Privacy pages and the window show the same text (src/app/31-legal.js).
+- Works with the keyboard (the text takes focus; arrows, Page Down and End scroll; Escape closes) and on phones (full screen).
+- New tests: tests/php/TermsConsentTest.php (4), tests/e2e/test_terms_consent.py (5).
+
 ## v14.6 · Text messages: a provider per country, with one retry (16 December 2026)
 
 - New `.env` lines: `SMS_PROVIDER_<country code>` picks the provider for that country (the longest matching code wins,

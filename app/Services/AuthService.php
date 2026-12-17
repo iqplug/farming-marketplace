@@ -207,6 +207,9 @@ final class AuthService
         if ($error = AuthValidator::registerInput($input)) {
             throw new \InvalidArgumentException($error);
         }
+        if ($error = \IqpBox\Support\Legal::consentError($input['accept_terms'] ?? null)) {
+            throw new \InvalidArgumentException($error);
+        }
 
         if (!LoginThrottle::attempt('register', 10, 3600)) {
             throw new \RuntimeException('Too many sign-ups from this connection. Try again in an hour.');
@@ -226,8 +229,8 @@ final class AuthService
         $hash = PasswordPolicy::hash((string)$input['password']);
         $avatar = AuthValidator::avatarForRole($role);
         $id = (int)$this->users->create($name, $email, $hash, $role, $avatar);
-        \DB::run('UPDATE users SET phone=?, country=? WHERE id=?', [$phone, $country, $id]);
-        if (PhoneCodeService::smsReady()) {
+        \DB::run('UPDATE users SET phone=?, country=?, terms_version=?, terms_accepted_at=NOW() WHERE id=?', [$phone, $country, \IqpBox\Support\Legal::VERSION, $id]);
+        if (PhoneCodeService::smsReady($phone)) {
             try { PhoneCodeService::issue($id, 'verify'); } catch (\DomainException $e) { /* the dashboard offers "Send the code again" */ }
         }
 
