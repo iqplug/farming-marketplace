@@ -191,3 +191,34 @@ def test_admin_sees_applications_and_can_send_one_back(page, fixture_ids):
         php('\\DB::run("DELETE FROM app_settings WHERE setting_key=\'admin_2fa_required\'");' if before == "" else
             '\\DB::run("REPLACE INTO app_settings (setting_key,setting_value) VALUES (\'admin_2fa_required\',?)", ["%s"]);' % before)
     assert php(f'echo \\DB::fetch("SELECT r.status FROM riders r JOIN users u ON u.id=r.user_id WHERE u.email=\'{RIDER}\'")["status"];') == "rejected"
+
+
+def test_new_rider_creates_an_account_inside_the_rider_app(browser, fixture_ids):
+    """v15.3 (owner, 18 Dec): sign-up happens on rider.iqpbox.com itself, not on iqpbox.com/register."""
+    import uuid
+    email = "t-newrider-%s@test.local" % uuid.uuid4().hex[:8]
+    php('\\DB::run("DELETE FROM rate_limits");')
+    c, pg = ctx(browser, BUYER_AT, mobile=True)
+    pg.goto(RBASE + "/", wait_until="networkidle")
+    pg.get_by_role("button", name="New rider? Create your account").click()
+    form = pg.locator("[data-rider=join]")
+    expect(form).to_be_visible()
+    assert "iqpbox.com/register" not in pg.content() and pg.url.startswith(RBASE)
+    form.get_by_role("button", name="Create my account").click()
+    expect(pg.get_by_role("alert")).to_contain_text("Enter your full name")
+    form.get_by_label("Full name (as on your ID)").fill("Tunde New Rider")
+    form.get_by_label("Email").fill(email)
+    form.get_by_label("Phone number (Nigeria)").fill("0803 555 0199")
+    form.get_by_label("Password", exact=True).fill("RiderPass123")
+    form.get_by_label("Password again").fill("RiderPass123")
+    form.get_by_role("checkbox").check()
+    form.get_by_role("button", name="Create my account").click()
+    # signed in: next is the phone code (when texts are set up) or the rider application
+    phone = pg.get_by_role("heading", name="Confirm your phone number")
+    apply = pg.get_by_role("heading", name="Become an IQP Rider")
+    expect(phone.or_(apply)).to_be_visible(timeout=10000)
+    row = php(f'echo json_encode(\\DB::fetch("SELECT role, phone, terms_version FROM users WHERE email=?", ["{email}"]));')
+    assert '"role":"buyer"' in row and '+234803' in row and '"terms_version":"' in row, row
+    assert not pg.errors, pg.errors
+    php(f'\\DB::run("DELETE FROM users WHERE email=?", ["{email}"]);')
+    c.close()

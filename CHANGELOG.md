@@ -1,5 +1,12 @@
 # Changelog
 
+## v15.3.1 · Create your account inside IQP Rider (18 December 2026)
+
+- rider.iqpbox.com now has its own sign-up ("New rider? Create your account"): name, email, phone (Nigeria), password and
+  the Terms/Privacy acceptance, without leaving for iqpbox.com/register. The account is a normal IQP account; the app then
+  asks for the phone code (when texts are set up) and the rider documents. `api/auth.php?action=me` now also returns the
+  current Terms version for apps that sign people up.
+
 ## v15.3 · Sign-in codes, seller farm journeys, new rider app look, Farm World fix (18 December 2026)
 
 - **Sign-in codes on new devices.** After the password, a phone or computer not used for this account in the last 30

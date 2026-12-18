@@ -202,7 +202,7 @@ final class AuthController
             ]);
         }
         // A guest is a normal state, not an error: no 401 on every first page load.
-        JsonResponse::success(['user' => null, 'csrf_token' => csrfToken()]);
+        JsonResponse::success(['user' => null, 'csrf_token' => csrfToken(), 'legal_version' => \IqpBox\Support\Legal::VERSION]);
     }
 
     private function contact(): void

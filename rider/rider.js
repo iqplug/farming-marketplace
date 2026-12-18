@@ -68,7 +68,7 @@
   async function load() {
     try {
       const a = await fetch('/api/auth.php?action=me', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((r) => r.json());
-      S.csrf = a.csrf_token || S.csrf;
+      S.csrf = a.csrf_token || S.csrf; if (a.legal_version) S.legal = a.legal_version;
       if (!a.user) { S.me = null; render(); return; }
       const d = await get('me');
       S.me = d; S.csrf = d.csrf_token || S.csrf;
@@ -218,6 +218,7 @@
       mail.addEventListener('click', busy(mail, $err, async () => { const d = await auth('login_code_resend', { channel: 'email' }); L.code = d.sent_to; L.how = 'email'; toast(d.message); render(); }));
       body.append(f, mail); return wrap;
     }
+    if (L.join) { body.append(joinForm(L)); return wrap; }
     const email = h('input', { id: 'lemail', type: 'email', autocomplete: 'username', required: true, value: L.email || '' });
     const pass = h('input', { id: 'lpass', type: 'password', autocomplete: 'current-password', required: true });
     const b = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
@@ -231,9 +232,49 @@
       if (d.need_code) { L.code = d.sent_to; L.how = d.method || 'email'; render(); return; }
       await load();
     }));
-    body.append(f, h('a', { class: 'btn alt', href: (SITE || '') + '/register', target: SITE ? '_blank' : null, rel: 'noopener' }, 'Create an IQP account'),
-      h('p', { class: 'muted', style: 'margin-top:16px' }, 'New here? Create your account, then come back and sign in. You need a confirmed phone number, your NIN, a photo of your ID and a selfie.'));
+    const join = h('button', { class: 'btn alt', type: 'button' }, 'New rider? Create your account');
+    join.addEventListener('click', () => { L.join = true; render(); window.scrollTo(0, 0); });
+    body.append(f, join, h('p', { class: 'muted', style: 'margin-top:16px' }, 'To ride you need a phone number, your NIN, a photo of your ID and a selfie. Already buy or sell on IQP? Sign in with that account.'));
     return wrap;
+  }
+
+  /** v15.3: create an IQP account without leaving the rider app (the same account works on iqpbox.com). */
+  function joinForm(L) {
+    const $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' });
+    const name = h('input', { id: 'jname', autocomplete: 'name', required: true, maxlength: '80' });
+    const email = h('input', { id: 'jemail', type: 'email', autocomplete: 'email', required: true, value: L.email || '' });
+    const phone = h('input', { id: 'jphone', type: 'tel', autocomplete: 'tel-national', inputmode: 'tel', required: true, placeholder: 'e.g. 0803 123 4567' });
+    const pass = h('input', { id: 'jpass', type: 'password', autocomplete: 'new-password', required: true, minlength: '8' });
+    const pass2 = h('input', { id: 'jpass2', type: 'password', autocomplete: 'new-password', required: true });
+    const ok = h('input', { id: 'jok', type: 'checkbox', required: true });
+    const legal = (SITE || '');
+    const b = h('button', { class: 'btn', type: 'submit' }, 'Create my account');
+    const f = h('form', { class: 'card', novalidate: true, 'data-rider': 'join' }, h('h2', { style: 'margin-top:0' }, 'Create your IQP account'),
+      h('p', { class: 'muted' }, 'One account for IQP Rider and iqpbox.com. Next you confirm your phone and send your rider documents.'),
+      h('label', { for: 'jname' }, 'Full name (as on your ID)'), name,
+      h('label', { for: 'jemail' }, 'Email'), email,
+      h('label', { for: 'jphone' }, 'Phone number (Nigeria)'), phone, h('p', { class: 'hint' }, 'Buyers and sellers call you on this number during a delivery.'),
+      h('label', { for: 'jpass' }, 'Password'), pass, h('p', { class: 'hint' }, 'At least 8 characters, with a letter and a number.'),
+      h('label', { for: 'jpass2' }, 'Password again'), pass2,
+      h('label', { class: 'check', for: 'jok' }, ok, h('span', null, 'I have read and accept the ',
+        h('a', { href: legal + '/terms', target: '_blank', rel: 'noopener' }, 'Terms'), ' and the ', h('a', { href: legal + '/privacy', target: '_blank', rel: 'noopener' }, 'Privacy Policy'), '.')),
+      $err, b);
+    f.addEventListener('submit', busy(b, $err, async () => {
+      const miss = [[name.value.trim().length < 2, name, 'Enter your full name.'], [!/^\S+@\S+\.\S+$/.test(email.value.trim()), email, 'Enter a valid email.'],
+        [phone.value.replace(/\D/g, '').length < 10, phone, 'Enter your phone number.'], [pass.value.length < 8 || !/[A-Za-z]/.test(pass.value) || !/\d/.test(pass.value), pass, 'Use at least 8 characters with a letter and a number.'],
+        [pass.value !== pass2.value, pass2, 'The two passwords are not the same.'], [!ok.checked, ok, 'Tick the box to accept the Terms and Privacy Policy.']].find((m) => m[0]);
+      if (miss) { miss[1].focus(); throw new Error(miss[2]); }
+      if (!S.legal) { const a = await fetch('/api/auth.php?action=me', { credentials: 'same-origin' }).then((r) => r.json()); S.csrf = a.csrf_token || S.csrf; S.legal = a.legal_version; }
+      const d = await auth('register', { name: name.value.trim(), email: email.value.trim(), phone: phone.value, country: 'NG', password: pass.value, password2: pass2.value, confirm_password: pass2.value,
+        role: 'buyer', accept_terms: S.legal || '' });
+      if (d.csrf_token) S.csrf = d.csrf_token;
+      S.login = {};
+      if (d.phone && d.phone.sms_ready && !d.phone.verified) S.phone = { num: phone.value, sent: 'We texted a code to ' + (d.phone.masked || 'your phone') + '.' };
+      toast('Welcome to IQP Rider.'); await load();
+    }));
+    const back = h('button', { class: 'btn alt small', type: 'button', style: 'margin-top:4px' }, 'I already have an account: sign in');
+    back.addEventListener('click', () => { L.join = false; render(); });
+    return h('div', null, f, back);
   }
 
   /** Confirm the phone number inside the app (texted code), since buyers and sellers call riders. */
