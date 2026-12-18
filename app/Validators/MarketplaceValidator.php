@@ -43,6 +43,12 @@ final class MarketplaceValidator
             'address' => sanitize($input['address'] ?? ''),
             'notes' => sanitize($input['notes'] ?? ''),
         ];
+        // v15.0 IQP Rider: the buyer's pin and the sellers they chose a rider for (checked again when the order is made)
+        $lat = $input['drop_lat'] ?? null; $lng = $input['drop_lng'] ?? null;
+        if (is_numeric($lat) && is_numeric($lng)) { $shipping['drop_lat'] = (float)$lat; $shipping['drop_lng'] = (float)$lng; }
+        $rs = $input['rider_sellers'] ?? [];
+        if (is_string($rs)) $rs = $rs === '' ? [] : explode(',', $rs);
+        $shipping['rider_sellers'] = array_values(array_filter(array_map('intval', (array)$rs), fn($v) => $v > 0));
         if ($shipping['name'] === '' || $shipping['email'] === '' || $shipping['address'] === '') {
             return ['error' => 'Name, email, and delivery address are required.', 'shipping' => $shipping];
         }

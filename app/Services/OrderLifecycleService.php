@@ -46,6 +46,7 @@ final class OrderLifecycleService
             if ($status === 'refunded' && $o['payment_status'] === 'paid') {
                 \DB::run('UPDATE orders SET payment_status="refunded" WHERE id=?', [$orderId]);
                 EscrowService::refundOrder($orderId, isset($actor['id']) ? (int)$actor['id'] : 0);
+                RiderService::refundOrder($orderId);   // v15.0: the rider fee is not in escrow, so it is refunded here
             }
             self::event($orderId, isset($actor['id']) ? (int)$actor['id'] : null, 'order_' . $status, $o['status'], $status, ['reason' => $reason]);
         });

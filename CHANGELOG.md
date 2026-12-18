@@ -1,5 +1,44 @@
 # Changelog
 
+## v15.0 · IQP Rider: riders collect from sellers and deliver to buyers (18 December 2026)
+
+Design: `docs/superpowers/specs/2026-12-18-iqp-rider-design.md`.
+
+- **Rider app at `/rider/`.** An installable web app (add to home screen) for cheap Android phones, same IQP account.
+  Riders apply with their NIN, a photo of their ID and a selfie; staff approve them. An approved rider goes online
+  (location is read only while the app is open), sees deliveries near them with the fee, trip distance and items (no
+  phone numbers or addresses before accepting), takes one, gets directions and the seller's phone, collects with the
+  seller's 4-digit pickup code, then sees the buyer and delivers with the buyer's 6-digit handover code (or leaves a
+  photo if the buyer is out). Earnings show in the app and are withdrawn to a bank account in the rider's own name
+  through the existing payout flow.
+- **Checkout.** "📍 Deliver to where I am now" shows, for each seller, the IQP Rider fee (base + per km on the
+  distance estimate) or why a rider is not available. The fee is worked out again on the server, held with the order
+  and kept out of the sellers' escrow; the rider earns it only when the buyer's code is entered. Gifts keep seller
+  delivery for now.
+- **Sellers** set their pickup point in Dashboard → Seller tools, and see the pickup code on the order page once a rider
+  has accepted. Buyers see the rider's first name, vehicle and progress on the order page.
+- **Admin → Riders** (`/admin/riders.php`): applications with ID photo and selfie, full NIN on request, approve, send
+  back with a reason, suspend; delivery rates; recent deliveries. **The rates are starting values (₦800 base, ₦150/km,
+  50 km max, ×1.3 road allowance, 3 deliveries at once), not market rates: review them before launch.**
+- **Refunds:** the rider fee is not in the sellers' escrow, so refunding a paid order now also refunds unearned rider
+  fees for deliveries not yet collected (REFUND ledger entry) and cancels them. If a rider already has the goods, the
+  fee is not refunded automatically: staff get a notice to decide.
+- The 10-minute cron reopens deliveries not collected within 2 hours, cancels those of cancelled orders and pays
+  photo-only drops once the order is delivered.
+- **Location was blocked site-wide.** The security header said `geolocation=()`, so no page could read the phone's
+  location (this also silently stopped the GPS reading in the seller handover since v13). It is now
+  `geolocation=(self)`: only iqpbox.com's own pages may ask.
+- Private photos share one helper (`app/Support/PrivatePhoto.php`) for chat photos and rider documents
+  (`storage/rider/`, served only to the rider and staff). NINs are encrypted with a key derived from APP_KEY.
+- `/login?next=/rider/` (and `/register`) return people to the rider app after signing in; only `/rider/` and
+  `/world/` are accepted as destinations.
+- Migration 037 (riders, rider_pickup_points, rider_jobs, rider_code_tries, orders.drop_lat/drop_lng, rider rates).
+- Tests: tests/php/RiderTest.php (13), tests/e2e/test_rider.py (4, including the full seller → buyer → rider →
+  delivery journey in three browsers). All suites: PHP 288, site browser tests 109. The rider app's screens pass the
+  axe accessibility checks.
+- Not built yet: live rider tracking on a map for buyers, push notifications, several orders in one trip, cash on
+  delivery, rider ratings, a Play Store version. Not tested on a real phone or with a real payout.
+
 ## v14.9 · Farm World: lifelike men and women, photos in private chat, working 3D checkout (17 December 2026)
 
 - **People look like people.** Your avatar and the passers-by near you are now lifelike men and women with real faces,

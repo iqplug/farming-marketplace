@@ -17,7 +17,8 @@ final class SecurityHeaders
         header('X-XSS-Protection: 0');
         header('Referrer-Policy: strict-origin-when-cross-origin');
         // microphone=(self): the IQP assistant's voice input (speech recognition) needs it on our own pages (checkup F-01).
-        header('Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()');
+        // geolocation=(self): IQP Rider checkout pins, rider app and handover GPS (v15.0); no other site may ask
+        header('Permissions-Policy: camera=(), microphone=(self), geolocation=(self), payment=(), usb=()');
 
         header('Content-Security-Policy: ' . self::csp());
 

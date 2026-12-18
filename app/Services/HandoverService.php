@@ -13,7 +13,8 @@ final class HandoverService
 {
     public const MAX_TRIES = 5;
 
-    private static function secret(): string
+    /** Server secret for codes (APP_KEY, else a stored random one). Also used by RiderService for pickup codes. */
+    public static function secret(): string
     {
         $k = (string)getenv('APP_KEY');
         if (strlen($k) >= 16) return $k;

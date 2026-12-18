@@ -83,14 +83,11 @@ final class ChatService
         return ['id' => $id, 'body' => $body];
     }
     /* ───────────── v14.9: photos in private messages ───────────── */
-    private const DM_PHOTO_MAX_BYTES = 8 * 1024 * 1024;
     private const DM_PHOTO_MAX_SIDE = 1280;
 
     public static function dmPhotoDir(): string
     {
-        $d = dirname(__DIR__, 2) . '/storage/dm';
-        if (!is_dir($d)) @mkdir($d, 0750, true);
-        return $d;
+        return \IqpBox\Support\PrivatePhoto::dir('dm');
     }
 
     /**
@@ -108,33 +105,7 @@ final class ChatService
         $n = (int)(\DB::fetch('SELECT COUNT(*) n FROM world_dm WHERE sender=? AND photo IS NOT NULL AND created_at > (NOW() - INTERVAL 10 MINUTE)', [$uid])['n'] ?? 0);
         if ($n >= 6) throw new \InvalidArgumentException('Slow down: you can send 6 photos every 10 minutes.');
         if (!is_file($tmpFile) || filesize($tmpFile) === 0) throw new \InvalidArgumentException('Choose a photo to send.');
-        if (filesize($tmpFile) > self::DM_PHOTO_MAX_BYTES) throw new \InvalidArgumentException('That photo is too large (8 MB at most).');
-        $info = @getimagesize($tmpFile);
-        $type = $info[2] ?? 0;
-        $src = match ($type) {
-            IMAGETYPE_JPEG => @imagecreatefromjpeg($tmpFile),
-            IMAGETYPE_PNG => @imagecreatefrompng($tmpFile),
-            IMAGETYPE_WEBP => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($tmpFile) : false,
-            default => false,
-        };
-        if (!$src) throw new \InvalidArgumentException('That file is not a photo. Send a JPEG, PNG or WebP picture.');
-        // phone photos are often stored sideways with a rotation note: turn them upright before the note is dropped
-        if ($type === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
-            $o = (int)((@exif_read_data($tmpFile) ?: [])['Orientation'] ?? 1);
-            $rot = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
-            if ($rot) { $r = imagerotate($src, $rot, 0); if ($r) { imagedestroy($src); $src = $r; } }
-        }
-        [$w, $h] = [imagesx($src), imagesy($src)];
-        $k = min(1, self::DM_PHOTO_MAX_SIDE / max($w, $h));
-        $nw = max(1, (int)round($w * $k)); $nh = max(1, (int)round($h * $k));
-        $out = imagecreatetruecolor($nw, $nh);
-        imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
-        imagecopyresampled($out, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
-        imagedestroy($src);
-        $name = bin2hex(random_bytes(16)) . '.jpg';
-        $ok = @imagejpeg($out, self::dmPhotoDir() . '/' . $name, 82);
-        imagedestroy($out);
-        if (!$ok) { error_log('dm photo: storage/dm is not writable'); throw new \InvalidArgumentException('The photo could not be saved right now. Please try again later.'); }
+        $name = \IqpBox\Support\PrivatePhoto::save($tmpFile, 'dm', self::DM_PHOTO_MAX_SIDE);
         [$a, $b] = $uid < $to ? [$uid, $to] : [$to, $uid];
         $id = (int)\DB::insert('INSERT INTO world_dm (a_user,b_user,sender,body,stall_id,photo) VALUES (?,?,?,?,?,?)', [$a, $b, $uid, '📷 Photo', $stallId ?: null, $name]);
         if ($stallId) \DB::run('INSERT INTO world_stall_daily (stall_id,day,chats) VALUES (?,CURDATE(),1) ON DUPLICATE KEY UPDATE chats=chats+1', [$stallId]);

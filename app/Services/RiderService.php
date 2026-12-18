@@ -1,0 +1,508 @@
+<?php
+
+namespace IqpBox\Services;
+
+use IqpBox\Support\PrivatePhoto;
+
+/**
+ * v15.0 IQP Rider. Approved riders pick up goods from a seller's pickup point and deliver them to the buyer.
+ * Design: docs/superpowers/specs/2026-12-18-iqp-rider-design.md
+ *
+ * - Fee = base + per km × (straight line × road factor), rates in app_settings (Admin → Riders). The buyer pays it at
+ *   checkout; it is part of orders.shipping_cost, stored per job and kept out of the sellers' escrow (EscrowService::split).
+ * - A job is open once its order is paid. One rider claims it (atomic). Before accepting a rider sees distances, fee and
+ *   items, never phones or addresses; after accepting, the pickup; after pickup, the buyer.
+ * - Pickup: the rider enters the seller's 4-digit pickup code; that dispatches the seller's part (TradeService::dispatch).
+ * - Delivery: the rider enters the buyer's 6-digit handover code (HandoverService::confirm). The fee is then earned and
+ *   joins the rider's payout balance (PayoutService::balance). A photo-only drop is earned when the order is delivered.
+ * - settle() (10-minute cron): reopens jobs not picked up within 2 hours, cancels jobs of cancelled orders and pays
+ *   photo-only drops whose order is now delivered.
+ */
+final class RiderService
+{
+    public const VEHICLES = ['bike' => 'Motorbike', 'tricycle' => 'Tricycle (keke)', 'car' => 'Car', 'van' => 'Van / pickup'];
+    private const MAX_TRIES = 5;
+    private const PICKUP_HOURS = 2;
+    private const SEE_RADIUS_KM = 40;
+
+    /** @return array{base_fee:float,per_km:float,max_km:float,road_factor:float,max_active:int} */
+    public static function settings(): array
+    {
+        $rows = \DB::fetchAll("SELECT setting_key k, setting_value v FROM app_settings WHERE setting_key LIKE 'rider\\_%'");
+        $s = array_column($rows, 'v', 'k');
+        return [
+            'base_fee' => max(0.0, (float)($s['rider_base_fee'] ?? 800)),
+            'per_km' => max(0.0, (float)($s['rider_per_km'] ?? 150)),
+            'max_km' => max(1.0, (float)($s['rider_max_km'] ?? 50)),
+            'road_factor' => min(3.0, max(1.0, (float)($s['rider_road_factor'] ?? 1.3))),
+            'max_active' => max(1, (int)($s['rider_max_active'] ?? 3)),
+        ];
+    }
+
+    public static function saveSettings(array $in, int $adminId): array
+    {
+        $map = ['base_fee' => [0, 100000], 'per_km' => [0, 10000], 'max_km' => [1, 1000], 'road_factor' => [1, 3], 'max_active' => [1, 20]];
+        foreach ($map as $k => [$lo, $hi]) {
+            if (!isset($in[$k]) || $in[$k] === '') continue;
+            if (!is_numeric($in[$k]) || (float)$in[$k] < $lo || (float)$in[$k] > $hi) throw new \DomainException("$k must be a number from $lo to $hi.");
+            \DB::run('INSERT INTO app_settings (setting_key, setting_value, updated_by) VALUES (?,?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value), updated_by=VALUES(updated_by)',
+                ['rider_' . $k, (string)(0 + $in[$k]), $adminId]);
+        }
+        return self::settings();
+    }
+
+    // ── distance and fee ──────────────────────────────────────────────
+
+    private static function okLatLng($lat, $lng): bool
+    {
+        return is_numeric($lat) && is_numeric($lng) && abs((float)$lat) <= 90 && abs((float)$lng) <= 180 && !((float)$lat == 0.0 && (float)$lng == 0.0);
+    }
+
+    /** Straight-line kilometres (haversine). */
+    public static function straightKm(float $a1, float $o1, float $a2, float $o2): float
+    {
+        $r = 6371.0; $dA = deg2rad($a2 - $a1); $dO = deg2rad($o2 - $o1);
+        $h = sin($dA / 2) ** 2 + cos(deg2rad($a1)) * cos(deg2rad($a2)) * sin($dO / 2) ** 2;
+        return 2 * $r * asin(min(1, sqrt($h)));
+    }
+
+    /** Road estimate: straight line × road factor, rounded up to 0.1 km (at least 0.5 km). */
+    public static function roadKm(float $a1, float $o1, float $a2, float $o2): float
+    {
+        return max(0.5, ceil(self::straightKm($a1, $o1, $a2, $o2) * self::settings()['road_factor'] * 10) / 10);
+    }
+
+    /**
+     * What IQP Rider would cost for each seller, from their pickup point to the buyer's location.
+     * @param list<int> $sellerIds
+     * @return array<int,array{available:bool,km:float,fee:float,why:string,pickup?:array}>
+     */
+    public static function quote(array $sellerIds, $lat, $lng): array
+    {
+        $s = self::settings(); $out = [];
+        foreach (array_unique(array_map('intval', $sellerIds)) as $sid) {
+            $p = self::pickupPoint($sid);
+            if (!$p) { $out[$sid] = ['available' => false, 'km' => 0.0, 'fee' => 0.0, 'why' => 'This seller has not set a pickup point for riders yet.']; continue; }
+            if (!self::okLatLng($lat, $lng)) { $out[$sid] = ['available' => false, 'km' => 0.0, 'fee' => 0.0, 'why' => 'Share your location to see the rider fee.']; continue; }
+            $km = self::roadKm((float)$p['lat'], (float)$p['lng'], (float)$lat, (float)$lng);
+            if ($km > $s['max_km']) { $out[$sid] = ['available' => false, 'km' => $km, 'fee' => 0.0, 'why' => 'About ' . $km . ' km away; IQP Rider goes up to ' . $s['max_km'] . ' km.']; continue; }
+            $out[$sid] = ['available' => true, 'km' => $km, 'fee' => round($s['base_fee'] + $s['per_km'] * $km, 2), 'why' => '', 'pickup' => $p];
+        }
+        return $out;
+    }
+
+    /** Quote for the sellers in a buyer's cart (for the checkout page). */
+    public static function quoteCart(int $buyerId, $lat, $lng): array
+    {
+        $sellers = array_map('intval', array_column(\DB::fetchAll('SELECT DISTINCT p.seller_id FROM cart c JOIN products p ON p.id=c.product_id WHERE c.user_id=? AND p.status="active"', [$buyerId]), 'seller_id'));
+        $q = self::quote($sellers, $lat, $lng);
+        $names = $sellers ? array_column(\DB::fetchAll('SELECT id, name FROM users WHERE id IN (' . implode(',', array_fill(0, count($sellers), '?')) . ')', $sellers), 'name', 'id') : [];
+        $out = [];
+        foreach ($q as $sid => $r) { unset($r['pickup']); $out[] = ['seller_id' => $sid, 'seller' => (string)($names[$sid] ?? ''), ...$r]; }
+        return $out;
+    }
+
+    /**
+     * For OrderRepository: which of the chosen sellers really get a rider, and the total fee.
+     * @param list<int> $cartSellers sellers in the order; @param list<int> $chosen sellers the buyer ticked
+     * @return array{fee:float,jobs:list<array>}
+     */
+    public static function planForOrder(array $cartSellers, array $chosen, $lat, $lng): array
+    {
+        $chosen = array_values(array_intersect(array_map('intval', $chosen), array_map('intval', $cartSellers)));
+        if (!$chosen || !self::okLatLng($lat, $lng)) return ['fee' => 0.0, 'jobs' => []];
+        $jobs = []; $fee = 0.0;
+        foreach (self::quote($chosen, $lat, $lng) as $sid => $q) {
+            if (!$q['available']) continue;
+            $jobs[] = ['seller_id' => $sid, 'km' => $q['km'], 'fee' => $q['fee'], 'pickup' => $q['pickup'], 'drop_lat' => (float)$lat, 'drop_lng' => (float)$lng];
+            $fee += $q['fee'];
+        }
+        return ['fee' => round($fee, 2), 'jobs' => $jobs];
+    }
+
+    /** Inside the order's transaction: one job per planned seller. */
+    public static function createJobs(int $orderId, array $plan): void
+    {
+        foreach ($plan['jobs'] as $j) {
+            \DB::insert('INSERT INTO rider_jobs (order_id, seller_id, pickup_lat, pickup_lng, pickup_address, drop_lat, drop_lng, km, fee) VALUES (?,?,?,?,?,?,?,?,?)',
+                [$orderId, $j['seller_id'], $j['pickup']['lat'], $j['pickup']['lng'], $j['pickup']['address'], round($j['drop_lat'], 6), round($j['drop_lng'], 6), $j['km'], $j['fee']]);
+        }
+    }
+
+    /** Total rider fees charged on an order, in kobo (EscrowService keeps it out of the sellers' shares). */
+    public static function orderFeesKobo(int $orderId): int
+    {
+        if (!dbTableExists('rider_jobs')) return 0;
+        return (int)round((float)(\DB::fetch('SELECT COALESCE(SUM(fee),0) f FROM rider_jobs WHERE order_id=?', [$orderId])['f'] ?? 0) * 100);
+    }
+
+    // ── seller pickup point ───────────────────────────────────────────
+
+    public static function setPickupPoint(int $sellerId, $lat, $lng, string $address): array
+    {
+        if (!self::okLatLng($lat, $lng)) throw new \DomainException('Set the pickup point on your location first.');
+        $address = trim(preg_replace('/\s+/', ' ', strip_tags($address)));
+        if (mb_strlen($address) < 5) throw new \DomainException('Describe where riders collect the goods (for example "Bodija Market, gate 2, shop 14").');
+        \DB::run('INSERT INTO rider_pickup_points (seller_id, lat, lng, address) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE lat=VALUES(lat), lng=VALUES(lng), address=VALUES(address)',
+            [$sellerId, round((float)$lat, 6), round((float)$lng, 6), mb_substr($address, 0, 255)]);
+        return self::pickupPoint($sellerId);
+    }
+
+    public static function pickupPoint(int $sellerId): ?array
+    {
+        if (!dbTableExists('rider_pickup_points')) return null;
+        $p = \DB::fetch('SELECT lat, lng, address, updated_at FROM rider_pickup_points WHERE seller_id=?', [$sellerId]);
+        return $p ? ['lat' => (float)$p['lat'], 'lng' => (float)$p['lng'], 'address' => $p['address'], 'updated_at' => $p['updated_at']] : null;
+    }
+
+    // ── riders: apply, review, status ─────────────────────────────────
+
+    private static function key(): string
+    {
+        $k = (string)getenv('APP_KEY');
+        if (strlen($k) < 32 || !function_exists('sodium_crypto_secretbox')) throw new \DomainException('Rider sign-up is not available yet: the site needs APP_KEY set (ask the IQP team).');
+        return sodium_crypto_generichash('iqp-rider-nin|' . $k, '', SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
+    }
+
+    public static function decryptNin(string $blob): ?string
+    {
+        $n = substr($blob, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        $p = @sodium_crypto_secretbox_open(substr($blob, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), $n, self::key());
+        return $p === false ? null : $p;
+    }
+
+    public static function apply(int $userId, array $in, string $idTmp, string $selfieTmp): array
+    {
+        $cur = \DB::fetch('SELECT status FROM riders WHERE user_id=?', [$userId]);
+        if ($cur && in_array($cur['status'], ['applied', 'approved'], true)) throw new \DomainException($cur['status'] === 'approved' ? 'You are already an IQP Rider.' : 'Your application is being checked.');
+        if ($cur && $cur['status'] === 'suspended') throw new \DomainException('Your rider account is suspended. Contact the IQP team.');
+        $nin = preg_replace('/\D/', '', (string)($in['nin'] ?? ''));
+        if (strlen($nin) !== 11) throw new \DomainException('Enter your 11-digit NIN.');
+        $vehicle = (string)($in['vehicle'] ?? '');
+        if (!isset(self::VEHICLES[$vehicle])) throw new \DomainException('Choose your vehicle.');
+        $plate = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', (string)($in['plate'] ?? '')));
+        $state = trim(strip_tags((string)($in['state'] ?? '')));
+        if (mb_strlen($state) < 2) throw new \DomainException('Choose the state you ride in.');
+        $lga = trim(strip_tags((string)($in['lga'] ?? '')));
+        if (!$idTmp) throw new \DomainException('Add a photo of your ID card (NIN slip, driver\'s licence, voter\'s card or passport).');
+        if (!$selfieTmp) throw new \DomainException('Add a selfie: a clear photo of your face.');
+        $key = self::key();
+        $idPhoto = self::photo($idTmp, 'ID card'); $selfie = self::photo($selfieTmp, 'selfie');
+        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        $enc = $nonce . sodium_crypto_secretbox($nin, $nonce, $key);
+        if ($cur) foreach (['id_photo', 'selfie'] as $c) { $old = \DB::fetch("SELECT $c f FROM riders WHERE user_id=?", [$userId])['f'] ?? null; if ($p = PrivatePhoto::path('rider', $old)) @unlink($p); }
+        \DB::run('INSERT INTO riders (user_id, status, nin_enc, nin_last4, id_photo, selfie, vehicle, plate, state, lga) VALUES (?,"applied",?,?,?,?,?,?,?,?)
+                  ON DUPLICATE KEY UPDATE status="applied", nin_enc=VALUES(nin_enc), nin_last4=VALUES(nin_last4), id_photo=VALUES(id_photo), selfie=VALUES(selfie),
+                  vehicle=VALUES(vehicle), plate=VALUES(plate), state=VALUES(state), lga=VALUES(lga), reject_reason=NULL, reviewed_by=NULL, reviewed_at=NULL',
+            [$userId, $enc, substr($nin, -4), $idPhoto, $selfie, $vehicle, mb_substr($plate, 0, 16) ?: null, mb_substr($state, 0, 64), mb_substr($lga, 0, 64) ?: null]);
+        if (function_exists('notifyAdmin')) notifyAdmin('New IQP Rider application', 'A rider applied. Check their ID and selfie in Admin → Riders.');
+        return self::me($userId);
+    }
+
+    private static function photo(string $tmp, string $what): string
+    {
+        try { return PrivatePhoto::save($tmp, 'rider', 1600); }
+        catch (\InvalidArgumentException $e) { throw new \DomainException('Your ' . $what . ': ' . $e->getMessage()); }
+    }
+
+    public static function review(int $adminId, int $userId, bool $approve, string $reason = ''): void
+    {
+        $reason = trim(strip_tags($reason));
+        if (!$approve && mb_strlen($reason) < 5) throw new \DomainException('Say why, so the rider can fix it (for example "the selfie is blurred").');
+        $to = $approve ? 'approved' : 'rejected';
+        if (\DB::run('UPDATE riders SET status=?, reject_reason=?, reviewed_by=?, reviewed_at=NOW() WHERE user_id=? AND status IN ("applied","approved","suspended","rejected")',
+                [$to, $approve ? null : mb_substr($reason, 0, 255), $adminId, $userId]) !== 1 && !\DB::fetch('SELECT 1 x FROM riders WHERE user_id=? AND status=?', [$userId, $to])) throw new \DomainException('Rider not found.');
+        if (!$approve) \DB::run('UPDATE riders SET online=0 WHERE user_id=?', [$userId]);
+        if (function_exists('createNotification')) createNotification($userId, 'system', $approve ? 'You are an IQP Rider' : 'Your rider application needs a fix',
+            $approve ? 'Open the IQP Rider app, go online and take your first delivery.' : 'Reason: ' . $reason . '. Fix it and apply again in the IQP Rider app.', '/rider/');
+    }
+
+    public static function suspend(int $adminId, int $userId, string $reason): void
+    {
+        if (mb_strlen(trim($reason)) < 5) throw new \DomainException('Say why the rider is suspended.');
+        \DB::run('UPDATE riders SET status="suspended", online=0, reject_reason=?, reviewed_by=?, reviewed_at=NOW() WHERE user_id=?', [mb_substr(trim(strip_tags($reason)), 0, 255), $adminId, $userId]);
+    }
+
+    public static function me(int $userId): array
+    {
+        $r = dbTableExists('riders') ? \DB::fetch('SELECT status, vehicle, plate, state, lga, online, reject_reason, created_at FROM riders WHERE user_id=?', [$userId]) : null;
+        $earned = (float)(\DB::fetch('SELECT COALESCE(SUM(fee),0) f FROM rider_jobs WHERE rider_id=? AND earned_at IS NOT NULL', [$userId])['f'] ?? 0);
+        $done = (int)(\DB::fetch("SELECT COUNT(*) n FROM rider_jobs WHERE rider_id=? AND status IN ('delivered','dropped')", [$userId])['n'] ?? 0);
+        return ['rider' => $r ? ['status' => $r['status'], 'vehicle' => $r['vehicle'], 'vehicle_label' => self::VEHICLES[$r['vehicle']] ?? $r['vehicle'], 'plate' => $r['plate'],
+                'state' => $r['state'], 'lga' => $r['lga'], 'online' => (bool)$r['online'], 'reason' => $r['reject_reason'], 'since' => $r['created_at']] : null,
+            'earned_total' => $earned, 'deliveries' => $done, 'vehicles' => self::VEHICLES, 'settings' => self::settings()];
+    }
+
+    private static function requireApproved(int $riderId): array
+    {
+        $r = \DB::fetch('SELECT * FROM riders WHERE user_id=?', [$riderId]);
+        if (!$r || $r['status'] !== 'approved') throw new \DomainException('Only approved IQP Riders can do this.');
+        return $r;
+    }
+
+    public static function setOnline(int $riderId, bool $online, $lat, $lng): void
+    {
+        self::requireApproved($riderId);
+        $ok = self::okLatLng($lat, $lng);
+        \DB::run('UPDATE riders SET online=?, lat=?, lng=?, loc_at=IF(?, NOW(), loc_at) WHERE user_id=?',
+            [$online ? 1 : 0, $ok ? round((float)$lat, 6) : null, $ok ? round((float)$lng, 6) : null, $ok ? 1 : 0, $riderId]);
+    }
+
+    // ── jobs ──────────────────────────────────────────────────────────
+
+    private const PAID_OPEN = "o.payment_status='paid' AND o.status NOT IN ('cancelled','refunded')";
+
+    /** Items of one seller's part, as "2 × Tomatoes (kg)". */
+    private static function items(int $orderId, int $sellerId): array
+    {
+        return array_map(fn($r) => (int)$r['qty'] . ' × ' . $r['product_name'] . ($r['unit'] ? ' (' . $r['unit'] . ')' : ''),
+            \DB::fetchAll('SELECT product_name, unit, qty FROM order_items WHERE order_id=? AND seller_id=? ORDER BY id', [$orderId, $sellerId]));
+    }
+
+    /** Open jobs near the rider (within 40 km of the pickup), nearest first. No phones or addresses. */
+    public static function openJobs(int $riderId, $lat, $lng): array
+    {
+        self::requireApproved($riderId);
+        $rows = \DB::fetchAll('SELECT j.id, j.order_id, j.seller_id, j.km, j.fee, j.pickup_lat, j.pickup_lng, j.drop_lat, j.drop_lng, j.created_at, u.name AS seller
+                               FROM rider_jobs j JOIN orders o ON o.id=j.order_id JOIN users u ON u.id=j.seller_id
+                               WHERE j.status="open" AND ' . self::PAID_OPEN . ' ORDER BY j.id DESC LIMIT 200');
+        $here = self::okLatLng($lat, $lng);
+        $out = [];
+        foreach ($rows as $r) {
+            $to = $here ? round(self::straightKm((float)$lat, (float)$lng, (float)$r['pickup_lat'], (float)$r['pickup_lng']), 1) : null;
+            if ($to !== null && $to > self::SEE_RADIUS_KM) continue;
+            $out[] = ['id' => (int)$r['id'], 'order_id' => (int)$r['order_id'], 'seller' => $r['seller'], 'fee' => (float)$r['fee'], 'trip_km' => (float)$r['km'],
+                'to_pickup_km' => $to, 'items' => self::items((int)$r['order_id'], (int)$r['seller_id']), 'posted' => $r['created_at']];
+        }
+        usort($out, fn($a, $b) => ($a['to_pickup_km'] ?? 1e9) <=> ($b['to_pickup_km'] ?? 1e9));
+        return $out;
+    }
+
+    public static function accept(int $riderId, int $jobId): void
+    {
+        self::requireApproved($riderId);
+        $s = self::settings();
+        $pdo = \DB::conn(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();
+        try {
+            \DB::fetch('SELECT user_id FROM riders WHERE user_id=? FOR UPDATE', [$riderId]);   // one claim at a time per rider
+            $busy = (int)\DB::fetch("SELECT COUNT(*) n FROM rider_jobs WHERE rider_id=? AND status IN ('accepted','picked_up')", [$riderId])['n'];
+            if ($busy >= $s['max_active']) throw new \DomainException('You can carry ' . $s['max_active'] . ' deliveries at a time. Finish one first.');
+            $n = \DB::run('UPDATE rider_jobs j JOIN orders o ON o.id=j.order_id SET j.rider_id=?, j.status="accepted", j.accepted_at=NOW()
+                           WHERE j.id=? AND j.status="open" AND j.rider_id IS NULL AND ' . self::PAID_OPEN, [$riderId, $jobId]);
+            if ($n !== 1) throw new \DomainException('Another rider has taken this delivery.');
+            if ($own) $pdo->commit();
+        } catch (\Throwable $e) { if ($own && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        $j = self::job($jobId);
+        $name = self::firstName($riderId);
+        if (function_exists('createNotification')) {
+            createNotification((int)$j['seller_id'], 'order', 'An IQP Rider is coming for ' . $j['order_ref'],
+                $name . ' will collect the goods. Give them your pickup code only when you hand the goods over.', '/orders/' . rawurlencode($j['order_ref']));
+            createNotification((int)$j['buyer_id'], 'order', 'A rider took your delivery', $name . ' will collect ' . $j['order_ref'] . ' from the seller.', '/orders/' . rawurlencode($j['order_ref']));
+        }
+    }
+
+    /** Give a job back before pickup. */
+    public static function release(int $riderId, int $jobId): void
+    {
+        if (\DB::run('UPDATE rider_jobs SET rider_id=NULL, status="open", accepted_at=NULL WHERE id=? AND rider_id=? AND status="accepted"', [$jobId, $riderId]) !== 1)
+            throw new \DomainException('You can only give back a delivery you have not picked up.');
+    }
+
+    private static function job(int $jobId): array
+    {
+        $j = \DB::fetch('SELECT j.*, o.order_ref, o.buyer_id, o.shipping_name, o.shipping_phone, o.shipping_addr, o.status AS order_status FROM rider_jobs j JOIN orders o ON o.id=j.order_id WHERE j.id=?', [$jobId]);
+        if (!$j) throw new \DomainException('Delivery not found.');
+        return $j;
+    }
+
+    private static function ownJob(int $riderId, int $jobId, string $status): array
+    {
+        $j = self::job($jobId);
+        if ((int)$j['rider_id'] !== $riderId) throw new \DomainException('Delivery not found.');
+        if ($j['status'] !== $status) throw new \DomainException(match ($j['status']) {
+            'accepted' => 'Collect the goods first: enter the seller\'s pickup code.',
+            'picked_up' => 'You already collected this delivery.',
+            'delivered', 'dropped' => 'This delivery is not open any more: it was already delivered.',
+            'cancelled' => 'This delivery was cancelled.',
+            default => 'This delivery is not open any more.',
+        });
+        return $j;
+    }
+
+    private static function firstName(int $uid): string
+    {
+        $n = trim((string)(\DB::fetch('SELECT name FROM users WHERE id=?', [$uid])['name'] ?? 'Your rider'));
+        return explode(' ', $n)[0] ?: 'Your rider';
+    }
+
+    /** The rider's current deliveries, with what they may see at each step. */
+    public static function active(int $riderId): array
+    {
+        $rows = \DB::fetchAll("SELECT j.*, o.order_ref, o.shipping_name, o.shipping_phone, o.shipping_addr, u.name AS seller, u.phone AS seller_phone
+                               FROM rider_jobs j JOIN orders o ON o.id=j.order_id JOIN users u ON u.id=j.seller_id
+                               WHERE j.rider_id=? AND j.status IN ('accepted','picked_up') ORDER BY j.accepted_at", [$riderId]);
+        return array_map(function ($r) {
+            $after = $r['status'] === 'picked_up';
+            return ['id' => (int)$r['id'], 'status' => $r['status'], 'order_ref' => $r['order_ref'], 'fee' => (float)$r['fee'], 'trip_km' => (float)$r['km'],
+                'seller' => $r['seller'], 'seller_phone' => $r['seller_phone'], 'pickup_address' => $r['pickup_address'],
+                'pickup_lat' => (float)$r['pickup_lat'], 'pickup_lng' => (float)$r['pickup_lng'],
+                'items' => self::items((int)$r['order_id'], (int)$r['seller_id']),
+                'buyer' => $after ? $r['shipping_name'] : null, 'buyer_phone' => $after ? $r['shipping_phone'] : null, 'drop_address' => $after ? $r['shipping_addr'] : null,
+                'drop_lat' => $after ? (float)$r['drop_lat'] : null, 'drop_lng' => $after ? (float)$r['drop_lng'] : null,
+                'accepted_at' => $r['accepted_at'], 'picked_up_at' => $r['picked_up_at']];
+        }, $rows);
+    }
+
+    /** The 4-digit code the seller gives the rider at handover (shown to the seller only). */
+    public static function pickupCode(int $jobId): string
+    {
+        $n = hexdec(substr(hash_hmac('sha256', 'rider-pickup:' . $jobId, HandoverService::secret()), 0, 10)) % 10000;
+        return str_pad((string)$n, 4, '0', STR_PAD_LEFT);
+    }
+
+    private static function checkTries(int $jobId): void
+    {
+        $wrong = (int)\DB::fetch('SELECT COUNT(*) n FROM rider_code_tries WHERE job_id=? AND ok=0 AND created_at > NOW() - INTERVAL 1 HOUR', [$jobId])['n'];
+        if ($wrong >= self::MAX_TRIES) throw new \DomainException('Too many wrong codes. Try again in an hour, or call the IQP team.');
+    }
+
+    public static function pickup(int $riderId, int $jobId, string $code): void
+    {
+        $j = self::ownJob($riderId, $jobId, 'accepted');
+        self::checkTries($jobId);
+        if (!hash_equals(self::pickupCode($jobId), preg_replace('/\D/', '', $code))) {
+            \DB::insert('INSERT INTO rider_code_tries (job_id, ok) VALUES (?,0)', [$jobId]);
+            throw new \DomainException('Wrong pickup code. Ask the seller to read it from their order page.');
+        }
+        \DB::insert('INSERT INTO rider_code_tries (job_id, ok) VALUES (?,1)', [$jobId]);
+        $pdo = \DB::conn(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();
+        try {
+            $sent = (int)\DB::fetch("SELECT COUNT(*) n FROM escrow_milestones m JOIN escrow_wallets w ON w.id=m.escrow_wallet_id WHERE w.order_id=? AND w.seller_id=? AND m.auto_release_at IS NOT NULL",
+                [(int)$j['order_id'], (int)$j['seller_id']])['n'];
+            if ($sent === 0) TradeService::dispatch($j['order_ref'], (int)$j['seller_id'], 'IQP Rider delivery #' . $jobId, null);
+            \DB::run('UPDATE rider_jobs SET status="picked_up", picked_up_at=NOW() WHERE id=? AND status="accepted"', [$jobId]);
+            if ($own) $pdo->commit();
+        } catch (\Throwable $e) { if ($own && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        if (function_exists('createNotification')) createNotification((int)$j['buyer_id'], 'order', 'Your rider has your goods',
+            self::firstName($riderId) . ' collected ' . $j['order_ref'] . '. Have your 6-digit handover code ready; give it only when the goods are in your hands.', '/orders/' . rawurlencode($j['order_ref']));
+    }
+
+    /** At the door: the buyer's 6-digit code (or a photo if the buyer is absent). Returns 'delivered' or 'dropped'. */
+    public static function deliver(int $riderId, int $jobId, string $code, ?string $photo, $lat, $lng, $acc): string
+    {
+        $j = self::ownJob($riderId, $jobId, 'picked_up');
+        $how = HandoverService::confirm($j['order_ref'], (int)$j['seller_id'], $riderId, $code, $photo,
+            is_numeric($lat) ? (float)$lat : null, is_numeric($lng) ? (float)$lng : null, is_numeric($acc) ? (int)$acc : null);
+        $status = $how === 'code' ? 'delivered' : 'dropped';
+        \DB::run('UPDATE rider_jobs SET status=?, delivered_at=NOW() WHERE id=? AND status="picked_up"', [$status, $jobId]);
+        if ($status === 'delivered') self::earn($jobId);
+        return $status;
+    }
+
+    /** Marks the fee earned once; it then counts in PayoutService::balance. */
+    private static function earn(int $jobId): bool
+    {
+        $ok = \DB::run('UPDATE rider_jobs SET earned_at=NOW() WHERE id=? AND earned_at IS NULL AND rider_id IS NOT NULL', [$jobId]) === 1;
+        if ($ok && function_exists('createNotification')) {
+            $j = \DB::fetch('SELECT rider_id, fee FROM rider_jobs WHERE id=?', [$jobId]);
+            createNotification((int)$j['rider_id'], 'payment', 'You earned ₦' . number_format((float)$j['fee'], 2), 'The delivery is confirmed. Withdraw your earnings to your bank in the IQP Rider app.', '/rider/');
+        }
+        return $ok;
+    }
+
+    /** Fees earned by a rider (for PayoutService::balance), in kobo. */
+    public static function earnedKobo(int $riderId): int
+    {
+        if (!dbTableExists('rider_jobs')) return 0;
+        return (int)round((float)(\DB::fetch('SELECT COALESCE(SUM(fee),0) f FROM rider_jobs WHERE rider_id=? AND earned_at IS NOT NULL', [$riderId])['f'] ?? 0) * 100);
+    }
+
+    public static function earnings(int $riderId, int $limit = 50): array
+    {
+        return \DB::fetchAll('SELECT j.id, o.order_ref, j.fee, j.km, j.status, j.delivered_at, j.earned_at FROM rider_jobs j JOIN orders o ON o.id=j.order_id
+                              WHERE j.rider_id=? AND j.status IN ("delivered","dropped") ORDER BY j.delivered_at DESC LIMIT ' . max(1, min(200, $limit)), [$riderId]);
+    }
+
+    /** Cron: reopen stale claims, cancel jobs of cancelled orders, pay photo-only drops once the order is delivered. */
+    public static function settle(): array
+    {
+        if (!dbTableExists('rider_jobs')) return ['reopened' => 0, 'cancelled' => 0, 'paid' => 0];
+        $reopened = \DB::run('UPDATE rider_jobs SET rider_id=NULL, status="open", accepted_at=NULL WHERE status="accepted" AND accepted_at < NOW() - INTERVAL ' . self::PICKUP_HOURS . ' HOUR');
+        $cancelled = \DB::run("UPDATE rider_jobs j JOIN orders o ON o.id=j.order_id SET j.status='cancelled', j.cancelled_at=NOW()
+                               WHERE j.status IN ('open','accepted') AND o.status IN ('cancelled','refunded')");
+        $paid = 0;
+        foreach (\DB::fetchAll("SELECT j.id FROM rider_jobs j JOIN orders o ON o.id=j.order_id WHERE j.status='dropped' AND j.earned_at IS NULL AND o.status IN ('delivered','completed')") as $r)
+            if (self::earn((int)$r['id'])) $paid++;
+        return ['reopened' => $reopened, 'cancelled' => $cancelled, 'paid' => $paid];
+    }
+
+    /**
+     * When a paid order is refunded: rider fees not earned yet, for deliveries not collected yet, go back to the buyer
+     * (REFUND ledger entry) and those deliveries are cancelled. A rider already carrying the goods keeps the job and
+     * staff are told to decide, since the rider has done real work. Runs inside the refund's transaction.
+     */
+    public static function refundOrder(int $orderId): void
+    {
+        if (!dbTableExists('rider_jobs')) return;
+        $o = \DB::fetch('SELECT buyer_id, order_ref FROM orders WHERE id=?', [$orderId]);
+        foreach (\DB::fetchAll('SELECT id, seller_id, status, fee FROM rider_jobs WHERE order_id=? AND earned_at IS NULL FOR UPDATE', [$orderId]) as $j) {
+            if (in_array($j['status'], ['open', 'accepted', 'cancelled'], true)) {
+                if ($j['status'] !== 'cancelled') \DB::run('UPDATE rider_jobs SET status="cancelled", cancelled_at=NOW() WHERE id=?', [(int)$j['id']]);
+                if (function_exists('ledgerEntry')) ledgerEntry('REFUND', $orderId, (int)$o['buyer_id'], (int)$j['seller_id'], (float)$j['fee'], 'IQP Rider fee refunded (delivery #' . (int)$j['id'] . ')');
+            } elseif (function_exists('notifyAdmin')) {
+                notifyAdmin('Refund with a rider on the road', $o['order_ref'] . ': delivery #' . (int)$j['id'] . ' is ' . $j['status'] . '. Decide whether the rider is paid and whether the buyer gets the ₦' . number_format((float)$j['fee'], 2) . ' rider fee back.');
+            }
+        }
+    }
+
+    // ── what buyers, sellers and staff see ────────────────────────────
+
+    /** Rider jobs of an order: buyers see status, rider's first name and vehicle; the seller also sees their pickup code. */
+    public static function forOrder(int $orderId, int $viewerId, bool $isStaff = false): array
+    {
+        if (!dbTableExists('rider_jobs')) return [];
+        $rows = \DB::fetchAll('SELECT j.id, j.seller_id, j.rider_id, j.status, j.fee, j.km, j.accepted_at, j.picked_up_at, j.delivered_at, r.vehicle, r.plate, ru.name AS rider_name, ru.phone AS rider_phone, su.name AS seller
+                               FROM rider_jobs j JOIN users su ON su.id=j.seller_id LEFT JOIN riders r ON r.user_id=j.rider_id LEFT JOIN users ru ON ru.id=j.rider_id WHERE j.order_id=? ORDER BY j.id', [$orderId]);
+        return array_map(function ($r) use ($viewerId, $isStaff) {
+            $isSeller = (int)$r['seller_id'] === $viewerId;
+            $hasRider = $r['rider_id'] !== null;
+            return ['id' => (int)$r['id'], 'seller_id' => (int)$r['seller_id'], 'seller' => $r['seller'], 'status' => $r['status'], 'fee' => (float)$r['fee'], 'km' => (float)$r['km'],
+                'rider' => $hasRider ? explode(' ', trim((string)$r['rider_name']))[0] : null,
+                'vehicle' => $hasRider ? (self::VEHICLES[$r['vehicle']] ?? $r['vehicle']) : null, 'plate' => $hasRider ? $r['plate'] : null,
+                // the rider's phone is shown once they have the goods (buyer) or once they have accepted (seller)
+                'rider_phone' => $hasRider && ($isStaff || ($isSeller && $r['status'] === 'accepted') || $r['status'] === 'picked_up') ? $r['rider_phone'] : null,
+                'pickup_code' => ($isSeller || $isStaff) && $r['status'] === 'accepted' ? self::pickupCode((int)$r['id']) : null,
+                'accepted_at' => $r['accepted_at'], 'picked_up_at' => $r['picked_up_at'], 'delivered_at' => $r['delivered_at']];
+        }, $rows);
+    }
+
+    public static function adminList(string $status = 'applied'): array
+    {
+        $where = $status === 'all' ? '1' : 'r.status=?';
+        return \DB::fetchAll('SELECT r.user_id, r.status, r.nin_last4, r.vehicle, r.plate, r.state, r.lga, r.online, r.reject_reason, r.created_at, r.reviewed_at, u.name, u.email, u.phone,
+                                (SELECT COUNT(*) FROM rider_jobs j WHERE j.rider_id=r.user_id AND j.status IN ("delivered","dropped")) AS deliveries
+                              FROM riders r JOIN users u ON u.id=r.user_id WHERE ' . $where . ' ORDER BY r.created_at DESC LIMIT 200', $status === 'all' ? [] : [$status]);
+    }
+
+    public static function adminJobs(int $limit = 100): array
+    {
+        return \DB::fetchAll('SELECT j.id, o.order_ref, j.status, j.fee, j.km, j.created_at, j.accepted_at, j.picked_up_at, j.delivered_at, j.earned_at, su.name AS seller, ru.name AS rider
+                              FROM rider_jobs j JOIN orders o ON o.id=j.order_id JOIN users su ON su.id=j.seller_id LEFT JOIN users ru ON ru.id=j.rider_id ORDER BY j.id DESC LIMIT ' . max(1, min(500, $limit)));
+    }
+
+    /** Path of a rider's ID photo or selfie, for that rider or staff only. */
+    public static function docPath(int $viewerId, bool $isStaff, int $riderId, string $which): ?string
+    {
+        if (!$isStaff && $viewerId !== $riderId) return null;
+        if (!in_array($which, ['id_photo', 'selfie'], true)) return null;
+        $r = \DB::fetch("SELECT $which f FROM riders WHERE user_id=?", [$riderId]);
+        return $r ? PrivatePhoto::path('rider', $r['f']) : null;
+    }
+
+    /** Staff only: the full NIN, to check it. */
+    public static function ninFor(int $riderId): ?string
+    {
+        $r = \DB::fetch('SELECT nin_enc FROM riders WHERE user_id=?', [$riderId]);
+        return $r ? self::decryptNin((string)$r['nin_enc']) : null;
+    }
+}

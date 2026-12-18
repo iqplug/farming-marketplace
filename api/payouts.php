@@ -1,5 +1,5 @@
 <?php
-// Seller payouts (v12, app/Services/PayoutService.php). Sellers only.
+// Seller payouts (v12, app/Services/PayoutService.php). Sellers and approved IQP Riders (v15.0).
 // GET  ?action=summary          balance, account (number masked), history, banks, whether automatic payouts are on
 // POST action=account           bank_code, account_number, account_name (ignored when the bank supplies it), auto_payout
 // POST action=request           amount
@@ -11,7 +11,9 @@ $out = function (array $a, int $code = 200) { http_response_code($code); echo js
 try {
     if (!isLoggedIn()) $out(['success' => false, 'message' => 'Sign in first.', 'signin' => true], 401);
     $u = auth(); $uid = (int)($u['id'] ?? 0);
-    if (!in_array($u['role'] ?? '', \IqpBox\Services\SellerProductService::SELLER_ROLES, true)) $out(['success' => false, 'message' => 'Payouts are for sellers.'], 403);
+    // v15.0: approved IQP Riders withdraw their delivery earnings through the same flow
+    $rider = dbTableExists('riders') && \DB::fetch("SELECT 1 x FROM riders WHERE user_id=? AND status='approved'", [$uid]);
+    if (!$rider && !in_array($u['role'] ?? '', \IqpBox\Services\SellerProductService::SELLER_ROLES, true)) $out(['success' => false, 'message' => 'Payouts are for sellers and IQP Riders.'], 403);
     $action = (string)($_POST['action'] ?? ($_GET['action'] ?? ''));
     if ($action === 'summary') {
         $a = PO::account($uid);

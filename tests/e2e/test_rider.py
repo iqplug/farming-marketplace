@@ -1,0 +1,143 @@
+"""v15.0 IQP Rider, end to end in real browsers: the seller sets a pickup point, the buyer pays for a rider at checkout,
+an approved rider takes the delivery in the /rider app, collects with the seller's pickup code and delivers with the
+buyer's handover code, and the fee shows in the rider's earnings. Locations are fixed with the browser's geolocation."""
+import re
+from playwright.sync_api import expect
+from conftest import BASE, BUYER, SELLER, PASS, php, login_api
+
+SELLER_AT = {"latitude": 7.4352, "longitude": 3.9133}   # Bodija, Ibadan
+BUYER_AT = {"latitude": 7.3900, "longitude": 3.8960}    # about 5 km away
+RIDER = "t-rider@test.local"
+
+
+def ctx(browser, where, mobile=False):
+    c = browser.new_context(viewport={"width": 390, "height": 844} if mobile else {"width": 1280, "height": 900},
+                            geolocation=where, permissions=["geolocation"], is_mobile=mobile, has_touch=mobile)
+    pg = c.new_page(); pg.errors = []; pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    return c, pg
+
+
+def make_rider(status="approved"):
+    return int(php(f'''$p = password_hash("{PASS}", PASSWORD_BCRYPT, ["cost" => 4]);
+        $r = \\DB::fetch("SELECT id FROM users WHERE email='{RIDER}'");
+        $id = $r ? (int)$r["id"] : (int)\\DB::insert("INSERT INTO users (name,email,password,role,status,verified,phone) VALUES ('Ronke Rider','{RIDER}',?,'buyer','active',1,'08031112222')", [$p]);
+        \\DB::run("UPDATE users SET password=?, phone='08031112222', phone_verified_at=NOW() WHERE id=?", [$p, $id]);
+        \\DB::run("UPDATE rider_jobs SET rider_id=NULL WHERE rider_id=?", [$id]); \\DB::run("DELETE FROM riders WHERE user_id=?", [$id]);
+        if ("{status}" !== "none") \\DB::run("INSERT INTO riders (user_id,status,nin_enc,nin_last4,id_photo,selfie,vehicle,plate,state) VALUES (?,'{status}','x','1234','a.jpg','b.jpg','bike','OY-123AB','Oyo')", [$id]);
+        echo $id;'''))
+
+
+def test_visitor_sees_what_iqp_rider_is_and_how_to_sign_in(browser, fixture_ids):
+    c, pg = ctx(browser, BUYER_AT, mobile=True)
+    pg.goto(BASE + "/rider/", wait_until="networkidle")
+    expect(pg.get_by_role("heading", level=1)).to_contain_text("Get paid for every trip")
+    expect(pg.get_by_role("link", name="Sign in")).to_have_attribute("href", "/login?next=%2Frider%2F")
+    assert not pg.errors, pg.errors
+    c.close()
+
+
+def test_signing_in_from_the_rider_app_comes_back_to_it(browser, fixture_ids):
+    make_rider("none")
+    c, pg = ctx(browser, BUYER_AT, mobile=True)
+    php('\\DB::run("DELETE FROM rate_limits");')
+    pg.goto(BASE + "/login?next=%2Frider%2F", wait_until="networkidle")
+    pg.get_by_label(re.compile("email", re.I)).first.fill(RIDER)
+    pg.get_by_label(re.compile("password", re.I)).first.fill(PASS)
+    pg.locator("main form button[type=submit]").first.click()
+    pg.wait_for_url(re.compile(r"/rider/"), timeout=15000)
+    expect(pg.get_by_role("heading", name="Become an IQP Rider")).to_be_visible(timeout=10000)
+    # the form says what is missing instead of sending a half-filled application
+    pg.get_by_label("NIN (11 digits)").fill("123")
+    pg.get_by_role("button", name="Send my application").click()
+    expect(pg.get_by_role("alert")).to_contain_text("11-digit NIN")
+    c.close()
+
+
+def test_full_delivery_seller_buyer_rider(browser, fixture_ids):
+    f = fixture_ids; rid = make_rider("approved")
+    php(f'''\\DB::run("DELETE FROM rider_pickup_points WHERE seller_id={f["sellerA"]}");
+        foreach (["base_fee" => 800, "per_km" => 150, "max_km" => 50, "road_factor" => 1.3, "max_active" => 3] as $k => $v) \\DB::run("REPLACE INTO app_settings (setting_key,setting_value) VALUES (?,?)", ["rider_" . $k, (string)$v]);
+        \\DB::run("DELETE FROM cart WHERE user_id={f["buyer"]}"); \\DB::run("INSERT INTO cart (user_id,product_id,qty) VALUES (?,?,1)", [{f["buyer"]}, {f["products"]["sellerA"][0]}]);
+        \\IqpBox\\Services\\WalletService::credit({f["buyer"]}, 200000, "topup", "RIDER-E2E-" . uniqid());''')
+
+    # 1. the seller sets the pickup point where they stand
+    sc, sp = ctx(browser, SELLER_AT)
+    login_api(sp, SELLER)
+    sp.goto(BASE + "/dashboard#tools", wait_until="networkidle")
+    card = sp.locator("[data-rider=pickup]")
+    card.get_by_label(re.compile("Where riders collect")).fill("Bodija Market, gate 2, shop 14")
+    card.get_by_role("button", name=re.compile("Use where I am now")).click()
+    card.get_by_role("button", name="Save pickup point").click()
+    expect(card.get_by_role("status")).to_contain_text("Buyers near you can now choose IQP Rider")
+
+    # 2. the buyer chooses a rider at checkout and pays from the wallet
+    bc, bp = ctx(browser, BUYER_AT)
+    login_api(bp, BUYER)
+    bp.goto(BASE + "/cart", wait_until="networkidle")
+    bp.get_by_label("Delivery Address").fill("12 Ring Road, Ibadan")
+    box = bp.locator("[data-rider=checkout]")
+    box.get_by_role("button", name=re.compile("Deliver to where I am now")).click()
+    expect(box).to_contain_text("IQP Rider · ₦")
+    expect(bp.get_by_text("IQP Rider delivery")).to_be_visible()
+    bp.get_by_role("button", name=re.compile("Place Order")).click()
+    bp.wait_for_url(re.compile(r"/orders/"), timeout=20000)
+    ref = bp.url.rstrip("/").split("/")[-1]
+    row = php(f'$o = \\DB::fetch("SELECT o.payment_status, o.shipping_cost, j.fee, j.status FROM orders o JOIN rider_jobs j ON j.order_id=o.id WHERE o.order_ref=?", ["{ref}"]); echo json_encode($o);')
+    assert '"payment_status":"paid"' in row and '"status":"open"' in row, row
+    expect(bp.locator("[data-rider=order]")).to_contain_text("Looking for a rider", timeout=10000)
+
+    # 3. the rider goes online, sees the job (no buyer details yet) and takes it
+    rc, rp = ctx(browser, SELLER_AT, mobile=True)
+    login_api(rp, RIDER)
+    rp.goto(BASE + "/rider/", wait_until="networkidle")
+    rp.get_by_role("button", name="Go online").click()
+    card = rp.locator(".card", has_text="Test sellerA item 0").first
+    expect(card).to_be_visible(timeout=10000)
+    assert "Ring Road" not in card.inner_text()
+    card.get_by_role("button", name="Accept delivery").click()
+    expect(rp.get_by_text("Bodija Market, gate 2, shop 14")).to_be_visible(timeout=10000)
+
+    # 4. the seller reads the pickup code; the rider enters it
+    sp.goto(BASE + "/orders/" + ref, wait_until="networkidle")
+    panel = sp.locator("[data-rider=order]")
+    expect(panel).to_contain_text("Pickup code for the rider", timeout=10000)
+    code = re.search(r"\b(\d{4})\b", panel.inner_text().split("Pickup code for the rider")[1]).group(1)
+    rp.get_by_label("Seller's pickup code").fill("0000" if code != "0000" else "1111")
+    rp.get_by_role("button", name="I collected the goods").click()
+    expect(rp.get_by_role("alert").first).to_contain_text("Wrong pickup code")
+    rp.get_by_label("Seller's pickup code").fill(code)
+    rp.get_by_role("button", name="I collected the goods").click()
+    expect(rp.get_by_text("12 Ring Road, Ibadan")).to_be_visible(timeout=10000)   # the buyer's address only now
+
+    # 5. at the door: the buyer's 6-digit code delivers and pays the rider
+    bp.reload(wait_until="networkidle")
+    hcode = bp.locator("[data-handover-code]").inner_text().strip()
+    rp.get_by_label("Buyer's 6-digit code").fill(hcode)
+    rp.get_by_role("button", name="Delivered", exact=True).click()
+    expect(rp.get_by_text("You can withdraw")).to_be_visible(timeout=15000)
+    fee = float(php(f'echo \\DB::fetch("SELECT j.fee FROM rider_jobs j JOIN orders o ON o.id=j.order_id WHERE o.order_ref=?", ["{ref}"])["fee"];'))
+    expect(rp.locator(".big")).to_contain_text(f"₦{fee:,.0f}".replace(".0", ""))
+    assert php(f'echo \\DB::fetch("SELECT status FROM orders WHERE order_ref=?", ["{ref}"])["status"];') == "delivered"
+    bp.reload(wait_until="networkidle")
+    expect(bp.locator("[data-rider=order]")).to_contain_text("Delivered")
+    for p in (sp, bp, rp): assert not p.errors, p.errors
+    for c in (sc, bc, rc): c.close()
+
+
+def test_admin_sees_applications_and_can_send_one_back(page, fixture_ids):
+    make_rider("applied")
+    # this test is about the Riders page, not two-step sign-in: switch the admin 2FA requirement off for it, then restore
+    before = php('echo (\\DB::fetch("SELECT setting_value v FROM app_settings WHERE setting_key=\'admin_2fa_required\'") ?: [])["v"] ?? "";')
+    php('\\DB::run("REPLACE INTO app_settings (setting_key,setting_value) VALUES (\'admin_2fa_required\',\'0\')");')
+    try:
+        login_api(page, "t-admin@test.local")
+        page.goto(BASE + "/admin/riders.php", wait_until="networkidle")
+        card = page.locator(".c", has_text="Ronke Rider")
+        expect(card).to_contain_text("NIN ending 1234")
+        card.get_by_label("Reason").fill("The selfie is blurred")
+        card.get_by_role("button", name="Send back").click()
+        expect(page.locator(".f.success")).to_contain_text("Sent back")
+    finally:
+        php('\\DB::run("DELETE FROM app_settings WHERE setting_key=\'admin_2fa_required\'");' if before == "" else
+            '\\DB::run("REPLACE INTO app_settings (setting_key,setting_value) VALUES (\'admin_2fa_required\',?)", ["%s"]);' % before)
+    assert php(f'echo \\DB::fetch("SELECT r.status FROM riders r JOIN users u ON u.id=r.user_id WHERE u.email=\'{RIDER}\'")["status"];') == "rejected"

@@ -87,6 +87,18 @@ function IQPBoxUltra() {
     const [products, setProducts] = useState(PRODUCTS_FALLBACK);
     const [user, setUser] = useState(null);
     const [orderId, setOrderId] = useState(null);
+    // v15.0: /login?next=/rider/ (and /register) send people back to the IQP Rider app or Farm World once signed in.
+    // Only those two same-site apps are allowed, so the link cannot be used to send people to another site.
+    useEffect(() => {
+        try {
+            const nx = new URLSearchParams(window.location.search).get("next");
+            if (nx && /^\/(rider|world)\/[A-Za-z0-9_\-\/?=&#.]*$/.test(nx)) sessionStorage.setItem("iqp_next", nx);
+        } catch (_) { }
+    }, []);
+    useEffect(() => {
+        if (!user) return;
+        try { const nx = sessionStorage.getItem("iqp_next"); if (nx) { sessionStorage.removeItem("iqp_next"); window.location.assign(nx); } } catch (_) { }
+    }, [user]);
     const [notifCount, setNotifCount] = useState(0);
     const [globalSearch, setGlobalSearch] = useState("");
     const refreshCart = useCallback(async () => {

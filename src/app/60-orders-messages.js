@@ -91,6 +91,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
             ((window.__iqpSettings || {}).gateways || {}).forgelayer === true ? React.createElement(CryptoPay,{order,onPaid:()=>{setPayMsg("✅ Payment confirmed. Funds are held in escrow until you confirm delivery.");loadOrder();}}) : null),
 
         user && order && order.order_ref && order.viewer_is_buyer === true && React.createElement(GiftPay, { order }),
+        user && order && order.order_ref && React.createElement(OrderRiderPanel, { orderRef: order.order_ref }),
         user && order && order.order_ref && React.createElement(HandoverBox, { order, onDone: loadOrder }),
         user && order && order.order_ref && React.createElement(QualityBox, { order, user }),
         user && order && order.order_ref && String(order.payment_status) === "paid" && React.createElement(SaveBasket, { order }),

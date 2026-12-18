@@ -56,7 +56,8 @@ final class EscrowService
         $subs = array_map(fn($r) => $k($r['sub']), $rows);
         $subTotal = array_sum($subs);
         $totalK = $k($o['total']);
-        $shipK = $totalK - $subTotal;              // whatever the order charges on top of items (shipping, fees)
+        // whatever the order charges on top of items (fees), except IQP Rider fees, which belong to the rider (v15.0)
+        $shipK = $totalK - $subTotal - RiderService::orderFeesKobo($orderId);
         $shares = [];
         foreach ($subs as $i => $sk) {
             $shares[$i] = $subTotal > 0 ? (int)floor($shipK * $sk / $subTotal + 0.5) : 0;

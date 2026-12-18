@@ -132,6 +132,7 @@ const DashboardPage = ({ user, setNav }) => {
         activeTab === "partners" && user && React.createElement(PartnerServices, { user }),
         activeTab === "baskets" && React.createElement(BasketsTab, null),
         activeTab === "agent" && React.createElement(AgentTab, null),
+        activeTab === "tools" && React.createElement(PickupPointCard, null),
         activeTab === "tools" && React.createElement(SellerTools, null),
         activeTab === "farm" && React.createElement(FarmTab, { user }),
         activeTab === "coop" && React.createElement(CoopTab, null),

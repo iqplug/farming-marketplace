@@ -4,7 +4,8 @@ namespace IqpBox\Services;
 
 /**
  * Seller payouts (v12 Next phase).
- * - Balance: the seller's released escrow (RELEASE ledger entries) minus payouts that are requested, processing or paid.
+ * - Balance: the seller's released escrow (RELEASE ledger entries) plus IQP Rider fees earned (v15.0), minus payouts
+ *   that are requested, processing or paid.
  * - Account: a Nigerian bank account (10-digit NUBAN). With PAYSTACK_SECRET_KEY set, the account name is fetched from
  *   the bank (Paystack "resolve account"), so a seller cannot type someone else's name.
  * - Manual payouts (default): the seller asks, staff pay and mark it in Admin → Payouts.
@@ -39,6 +40,7 @@ final class PayoutService
         $released = dbTableExists('wallet_ledger')
             ? (int)(\DB::fetch("SELECT COALESCE(SUM(amount_kobo),0) k FROM wallet_ledger WHERE entry_type='RELEASE' AND seller_id=?", [$sellerId])['k'] ?? 0) : 0;
         $out = (int)round((float)(\DB::fetch("SELECT COALESCE(SUM(amount),0) a FROM seller_payouts WHERE seller_id=? AND status IN ('requested','processing','paid')", [$sellerId])['a'] ?? 0) * 100);
+        $released += RiderService::earnedKobo($sellerId);   // v15.0: IQP Rider fees earned (riders withdraw through the same flow)
         return max(0, $released - $out) / 100;
     }
 

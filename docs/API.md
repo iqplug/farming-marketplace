@@ -175,3 +175,13 @@ No buyer, seller contact or order data is available through this API.
 - `GET /api/agent.php?action=status`: `{enabled, signed_in, left_today, web_search}`.
 - `POST /api/agent.php` (JSON or form, with CSRF token) `{action:"chat", text, conversation_id?, context?{page,product,order,city}, image?{media_type,data}}` → `{reply, sources:[[title,url]], actions:[{id,kind,title,summary}], client:[{kind:"walk_to",city,stall_id?,market_id?,label}], conversation_id, left_today}`. Photos up to 4 MB (JPG, PNG, WebP, GIF).
 - `POST /api/agent.php {action:"confirm"|"cancel", id}` (signed in): runs or cancels an action card through the site's own services. Cards expire after 1 hour and run once.
+
+## IQP Rider (v15.0) — `api/rider.php`
+
+Signed-in users only; POST needs the CSRF token (`csrf_token` field or `X-CSRF-Token` header; `action=me` returns one).
+GET: `me`, `quote&lat&lng` (cart sellers' rider fees), `jobs&lat&lng` (approved riders), `active`, `earnings`,
+`order&ref` (buyer, the order's sellers, staff), `pickup_point`, `doc&rider&which` (rider or staff), `admin&status`,
+`admin_jobs` (staff). POST: `apply` (nin, vehicle, plate, state, lga, id_photo, selfie files), `online`, `accept`,
+`release`, `pickup` (job, code), `deliver` (job, code, photo, lat, lng, accuracy), `pickup_point` (sellers),
+`review`, `settings` (staff). Checkout (`api/marketplace.php action=checkout`) accepts `drop_lat`, `drop_lng` and
+`rider_sellers` (comma-separated seller ids); the fee is recomputed on the server.

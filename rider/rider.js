@@ -1,0 +1,303 @@
+/* IQP Rider (v15.0): apply → approved → go online → take a nearby delivery → collect with the seller's pickup code →
+   deliver with the buyer's handover code → earnings → withdraw to bank. Talks to /api/rider.php and /api/payouts.php.
+   Location is only read while the app is open and the rider is online; nothing tracks in the background. */
+(function () {
+  'use strict';
+  const STATES = ['Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu',
+    'FCT (Abuja)', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo',
+    'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'];
+  const S = { me: null, csrf: '', tab: 'jobs', pos: null, jobs: [], active: [], timer: 0, watch: null, lastSent: 0, confirm: {} };
+  const $app = document.getElementById('app'), $tabs = document.getElementById('tabs'), $online = document.getElementById('online'), $toast = document.getElementById('toast');
+  const naira = (n) => '₦' + Number(n || 0).toLocaleString('en-NG', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v; else if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else if (k === 'html') el.innerHTML = v; else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const k of kids.flat()) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(String(k)));
+    return el;
+  }
+  const toast = (t) => { $toast.textContent = t; $toast.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $toast.classList.remove('on'), 3200); };
+
+  async function get(action, params) {
+    const q = new URLSearchParams(Object.assign({ action }, params || {}));
+    const r = await fetch('/api/rider.php?' + q, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const d = await r.json().catch(() => ({ success: false, message: 'No connection. Check your data and try again.' }));
+    if (r.status === 401) { S.me = null; render(); throw new Error(d.message); }
+    if (!d.success) throw new Error(d.message || 'Something went wrong.');
+    return d;
+  }
+  async function post(url, fields) {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) if (v != null) fd.append(k, v);
+    fd.append('csrf_token', S.csrf);
+    let r;
+    try { r = await fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-Token': S.csrf } }); }
+    catch (e) { throw new Error('No connection. Check your data and try again.'); }
+    const d = await r.json().catch(() => ({ success: false, message: 'Something went wrong. Please try again.' }));
+    if (!d.success) throw new Error(d.message || 'Something went wrong.');
+    return d;
+  }
+  const act = (action, fields) => post('/api/rider.php', Object.assign({ action }, fields));
+
+  /** Runs a button's job with a busy state and shows errors in $err (or a toast). */
+  function busy(btn, $err, fn) {
+    return async (e) => {
+      if (e) e.preventDefault();
+      if (btn.disabled) return;
+      const label = btn.textContent; btn.disabled = true; btn.textContent = 'Please wait…'; if ($err) $err.textContent = '';
+      try { await fn(); } catch (err) { if ($err) { $err.textContent = err.message; $err.focus && $err.focus(); } else toast(err.message); }
+      finally { btn.disabled = false; btn.textContent = label; }
+    };
+  }
+
+  const here = () => new Promise((ok) => {
+    if (!navigator.geolocation) return ok(null);
+    navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) }), () => ok(null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  });
+  const dirLink = (lat, lng) => 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
+
+  // ── load ────────────────────────────────────────────────────────────
+  async function load() {
+    try {
+      const d = await get('me');
+      S.me = d; S.csrf = d.csrf_token || '';
+    } catch (e) { if (S.me !== null) toast(e.message); S.me = null; }
+    render();
+    if (S.me && S.me.rider && S.me.rider.status === 'approved') { await refresh(); if (S.me.rider.online) startOnline(false); }
+  }
+
+  async function refresh() {
+    if (!(S.me && S.me.rider && S.me.rider.status === 'approved')) return;
+    try {
+      const a = await get('active'); S.active = a.jobs;
+      if (S.me.rider.online) { const j = await get('jobs', S.pos ? { lat: S.pos.lat, lng: S.pos.lng } : {}); S.jobs = j.jobs; }
+    } catch (e) { toast(e.message); }
+    // Redraw only when something changed, and never while the rider is typing a code or picking a photo.
+    const sig = JSON.stringify([S.tab, S.active, S.jobs, S.me.rider.online]);
+    const typing = $app.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+    const filled = [...$app.querySelectorAll('input')].some((i) => (i.type === 'file' ? i.files.length : i.value));
+    if (sig === S.sig || typing || filled) { renderTabs(); return; }
+    S.sig = sig;
+    if (S.tab !== 'earn') render(); else renderTabs();
+  }
+
+  // ── online / location ───────────────────────────────────────────────
+  async function setOnline(on) {
+    const pos = on ? await here() : S.pos;
+    if (on && !pos) toast('Allow location so IQP can show deliveries near you.');
+    S.pos = pos || S.pos;
+    await act('online', { online: on ? '1' : '0', lat: S.pos ? S.pos.lat : '', lng: S.pos ? S.pos.lng : '' });
+    S.me.rider.online = on;
+    if (on) startOnline(true); else stopOnline();
+    await refresh();
+  }
+  function startOnline(fresh) {
+    clearInterval(S.timer); S.timer = setInterval(() => { if (!document.hidden) refresh(); }, 20000);
+    if (navigator.geolocation && S.watch == null) {
+      S.watch = navigator.geolocation.watchPosition((p) => {
+        S.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
+        if (Date.now() - S.lastSent > 60000) { S.lastSent = Date.now(); act('online', { online: '1', lat: S.pos.lat, lng: S.pos.lng }).catch(() => {}); }
+      }, () => {}, { enableHighAccuracy: true, maximumAge: 30000 });
+    }
+    if (!fresh && !S.pos) here().then((p) => { if (p) { S.pos = p; refresh(); } });
+  }
+  function stopOnline() { clearInterval(S.timer); S.timer = 0; if (S.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.jobs = []; }
+
+  // ── screens ─────────────────────────────────────────────────────────
+  function render() {
+    S.sig = JSON.stringify([S.tab, S.active, S.jobs, S.me && S.me.rider && S.me.rider.online]);
+    $app.textContent = '';
+    $online.textContent = '';
+    const r = S.me && S.me.rider;
+    if (!S.me) return $app.append(signedOut());
+    if (!r || r.status === 'rejected') { $tabs.hidden = true; return $app.append(applyForm(r)); }
+    if (r.status === 'applied') { $tabs.hidden = true; return $app.append(waiting(r)); }
+    if (r.status === 'suspended') { $tabs.hidden = true; return $app.append(h('div', { class: 'card' }, h('h1', null, 'Your rider account is suspended'), h('p', null, r.reason ? 'Reason: ' + r.reason : ''), h('p', { class: 'muted' }, 'Contact the IQP team from the Help page on iqpbox.com.'))); }
+    const sw = h('button', { class: 'switch' + (r.online ? ' on' : ''), 'aria-pressed': r.online ? 'true' : 'false' }, h('span', { class: 'dot' }), r.online ? 'Online' : 'Offline');
+    sw.addEventListener('click', busy(sw, null, () => setOnline(!r.online)));
+    $online.append(sw);
+    renderTabs();
+    $app.append(S.tab === 'active' ? activeView() : S.tab === 'earn' ? earnView() : jobsView());
+  }
+
+  function renderTabs() {
+    $tabs.hidden = false; $tabs.textContent = '';
+    for (const [id, i, l] of [['jobs', '📦', 'Deliveries'], ['active', '🛵', 'My jobs'], ['earn', '💰', 'Earnings']]) {
+      const b = h('button', { 'aria-current': S.tab === id ? 'page' : null }, h('span', { class: 'i', 'aria-hidden': 'true' }, i), h('span', null, l, id === 'active' && S.active.length ? h('span', { class: 'n' }, S.active.length) : null));
+      b.addEventListener('click', () => { S.tab = id; render(); window.scrollTo(0, 0); });
+      $tabs.append(b);
+    }
+  }
+
+  function signedOut() {
+    $tabs.hidden = true;
+    const next = encodeURIComponent('/rider/');
+    return h('div', null,
+      h('div', { class: 'card hero' }, h('h1', null, 'Deliver farm produce. Get paid for every trip.'),
+        h('p', { class: 'muted' }, 'Pick up from sellers\' shops and farms and take the goods to buyers near you. You see the fee before you accept, and it is paid when the buyer confirms with their code.')),
+      h('a', { class: 'btn', href: '/login?next=' + next }, 'Sign in'), h('p'),
+      h('a', { class: 'btn alt', href: '/register?next=' + next }, 'Create an IQP account'),
+      h('p', { class: 'muted', style: 'margin-top:16px' }, 'You need an IQP account with a confirmed phone number, your NIN, a photo of your ID and a selfie.'));
+  }
+
+  function waiting(r) {
+    return h('div', { class: 'card' }, h('span', { class: 'pill wait' }, 'BEING CHECKED'), h('h1', null, 'Thanks — we are checking your documents'),
+      h('p', null, 'The IQP team checks your NIN, ID and selfie, usually within 2 working days. You will get a notification when you can start.'),
+      h('p', { class: 'muted' }, 'Vehicle: ' + r.vehicle_label + (r.plate ? ' · ' + r.plate : '') + ' · ' + r.state + (r.lga ? ', ' + r.lga : '')));
+  }
+
+  function applyForm(r) {
+    const me = S.me, $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' });
+    if (!me.user.phone_ok) return h('div', { class: 'card' }, h('h1', null, 'Confirm your phone number first'),
+      h('p', null, 'Buyers and sellers call riders, so your phone number must be confirmed before you apply.'), h('a', { class: 'btn', href: '/dashboard' }, 'Confirm my phone'));
+    const nin = h('input', { id: 'nin', inputmode: 'numeric', autocomplete: 'off', maxlength: '11', pattern: '[0-9]{11}', required: true });
+    const veh = h('select', { id: 'veh', required: true }, h('option', { value: '' }, 'Choose…'), Object.entries(me.vehicles).map(([k, v]) => h('option', { value: k }, v)));
+    const plate = h('input', { id: 'plate', autocomplete: 'off', maxlength: '16', placeholder: 'e.g. ABC-123XY' });
+    const st = h('select', { id: 'st', required: true }, h('option', { value: '' }, 'Choose…'), STATES.map((s) => h('option', { value: s }, s)));
+    const lga = h('input', { id: 'lga', maxlength: '64', placeholder: 'e.g. Ibadan North' });
+    const idp = h('input', { id: 'idp', type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'environment', required: true });
+    const sel = h('input', { id: 'sel', type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'user', required: true });
+    const ok = h('input', { id: 'ok', type: 'checkbox', required: true });
+    const btn = h('button', { class: 'btn', type: 'submit' }, 'Send my application');
+    const form = h('form', { class: 'card', novalidate: true },
+      r && r.status === 'rejected' ? h('p', { class: 'err', style: 'display:block' }, 'Your last application needs a fix: ' + (r.reason || '') + '. Please apply again.') : null,
+      h('h1', null, 'Become an IQP Rider'),
+      h('p', { class: 'muted' }, 'Hi ' + (me.user.name || '').split(' ')[0] + '. This takes about 3 minutes.'),
+      h('label', { for: 'nin' }, 'NIN (11 digits)'), nin,
+      h('label', { for: 'veh' }, 'Your vehicle'), veh,
+      h('label', { for: 'plate' }, 'Plate number (if it has one)'), plate,
+      h('label', { for: 'st' }, 'State you ride in'), st,
+      h('label', { for: 'lga' }, 'Local government area'), lga,
+      h('label', { for: 'idp' }, 'Photo of your ID'), idp, h('p', { class: 'hint' }, 'NIN slip, driver\'s licence, voter\'s card or international passport. All four corners in the picture.'),
+      h('label', { for: 'sel' }, 'Selfie'), sel, h('p', { class: 'hint' }, 'Your face only, in good light, no cap or sunglasses.'),
+      h('label', { class: 'check', for: 'ok' }, ok, h('span', null, 'I agree that IQP checks my NIN, ID and selfie to keep buyers and sellers safe. Only IQP staff can see them. I have read the ',
+        h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, 'Terms'), ' and ', h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, 'Privacy Policy'), '.')),
+      $err, btn);
+    form.addEventListener('submit', busy(btn, $err, async () => {
+      const miss = [[!/^\d{11}$/.test(nin.value.replace(/\D/g, '')), nin, 'Enter your 11-digit NIN.'], [!veh.value, veh, 'Choose your vehicle.'], [!st.value, st, 'Choose your state.'],
+        [!idp.files[0], idp, 'Add a photo of your ID.'], [!sel.files[0], sel, 'Add a selfie.'], [!ok.checked, ok, 'Tick the box to agree.']].find((m) => m[0]);
+      if (miss) { miss[1].focus(); throw new Error(miss[2]); }
+      const d = await post('/api/rider.php', { action: 'apply', nin: nin.value, vehicle: veh.value, plate: plate.value, state: st.value, lga: lga.value, id_photo: idp.files[0], selfie: sel.files[0] });
+      toast(d.message); await load();
+    }));
+    return form;
+  }
+
+  function jobsView() {
+    const r = S.me.rider, wrap = h('div');
+    if (!r.online) return h('div', { class: 'card empty' }, h('span', { class: 'i', 'aria-hidden': 'true' }, '😴'), h('h2', null, 'You are offline'),
+      h('p', null, 'Go online to see deliveries near you. IQP reads your location only while this app is open.'),
+      (() => { const b = h('button', { class: 'btn' }, 'Go online'); b.addEventListener('click', busy(b, null, () => setOnline(true))); return b; })());
+    wrap.append(h('h1', null, 'Deliveries near you'), h('p', { class: 'muted' }, S.pos ? 'Nearest pickup first. Updated every 20 seconds.' : 'Allow location to sort by distance.'));
+    if (!S.jobs.length) wrap.append(h('div', { class: 'card empty' }, h('span', { class: 'i', 'aria-hidden': 'true' }, '📭'), h('p', null, 'No deliveries near you right now. Keep the app open; new ones appear here.')));
+    for (const j of S.jobs) {
+      const $err = h('p', { class: 'err', role: 'alert' }), b = h('button', { class: 'btn' }, 'Accept delivery');
+      b.addEventListener('click', busy(b, $err, async () => { const d = await act('accept', { job: j.id }); S.active = d.jobs; S.tab = 'active'; toast(d.message); render(); refresh(); }));
+      wrap.append(h('div', { class: 'card' },
+        h('div', { class: 'row', style: 'align-items:center' }, h('div', { class: 'fee' }, naira(j.fee)), h('div', { style: 'text-align:right' }, h('span', { class: 'pill' }, j.trip_km + ' km trip'))),
+        h('div', { class: 'meta' }, j.to_pickup_km != null ? h('span', null, '📍 ' + j.to_pickup_km + ' km to pickup') : null, h('span', null, '🏪 ' + j.seller)),
+        h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))),
+        h('p', { class: 'hint' }, 'You see the exact pickup and the buyer after you accept.'), $err, b));
+    }
+    return wrap;
+  }
+
+  function activeView() {
+    const wrap = h('div', null, h('h1', null, 'My deliveries'));
+    if (!S.active.length) wrap.append(h('div', { class: 'card empty' }, h('span', { class: 'i', 'aria-hidden': 'true' }, '🛵'), h('p', null, 'No deliveries yet. Accept one from Deliveries.')));
+    for (const j of S.active) wrap.append(j.status === 'accepted' ? collectCard(j) : deliverCard(j));
+    return wrap;
+  }
+
+  function collectCard(j) {
+    const $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' }), code = h('input', { id: 'pc' + j.id, class: 'code', inputmode: 'numeric', maxlength: '4', autocomplete: 'off' });
+    const b = h('button', { class: 'btn' }, 'I collected the goods');
+    b.addEventListener('click', busy(b, $err, async () => {
+      if (!/^\d{4}$/.test(code.value)) { code.focus(); throw new Error('Enter the seller\'s 4-digit pickup code.'); }
+      const d = await act('pickup', { job: j.id, code: code.value }); S.active = d.jobs; toast(d.message); render();
+    }));
+    const give = h('button', { class: 'btn alt small' }, S.confirm[j.id] ? 'Tap again to give it back' : 'Give back');
+    give.addEventListener('click', busy(give, $err, async () => {
+      if (!S.confirm[j.id]) { S.confirm[j.id] = 1; give.textContent = 'Tap again to give it back'; setTimeout(() => { S.confirm[j.id] = 0; }, 5000); return; }
+      const d = await act('release', { job: j.id }); S.confirm[j.id] = 0; toast(d.message); await refresh();
+    }));
+    return h('div', { class: 'card' }, h('div', { class: 'steps', role: 'img', 'aria-label': 'Step 1 of 2: collect' }, h('span', { class: 'on' }), h('span')),
+      h('div', { class: 'row', style: 'align-items:center' }, h('div', { class: 'fee' }, naira(j.fee)), h('div', { style: 'text-align:right' }, h('span', { class: 'pill wait' }, 'GO TO PICKUP'))),
+      h('div', { class: 'where' }, h('b', null, j.seller), j.pickup_address), h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))),
+      h('div', { class: 'actions' }, h('a', { class: 'btn alt small', href: dirLink(j.pickup_lat, j.pickup_lng), target: '_blank', rel: 'noopener' }, '🧭 Directions'),
+        j.seller_phone ? h('a', { class: 'btn alt small', href: 'tel:' + j.seller_phone }, '📞 Call seller') : h('span')),
+      h('label', { for: 'pc' + j.id }, 'Seller\'s pickup code'), code, h('p', { class: 'hint' }, 'The seller reads it from their order page when they hand you the goods. Check the items first.'),
+      $err, b, h('p'), give);
+  }
+
+  function deliverCard(j) {
+    const $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' }), code = h('input', { id: 'dc' + j.id, class: 'code', inputmode: 'numeric', maxlength: '6', autocomplete: 'off' });
+    const photo = h('input', { id: 'ph' + j.id, type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'environment' });
+    const finish = async (withCode) => {
+      if (withCode && !/^\d{6}$/.test(code.value)) { code.focus(); throw new Error('Enter the buyer\'s 6-digit code.'); }
+      if (!withCode && !photo.files[0]) { photo.focus(); throw new Error('Take a photo of the goods where you left them.'); }
+      const p = await here();
+      const d = await act('deliver', { job: j.id, code: withCode ? code.value : '', photo: photo.files[0] || null, lat: p ? p.lat : '', lng: p ? p.lng : '', accuracy: p ? p.acc : '' });
+      toast(d.message); S.tab = 'earn'; await refresh(); render();
+    };
+    const b = h('button', { class: 'btn' }, 'Delivered'), drop = h('button', { class: 'btn alt small' }, 'Buyer not there? Leave with a photo');
+    b.addEventListener('click', busy(b, $err, () => finish(true)));
+    drop.addEventListener('click', busy(drop, $err, () => finish(false)));
+    return h('div', { class: 'card' }, h('div', { class: 'steps', role: 'img', 'aria-label': 'Step 2 of 2: deliver' }, h('span', { class: 'on' }), h('span', { class: 'on' })),
+      h('div', { class: 'row', style: 'align-items:center' }, h('div', { class: 'fee' }, naira(j.fee)), h('div', { style: 'text-align:right' }, h('span', { class: 'pill' }, 'DELIVER'))),
+      h('div', { class: 'where' }, h('b', null, j.buyer || 'Buyer'), j.drop_address || ''), h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))),
+      h('div', { class: 'actions' }, j.drop_lat != null ? h('a', { class: 'btn alt small', href: dirLink(j.drop_lat, j.drop_lng), target: '_blank', rel: 'noopener' }, '🧭 Directions') : h('span'),
+        j.buyer_phone ? h('a', { class: 'btn alt small', href: 'tel:' + j.buyer_phone }, '📞 Call buyer') : h('span')),
+      h('label', { for: 'dc' + j.id }, 'Buyer\'s 6-digit code'), code, h('p', { class: 'hint' }, 'Ask for it only when the goods are in the buyer\'s hands. That confirms the delivery and pays you.'),
+      h('label', { for: 'ph' + j.id }, 'Photo (optional with the code)'), photo,
+      $err, b, h('p'), drop, h('p', { class: 'hint' }, 'With a photo only, you are paid when the buyer confirms delivery.'));
+  }
+
+  function earnView() {
+    const wrap = h('div', null, h('h1', null, 'Earnings'), h('p', { class: 'loading' }, 'Loading…'));
+    (async () => {
+      try {
+        const [e, p] = await Promise.all([get('earnings'), fetch('/api/payouts.php?action=summary', { credentials: 'same-origin' }).then((r) => r.json()).catch(() => ({}))]);
+        wrap.textContent = '';
+        const $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' });
+        wrap.append(h('h1', null, 'Earnings'), h('div', { class: 'card hero' }, h('p', { class: 'muted' }, 'You can withdraw'), h('div', { class: 'big' }, naira(e.balance)),
+          h('p', { class: 'muted' }, e.deliveries + ' deliveries · ' + naira(e.earned_total) + ' earned in total')));
+        if (p && p.success) {
+          if (!p.account) wrap.append(bankForm(p, $err));
+          else {
+            const b = h('button', { class: 'btn sun' }, 'Withdraw ' + naira(e.balance) + ' to ' + p.account.bank_name + ' •••' + p.account.last4);
+            if (e.balance < p.minimum) { b.disabled = true; b.textContent = 'Withdraw from ' + naira(p.minimum); }
+            b.addEventListener('click', busy(b, $err, async () => { const d = await post('/api/payouts.php', { action: 'request', amount: e.balance }); toast(d.message || 'Payout requested.'); render(); }));
+            wrap.append($err, b);
+          }
+        }
+        wrap.append(h('h2', null, 'Deliveries'), e.jobs.length ? h('ul', { class: 'list card' }, e.jobs.map((j) => h('li', null,
+          h('span', null, j.order_ref, h('br'), h('span', { class: 'muted' }, String(j.delivered_at || '').slice(0, 16) + (j.earned_at ? '' : ' · waiting for buyer'))),
+          h('b', null, naira(j.fee))))) : h('p', { class: 'muted' }, 'Your deliveries appear here.'));
+      } catch (err) { wrap.textContent = ''; wrap.append(h('p', { class: 'err' }, err.message)); }
+    })();
+    return wrap;
+  }
+
+  function bankForm(p, $err) {
+    const bank = h('select', { id: 'bank' }, h('option', { value: '' }, 'Choose your bank…'), Object.entries(p.banks || {}).map(([code, name]) => h('option', { value: code }, name)));
+    const acct = h('input', { id: 'acct', inputmode: 'numeric', maxlength: '10', autocomplete: 'off' });
+    const name = h('input', { id: 'acname', autocomplete: 'name' });
+    const b = h('button', { class: 'btn' }, 'Save bank account');
+    b.addEventListener('click', busy(b, $err, async () => {
+      if (!bank.value) { bank.focus(); throw new Error('Choose your bank.'); }
+      if (!/^\d{10}$/.test(acct.value)) { acct.focus(); throw new Error('Enter your 10-digit account number.'); }
+      const d = await post('/api/payouts.php', { action: 'account', bank_code: bank.value, account_number: acct.value, account_name: name.value });
+      toast(d.message); render();
+    }));
+    return h('div', { class: 'card' }, h('h2', null, 'Where should we pay you?'), h('p', { class: 'muted' }, 'The account must be in your own name.'),
+      h('label', { for: 'bank' }, 'Bank'), bank, h('label', { for: 'acct' }, 'Account number'), acct, h('label', { for: 'acname' }, 'Account name'), name, $err, b);
+  }
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.me && S.me.rider && S.me.rider.status === 'approved') refresh(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/rider/sw.js', { scope: '/rider/' }).catch(() => {});
+  load();
+})();

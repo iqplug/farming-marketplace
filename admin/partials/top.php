@@ -7,6 +7,7 @@ $__u = function_exists('auth') ? auth() : null;
   <?php if (empty($adminTopMinimal) && $__u): ?>
     <a href="/admin/">Dashboard</a>
     <a href="/admin/world.php">Farm World</a>
+    <a href="/admin/riders.php">Riders</a>
     <a href="/" target="_blank" rel="noopener">View site</a>
     <form method="POST" action="/admin/logout.php"><input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>"><button type="submit">Sign out</button></form>
   <?php else: ?>

@@ -31,6 +31,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
     const [paying, setPaying] = useState(false);
     const [shipping, setShipping] = useState({ name: "", email: "", phone: "", address: "", notes: "" });
     const [gift, setGift] = useState({ on: false, recipient_name: "", recipient_phone: "", recipient_address: "", message: "" });   // v13 C4
+    const [rider, setRider] = useState({ lat: null, lng: null, sellers: [], fee: 0 });   // v15.0 IQP Rider choice
     const [gwSettings, setGwSettings] = React.useState((typeof window !== "undefined" && window.__iqpSettings && window.__iqpSettings.gateways) || null);
     React.useEffect(() => {
         (async () => {
@@ -80,7 +81,8 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
         if (method === "momo" && !momoCur) { setMsg("Choose the currency of your mobile money account."); return; }
         setPaying(true); setMsg("");
         try {
-            const { data } = await postJsonEndpoint("api/marketplace.php", Object.assign({ action: "checkout", gateway: method || "wallet" }, shipping, gift.on && !shipping.address ? { address: gift.recipient_address } : {}));
+            const { data } = await postJsonEndpoint("api/marketplace.php", Object.assign({ action: "checkout", gateway: method || "wallet" }, shipping, gift.on && !shipping.address ? { address: gift.recipient_address } : {},
+                !gift.on && rider.lat != null && rider.sellers.length ? { drop_lat: rider.lat, drop_lng: rider.lng, rider_sellers: rider.sellers.join(",") } : {}));
             if (data && data.success && data.order) {
                 if (refreshCart) refreshCart();
                 if (gift.on) {   // v13 C4: delivery goes to the recipient; pay on the order page (card abroad in USD/GBP/EUR/CAD there)
@@ -132,6 +134,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                     ),
                     React.createElement(GiftFields, { gift, setGift })
                 ),
+                React.createElement(RiderDelivery, { value: rider, onChange: setRider, gift: gift.on, itemsKey: cart.items.map((i) => i.id + ":" + i.qty).join(",") }),
                 React.createElement("div", { className: "card", style: { padding: 22 } },
                     React.createElement("h3", { style: { color: "var(--ink)", marginBottom: 16, fontSize: 14, fontWeight: 700 } }, "Choose payment method"),
                     enabled.length === 0 && React.createElement("div", { style: { padding: 20, textAlign: "center", background: "rgba(245,158,11,.08)", border: "1px solid var(--plantain-ink)", borderRadius: 12, color: "var(--plantain-ink)", fontSize: 15 } },
@@ -174,13 +177,14 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                         React.createElement("div", { style: { fontWeight: 700, fontSize: 15, color: "var(--green)" } }, "₦" + (item.line_total || 0).toLocaleString())
                     )),
                     React.createElement("div", { style: { borderTop: "1px solid var(--line)", marginTop: 8, paddingTop: 14 } },
-                        [["Subtotal","₦" + (cart.subtotal || 0).toLocaleString()],["Platform Fee (1%)","₦" + (cart.fee || 0).toLocaleString()],["Shipping","₦0 (Free)"]].map(([l,v]) =>
+                        [["Subtotal","₦" + (cart.subtotal || 0).toLocaleString()],["Platform Fee (1%)","₦" + (cart.fee || 0).toLocaleString()],
+                         !gift.on && rider.sellers.length ? ["IQP Rider delivery", riderNaira(rider.fee)] : ["Delivery", "Arranged by the seller"]].map(([l,v]) =>
                             React.createElement("div", { key: l, style: { display: "flex", justifyContent: "space-between", marginBottom: 8, fontSize: 15, color: "var(--muted)" } },
                                 React.createElement("span", null, l), React.createElement("span", null, v)
                             )
                         ),
                         React.createElement("div", { style: { display: "flex", justifyContent: "space-between", fontWeight: 900, fontSize: 17, color: "var(--green)", borderTop: "1px solid var(--line)", paddingTop: 12, marginTop: 4 } },
-                            React.createElement("span", null, "Total"), React.createElement("span", null, "₦" + (cart.total || 0).toLocaleString())
+                            React.createElement("span", null, "Total"), React.createElement("span", null, "₦" + (Math.round(((cart.total || 0) + (!gift.on && rider.sellers.length ? rider.fee : 0)) * 100) / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 }))
                         )
                     ),
                     React.createElement("button", { className: "btn btn-p", style: { width: "100%", marginTop: 14, padding: "14px 0", fontSize: 15 }, onClick: placeOrder, disabled: paying }, paying ? "Processing…" : tr("Place Order & Pay") + " →")

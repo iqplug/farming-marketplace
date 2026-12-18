@@ -1,0 +1,107 @@
+<?php
+// v15.0 IQP Rider (app/Services/RiderService.php). Used by the rider app at /rider, the checkout page and order pages.
+// GET  action=me                          rider status, totals, vehicles, rates, csrf token (signed-in users)
+// GET  action=quote&lat&lng               rider fee for each seller in the buyer's cart
+// GET  action=jobs&lat&lng                open deliveries near the rider (approved riders)
+// GET  action=active                      the rider's current deliveries
+// GET  action=earnings                    delivered jobs and payout balance
+// GET  action=order&ref                   rider jobs of an order (its buyer, its sellers, staff)
+// GET  action=pickup_point                the seller's pickup point
+// GET  action=doc&rider&which             a rider's ID photo or selfie (that rider or staff)
+// POST action=apply                       nin, vehicle, plate, state, lga, id_photo (file), selfie (file)
+// POST action=online                      online 0|1, lat, lng
+// POST action=accept|release              job
+// POST action=pickup                      job, code (seller's 4-digit pickup code)
+// POST action=deliver                     job, code (buyer's 6-digit code), photo (file), lat, lng, accuracy
+// POST action=pickup_point                lat, lng, address (sellers)
+// POST action=review                      rider, decision approve|reject|suspend, reason (staff)
+// POST action=settings                    base_fee, per_km, max_km, road_factor, max_active (staff)
+// GET  action=admin&status                applications / riders (staff); action=admin_jobs (staff)
+require_once dirname(__DIR__) . '/config/helpers.php';
+use IqpBox\Services\RiderService as R;
+use IqpBox\Security\RateLimiter;
+header('Content-Type: application/json'); header('Cache-Control: no-store');
+$out = function (array $a, int $code = 200) { http_response_code($code); echo json_encode($a); exit; };
+$num = fn(string $k) => isset($_REQUEST[$k]) && is_numeric($_REQUEST[$k]) ? (float)$_REQUEST[$k] : null;
+try {
+    if (!isLoggedIn()) $out(['success' => false, 'message' => 'Sign in first.', 'signin' => true], 401);
+    $u = auth(); $uid = (int)($u['id'] ?? 0); $staff = isAdmin();
+    $action = (string)($_POST['action'] ?? ($_GET['action'] ?? ''));
+    $isSeller = in_array($u['role'] ?? '', \IqpBox\Services\SellerProductService::SELLER_ROLES, true);
+
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+        switch ($action) {
+            case 'me':
+                $out(['success' => true, 'user' => ['id' => $uid, 'name' => $u['name'] ?? '', 'phone_ok' => \IqpBox\Services\AuthService::phoneNotConfirmed($uid) === null], 'csrf_token' => csrfToken()] + R::me($uid));
+            case 'quote':
+                $out(['success' => true, 'sellers' => R::quoteCart($uid, $num('lat'), $num('lng')), 'settings' => R::settings()]);
+            case 'jobs':
+                $out(['success' => true, 'jobs' => R::openJobs($uid, $num('lat'), $num('lng'))]);
+            case 'active':
+                $out(['success' => true, 'jobs' => R::active($uid)]);
+            case 'earnings':
+                $out(['success' => true, 'jobs' => R::earnings($uid), 'balance' => \IqpBox\Services\PayoutService::balance($uid), 'minimum' => \IqpBox\Services\PayoutService::minimum()] + R::me($uid));
+            case 'order':
+                $o = \DB::fetch('SELECT id, buyer_id FROM orders WHERE order_ref=?', [trim((string)($_GET['ref'] ?? ''))]);
+                if (!$o) $out(['success' => false, 'message' => 'Order not found.'], 404);
+                $mine = (int)$o['buyer_id'] === $uid || $staff || \DB::fetch('SELECT 1 x FROM order_items WHERE order_id=? AND seller_id=? LIMIT 1', [(int)$o['id'], $uid]);
+                if (!$mine) $out(['success' => false, 'message' => 'Order not found.'], 404);
+                $jobs = R::forOrder((int)$o['id'], $uid, $staff);
+                // a seller only sees their own job (and its pickup code)
+                if (!$staff && (int)$o['buyer_id'] !== $uid) $jobs = array_values(array_filter($jobs, fn($j) => $j['seller_id'] === $uid));
+                $out(['success' => true, 'jobs' => $jobs]);
+            case 'pickup_point':
+                $out(['success' => true, 'point' => R::pickupPoint($uid)]);
+            case 'doc':
+                $p = R::docPath($uid, $staff, (int)($_GET['rider'] ?? 0), (string)($_GET['which'] ?? ''));
+                if (!$p) $out(['success' => false, 'message' => 'Not found.'], 404);
+                \IqpBox\Support\PrivatePhoto::send($p);
+            case 'admin':
+                if (!$staff) $out(['success' => false, 'message' => 'Staff only.'], 403);
+                $list = R::adminList((string)($_GET['status'] ?? 'applied'));
+                if (!empty($_GET['nin']) && ($id = (int)$_GET['nin'])) $out(['success' => true, 'nin' => R::ninFor($id)]);
+                $out(['success' => true, 'riders' => $list, 'settings' => R::settings(), 'vehicles' => R::VEHICLES]);
+            case 'admin_jobs':
+                if (!$staff) $out(['success' => false, 'message' => 'Staff only.'], 403);
+                $out(['success' => true, 'jobs' => R::adminJobs()]);
+        }
+        $out(['success' => false, 'message' => 'Unknown action.'], 400);
+    }
+
+    verifyCsrf();
+    if (!RateLimiter::hit('rider:' . $action, (string)$uid, $action === 'online' ? 240 : 60, 3600)) $out(['success' => false, 'message' => 'Too many tries in the last hour. Try again later.'], 429);
+    $job = (int)($_POST['job'] ?? 0);
+    switch ($action) {
+        case 'apply':
+            $f = fn(string $k) => !empty($_FILES[$k]['tmp_name']) && is_uploaded_file($_FILES[$k]['tmp_name']) ? $_FILES[$k]['tmp_name'] : '';
+            $out(['success' => true, 'message' => 'Thank you. The IQP team will check your ID and selfie, usually within 2 working days.'] + R::apply($uid, $_POST, $f('id_photo'), $f('selfie')));
+        case 'online':
+            R::setOnline($uid, ($_POST['online'] ?? '0') === '1', $num('lat'), $num('lng'));
+            $out(['success' => true]);
+        case 'accept':
+            R::accept($uid, $job); $out(['success' => true, 'message' => 'It is yours. Go to the pickup point.', 'jobs' => R::active($uid)]);
+        case 'release':
+            R::release($uid, $job); $out(['success' => true, 'message' => 'Given back. Another rider can take it.']);
+        case 'pickup':
+            R::pickup($uid, $job, (string)($_POST['code'] ?? '')); $out(['success' => true, 'message' => 'Collected. Take it to the buyer.', 'jobs' => R::active($uid)]);
+        case 'deliver':
+            $photo = !empty($_FILES['photo']['name']) ? uploadImage($_FILES['photo'], 'handover') : null;
+            if (!empty($_FILES['photo']['name']) && !$photo) $out(['success' => false, 'message' => 'The photo could not be used. Send a JPG, PNG or WebP under 5 MB.'], 422);
+            $res = R::deliver($uid, $job, (string)($_POST['code'] ?? ''), $photo, $num('lat'), $num('lng'), $num('accuracy'));
+            $out(['success' => true, 'status' => $res, 'message' => $res === 'delivered' ? 'Delivered. Your fee is in your earnings.' : 'Photo saved. You are paid when the buyer confirms delivery.']);
+        case 'pickup_point':
+            if (!$isSeller) $out(['success' => false, 'message' => 'Pickup points are for sellers.'], 403);
+            $out(['success' => true, 'point' => R::setPickupPoint($uid, $num('lat'), $num('lng'), (string)($_POST['address'] ?? '')), 'message' => 'Saved. Buyers near you can now choose IQP Rider.']);
+        case 'review':
+            if (!$staff) $out(['success' => false, 'message' => 'Staff only.'], 403);
+            $rid = (int)($_POST['rider'] ?? 0); $d = (string)($_POST['decision'] ?? '');
+            if ($d === 'suspend') R::suspend($uid, $rid, (string)($_POST['reason'] ?? ''));
+            else R::review($uid, $rid, $d === 'approve', (string)($_POST['reason'] ?? ''));
+            $out(['success' => true, 'message' => 'Saved.']);
+        case 'settings':
+            if (!$staff) $out(['success' => false, 'message' => 'Staff only.'], 403);
+            $out(['success' => true, 'settings' => R::saveSettings($_POST, $uid), 'message' => 'Rates saved.']);
+    }
+    $out(['success' => false, 'message' => 'Unknown action.'], 400);
+} catch (\DomainException $e) { $out(['success' => false, 'message' => $e->getMessage()], 422); }
+catch (\Throwable $e) { error_log('api/rider: ' . $e->getMessage()); $out(['success' => false, 'message' => 'Something went wrong. Please try again.'], 500); }

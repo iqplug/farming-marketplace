@@ -14,6 +14,10 @@ try {
     echo date('c') . ' ' . json_encode(['orders_expired' => $exp, 'milestones_auto_released' => $rel]) . "\n";
 } catch (\Throwable $e) { error_log('order lifecycle cron: ' . $e->getMessage()); echo "lifecycle error (see log)\n"; }
 
+// v15.0 IQP Rider: reopen deliveries not picked up within 2 hours, cancel those of cancelled orders, pay photo-only drops
+try { echo date('c') . ' rider ' . json_encode(\IqpBox\Services\RiderService::settle()) . "\n"; }
+catch (\Throwable $e) { error_log('rider cron: ' . $e->getMessage()); }
+
 // v12: close group buys past their deadline (orders for successful groups, notices for missed ones)
 try { echo date('c') . ' group buys ' . json_encode(\IqpBox\Services\GroupBuyService::closeDue()) . "\n"; }
 catch (\Throwable $e) { error_log('group buys cron: ' . $e->getMessage()); }

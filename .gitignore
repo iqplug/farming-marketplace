@@ -34,3 +34,6 @@ uploads/dispatch/*
 # private chat photos (v14.9): stored by the server, never in git
 storage/dm/*
 !storage/dm/.gitkeep
+# IQP Rider ID photos and selfies (v15.0): stored by the server, never in git
+storage/rider/*
+!storage/rider/.gitkeep

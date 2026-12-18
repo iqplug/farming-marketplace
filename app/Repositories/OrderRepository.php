@@ -26,7 +26,12 @@ final class OrderRepository
             $subtotal += (float)$item['price'] * (int)$item['qty'];
         }
 
-        $shippingCost = 0.0;
+        // v15.0 IQP Rider: the fee for each seller the buyer chose, worked out here from the pickup point and the
+        // buyer's location (the page's quote is never trusted). Sellers without a pickup point simply get no rider.
+        $riderPlan = \IqpBox\Services\RiderService::planForOrder(
+            array_values(array_unique(array_map(fn($i) => (int)$i['seller_id'], $items))),
+            array_map('intval', (array)($shipping['rider_sellers'] ?? [])), $shipping['drop_lat'] ?? null, $shipping['drop_lng'] ?? null);
+        $shippingCost = $riderPlan['fee'];
         $fee = round($subtotal * 0.01, 2);
         $total = $subtotal + $shippingCost + $fee;
         $orderRef = generateOrderRef();
@@ -52,6 +57,10 @@ final class OrderRepository
                 ]
             );
             $orderId = (int)\DB::conn()->lastInsertId();
+            if (is_numeric($shipping['drop_lat'] ?? null) && is_numeric($shipping['drop_lng'] ?? null) && abs((float)$shipping['drop_lat']) <= 90 && abs((float)$shipping['drop_lng']) <= 180) {
+                \DB::run('UPDATE orders SET drop_lat=?, drop_lng=? WHERE id=?', [round((float)$shipping['drop_lat'], 6), round((float)$shipping['drop_lng'], 6), $orderId]);
+            }
+            \IqpBox\Services\RiderService::createJobs($orderId, $riderPlan);
 
             foreach ($items as $item) {
                 $qty = (int)$item['qty'];
@@ -96,6 +105,7 @@ final class OrderRepository
             'order_id' => $orderId,
             'order_ref' => $orderRef,
             'total' => $total,
+            'delivery_fee' => $shippingCost,
             'payment_status' => 'unpaid',
             'payment_required' => true,
             'gateway' => $gateway,
