@@ -3,11 +3,47 @@
 // PickupPointCard: a seller sets where riders collect the goods. OrderRiderPanel: rider status on an order page
 // (the seller also sees the 4-digit pickup code to give the rider at handover).
 const riderNaira = (n) => "₦" + Number(n || 0).toLocaleString("en-NG", { maximumFractionDigits: 2 });
+// v15.4: say why location failed, and try once more without GPS (wifi/cell position) before giving up
 const riderHere = () => new Promise((ok, bad) => {
-    if (!navigator.geolocation) return bad(new Error("This browser cannot share your location."));
-    navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }),
-        () => bad(new Error("Location was not shared. Allow location for iqpbox.com and try again.")), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    if (!navigator.geolocation) return bad(new Error("This browser cannot share your location. Pick the place on the map instead."));
+    if (!window.isSecureContext) return bad(new Error("Location needs the secure site (https://iqpbox.com)."));
+    const why = (e) => e && e.code === 1
+        ? "Location is blocked for iqpbox.com. On iPhone: Settings → Privacy & Security → Location Services → your browser → While Using; then allow it for this site. Or pick the place on the map."
+        : "Your phone could not find where you are right now. Try again outside or near a window, or pick the place on the map.";
+    navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), (e) => {
+        if (e && e.code === 1) return bad(new Error(why(e)));
+        navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), (e2) => bad(new Error(why(e2))),
+            { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 });
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
 });
+
+// v15.4: when location cannot be shared, the buyer taps the delivery place on a map (OpenStreetMap; Ibadan to start)
+const PickOnMap = ({ onPick, onClose }) => {
+    const box = React.useRef(null), st = React.useRef({});
+    const [pt, setPt] = useState(null); const [err, setErr] = useState("");
+    React.useEffect(() => {
+        let stop = false;
+        Promise.all([loadLeaflet(), getJsonEndpoint("api/rider.php", { action: "tiles" }).then(({ data }) => data && data.tiles).catch(() => null)]).then(([L, tiles]) => {
+            if (stop || !box.current) return;
+            const t = tiles || { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: "© OpenStreetMap contributors" };
+            const m = L.map(box.current, { scrollWheelZoom: true }).setView([7.3775, 3.947], 12); st.current.map = m;
+            L.tileLayer(t.url, { maxZoom: 19, attribution: t.attribution }).addTo(m);
+            m.on("click", (e) => {
+                const ll = [e.latlng.lat, e.latlng.lng];
+                if (st.current.pin) st.current.pin.setLatLng(ll); else st.current.pin = L.marker(ll, { keyboard: false }).addTo(m);
+                setPt({ lat: e.latlng.lat, lng: e.latlng.lng });
+            });
+        }).catch(() => setErr("The map could not load. Check your connection and try again."));
+        return () => { stop = true; if (st.current.map) { st.current.map.remove(); st.current = {}; } };
+    }, []);
+    return React.createElement("div", { "data-rider": "pickmap", style: { marginTop: 12 } },
+        React.createElement("p", { style: { margin: "0 0 8px", fontWeight: 600 } }, "Tap the map where the rider should bring your order. Zoom in to place it on the right street."),
+        React.createElement("div", { ref: box, role: "application", "aria-label": "Map: tap to choose the delivery place", style: { height: 300, borderRadius: 12, overflow: "hidden", background: "var(--field)" } }),
+        err && React.createElement("p", { role: "alert", style: { color: "var(--pepper)", fontWeight: 600 } }, err),
+        React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" } },
+            React.createElement("button", { type: "button", className: "btn btn-p", disabled: !pt, onClick: () => pt && onPick(pt) }, pt ? "Deliver here" : "Tap the map first"),
+            React.createElement("button", { type: "button", className: "btn btn-g", onClick: onClose }, "Cancel")));
+};
 
 const RiderDelivery = ({ value, onChange, gift, itemsKey }) => {
     const [quote, setQuote] = useState(null);
@@ -22,6 +58,7 @@ const RiderDelivery = ({ value, onChange, gift, itemsKey }) => {
     };
     // the cart changed: quote again for the same spot
     React.useEffect(() => { if (value && value.lat != null) load(value).catch(() => { }); }, [itemsKey]);
+    const [picking, setPicking] = useState(false);
     const locate = async () => {
         setBusy(true); setErr("");
         try { await load(await riderHere()); } catch (e) { setErr(e.message); } finally { setBusy(false); }
@@ -52,8 +89,11 @@ const RiderDelivery = ({ value, onChange, gift, itemsKey }) => {
         React.createElement("h3", { style: { fontSize: 14, fontWeight: 700, marginBottom: 8 } }, "🛵 Delivery"),
         !quote && React.createElement("p", { style: { color: "var(--muted)", fontSize: 15, margin: "0 0 12px" } },
             "Sellers arrange delivery by default. Where a seller is set up for it, an IQP Rider can bring the goods to where you are now, for a fee you see before you pay."),
-        !quote && React.createElement("button", { type: "button", className: "btn btn-o", onClick: locate, disabled: busy }, busy ? "Getting your location…" : "📍 Deliver to where I am now"),
+        !quote && !picking && React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+            React.createElement("button", { type: "button", className: "btn btn-o", onClick: locate, disabled: busy }, busy ? "Getting your location…" : "📍 Deliver to where I am now"),
+            React.createElement("button", { type: "button", className: "btn btn-g", onClick: () => { setErr(""); setPicking(true); } }, "🗺️ Pick the place on a map")),
         err && React.createElement("p", { role: "alert", style: { color: "var(--pepper)", fontWeight: 600, fontSize: 15, margin: "10px 0 0" } }, err),
+        !quote && picking && React.createElement(PickOnMap, { onClose: () => setPicking(false), onPick: async (p) => { setPicking(false); setBusy(true); setErr(""); try { await load(p); } catch (e) { setErr(e.message); } finally { setBusy(false); } } }),
         quote && React.createElement("div", null,
             quote.map((s) => React.createElement("label", { key: s.seller_id, style: { display: "flex", gap: 12, alignItems: "flex-start", padding: "10px 0", borderBottom: "1px solid var(--line)", cursor: s.available ? "pointer" : "default" } },
                 React.createElement("input", { type: "checkbox", disabled: !s.available || (value.collect || []).includes(s.seller_id), checked: s.available && (value.sellers || []).includes(s.seller_id), onChange: (e) => toggle(s, e.target.checked), style: { width: 22, height: 22, marginTop: 2 } }),

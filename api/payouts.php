@@ -18,6 +18,7 @@ try {
     if ($action === 'summary') {
         $a = PO::account($uid);
         $out(['success' => true, 'balance' => PO::balance($uid), 'minimum' => PO::minimum(), 'auto_available' => PO::autoEnabled(),
+            'commission' => PO::commissionPaid($uid), 'commission_percent' => \IqpBox\Services\EscrowService::commissionPercent(),
             'account' => $a ? ['bank_code' => $a['bank_code'], 'bank_name' => $a['bank_name'], 'account_name' => $a['account_name'],
                 'last4' => substr((string)$a['account_number'], -4), 'verified' => $a['verified_at'] !== null, 'auto_payout' => (bool)$a['auto_payout']] : null,
             'history' => PO::history($uid), 'banks' => PO::banks()]);

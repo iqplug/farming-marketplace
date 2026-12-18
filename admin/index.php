@@ -57,13 +57,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('/admin/?section=settings');
         }
         \DB::run('CREATE TABLE IF NOT EXISTS app_settings (setting_key VARCHAR(100) PRIMARY KEY, setting_value TEXT, updated_by INT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-        $allowed = ['site_name','contact_email','whatsapp_number','ai_model','ai_max_tokens','ai_temperature','telegram_chat_id','email_notifications','gateway_paystack','gateway_flutterwave','gateway_wallet','stats_min_display','features_enabled','order_expiry_hours','escrow_auto_release_days','smtp_host','smtp_port','smtp_secure','smtp_user','smtp_pass','smtp_from','login_verify'];
+        $allowed = ['site_name','contact_email','whatsapp_number','ai_model','ai_max_tokens','ai_temperature','telegram_chat_id','email_notifications','gateway_paystack','gateway_flutterwave','gateway_wallet','stats_min_display','features_enabled','order_expiry_hours','escrow_auto_release_days','smtp_host','smtp_port','smtp_secure','smtp_user','smtp_pass','smtp_from','login_verify','commission_percent'];
         $uid = (int)(auth()['id'] ?? 0); $saved = 0;
         foreach ($allowed as $k) {
             if (!array_key_exists($k, $_POST)) { continue; }
             $v = is_string($_POST[$k]) ? trim($_POST[$k]) : (string)$_POST[$k];
             if ($k === 'smtp_pass' && $v === '') { continue; } // write-only: blank keeps existing
             if ($k === 'login_verify') { $v = $v === '0' ? '0' : '1'; }
+            if ($k === 'commission_percent') { $v = (string)max(0, min(20, round((float)$v, 2))); }
             if (strlen($v) > 2000) { $v = substr($v, 0, 2000); }
             \DB::run('INSERT INTO app_settings (setting_key,setting_value,updated_by) VALUES (?,?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value), updated_by=VALUES(updated_by)', [$k, $v, $uid]);
             $saved++;

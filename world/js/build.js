@@ -219,6 +219,44 @@ function powerLine(W, pts) {
 /* ───────────── real surroundings from an OpenStreetMap tile (world/tiles/<city>.json, made by scripts/world/fetch_osm.py) ─────────────
    The market core (squares, market road, forecourt, roundabout) keeps the standard layout so stalls and links never move;
    everything outside it is drawn from real roads and building footprints, anchored on the real position of the main market. */
+// v15.4 building collision on the real outline (not a box around it), indexed on a 24 m grid, and never on a road:
+// OSM outlines often touch the street, and a turned building's box used to block half the road beside it.
+const GRID = 24, gkey = (i, j) => i * 100003 + j;
+function addBldg(pts, x0, x1, z0, z1) {
+  const k = B.bpolys.length; B.bpolys.push({ pts, x0, x1, z0, z1 });
+  for (let i = Math.floor(x0 / GRID); i <= Math.floor(x1 / GRID); i++) for (let j = Math.floor(z0 / GRID); j <= Math.floor(z1 / GRID); j++) { const g = gkey(i, j); (B.bgrid.get(g) || B.bgrid.set(g, []).get(g)).push(k); }
+}
+function nearPolys(x, z) { const out = new Set(); const i0 = Math.floor(x / GRID), j0 = Math.floor(z / GRID); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const k of B.bgrid.get(gkey(i, j)) || []) out.add(k); return out; }
+function inPoly(pts, x, z) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, zi] = pts[i], [xj, zj] = pts[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; }
+/** Nearest point on the outline and the distance to it. */
+function edge(pts, x, z) { let best = 1e9, bx = x, bz = z; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [ax, az] = pts[j], [cx, cz] = pts[i], dx = cx - ax, dz = cz - az, L = dx * dx + dz * dz || 1; let t = ((x - ax) * dx + (z - az) * dz) / L; t = t < 0 ? 0 : t > 1 ? 1 : t; const px = ax + t * dx, pz = az + t * dz, d = Math.hypot(x - px, z - pz); if (d < best) { best = d; bx = px; bz = pz; } } return { d: best, x: bx, z: bz }; }
+/** True when a circle of radius r at (x, z) overlaps a building (roads are always free). */
+B.bldgHit = (x, z, r = 0.5) => {
+  if (!B.bpolys.length || B.onRoad(x, z, 0)) return false;
+  for (const k of nearPolys(x, z)) { const q = B.bpolys[k]; if (x < q.x0 - r || x > q.x1 + r || z < q.z0 - r || z > q.z1 + r) continue; if (inPoly(q.pts, x, z) || edge(q.pts, x, z).d < r) return true; }
+  return false;
+};
+B.inBldg = (x, z, pad = 0) => { if (!B.bpolys.length) return false; for (const k of nearPolys(x, z)) { const q = B.bpolys[k]; if (x < q.x0 - pad || x > q.x1 + pad || z < q.z0 - pad || z > q.z1 + pad) continue; if (inPoly(q.pts, x, z) || (pad > 0 && edge(q.pts, x, z).d < pad)) return true; } return false; };
+/** Pushes a walker (radius r) out of any building it walked into, along the shortest way out. */
+B.bldgPush = (p, r = 0.55) => {
+  if (!B.bpolys.length || B.onRoad(p.x, p.z, 0)) return;
+  for (const k of nearPolys(p.x, p.z)) {
+    const q = B.bpolys[k]; if (p.x < q.x0 - r || p.x > q.x1 + r || p.z < q.z0 - r || p.z > q.z1 + r) continue;
+    const inside = inPoly(q.pts, p.x, p.z), e = edge(q.pts, p.x, p.z);
+    if (!inside && e.d >= r) continue;
+    let nx = p.x - e.x, nz = p.z - e.z, L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L; if (inside) { nx = -nx; nz = -nz; }
+    p.x = e.x + nx * r; p.z = e.z + nz * r;
+  }
+};
+/** The nearest free spot (outside buildings and solids, preferably on a road) within 60 m, for spawning and arriving. */
+B.safeSpot = (x, z, pad = 0.8) => {
+  const free = (a, b) => !B.inBldg(a, b, pad) && !S.solids.some((s) => s.cx !== undefined ? Math.hypot(a - s.cx, b - s.cz) < s.r + pad - 0.2 : a > s.x0 - pad + 0.2 && a < s.x1 + pad - 0.2 && b > s.z0 - pad + 0.2 && b < s.z1 + pad - 0.2)
+    && !(B.core && a > B.core.x0 - pad && a < B.core.x1 + pad && b > B.core.z0 - pad && b < B.core.z1 + pad);
+  if (free(x, z)) return { x, z };
+  for (let rad = 2; rad <= 90; rad += 2) { let best = null; for (let a = 0; a < 24; a++) { const t = (a / 24) * Math.PI * 2, px = x + Math.cos(t) * rad, pz = z + Math.sin(t) * rad; if (free(px, pz)) { if (B.onRoad(px, pz, 0)) return { x: px, z: pz }; best = best || { x: px, z: pz }; } } if (best) return best; }
+  return { x, z };
+};
+
 function realLayer(W, tile, ox, oz, core) {
   B.realRoads = [];
   // v15.2: real GPS → world metres on this tile (same projection as tools/fetch_osm), for live riders and pickup trips
@@ -262,7 +300,7 @@ function realLayer(W, tile, ox, oz, core) {
     let tris; try { tris = THREE.ShapeUtils.triangulateShape(pts.map(([x, z]) => new THREE.Vector2(x, z)), []); } catch (_) { tris = []; }
     const rc = COL.set(0x8d8a84).clone().lerp(col, 0.25); for (const t of tris) for (const k of t) { fp.push(pts[k][0], H, pts[k][1]); fc.push(rc.r, rc.g, rc.b); }
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-    if (Math.abs(x0) < 260 && Math.abs(z0) < 260) S.solids.push({ x0, x1, z0, z1 }); B.buildings.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, nz: 1, nx: 0 }); }
+    addBldg(pts, x0, x1, z0, z1); B.buildings.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, nz: 1, nx: 0 }); }
   if (wp.length) { const g2 = geo(new THREE.BufferGeometry()); g2.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2)); g2.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3)); g2.computeVertexNormals();
     const bt = T.bay(), mt = bt.map.clone(), et = bt.emissiveMap.clone(); for (const t of [mt, et]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; B.texs.push(t); }
     const m = std({ map: mt, emissiveMap: et, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }, true); m.userData.base = 1.1; FW.sky.emissive.push(m);
@@ -351,7 +389,7 @@ B.buildCity = (c) => {
   // v15.2: markets grow north as they get more rows; the gate line (zS = -27) and the forecourt in front never move
   const mks = SQ.map((mk, k) => { const rows = Math.ceil(mk.slots / 6), depth = rows * 13 + 10, mx = (k - (m - 1) / 2) * 82, mz = -27 - depth / 2; B.mpos[mk.id] = { mx, mz, rows }; return { mk, k, rows, depth, mx, mz, zS: mz + depth / 2, z0: mz - depth / 2 }; });
   const zFore = Math.max(...mks.map((q) => q.zS)) + 9, zBack = Math.min(...mks.map((q) => q.z0)) - 9, streetsX = Array.from({ length: m + 1 }, (_, j) => -(m * 82) / 2 + j * 82);
-  const XE = 300, roads = [], real = c.tile && Array.isArray(c.tile.roads) ? c.tile : null; B.buildings = [];
+  const XE = 300, roads = [], real = c.tile && Array.isArray(c.tile.roads) ? c.tile : null; B.buildings = []; B.bpolys = []; B.bgrid = new Map();
   const core = { x0: streetsX[0] - 14, x1: streetsX.at(-1) + 14, z0: zBack - 10, z1: ZM + 22 };
   // v14 district grid: the city's other markets on streets north of the square (GC columns, GP metres between rows)
   const GC = 6, GW = 90, GP = 100, gRows = Math.ceil(EXTRA.length / GC), gx = (j) => (j - (GC - 1) / 2) * GW, zNorth = zBack - gRows * GP;

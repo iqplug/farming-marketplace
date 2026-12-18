@@ -45,7 +45,25 @@ function model(kind, variant) {
   const l = [], li = [], len = MODELS[kind](l, li, variant / 10), merge = THREE.mergeGeometries;
   const res = { body: merge(l, false), lights: li.length ? merge(li, false) : null, len }; l.concat(li).forEach((g) => g.dispose()); cache.set(k, res); return res;
 }
+/* v15.4 helicopter: procedural (no CC0 model), faces +x like the other vehicles. userData.rotor / tail spin while flying. */
+function makeHeli(variant) {
+  const g = new THREE.Group(), cols = [0x12633a, 0xd94f1e, 0x1f4e9c, 0xf2c94c], body = new THREE.MeshStandardMaterial({ color: cols[variant % cols.length], roughness: 0.45, metalness: 0.35 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: 0.6, metalness: 0.4 }), glass = new THREE.MeshStandardMaterial({ color: 0x8fd3ff, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.55 });
+  for (const m of [body, dark, glass]) m.userData.keep = true;
+  const cab = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), body); cab.scale.set(2.2, 1.25, 1.25); cab.position.y = 1.55; cab.castShadow = true; g.add(cab);
+  const win = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), glass); win.scale.set(1.25, 1.05, 1.15); win.position.set(1.05, 1.6, 0); win.rotation.z = -0.5; g.add(win);
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 4.6, 10), body); boom.rotation.z = Math.PI / 2; boom.position.set(-3.6, 1.85, 0); boom.castShadow = true; g.add(boom);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.12), body); fin.position.set(-5.8, 2.4, 0); g.add(fin);
+  const tail = new THREE.Group(); tail.position.set(-5.85, 2.55, 0.2); for (let i = 0; i < 2; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 0.04), dark); bl.rotation.z = i * Math.PI / 2; tail.add(bl); } g.add(tail);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.6, 8), dark); mast.position.set(0.1, 2.95, 0); g.add(mast);
+  const rotor = new THREE.Group(); rotor.position.set(0.1, 3.27, 0); for (let i = 0; i < 4; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.05, 0.28), dark); bl.position.x = 2.8; const arm = new THREE.Group(); arm.rotation.y = i * Math.PI / 2; arm.add(bl); rotor.add(arm); } g.add(rotor);
+  for (const sz of [-0.85, 0.85]) { const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.6, 8), dark); skid.rotation.z = Math.PI / 2; skid.position.set(0.2, 0.12, sz); g.add(skid);
+    for (const sx of [-0.8, 1.1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 6), dark); leg.position.set(sx, 0.5, sz * 0.8); leg.rotation.x = sz * 0.35; g.add(leg); } }
+  g.userData = { len: 9, glb: false, kind: 'heli', rotor, tail };
+  return g;
+}
 function makeVehicle(kind, variant) {
+  if (kind === 'heli') return makeHeli(variant || 0);
   if (!bodyMat) { bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 }); bodyMat.userData.keep = true;
     lightMat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.3 }); lightMat.userData.keep = true; lightMat.userData.base = 3.2; }
   const m = model(kind, variant), g = new THREE.Group();

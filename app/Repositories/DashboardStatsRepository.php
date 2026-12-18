@@ -57,6 +57,10 @@ final class DashboardStatsRepository
             'orders_today' => (int)($core['orders_today'] ?? 0),
             'revenue' => (float)($core['revenue'] ?? 0),
             'revenue_all' => (float)($core['revenue_all'] ?? 0),
+            // v15.4: IQP's own revenue is its commission (1% of what is released to sellers), not the value of sales
+            'commission' => dbTableExists('wallet_ledger') ? (int)(\DB::fetch("SELECT COALESCE(SUM(amount_kobo),0) k FROM wallet_ledger WHERE entry_type='COMMISSION'")['k'] ?? 0) / 100 : 0.0,
+            'commission_due' => round((float)(\DB::fetch("SELECT COALESCE(SUM(amount_held),0) h FROM escrow_wallets WHERE status IN ('holding','partial_release')")['h'] ?? 0) * \IqpBox\Services\EscrowService::commissionPercent() / 100, 2),
+            'commission_percent' => \IqpBox\Services\EscrowService::commissionPercent(),
             'enquiries' => (int)($core['enquiries'] ?? 0),
             'subscribers' => (int)($core['subscribers'] ?? 0),
             'alerts' => (int)($core['alerts'] ?? 0),
@@ -105,7 +109,8 @@ final class DashboardStatsRepository
             'crm_contacts' => $crmCount,
             'paid_revenue' => $paidRevenue,
             'expenses' => $expenseTotal,
-            'profit_estimate' => $paidRevenue - $expenseTotal - $payrollTotal,
+            // v15.4: IQP's income is its commission; what buyers pay belongs to the sellers (and riders)
+            'profit_estimate' => (float)$stats['commission'] - $expenseTotal - $payrollTotal,
             'cashflow' => $cashflow,
             'orders_today' => $stats['orders_today'],
             'orders_pending' => (int)($core['orders_pending'] ?? 0),

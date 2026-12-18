@@ -7,7 +7,7 @@ namespace IqpBox\Support;
  */
 final class Legal
 {
-    public const VERSION = '2026-12-08';
+    public const VERSION = '2026-12-18';
 
     /** null when $accepted is the current version, otherwise the message to show. */
     public static function consentError(mixed $accepted): ?string

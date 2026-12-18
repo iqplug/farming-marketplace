@@ -178,7 +178,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                         React.createElement("div", { style: { fontWeight: 700, fontSize: 15, color: "var(--green)" } }, "₦" + (item.line_total || 0).toLocaleString())
                     )),
                     React.createElement("div", { style: { borderTop: "1px solid var(--line)", marginTop: 8, paddingTop: 14 } },
-                        [["Subtotal","₦" + (cart.subtotal || 0).toLocaleString()],["Platform Fee (1%)","₦" + (cart.fee || 0).toLocaleString()],
+                        [["Subtotal","₦" + (cart.subtotal || 0).toLocaleString()],
                          !gift.on && rider.sellers.length ? ["IQP Rider delivery", riderNaira(rider.fee)] : ["Delivery", "Arranged by the seller"]].map(([l,v]) =>
                             React.createElement("div", { key: l, style: { display: "flex", justifyContent: "space-between", marginBottom: 8, fontSize: 15, color: "var(--muted)" } },
                                 React.createElement("span", null, l), React.createElement("span", null, v)

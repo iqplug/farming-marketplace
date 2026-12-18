@@ -17,7 +17,7 @@ const UNITS = ['MT', 'kg', 'bags', 'crates', 'tonnes', 'litres', 'pieces', 'cart
 /** v15.2: a free spot that is not on a road or pavement, not in a vehicle park and not against a wall or stall. */
 function freeSpot(x, z) {
   const parks = (FW.build.layout && FW.build.layout.parks) || [];
-  const ok = (px, pz) => !(FW.build.onRoad && FW.build.onRoad(px, pz, 2.2))
+  const ok = (px, pz) => !(FW.build.onRoad && FW.build.onRoad(px, pz, 2.2)) && !(FW.build.inBldg && FW.build.inBldg(px, pz, 2.4))
     && !parks.some((q) => px > q.x0 - 2.2 && px < q.x1 + 2.2 && pz > q.z0 - 1.8 && pz < q.z1 + 1.8)
     && !S.solids.some((s) => s.cx !== undefined ? Math.hypot(px - s.cx, pz - s.cz) < s.r + 2.6 : px > s.x0 - 2.4 && px < s.x1 + 2.4 && pz > s.z0 - 1.9 && pz < s.z1 + 1.9);
   for (let r = 0; r < 24; r += 1.5) for (let a = 0; a < 6.28; a += 0.5) { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (ok(px, pz)) return { x: px, z: pz }; }

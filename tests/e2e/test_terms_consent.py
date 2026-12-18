@@ -58,7 +58,7 @@ def test_create_account_without_accepting_opens_the_text(page):
     err = page.locator(".alert-error").all_inner_texts()
     row = php('$u=\\DB::fetch("SELECT terms_version, terms_accepted_at FROM users WHERE email=?",["%s@test.local"]); echo ($u["terms_version"] ?? "")."|".(empty($u["terms_accepted_at"])?"":"set");' % tag).strip()
     php('\\DB::run("DELETE FROM users WHERE email=?",["%s@test.local"]);' % tag)
-    assert row == "2026-12-08|set", (row, err)
+    assert row == "2026-12-18|set", (row, err)
 
 def test_the_window_fits_a_phone(browser):
     ctx = browser.new_context(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True)

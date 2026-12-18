@@ -2,7 +2,7 @@
 // "read to the end, then accept" window used when creating an account.
 // LEGAL_VERSION must equal IqpBox\Support\Legal::VERSION (tests/php/TermsConsentTest.php checks). Change both whenever
 // either text changes, so new sign-ups accept the new text.
-const LEGAL_VERSION = "2026-12-08";
+const LEGAL_VERSION = "2026-12-18";
 
 const PRIVACY_SECTIONS = [
             ["1. Information we collect","We collect information you provide when registering (name, email, phone), transacting (order details, payment references), or using the IQP assistant (your questions, photos you send and its answers, kept for 90 days; for visitors who are not signed in, a one-way coded form of the internet address, used only to limit daily questions). We also automatically collect browser type, IP address, and usage data for security and analytics."],
@@ -21,7 +21,7 @@ const PRIVACY_SECTIONS = [
 const TERMS_SECTIONS = [
             ["1. Acceptance of terms","By using IQP Farms Marketplace (iqpbox.com), you agree to these Terms. If you do not agree, do not use the platform. These Terms apply to buyers, sellers (farmers, wholesalers), and visitors."],
             ["2. Marketplace rules","Sellers must list only verified, NAFDAC-compliant products. Buyers must provide accurate shipping details. All parties must communicate professionally. Fraudulent listings or transactions will result in immediate account suspension."],
-            ["3. Payment & escrow","All payments are held in escrow until the buyer confirms delivery. Each seller's share of an order is held separately. If the buyer has not confirmed delivery 7 days after the order ships, the seller's share is released, unless IQP Farms has put that payment on hold because of a dispute. To report a problem with an order, contact us before then. IQP Farms currently charges no platform fee; the payment provider's fees may apply."],
+            ["3. Payment & escrow","All payments are held in escrow until the buyer confirms delivery. Each seller's share of an order is held separately. If the buyer has not confirmed delivery 7 days after the order ships, the seller's share is released, unless IQP Farms has put that payment on hold because of a dispute. To report a problem with an order, contact us before then. Buyers pay the listed price and no platform fee. IQP Farms charges sellers a commission of 1% of each sale (or the rate shown in the seller's payouts page), taken from the seller's share when escrow releases it; nothing is charged on refunded money. The payment provider's fees may apply."],
             ["4. Export compliance","Sellers are responsible for obtaining NAFDAC registration, phytosanitary certificates, and EUDR compliance documentation. IQP Farms provides guidance via GlobalExport™ but is not liable for customs clearance outcomes."],
             ["5. IQP assistant disclaimer","The IQP assistant is powered by Claude (Anthropic) and provides general agricultural guidance. It can only suggest actions such as adding to your cart: nothing is bought, posted or listed until you press Confirm, and it never pays, releases escrow or moves money. It is not a substitute for professional agronomists, certified extension workers, or legal export advisors. Always verify AI recommendations with qualified professionals."],
             ["6. Dispute resolution","Disputes must be filed within 14 days of delivery (or expected delivery date). IQP Farms admin team reviews evidence from both parties within 5 business days. Our decision is final. Funds remain in escrow during dispute review."],

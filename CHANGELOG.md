@@ -1,5 +1,34 @@
 # Changelog
 
+## v15.4 · Seller commission, notifications, rider fixes, helicopter and solid buildings in Farm World (18 December 2026)
+
+- **IQP earns 1% from the seller, not the buyer.** Checkout no longer adds a "Platform Fee": the buyer pays the goods and
+  delivery only. When escrow releases money to a seller, a COMMISSION entry of 1% of what was released goes to IQP
+  (Admin → Settings → "Seller commission", 0–20%). Example: a ₦25,000 sale releases ₦25,000; the seller keeps ₦24,750
+  and IQP earns ₦250. The seller's payouts page shows the commission line. Terms updated (version 2026-12-18) and every
+  seller gets a one-time notification about it (migration 043). Admin dashboard tiles: "Sales (paid)", "IQP commission",
+  "Commission to come" (held escrow × the rate); the profit estimate now uses commission, not the sales total.
+- **Notifications open what they are about.** Tapping one marks it read on the server and goes to its page (order,
+  payouts, messages…), old `/?tab=order-detail` links included; migration 044 rewrites old links to `/orders/<ref>`.
+  Read ones stay read after reloading. Order pages show the order date again.
+- **No more server text flashing before the app.** The text the server sends for search engines stays hidden behind
+  the IQP logo and a spinner while the app starts; it shows only if the app has not started after 8 seconds.
+- **"Deliver to where I am now"** gives a clear reason when the phone refuses (with the iPhone settings path) and tries
+  a lower-accuracy fix before giving up; a new **"Pick the place on a map"** lets the buyer tap the delivery place.
+- **Wallet and stat cards fit phones**: long naira figures shrink to fit instead of running off the card.
+- **IQP Rider app**: the selfie is taken with the live front camera (take / retake), not picked from the gallery; a
+  rider whose application is being checked gets the full app with a "Being checked" chip.
+- **Farm World**
+  - Real building outlines from the street map are now solid shapes (no more walking through houses beyond the
+    centre), while every road stays passable. You never start, park or get out inside a building.
+  - **Helicopter**: a public helipad next to the main market ("anyone can fly"), and Helicopter as a choice for your
+    own vehicle. Space or ⬆️ climbs, Shift or ⬇️ descends, W/S forward and back, A/D turn; fast flight above the
+    rooftops, slow below them, no taxiing on the ground, no landing on roofs or in markets, and you get out only
+    after landing.
+  - Cinematic lens: the view widens smoothly with speed and in the air; the camera follows your height.
+- Tests: PHP 323 passed; new `tests/e2e/test_v154.py` (notifications, no buyer fee, loading screen, map pick, live
+  selfie) and `tests/world_v154_ui.py` (roads free, buildings solid, full helicopter flight) pass.
+
 ## v15.3.2 · Riders can confirm their phone later (18 December 2026)
 
 - While text messages are not working yet (Termii and Twilio verification pending), a new rider taps "Confirm later and

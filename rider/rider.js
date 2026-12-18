@@ -183,7 +183,11 @@
     const padded = (...k) => h('div', { class: 'pad' }, ...k);
     if (!r || r.status === 'rejected') { $tabs.hidden = true; return $app.append(padded(applyForm(r), outBtn())); }
     if (S.showPhone) { $tabs.hidden = true; return $app.append(padded(phoneCard(false))); }
-    if (r.status === 'applied') { $tabs.hidden = true; return $app.append(padded(waiting(r), phoneNote(), outBtn())); }
+    if (r.status === 'applied') {   // v15.4: the whole app while the documents are checked; only going online waits
+      $online.append(h('span', { class: 'status' }, h('span', { class: 'dot' }), 'Being checked'));
+      renderTabs();
+      return $app.append(S.tab === 'earn' ? earnView() : S.tab === 'me' ? profileView() : S.tab === 'active' ? activeView() : jobsView());
+    }
     if (r.status === 'suspended') { $tabs.hidden = true; return $app.append(padded(h('div', { class: 'card' }, h('h1', null, 'Your rider account is suspended'), h('p', null, r.reason ? 'Reason: ' + r.reason : ''), h('p', { class: 'muted' }, 'Contact the IQP team from the Help page on iqpbox.com.')), outBtn())); }
     const sw = h('button', { class: 'status' + (r.online ? ' on' : ''), 'aria-pressed': r.online ? 'true' : 'false', 'aria-label': 'Status: ' + (r.online ? 'online' : 'offline') + ' (tap to switch)' }, h('span', { class: 'dot' }), r.online ? 'Online' : 'Offline');
     sw.addEventListener('click', busy(sw, null, () => setOnline(!r.online)));
@@ -330,6 +334,39 @@
       h('p', null, 'The IQP team checks your NIN, ID and selfie, usually within 2 working days. You will get a notification when you can start.'),
       h('p', { class: 'muted' }, 'Vehicle: ' + r.vehicle_label + (r.plate ? ' · ' + r.plate : '') + ' · ' + r.state + (r.lga ? ', ' + r.lga : '')));
   }
+  /** v15.4: take the selfie live with the front camera (getUserMedia). Only if the phone has no usable camera in the
+   *  browser does it fall back to the phone's own camera app (file input with capture="user"). */
+  function selfieTaker() {
+    let blob = null, stream = null;
+    const out = h('div', { class: 'selfie' });
+    const preview = h('img', { alt: 'Your selfie', style: 'display:none;width:100%;max-width:320px;border-radius:14px;margin:6px 0' });
+    const video = h('video', { autoplay: true, playsinline: true, muted: true, style: 'display:none;width:100%;max-width:320px;border-radius:14px;transform:scaleX(-1);background:#000' });
+    const start = h('button', { id: 'selbtn', class: 'btn alt', type: 'button' }, '📷 Take my selfie');
+    const snap = h('button', { class: 'btn', type: 'button', style: 'display:none' }, 'Take the photo');
+    const fallback = h('input', { id: 'sel', type: 'file', accept: 'image/*', capture: 'user', style: 'display:none' });
+    const note = h('p', { class: 'hint', style: 'display:none' });
+    const stop = () => { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null; video.style.display = 'none'; snap.style.display = 'none'; };
+    const useFile = (why) => { stop(); note.textContent = why; note.style.display = 'block'; fallback.style.display = 'block'; start.style.display = 'none'; };
+    start.addEventListener('click', async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return useFile('This browser cannot open the camera here. Use the button below to take the selfie with your phone camera.');
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 960 } }, audio: false });
+        video.srcObject = stream; video.style.display = 'block'; snap.style.display = 'flex'; start.style.display = 'none'; preview.style.display = 'none';
+      } catch (e) {
+        useFile(e && e.name === 'NotAllowedError' ? 'Camera access was refused. Allow the camera for rider.iqpbox.com, or take the selfie with your phone camera below.' : 'The camera could not start. Take the selfie with your phone camera below.');
+      }
+    });
+    snap.addEventListener('click', () => {
+      const w = video.videoWidth || 640, hh = video.videoHeight || 640, c = document.createElement('canvas');
+      c.width = w; c.height = hh; const x = c.getContext('2d'); x.translate(w, 0); x.scale(-1, 1); x.drawImage(video, 0, 0, w, hh);
+      c.toBlob((b) => { blob = b; preview.src = URL.createObjectURL(b); preview.style.display = 'block'; stop(); start.textContent = '🔄 Take it again'; start.style.display = 'flex'; }, 'image/jpeg', 0.88);
+    });
+    fallback.addEventListener('change', () => { blob = fallback.files[0] || null; if (blob) { preview.src = URL.createObjectURL(blob); preview.style.display = 'block'; } });
+    out.append(video, preview, start, snap, note, fallback);
+    window.addEventListener('pagehide', stop);
+    return { el: out, file: () => blob ? (blob instanceof File ? blob : new File([blob], 'selfie.jpg', { type: 'image/jpeg' })) : null, focusEl: () => (fallback.style.display === 'block' ? fallback : start) };
+  }
+
   function applyForm(r) {
     const me = S.me, $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' });
     if (!me.user.phone_ok && !S.phoneLater) return phoneCard(true);
@@ -338,8 +375,8 @@
     const plate = h('input', { id: 'plate', autocomplete: 'off', maxlength: '16', placeholder: 'e.g. ABC-123XY' });
     const st = h('select', { id: 'st', required: true }, h('option', { value: '' }, 'Choose…'), STATES.map((s) => h('option', { value: s }, s)));
     const lga = h('input', { id: 'lga', maxlength: '64', placeholder: 'e.g. Ibadan North' });
-    const idp = h('input', { id: 'idp', type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'environment', required: true });
-    const sel = h('input', { id: 'sel', type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'user', required: true });
+    const idp = h('input', { id: 'idp', type: 'file', accept: 'image/*', capture: 'environment', required: true });
+    const selfie = selfieTaker();   // v15.4: a live selfie with the front camera, not a photo from the gallery
     const ok = h('input', { id: 'ok', type: 'checkbox', required: true });
     const btn = h('button', { class: 'btn', type: 'submit' }, 'Send my application');
     const form = h('form', { class: 'card', novalidate: true },
@@ -352,15 +389,15 @@
       h('label', { for: 'st' }, 'State you ride in'), st,
       h('label', { for: 'lga' }, 'Local government area'), lga,
       h('label', { for: 'idp' }, 'Photo of your ID'), idp, h('p', { class: 'hint' }, 'NIN slip, driver\'s licence, voter\'s card or international passport. All four corners in the picture.'),
-      h('label', { for: 'sel' }, 'Selfie'), sel, h('p', { class: 'hint' }, 'Your face only, in good light, no cap or sunglasses.'),
+      h('label', { for: 'selbtn' }, 'Selfie'), selfie.el, h('p', { class: 'hint' }, 'Taken now with your front camera: your face only, in good light, no cap or sunglasses.'),
       h('label', { class: 'check', for: 'ok' }, ok, h('span', null, 'I agree that IQP checks my NIN, ID and selfie to keep buyers and sellers safe. Only IQP staff can see them. I have read the ',
         h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, 'Terms'), ' and ', h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, 'Privacy Policy'), '.')),
       $err, btn);
     form.addEventListener('submit', busy(btn, $err, async () => {
       const miss = [[!/^\d{11}$/.test(nin.value.replace(/\D/g, '')), nin, 'Enter your 11-digit NIN.'], [!veh.value, veh, 'Choose your vehicle.'], [!st.value, st, 'Choose your state.'],
-        [!idp.files[0], idp, 'Add a photo of your ID.'], [!sel.files[0], sel, 'Add a selfie.'], [!ok.checked, ok, 'Tick the box to agree.']].find((m) => m[0]);
+        [!idp.files[0], idp, 'Add a photo of your ID.'], [!selfie.file(), selfie.focusEl(), 'Take your selfie.'], [!ok.checked, ok, 'Tick the box to agree.']].find((m) => m[0]);
       if (miss) { miss[1].focus(); throw new Error(miss[2]); }
-      const d = await post('/api/rider.php', { action: 'apply', nin: nin.value, vehicle: veh.value, plate: plate.value, state: st.value, lga: lga.value, id_photo: idp.files[0], selfie: sel.files[0] });
+      const d = await post('/api/rider.php', { action: 'apply', nin: nin.value, vehicle: veh.value, plate: plate.value, state: st.value, lga: lga.value, id_photo: idp.files[0], selfie: selfie.file() });
       toast(d.message); await load();
     }));
     return form;
@@ -379,6 +416,7 @@
     wrap.append(h('div', { class: 'mapwrap' }, mapEl, h('div', { class: 'mapnote' }, r.online ? (S.jobs.length ? S.jobs.length + ' deliver' + (S.jobs.length === 1 ? 'y' : 'ies') + ' near you' : 'Looking for deliveries…') : 'You are offline'), rc));
     drawMap(mapEl, S.active.map((j, i) => j.status === 'accepted' ? { lat: j.pickup_lat, lng: j.pickup_lng, kind: 'pick', n: i + 1 } : { lat: j.drop_lat, lng: j.drop_lng, kind: 'drop', n: i + 1 }), { recenter: rc });
     const sheet = h('div', { class: 'sheet' }); wrap.append(sheet);
+    if (r.status === 'applied') { sheet.append(waiting(r)); const n = phoneNote(); if (n) sheet.append(n); return wrap; }
     if (!r.online && !S.me.user.phone_ok) { sheet.append(phoneNote()); return wrap; }
     if (!r.online) {
       const go = h('button', { class: 'go-btn', type: 'button', 'aria-label': 'Go online' }, 'GO');

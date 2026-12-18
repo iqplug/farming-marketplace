@@ -392,7 +392,10 @@ final class PageRenderer
         $head .= '  <script type="application/json" id="iqp-route">' . json_encode($page['route'] ?? ['tab' => 'home'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "</script>\n";
 
         $out = preg_replace_callback('/<!--meta:start-->.*?<!--meta:end-->/s', fn() => $head, $shell, 1) ?? $shell;   // callback: "$1" in a title stays text
-        return str_replace('<!--ssr-->', (string)($page['html'] ?? ''), $out);
+        // v15.4: the page text is for search engines and for when the app cannot start. People see a short loading screen
+        // instead (#root > .ssr-boot in the app CSS); the text appears only if the app has not started after 8 seconds.
+        $html = (string)($page['html'] ?? '');
+        return str_replace('<!--ssr-->', $html !== '' ? '<div class="ssr-boot">' . $html . '</div>' : '', $out);
     }
 
     // ── Helpers ────────────────────────────────────────────

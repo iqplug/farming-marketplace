@@ -119,7 +119,7 @@ final class GroupBuyService
     {
         $last = \DB::fetch('SELECT shipping_name, shipping_email, shipping_phone, shipping_addr FROM orders WHERE buyer_id=? ORDER BY id DESC LIMIT 1', [$buyerId]);
         $u = \DB::fetch('SELECT name, email, phone FROM users WHERE id=?', [$buyerId]);
-        $subtotal = round($price * $qty, 2); $fee = round($subtotal * 0.01, 2); $total = $subtotal + $fee; $ref = generateOrderRef();
+        $subtotal = round($price * $qty, 2); $fee = 0.0; $total = $subtotal; $ref = generateOrderRef();   // v15.4: no buyer fee
         $pdo = \DB::conn(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();
         try {
             \DB::run('INSERT INTO orders (order_ref,buyer_id,subtotal,shipping_cost,total,status,payment_status,shipping_name,shipping_email,shipping_phone,shipping_addr,notes) VALUES (?,?,?,0,?,"pending","unpaid",?,?,?,?,?)',

@@ -40,7 +40,7 @@ return [
         GB::closeNow($i['sellerA'], $id);
         t_equal(\DB::fetch('SELECT status FROM group_buys WHERE id=?', [$id])['status'], 'succeeded', 'succeeded');
         $o = \DB::fetch('SELECT o.*, i.price, i.qty FROM group_buy_pledges g JOIN orders o ON o.id=g.order_id JOIN order_items i ON i.order_id=o.id WHERE g.group_buy_id=? AND g.buyer_id=?', [$id, $i['buyer']]);
-        t_equal([(float)$o['price'], (int)$o['qty'], (float)$o['subtotal'], (float)$o['total'], $o['payment_status']], [550.0, 70, 38500.0, 38885.0, 'unpaid'], 'order at group price plus 1% fee');
+        t_equal([(float)$o['price'], (int)$o['qty'], (float)$o['subtotal'], (float)$o['total'], $o['payment_status']], [550.0, 70, 38500.0, 38500.0, 'unpaid'], 'order at group price, no buyer fee (v15.4: sellers pay the commission)');
         t_equal((int)\DB::fetch('SELECT stock FROM products WHERE id=?', [$pid])['stock'], 890, 'stock reserved for both');
         t_equal((float)\DB::fetch('SELECT price FROM products WHERE id=?', [$pid])['price'], 650.0, 'normal price unchanged');
         $threw = false; try { GB::closeNow($i['sellerA'], $id); } catch (\DomainException $e) { $threw = true; } t_assert($threw, 'cannot close twice');

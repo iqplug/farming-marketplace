@@ -87,7 +87,7 @@ async function loadCity(slug, keepPos, openStallId) {
     // v4: a big OpenStreetMap tile (≥ 1 km radius) opens the whole town up to walking and driving (max 1.2 km out)
     { const RB = tile && tile.radius >= 1000 ? Math.min(tile.radius - 80, 1200) : 0; Object.assign(BOUND, RB ? { x0: -RB, x1: RB, z0: -RB, z1: RB } : { x0: -195, x1: 195, z0: -150, z1: 140 }); }
     S.city = c; S.hourBase = c.local_hour; S.hourAt = performance.now(); S.since = 0; S.market = null; S.goto = S.goto && old && old.slug === c.slug ? S.goto : null; $('log').textContent = ''; $('feed').textContent = '';
-    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); if (FW.look) FW.look.city(); if (FW.trade) FW.trade.city(); if (FW.homes) FW.homes.city(c, { spawn: !keepPos && !openStallId }); if (FW.movers) FW.movers.city(); $('where').dataset.ok = '';
+    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); if (FW.look) FW.look.city(); if (FW.trade) FW.trade.city(); if (FW.homes) FW.homes.city(c, { spawn: !keepPos && !openStallId }); if (FW.build.safeSpot && !(FW.homes && FW.homes.inside)) { const f = FW.build.safeSpot(S.me.x, S.me.z); S.me.x = f.x; S.me.z = f.z; }   // v15.4: never start inside a building if (FW.movers) FW.movers.city(); $('where').dataset.ok = '';
     if (keepPos && old && old.slug === c.slug) { S.me.x = px; S.me.z = pz; }
     FW.closeSide(); UI.updateWhere(true); gotoChanged(); $('attrib').hidden = !tile; $('attrib').textContent = tile ? 'Streets © OpenStreetMap contributors' : '';
     FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) FW.sky.setWeather(w.weather); }).catch(() => {});
@@ -224,6 +224,7 @@ function collide(p) {
   for (const s of S.solids) {
     if (s.cx !== undefined) { const dx = p.x - s.cx, dz = p.z - s.cz, d = Math.hypot(dx, dz), m = s.r + 0.55; if (d < m && d > 0) { p.x = s.cx + (dx / d) * m; p.z = s.cz + (dz / d) * m; } }
     else { const x0 = s.x0 - 0.55, x1 = s.x1 + 0.55, z0 = s.z0 - 0.55, z1 = s.z1 + 0.55; if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) { const l = p.x - x0, r = x1 - p.x, t = p.z - z0, b = z1 - p.z, mn = Math.min(l, r, t, b); if (mn === l) p.x = x0; else if (mn === r) p.x = x1; else if (mn === t) p.z = z0; else p.z = z1; } } }
+  if (!(FW.homes && FW.homes.box) && FW.build.bldgPush && !(S.me.veh === 'heli')) FW.build.bldgPush(p, 0.55);   // v15.4: real outlines, roads always free
   const BB = (FW.homes && FW.homes.box) || BOUND;   // v15.2: inside a building the room's walls are the limit
   p.x = FW.clamp(p.x, BB.x0, BB.x1); p.z = FW.clamp(p.z, BB.z0, BB.z1);
 }
@@ -271,16 +272,19 @@ function frame(now) {
   // camera
   const fy = cam.first ? 1.7 : 1.55;
   if (cam.first) { cam.pos.set(S.me.x, fy, S.me.z); cam.look.set(S.me.x - Math.sin(cam.yaw) * Math.cos(cam.pitch) * 5, fy + Math.sin(-cam.pitch) * 5, S.me.z - Math.cos(cam.yaw) * Math.cos(cam.pitch) * 5); camera.position.copy(cam.pos); camera.lookAt(cam.look); }
-  else { const tx = S.me.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * -cam.dist, ty = 1.8 + Math.sin(cam.pitch) * cam.dist, tz = S.me.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * -cam.dist, k2 = 1 - Math.pow(0.0008, dt);
+  else { const yb = S.me.y || 0, tx = S.me.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * -cam.dist, ty = 1.8 + yb + Math.sin(cam.pitch) * cam.dist, tz = S.me.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * -cam.dist, k2 = 1 - Math.pow(0.0008, dt);
     // keep the camera out of stalls/buildings: shorten the boom until the point is free
-    let ft = 1, hx = S.me.x, hy = 1.8, hz = S.me.z; for (; ft > 0.12; ft -= 0.08) { const px = hx + (tx - hx) * ft, py = hy + (ty - hy) * ft, pz = hz + (tz - hz) * ft; if (camFree(px, py, pz)) break; }
+    let ft = 1, hx = S.me.x, hy = 1.8 + yb, hz = S.me.z; for (; ft > 0.12; ft -= 0.08) { const px = hx + (tx - hx) * ft, py = hy + (ty - hy) * ft, pz = hz + (tz - hz) * ft; if (camFree(px, py, pz)) break; }
     const cx2 = hx + (tx - hx) * ft, cy2 = hy + (ty - hy) * ft, cz2 = hz + (tz - hz) * ft;
-    if (frames < 3) cam.pos.set(cx2, cy2, cz2); else { const kk = ft < 1 ? Math.min(1, k2 * 2.5) : k2; cam.pos.x += (cx2 - cam.pos.x) * kk; cam.pos.y += (cy2 - cam.pos.y) * kk; cam.pos.z += (cz2 - cam.pos.z) * kk; } cam.pos.y = Math.max(cam.pos.y, 0.8); camera.position.copy(cam.pos); camera.lookAt(S.me.x, fy, S.me.z);
+    if (frames < 3) cam.pos.set(cx2, cy2, cz2); else { const kk = ft < 1 ? Math.min(1, k2 * 2.5) : k2; cam.pos.x += (cx2 - cam.pos.x) * kk; cam.pos.y += (cy2 - cam.pos.y) * kk; cam.pos.z += (cz2 - cam.pos.z) * kk; } cam.pos.y = Math.max(cam.pos.y, 0.8); camera.position.copy(cam.pos); camera.lookAt(S.me.x, fy + yb, S.me.z);
     // v14 arrival shot: a slow descent from above the city that ends behind you; any key, click or tap skips it
     if (S.cine) { const u = Math.min(1, (now - S.cine.t0) / S.cine.dur), e = u * u * (3 - 2 * u), a = S.cine.a + (1 - e) * 1.2;
       const sx = S.me.x + Math.sin(a) * 150, sy = 95, sz = S.me.z + Math.cos(a) * 150;
       camera.position.set(sx + (cam.pos.x - sx) * e, sy + (cam.pos.y - sy) * e, sz + (cam.pos.z - sz) * e); camera.lookAt(S.me.x, fy * e, S.me.z); if (u >= 1) S.cine = null; } }
-  if (FW.fade) { FW.fade.u.uFadeA.value.copy(camera.position); FW.fade.u.uFadeB.value.set(S.me.x, 1.55, S.me.z); FW.fade.u.uFadeOn.value = cam.first || driving ? 0 : 1; }
+  // v15.4 cinematic lens: the view widens a little with speed (and in the air), eased so it never jumps
+  { const sp = driving ? Math.abs(FW.drive.speed || 0) : 0, air = (S.me.y || 0) > 2 ? 6 : 0, want = (cam.first ? 66 : 58) + Math.min(14, sp * 0.45) + air;
+    if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * 2); camera.updateProjectionMatrix(); } }
+  if (FW.fade) { FW.fade.u.uFadeA.value.copy(camera.position); FW.fade.u.uFadeB.value.set(S.me.x, 1.55 + (S.me.y || 0), S.me.z); FW.fade.u.uFadeOn.value = cam.first || driving ? 0 : 1; }
   rtSend(now); FW.sky.update(dt, S.me); if (FW.look) FW.look.update(dt); if (FW.stream) FW.stream.update(S.me, camera.far);
   for (const fn of FW.build.anim) fn(t, dt);
   if (S.goto) { beacon.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.2); const d = Math.hypot(S.goto.x - S.me.x, S.goto.z - S.me.z); if (d < 3.5 && !S.goto.auto) { S.goto = null; gotoChanged(); toast('You have arrived.'); } else { $('gotoTxt').textContent = (S.goto.label || 'Destination') + ' · ' + Math.round(d) + ' m'; const ang = Math.atan2(S.goto.x - S.me.x, S.goto.z - S.me.z) - cam.yaw + Math.PI; $('gotoArrow').style.transform = 'rotate(' + (-ang * 180 / Math.PI + 180) + 'deg)'; } }

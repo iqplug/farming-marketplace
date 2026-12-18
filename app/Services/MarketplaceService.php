@@ -53,7 +53,7 @@ final class MarketplaceService
             $formatted[] = $line;
             $subtotal += (float)$line['line_total'];
         }
-        $fee = round($subtotal * 0.01, 2);
+        $fee = 0.0;   // v15.4: no buyer fee; sellers pay IQP's commission when they are paid
         return [
             'items' => $formatted,
             'subtotal' => $subtotal,
@@ -143,7 +143,7 @@ final class MarketplaceService
             $ref = (string)$result['order_ref'];
             $total = number_format((float)$result['total'], 2);
             if (function_exists('createNotification')) {
-                createNotification($userId, 'order', 'Order placed: ' . $ref, "Your order {$ref} (₦{$total}) was received. Complete payment to begin processing.", '/?tab=order-detail');
+                createNotification($userId, 'order', 'Order placed: ' . $ref, "Your order {$ref} (₦{$total}) was received. Complete payment to begin processing.", '/orders/' . rawurlencode((string)$ref));
             }
             if ($buyerEmail !== '' && function_exists('sendEmail')) {
                 $body = '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#0f1f0f;color:#d1fae5;padding:24px;border-radius:12px">'
@@ -312,6 +312,7 @@ final class MarketplaceService
             'status' => $row['status'] ?? 'processing',
             'payment_status' => $row['payment_status'] ?? 'unpaid',
             'date' => isset($row['created_at']) ? date('M j', strtotime((string)$row['created_at'])) : '',
+            'created_at' => isset($row['created_at']) ? date('c', strtotime((string)$row['created_at'])) : null,   // v15.4: order page "Order Date"
             'buyer_name' => $row['buyer_name'] ?? '',
         ];
     }

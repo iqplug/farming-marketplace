@@ -105,7 +105,7 @@ with sync_playwright() as p:
     if SHOTS: pg.wait_for_timeout(600); pg.screenshot(path=SHOTS + '/shop_inside.jpg', type='jpeg', quality=80)
     pg.evaluate("() => FW.homes.exit(true)")
     pg.evaluate("() => FW.homes.openPanel()"); pg.wait_for_timeout(300)
-    check('menu panel: choose vehicle and where to start', pg.locator('#side').get_by_text('My vehicle').count() == 1 and pg.locator('#side input[name=veh]').count() == 4)
+    check('menu panel: choose vehicle and where to start', pg.locator('#side').get_by_text('My vehicle').count() == 1 and pg.locator('#side input[name=veh]').count() == 5)   # v15.4: + helicopter
     check('no script errors', not errs, errs[:3]); ctx.close()
 
     # ── B · real streets (Ibadan tile, the owner's screenshot) ──

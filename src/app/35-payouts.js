@@ -32,6 +32,7 @@ const SellerPayouts = () => {
         React.createElement("div", { className: "card", style: { padding: 22 } },
             React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, "Ready to be paid to you"),
             React.createElement("div", { style: { fontFamily: "var(--display)", fontSize: 34, color: "var(--green-dark)" } }, naira(s.balance)),
+            s.commission_percent > 0 ? React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", margin: "6px 0 0" }, "data-payouts": "commission" }, "IQP's commission is " + s.commission_percent + "% of each sale, taken when escrow releases your money" + (s.commission > 0 ? " (" + naira(s.commission) + " so far)." : ".")) : null,
             React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", margin: "6px 0 0" } }, "Money reaches this balance when a buyer confirms delivery and escrow releases it. Minimum payout " + naira(s.minimum) + "."),
             s.account ? React.createElement("form", { onSubmit: ask, style: { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end", marginTop: 14 } },
                 React.createElement("label", { style: lbl }, "Amount (₦)", React.createElement("input", { inputMode: "decimal", value: amount, onChange: (e) => setAmount(e.target.value), required: true, style: Object.assign({ width: 180 }, inp) })),

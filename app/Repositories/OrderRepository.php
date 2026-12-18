@@ -33,8 +33,8 @@ final class OrderRepository
             array_map('intval', (array)($shipping['rider_sellers'] ?? [])), $shipping['drop_lat'] ?? null, $shipping['drop_lng'] ?? null,
             array_map(fn($l) => \IqpBox\Services\RiderService::loadKg($l), array_reduce($items, function ($a, $i) { $a[(int)$i['seller_id']][] = $i; return $a; }, [])));
         $shippingCost = $riderPlan['fee'];
-        $fee = round($subtotal * 0.01, 2);
-        $total = $subtotal + $shippingCost + $fee;
+        // v15.4: buyers pay the listed price; IQP's 1% commission is taken from the seller's share at release (EscrowService)
+        $total = $subtotal + $shippingCost;
         $orderRef = generateOrderRef();
 
         \DB::conn()->beginTransaction();

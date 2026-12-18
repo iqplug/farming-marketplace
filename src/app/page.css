@@ -124,3 +124,21 @@ header a,nav a,.bottom-bar a,a.btn{min-height:44px!important;display:inline-flex
 .legal-foot .btn{min-width:130px;min-height:46px}
 .legal-foot .btn:disabled{opacity:1;background:#9db5a7;color:#fff;cursor:not-allowed}
 @media(max-width:600px){.legal-backdrop{padding:0;align-items:stretch}.legal-dialog{max-height:none;height:100%;border-radius:0}.legal-head,.legal-body,.legal-foot{padding-left:16px;padding-right:16px}}
+
+/* v15.4 loading screen: while the app starts, the page text meant for search engines stays hidden behind the IQP logo.
+   If the app has not replaced it after 8 seconds (old browser, script blocked), the text is shown so the page still works. */
+#root > .ssr-boot { visibility: hidden; animation: iqp-ssr-reveal 0s 8s forwards; }
+#root:has(> .ssr-boot)::before {
+  content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none;
+  background: var(--paper, #fff) url("/assets/images/logo-160.webp") center 42% / 84px 84px no-repeat;
+  animation: iqp-ssr-hide 0s 8s forwards;
+}
+#root:has(> .ssr-boot)::after {
+  content: ""; position: fixed; z-index: 51; left: 50%; top: calc(42% + 64px); width: 28px; height: 28px; margin-left: -14px;
+  border-radius: 50%; border: 3px solid rgba(18, 99, 58, .2); border-top-color: #12633A; pointer-events: none;
+  animation: iqp-spin .8s linear infinite, iqp-ssr-hide 0s 8s forwards;
+}
+@keyframes iqp-ssr-reveal { to { visibility: visible; } }
+@keyframes iqp-ssr-hide { to { visibility: hidden; opacity: 0; } }
+@keyframes iqp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #root:has(> .ssr-boot)::after { animation: iqp-ssr-hide 0s 8s forwards; } }

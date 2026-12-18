@@ -201,7 +201,7 @@ const css = `
 .st-f{color:#8A220F;background:var(--pepper-tint)}.st-i{color:var(--info);background:var(--info-tint)}
 .st-s{color:#5B2C91;background:#F1EAFB}
 .sc{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:20px;position:relative;overflow:hidden}
-.sv{font-family:var(--display);font-size:30px;color:var(--ink);line-height:1}
+.sv{font-family:var(--display);font-size:30px;color:var(--ink);line-height:1.1;overflow-wrap:anywhere}.sv.sv-long{font-size:clamp(18px,5.4vw,26px)}.sc{min-width:0}
 .sl{font-size:14px;color:var(--muted);margin-top:6px}
 .tgl{position:relative;width:48px;height:28px;background:var(--edge);border-radius:14px;cursor:pointer;transition:background .2s;border:0;flex-shrink:0}
 .tgl.on{background:var(--green)}

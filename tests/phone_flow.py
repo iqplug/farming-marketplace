@@ -47,12 +47,12 @@ try:
 
     # ── registration needs a phone that fits the chosen country ──
     g = Client(); g.me()
-    c, j = g.req('/api/auth.php', {'action': 'register', 'accept_terms': '2026-12-08', 'name': 'Phone Flow', 'email': tag + 'a@test.local', 'password': PW, 'role': 'buyer'})
+    c, j = g.req('/api/auth.php', {'action': 'register', 'accept_terms': '2026-12-18', 'name': 'Phone Flow', 'email': tag + 'a@test.local', 'password': PW, 'role': 'buyer'})
     check('registration without a phone is refused (%s)' % c, c == 400 and 'phone' in (j.get('message') or '').lower(), j)
-    c, j = g.req('/api/auth.php', {'action': 'register', 'accept_terms': '2026-12-08', 'name': 'Phone Flow', 'email': tag + 'a@test.local', 'password': PW, 'role': 'buyer', 'country': 'NG', 'phone': '0712 345 678'})
+    c, j = g.req('/api/auth.php', {'action': 'register', 'accept_terms': '2026-12-18', 'name': 'Phone Flow', 'email': tag + 'a@test.local', 'password': PW, 'role': 'buyer', 'country': 'NG', 'phone': '0712 345 678'})
     check('a Kenyan local number with Nigeria chosen is refused (%s)' % c, c == 400, j)
     kphone = '07%08d' % random.randint(0, 99999999)
-    c, j = g.req('/api/auth.php', {'action': 'register', 'accept_terms': '2026-12-08', 'name': 'Phone Flow', 'email': tag + 'a@test.local', 'password': PW, 'role': 'buyer', 'country': 'KE', 'phone': kphone})
+    c, j = g.req('/api/auth.php', {'action': 'register', 'accept_terms': '2026-12-18', 'name': 'Phone Flow', 'email': tag + 'a@test.local', 'password': PW, 'role': 'buyer', 'country': 'KE', 'phone': kphone})
     check('a buyer registers with a Kenyan number (%s)' % c, c == 200 and j.get('success'), j)
     ph = j.get('phone') or {}
     check('the number is shown masked and not yet confirmed', ph.get('masked', '').startswith('+254 ') and ph.get('masked', '').endswith(kphone[-2:]) and ph.get('verified') is False, ph)
@@ -83,7 +83,7 @@ try:
     # ── five wrong tries use a code up ──
     g2 = Client(); g2.me()
     nphone = '080%08d' % random.randint(0, 99999999)
-    c, j = g2.req('/api/auth.php', {'action': 'register', 'accept_terms': '2026-12-08', 'name': 'Seller Flow', 'email': tag + 's@test.local', 'password': PW, 'role': 'farmer', 'country': 'NG', 'phone': nphone})
+    c, j = g2.req('/api/auth.php', {'action': 'register', 'accept_terms': '2026-12-18', 'name': 'Seller Flow', 'email': tag + 's@test.local', 'password': PW, 'role': 'farmer', 'country': 'NG', 'phone': nphone})
     check('a seller registers with a Nigerian number (%s)' % c, c == 200, j)
     good = code_from_text()
     for _ in range(5): g2.req('/api/auth.php', {'action': 'phone_verify', 'code': '000000' if good != '000000' else '111111'})
@@ -142,7 +142,7 @@ try:
 
     # ── resend limit (texts cost money) ──
     lim = Client(); lim.me()
-    c, j = lim.req('/api/auth.php', {'action': 'register', 'accept_terms': '2026-12-08', 'name': 'Limit Flow', 'email': tag + 'l@test.local', 'password': PW, 'role': 'buyer', 'country': 'GH', 'phone': '024%07d' % random.randint(0, 9999999)})
+    c, j = lim.req('/api/auth.php', {'action': 'register', 'accept_terms': '2026-12-18', 'name': 'Limit Flow', 'email': tag + 'l@test.local', 'password': PW, 'role': 'buyer', 'country': 'GH', 'phone': '024%07d' % random.randint(0, 9999999)})
     codes = [lim.req('/api/auth.php', {'action': 'phone_send'})[0] for _ in range(3)]
     check('at most 3 codes per 15 minutes (%s)' % codes, codes[:2] == [200, 200] and codes[2] == 400, codes)
 finally:

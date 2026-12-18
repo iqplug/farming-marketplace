@@ -63,6 +63,8 @@ try {
                 $opts = [];
                 foreach ($sids as $sid) { $pp = R::pickupPoint($sid); $opts[] = ['seller_id' => $sid, 'seller' => (string)(\DB::fetch('SELECT name FROM users WHERE id=?', [$sid])['name'] ?? ''), 'can' => (bool)$pp]; }
                 $out(['success' => true, 'sellers' => $opts]);
+            case 'tiles':     // v15.4: map tile settings for the pick-on-map fallback at checkout
+                $out(['success' => true, 'tiles' => R::tiles()]);
             case 'collect':   // v15.2 self-pickup trips on an order
                 $out(['success' => true, 'collections' => \IqpBox\Services\SelfPickupService::forOrder(trim((string)($_GET['ref'] ?? '')), $uid, $staff), 'tiles' => R::tiles()]);
             case 'pickup_point':

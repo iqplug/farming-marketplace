@@ -9,7 +9,7 @@
 'use strict';
 const FW = window.FW, S = FW.S, T = FW.tex;
 const H = (FW.homes = { inside: null, box: null, doors: [], mine: null, car: null });
-const VEH = { okada: 'Okada (motorbike)', keke: 'Keke (tricycle)', car: 'Car', lorry: 'Truck' };
+const VEH = { okada: 'Okada (motorbike)', keke: 'Keke (tricycle)', car: 'Car', lorry: 'Truck', heli: 'Helicopter' };
 H.VEH = VEH;
 const ROOM = { x: 3000, z: 3000, w: 14, d: 10 };                   // rooms are built far outside the city
 const pref = (k, d) => { try { return localStorage.getItem('fw_' + k) || d; } catch (_) { return d; } };
@@ -34,6 +34,7 @@ function findDoors() {
     let best = null;
     for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
       const ox = b.x + nx * (ex + 1.1), oz = b.z + nz * (ez + 1.1);
+      if (B.inBldg && B.inBldg(ox + nx * 0.6, oz + nz * 0.6, 0.6)) continue;   // v15.4: the door must open onto open ground
       for (let reach = 0; reach <= 14; reach += 2) { if (B.onRoad(ox + nx * reach, oz + nz * reach, 0)) { if (!best || reach < best.reach) best = { nx, nz, ox, oz, reach }; break; } }
     }
     if (!best) continue;
@@ -71,15 +72,37 @@ function placeVehicle(door) {
   removeCar();
   const kind = H.vehicle(), v = L.makeVehicle(kind, hash(S.user ? S.user.id : 0) % 10);
   // beside the door, a step towards the road, parked along it
-  const px = door.ox + door.nx * 2.6 + door.nz * 2.2, pz = door.oz + door.nz * 2.6 - door.nx * 2.2;
+  let px = door.ox + door.nx * 2.6 + door.nz * 2.2, pz = door.oz + door.nz * 2.6 - door.nx * 2.2;
+  const BB = FW.build, room = kind === 'heli' ? 6 : 1.6;
+  if (BB.inBldg && (BB.inBldg(px, pz, room) || kind === 'heli')) { const f = BB.safeSpot(px, pz, room); px = f.x; pz = f.z; }   // v15.4: never inside a building; a helicopter needs open ground
   // parked along the road, nose towards the market square, so riding off goes to town (vehicles face +x at rotation 0)
   v.position.set(px, 0, pz); v.rotation.y = door.nz !== 0 ? (px > 0 ? Math.PI : 0) : (pz > -27 ? Math.PI / 2 : -Math.PI / 2);
-  Object.assign(v.userData, { kind, dynamic: true, drivable: true, mine: true, len: kind === 'lorry' ? 7 : kind === 'car' ? 4.4 : kind === 'keke' ? 2.8 : 2 });
-  const so = { cx: px, cz: pz, r: kind === 'okada' ? 0.6 : kind === 'keke' ? 1.1 : 1.4 }; S.solids.push(so); v.userData.solid = so;
+  Object.assign(v.userData, { kind, dynamic: true, drivable: true, mine: true, len: kind === 'heli' ? 9 : kind === 'lorry' ? 7 : kind === 'car' ? 4.4 : kind === 'keke' ? 2.8 : 2 });
+  const so = { cx: px, cz: pz, r: kind === 'heli' ? 2.8 : kind === 'okada' ? 0.6 : kind === 'keke' ? 1.1 : 1.4 }; S.solids.push(so); v.userData.solid = so;
   FW.build.world.add(v); (L.parked = L.parked || []).push(v); H.car = v;
 }
 H.setVehicle = (kind) => { if (!VEH[kind]) return; setPref('vehicle', kind); if (H.mine) placeVehicle(H.mine); FW.toast('Your ' + VEH[kind].toLowerCase() + ' is parked outside your home.'); };
 H.setStart = (where) => { setPref('start', where === 'market' ? 'market' : 'home'); };
+
+/** v15.4: a public helipad by the market (open ground found by safeSpot), with a helicopter anyone may fly. */
+function placeHelipad() {
+  const L = FW.life, B = FW.build;
+  if (H.pad) { H.pad.parent && H.pad.parent.remove(H.pad); const v = H.pad.userData.heli; if (L && v) { L.parked = (L.parked || []).filter((x) => x !== v); if (FW.drive && FW.drive.on && FW.drive.car === v) FW.drive.abandon(); }
+    const i = S.solids.indexOf(H.pad.userData.solid); if (i >= 0) S.solids.splice(i, 1); H.pad = null; }
+  if (!L || !L.makeVehicle || !B.safeSpot || !B.core) return;
+  const c = B.core, spot = B.safeSpot(c.x1 + 26, (c.z0 + c.z1) / 2, 7);
+  const g = new THREE.Group(); g.position.set(spot.x, 0, spot.z);
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(6, 40), new THREE.MeshStandardMaterial({ color: 0x3b4043, roughness: 0.9 })); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.07; pad.receiveShadow = true; g.add(pad);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(4.6, 5.1, 40), new THREE.MeshBasicMaterial({ color: 0xf2c94c })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; g.add(ring);
+  const hm = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (const [w, d, x] of [[0.5, 4, -1.1], [0.5, 4, 1.1], [2.2, 0.5, 0]]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(w, d), hm); b.rotation.x = -Math.PI / 2; b.position.set(x, 0.09, 0); g.add(b); }
+  const v = L.makeVehicle('heli', 0); v.position.set(spot.x, 0, spot.z); v.rotation.y = Math.PI / 2;
+  Object.assign(v.userData, { kind: 'heli', dynamic: true, drivable: true, len: 9 });
+  const so = { cx: spot.x, cz: spot.z, r: 2.8 }; S.solids.push(so); v.userData.solid = so;
+  const sign = FW.tex.labelSprite('🚁 Helipad', 'anyone can fly', 0.6); sign.position.set(0, 5.2, 0); g.add(sign);
+  B.world.add(g); B.world.add(v); (L.parked = L.parked || []).push(v);
+  g.userData = { heli: v, solid: null }; H.pad = g;
+}
 
 function removeCar() {
   if (!H.car) return; const L = FW.life;
@@ -94,6 +117,7 @@ H.city = (c, opts = {}) => {
   if (doorPick) { doorPick.parent && doorPick.parent.remove(doorPick); const i = S.pickables.indexOf(doorPick); if (i >= 0) S.pickables.splice(i, 1); }
   H.doors = findDoors(); H.mine = null; homeSign = null;
   doorPick = makeDoorPick(); FW.build.world.add(doorPick); S.pickables.push(doorPick);
+  placeHelipad();
   if (!S.user || !H.doors.length) return;
   // your home: one of the 40 houses nearest the market square, the same one every visit
   const homes = H.doors.filter((d) => d.kind === 'home').sort((a, b) => Math.hypot(a.x, a.z - 20) - Math.hypot(b.x, b.z - 20)).slice(0, 40);
@@ -102,7 +126,8 @@ H.city = (c, opts = {}) => {
   homeSign = FW.tex.labelSprite('🏠 Your home', null, 0.6); homeSign.position.set(H.mine.ox, 4.2, H.mine.oz); FW.build.world.add(homeSign);
   placeVehicle(H.mine);
   if (opts.spawn && H.startAt() === 'home') {
-    S.me.x = H.mine.ox + H.mine.nx * 1.2; S.me.z = H.mine.oz + H.mine.nz * 1.2; S.me.ry = Math.atan2(H.mine.nx, H.mine.nz);
+    const sp = FW.build.safeSpot ? FW.build.safeSpot(H.mine.ox + H.mine.nx * 1.2, H.mine.oz + H.mine.nz * 1.2) : { x: H.mine.ox + H.mine.nx * 1.2, z: H.mine.oz + H.mine.nz * 1.2 };
+    S.me.x = sp.x; S.me.z = sp.z; S.me.ry = Math.atan2(H.mine.nx, H.mine.nz);
     FW.cam.yaw = Math.atan2(H.mine.nx, H.mine.nz) + Math.PI;
     setTimeout(() => FW.toast('Good morning! You are outside your home. Your ' + VEH[H.vehicle()].toLowerCase() + ' is parked beside you: walk up to it and press E (or 🚗 Drive) to ride to the market.'), 1500);
   }
@@ -194,7 +219,8 @@ H.exit = (instant) => {
   const I = H.inside; if (!I) return;
   const go = () => {
     S.solids = I.saved.solids; S.pickables = I.saved.pickables; I.room.g.visible = false; FW.build.world.visible = true;
-    S.me.x = I.door.ox + I.door.nx * 1.4; S.me.z = I.door.oz + I.door.nz * 1.4; S.me.ry = Math.atan2(I.door.nx, I.door.nz);
+    const sp = FW.build.safeSpot ? FW.build.safeSpot(I.door.ox + I.door.nx * 1.4, I.door.oz + I.door.nz * 1.4) : { x: I.door.ox + I.door.nx * 1.4, z: I.door.oz + I.door.nz * 1.4 };
+    S.me.x = sp.x; S.me.z = sp.z; S.me.ry = Math.atan2(I.door.nx, I.door.nz);
     FW.cam.pitch = I.saved.pitch; FW.cam.dist = I.saved.dist; FW.cam.yaw = Math.atan2(I.door.nx, I.door.nz) + Math.PI;
     H.inside = null; H.box = null; document.body.classList.remove('indoors'); fade(false);
     if (FW.ui && FW.ui.updateWhere) FW.ui.updateWhere(true);

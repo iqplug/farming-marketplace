@@ -34,11 +34,17 @@ final class PayoutService
         return max(100.0, (float)(getenv('PAYOUT_MIN') ?: 1000));
     }
 
+    /** v15.4: IQP commission taken from this seller so far (naira). */
+    public static function commissionPaid(int $sellerId): float
+    {
+        return dbTableExists('wallet_ledger') ? (int)(\DB::fetch("SELECT COALESCE(SUM(amount_kobo),0) k FROM wallet_ledger WHERE entry_type='COMMISSION' AND seller_id=?", [$sellerId])['k'] ?? 0) / 100 : 0.0;
+    }
+
     /** Naira the seller can be paid now. */
     public static function balance(int $sellerId): float
     {
         $released = dbTableExists('wallet_ledger')
-            ? (int)(\DB::fetch("SELECT COALESCE(SUM(amount_kobo),0) k FROM wallet_ledger WHERE entry_type='RELEASE' AND seller_id=?", [$sellerId])['k'] ?? 0) : 0;
+            ? (int)(\DB::fetch("SELECT COALESCE(SUM(CASE entry_type WHEN 'RELEASE' THEN amount_kobo WHEN 'COMMISSION' THEN -amount_kobo ELSE 0 END),0) k FROM wallet_ledger WHERE entry_type IN ('RELEASE','COMMISSION') AND seller_id=?", [$sellerId])['k'] ?? 0) : 0;   // v15.4: minus IQP's commission
         $out = (int)round((float)(\DB::fetch("SELECT COALESCE(SUM(amount),0) a FROM seller_payouts WHERE seller_id=? AND status IN ('requested','processing','paid')", [$sellerId])['a'] ?? 0) * 100);
         $released += RiderService::earnedKobo($sellerId);   // v15.0: IQP Rider fees earned (riders withdraw through the same flow)
         return max(0, $released - $out) / 100;

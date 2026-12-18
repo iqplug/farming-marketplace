@@ -50,7 +50,7 @@ return [
         $a = \DB::fetch('SELECT * FROM auctions WHERE id=?', [$id]);
         t_equal([$a['status'], (int)$a['winner_id'], (float)$a['win_price']], ['sold', (int)$i['buyer'], 900.0], 'sold to the top bid');
         $o = \DB::fetch('SELECT o.buyer_id, o.subtotal, o.total, o.payment_status, oi.qty, oi.price FROM orders o JOIN order_items oi ON oi.order_id=o.id WHERE o.id=?', [$a['order_id']]);
-        t_equal([(int)$o['buyer_id'], (float)$o['subtotal'], (float)$o['total'], $o['payment_status'], (int)$o['qty'], (float)$o['price']], [(int)$i['buyer'], 9000.0, 9090.0, 'unpaid', 10, 900.0], 'order');
+        t_equal([(int)$o['buyer_id'], (float)$o['subtotal'], (float)$o['total'], $o['payment_status'], (int)$o['qty'], (float)$o['price']], [(int)$i['buyer'], 9000.0, 9000.0, 'unpaid', 10, 900.0], 'order (v15.4: no buyer fee)');
         t_equal((int)\DB::fetch('SELECT stock FROM products WHERE id=?', [$pid])['stock'], 490, 'stock reserved');
         t_equal(AU::closeDue()['sold'], 0, 'closing twice does nothing');
     },

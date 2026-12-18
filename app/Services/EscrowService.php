@@ -10,6 +10,21 @@ use IqpBox\Support\StateMachine;
  */
 final class EscrowService
 {
+    /** v15.4: IQP's commission on sales, in percent of what is released to the seller (app_settings commission_percent, default 1). */
+    public static function commissionPercent(): float
+    {
+        $r = \DB::fetch("SELECT setting_value v FROM app_settings WHERE setting_key='commission_percent'");
+        $v = $r ? (float)$r['v'] : 1.0;
+        return max(0.0, min(20.0, $v));
+    }
+
+    /** Records IQP's commission when money is released to a seller (a COMMISSION ledger entry, subtracted from their balance). */
+    private static function commission(array $w, float $released, string $note): void
+    {
+        $c = round($released * self::commissionPercent() / 100, 2);
+        if ($c > 0 && function_exists('ledgerEntry')) ledgerEntry('COMMISSION', (int)$w['order_id'], (int)$w['buyer_id'], (int)$w['seller_id'], $c, $note);
+    }
+
     /** Releases one milestone and moves its amount to the seller's released balance. Throws if not allowed. */
     public static function releaseMilestone(int $milestoneId, int $actorId): void
     {
@@ -30,6 +45,7 @@ final class EscrowService
         // The seller's balance is the sum of RELEASE ledger entries: one per released milestone.
         if (function_exists('ledgerEntry')) {
             ledgerEntry('RELEASE', (int)$w['order_id'], (int)$w['buyer_id'], (int)$w['seller_id'], (float)$m['amount'], 'Escrow milestone #' . $milestoneId . ' released');
+            self::commission($w, (float)$m['amount'], 'Commission on escrow milestone #' . $milestoneId);
         }
         if (dbTableExists('order_events')) {
             \DB::run('INSERT INTO order_events (order_id,actor_id,event_type,old_status,new_status,payload_json) VALUES (?,?,?,?,?,?)',
@@ -213,7 +229,7 @@ final class EscrowService
         if ((float)$w2['amount_held'] > 0) {   // an old escrow with no milestones: release what is held in one entry
             $held = (float)$w2['amount_held'];
             \DB::run("UPDATE escrow_wallets SET amount_released=amount_total, amount_held=0, status='released', updated_at=NOW() WHERE id=?", [$walletId]);
-            if (function_exists('ledgerEntry')) { ledgerEntry('RELEASE', (int)$w2['order_id'], (int)$w2['buyer_id'], (int)$w2['seller_id'], $held, 'Escrow #' . $walletId . ' released by admin'); }
+            if (function_exists('ledgerEntry')) { ledgerEntry('RELEASE', (int)$w2['order_id'], (int)$w2['buyer_id'], (int)$w2['seller_id'], $held, 'Escrow #' . $walletId . ' released by admin'); self::commission($w2, $held, 'Commission on escrow #' . $walletId); }
         }
     }
 

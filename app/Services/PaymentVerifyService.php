@@ -209,7 +209,7 @@ final class PaymentVerifyService
 
             // Notify the buyer in-app
             if (function_exists('createNotification')) {
-                createNotification((int)$order['buyer_id'], 'payment', 'Payment confirmed', "Your payment for order #{$order['order_ref']} is confirmed. Funds held in escrow.", '/?tab=order-detail');
+                createNotification((int)$order['buyer_id'], 'payment', 'Payment confirmed', "Your payment for order #{$order['order_ref']} is confirmed. Funds held in escrow.", '/orders/' . rawurlencode((string)$order['order_ref']));
             }
             logActivity('payment_verified', "Order #{$orderId} via {$gateway}");
             LoggerService::get()->purchase((string)$order['order_ref'], [

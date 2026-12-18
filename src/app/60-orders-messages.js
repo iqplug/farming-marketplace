@@ -299,8 +299,23 @@ const NotificationsInner = ({ user, setNav }) => {
         try { await postJsonEndpoint("api/notifications.php", { action: "read", id }); setNotifs(n => n.map(x => x.id === id ? Object.assign({}, x, { read: true }) : x)); } catch (_) {}
     };
     const [filter, setFilter] = React.useState("all");
-    const [readSet, setReadSet] = React.useState(new Set(notifs.filter(n=>n.read).map(n=>n.id)));
-    const markAll = () => setReadSet(new Set(notifs.map(n=>n.id)));
+    const [readSet, setReadSet] = React.useState(new Set());
+    // v15.4: notifications already read on the server show as read once the list arrives
+    React.useEffect(() => { setReadSet(s => { const ns = new Set(s); notifs.forEach(n => { if (n.read) ns.add(n.id); }); return ns; }); }, [notifs]);
+    const markAll = () => { setReadSet(new Set(notifs.map(n=>n.id))); markAllRead(); };
+    // v15.4: open what the notification is about (its link), and remember on the server that it was read
+    const openNotif = (n) => {
+        setReadSet(s=>{const ns=new Set(s);ns.add(n.id);return ns;}); markRead(n.id);
+        const link = String(n.link || "");
+        if (!link.startsWith("/") || link.startsWith("//")) return;
+        if (link.startsWith("/world") || link.startsWith("/admin")) { window.location.assign(link); return; }
+        const u = new URL(link, window.location.origin), q = u.searchParams.get("tab");
+        const ref = u.searchParams.get("ref");
+        const r = q === "order-detail" ? routeFromPath(ref ? "/orders/" + encodeURIComponent(ref) : "/orders") : q ? { tab: q, arg: null } : routeFromPath(u.pathname);
+        if (!r || r.tab === "notfound") { setNav("dashboard"); return; }
+        setNav(r.tab, r.arg || undefined);
+        if (u.hash) setTimeout(() => { window.location.hash = u.hash; }, 60);
+    };
     const filtered = filter==="all"?notifs:filter==="unread"?notifs.filter(n=>!readSet.has(n.id)):notifs.filter(n=>n.type===filter);
     const unread = notifs.filter(n=>!readSet.has(n.id)).length;
     const colorMap = {order:"var(--green)",payment:"var(--green)",ai:"#5B2C91",info:"var(--info)",alert:"var(--plantain-ink)"};
@@ -323,7 +338,7 @@ const NotificationsInner = ({ user, setNav }) => {
             filtered.map(n=>React.createElement("div",{key:n.id,
                 className:"card card-h",
                 style:{padding:18,cursor:"pointer",borderLeft:`3px solid ${colorMap[n.type]||"var(--line)"}`,background:readSet.has(n.id)?"var(--card)":"rgba(18,99,58,.04)"},
-                onClick:()=>{setReadSet(s=>{const ns=new Set(s);ns.add(n.id);return ns;});setNav(n.action);}},
+                onClick:()=>openNotif(n)},
                 React.createElement("div",{style:{display:"flex",gap:12,alignItems:"flex-start"}},
                     React.createElement("div",{style:{width:40,height:40,borderRadius:10,background:`${colorMap[n.type]||"var(--line)"}22`,border:`1px solid ${colorMap[n.type]||"var(--line)"}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}},n.icon),
                     React.createElement("div",{style:{flex:1}},
