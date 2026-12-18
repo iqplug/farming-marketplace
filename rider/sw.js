@@ -1,8 +1,8 @@
 // IQP Rider offline shell and push notifications (v15.1, served as /sw.js on rider.iqpbox.com, scope /).
 // Pages and API calls always go to the network first; only the app shell is cached, so the app opens on a bad
 // connection and says it is offline instead of showing a browser error.
-const VERSION = 'iqp-rider-5';
-const SHELL = ['/', '/rider.css?v=5', '/rider.js?v=5', '/manifest.webmanifest', '/assets/images/rider-192.png'];
+const VERSION = 'iqp-rider-6';
+const SHELL = ['/', '/rider.css?v=6', '/rider.js?v=6', '/manifest.webmanifest', '/assets/images/rider-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('iqp-rider-') && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

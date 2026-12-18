@@ -10,6 +10,7 @@
     'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'];
   const S = { me: null, csrf: '', tab: new URLSearchParams(location.search).get('tab') || 'jobs', pos: null, jobs: [], active: [], trip: null, timer: 0, watch: null, lastSent: 0, confirm: {}, login: {}, earn: null, map: null };
   if (!['jobs', 'active', 'earn', 'me'].includes(S.tab)) S.tab = 'jobs';
+  try { S.phoneLater = localStorage.getItem('iqp_phone_later') === '1'; } catch (_) {}
   const SITE = location.hostname.startsWith('rider.') ? location.protocol + '//' + location.host.replace(/^rider\./, '') : '';
   const $app = document.getElementById('app'), $tabs = document.getElementById('tabs'), $online = document.getElementById('online'), $toast = document.getElementById('toast');
   const naira = (n) => '₦' + Number(n || 0).toLocaleString('en-NG', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -181,7 +182,8 @@
     const outBtn = () => { const b = h('button', { class: 'btn alt small', style: 'margin-top:8px' }, 'Sign out'); b.addEventListener('click', busy(b, null, signOut)); return b; };
     const padded = (...k) => h('div', { class: 'pad' }, ...k);
     if (!r || r.status === 'rejected') { $tabs.hidden = true; return $app.append(padded(applyForm(r), outBtn())); }
-    if (r.status === 'applied') { $tabs.hidden = true; return $app.append(padded(waiting(r), outBtn())); }
+    if (S.showPhone) { $tabs.hidden = true; return $app.append(padded(phoneCard(false))); }
+    if (r.status === 'applied') { $tabs.hidden = true; return $app.append(padded(waiting(r), phoneNote(), outBtn())); }
     if (r.status === 'suspended') { $tabs.hidden = true; return $app.append(padded(h('div', { class: 'card' }, h('h1', null, 'Your rider account is suspended'), h('p', null, r.reason ? 'Reason: ' + r.reason : ''), h('p', { class: 'muted' }, 'Contact the IQP team from the Help page on iqpbox.com.')), outBtn())); }
     const sw = h('button', { class: 'status' + (r.online ? ' on' : ''), 'aria-pressed': r.online ? 'true' : 'false', 'aria-label': 'Status: ' + (r.online ? 'online' : 'offline') + ' (tap to switch)' }, h('span', { class: 'dot' }), r.online ? 'Online' : 'Offline');
     sw.addEventListener('click', busy(sw, null, () => setOnline(!r.online)));
@@ -278,9 +280,15 @@
   }
 
   /** Confirm the phone number inside the app (texted code), since buyers and sellers call riders. */
-  function phoneCard() {
+  function phoneCard(fromApply) {
     const $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' }), P = S.phone || (S.phone = {});
-    const card = h('div', { class: 'card' }, h('h1', null, 'Confirm your phone number'), h('p', null, 'Buyers and sellers call riders, so your number must be confirmed before you apply.'));
+    const ph = (S.me && S.me.phone) || {};
+    const card = h('div', { class: 'card', 'data-rider': 'phone' }, h('h1', null, 'Confirm your phone number'),
+      h('p', null, 'Buyers and sellers call riders, so your number must be confirmed before your first delivery.'),
+      ph.texts === false ? h('p', { class: 'muted' }, 'Text messages are not working on IQP yet. Carry on now: IQP staff will call ' + (ph.masked || 'your number') + ' to confirm it when they check your documents.') : null);
+    const later = h('button', { class: 'btn alt small', type: 'button' }, fromApply ? 'Confirm later and continue' : 'Back');
+    later.addEventListener('click', () => { if (fromApply) { S.phoneLater = true; try { localStorage.setItem('iqp_phone_later', '1'); } catch (_) {} } S.showPhone = false; S.phone = null; render(); });
+    if (ph.texts === false) { card.append(later); return card; }
     if (!P.sent) {
       const num = h('input', { id: 'pnum', type: 'tel', autocomplete: 'tel', placeholder: 'e.g. 0803 123 4567', value: P.num || '' });
       const b = h('button', { class: 'btn' }, 'Text me a code');
@@ -289,11 +297,13 @@
     } else {
       const code = h('input', { id: 'pcode', class: 'code', inputmode: 'numeric', maxlength: '6', autocomplete: 'one-time-code' });
       const b = h('button', { class: 'btn' }, 'Confirm');
-      b.addEventListener('click', busy(b, $err, async () => { await auth('phone_verify', { code: code.value }); S.phone = null; toast('Phone number confirmed.'); await load(); }));
+      b.addEventListener('click', busy(b, $err, async () => { await auth('phone_verify', { code: code.value }); S.phone = null; S.showPhone = false; toast('Phone number confirmed.'); await load(); }));
       const again = h('button', { class: 'btn alt small' }, 'Use another number');
       again.addEventListener('click', () => { S.phone = { num: P.num }; render(); });
-      card.append(h('p', { class: 'muted' }, P.sent), h('label', { for: 'pcode' }, 'Code'), code, $err, b, h('p'), again);
+      card.append(h('p', { class: 'muted' }, P.sent), h('label', { for: 'pcode' }, 'Code'), code, $err, b, h('p'), again,
+        h('p', { class: 'hint' }, 'No text? You can carry on and confirm later; IQP staff can also confirm your number by calling you.'));
     }
+    card.append(h('p'), later);
     return card;
   }
 
@@ -304,6 +314,17 @@
     S.me = null; S.login = {}; location.replace('/');
   }
 
+  /** While the phone is not confirmed: what it blocks and how to fix it (texted code, or staff call). */
+  function phoneNote() {
+    const ph = (S.me && S.me.phone) || {};
+    if (!S.me || S.me.user.phone_ok) return null;
+    const b = h('button', { class: 'btn small', type: 'button' }, ph.texts === false ? 'How to confirm it' : 'Confirm my phone');
+    b.addEventListener('click', () => { S.showPhone = true; render(); window.scrollTo(0, 0); });
+    return h('div', { class: 'card', 'data-rider': 'phone-note', style: 'border:2px solid var(--sun-2)' }, h('span', { class: 'pill wait' }, 'PHONE NOT CONFIRMED'),
+      h('h2', { style: 'margin:8px 0 4px' }, 'Confirm your phone to start deliveries'),
+      h('p', { class: 'muted' }, ph.texts === false ? 'Text messages are not working on IQP yet. IQP staff will call ' + (ph.masked || 'your number') + ' to confirm it; then you can go online.' : 'You can look around now. Going online and taking deliveries opens once your number is confirmed.'), b);
+  }
+
   function waiting(r) {
     return h('div', { class: 'card' }, h('span', { class: 'pill wait' }, 'BEING CHECKED'), h('h1', null, 'Thanks — we are checking your documents'),
       h('p', null, 'The IQP team checks your NIN, ID and selfie, usually within 2 working days. You will get a notification when you can start.'),
@@ -311,7 +332,7 @@
   }
   function applyForm(r) {
     const me = S.me, $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' });
-    if (!me.user.phone_ok) return phoneCard();
+    if (!me.user.phone_ok && !S.phoneLater) return phoneCard(true);
     const nin = h('input', { id: 'nin', inputmode: 'numeric', autocomplete: 'off', maxlength: '11', pattern: '[0-9]{11}', required: true });
     const veh = h('select', { id: 'veh', required: true }, h('option', { value: '' }, 'Choose…'), Object.entries(me.vehicles).map(([k, v]) => h('option', { value: k }, v)));
     const plate = h('input', { id: 'plate', autocomplete: 'off', maxlength: '16', placeholder: 'e.g. ABC-123XY' });
@@ -358,6 +379,7 @@
     wrap.append(h('div', { class: 'mapwrap' }, mapEl, h('div', { class: 'mapnote' }, r.online ? (S.jobs.length ? S.jobs.length + ' deliver' + (S.jobs.length === 1 ? 'y' : 'ies') + ' near you' : 'Looking for deliveries…') : 'You are offline'), rc));
     drawMap(mapEl, S.active.map((j, i) => j.status === 'accepted' ? { lat: j.pickup_lat, lng: j.pickup_lng, kind: 'pick', n: i + 1 } : { lat: j.drop_lat, lng: j.drop_lng, kind: 'drop', n: i + 1 }), { recenter: rc });
     const sheet = h('div', { class: 'sheet' }); wrap.append(sheet);
+    if (!r.online && !S.me.user.phone_ok) { sheet.append(phoneNote()); return wrap; }
     if (!r.online) {
       const go = h('button', { class: 'go-btn', type: 'button', 'aria-label': 'Go online' }, 'GO');
       go.addEventListener('click', busy(go, null, () => setOnline(true)));
@@ -492,6 +514,8 @@
     const wrap = h('div', { class: 'pad' }, h('h1', null, 'Profile'),
       h('div', { class: 'card prof' }, h('div', { class: 'avatar', 'aria-hidden': 'true' }, (name.trim()[0] || 'R').toUpperCase()),
         h('div', null, h('b', { style: 'font-size:19px' }, name), h('div', { class: 'muted' }, r.vehicle_label + (r.plate ? ' · ' + r.plate : '')), h('div', { class: 'muted' }, r.state + (r.lga ? ', ' + r.lga : '')))));
+    const note = phoneNote(); if (note) wrap.append(note);
+    else if (S.me.phone && S.me.phone.masked) wrap.append(h('p', { class: 'muted' }, '📞 ' + S.me.phone.masked + ' · confirmed'));
     const rateCard = h('div', { class: 'card' }, h('h2', { style: 'margin-top:0' }, 'Your rating'), h('p', { class: 'muted' }, 'Loading…'));
     const drawRating = (rt) => {
       rateCard.textContent = ''; rateCard.append(h('h2', { style: 'margin-top:0' }, 'Your rating'));

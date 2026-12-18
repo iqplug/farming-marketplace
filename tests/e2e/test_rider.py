@@ -40,7 +40,7 @@ def make_rider(status="approved"):
     return int(php(f'''$p = password_hash("{PASS}", PASSWORD_BCRYPT, ["cost" => 4]);
         $r = \\DB::fetch("SELECT id FROM users WHERE email='{RIDER}'");
         $id = $r ? (int)$r["id"] : (int)\\DB::insert("INSERT INTO users (name,email,password,role,status,verified,phone) VALUES ('Ronke Rider','{RIDER}',?,'buyer','active',1,'08031112222')", [$p]);
-        \\DB::run("UPDATE users SET password=?, phone='08031112222', phone_verified_at=NOW() WHERE id=?", [$p, $id]);
+        \\DB::run("UPDATE users SET password=?, phone='+2348031112222', phone_verified_at=NOW() WHERE id=?", [$p, $id]);
         \\DB::run("UPDATE rider_jobs SET rider_id=NULL WHERE rider_id=?", [$id]); \\DB::run("DELETE FROM riders WHERE user_id=?", [$id]);
         if ("{status}" !== "none") \\DB::run("INSERT INTO riders (user_id,status,nin_enc,nin_last4,id_photo,selfie,vehicle,plate,state) VALUES (?,'{status}','x','1234','a.jpg','b.jpg','bike','OY-123AB','Oyo')", [$id]);
         echo $id;'''))
@@ -221,4 +221,35 @@ def test_new_rider_creates_an_account_inside_the_rider_app(browser, fixture_ids)
     assert '"role":"buyer"' in row and '+234803' in row and '"terms_version":"' in row, row
     assert not pg.errors, pg.errors
     php(f'\\DB::run("DELETE FROM users WHERE email=?", ["{email}"]);')
+    c.close()
+
+
+def test_rider_can_confirm_phone_later_and_staff_can_confirm_it(browser, fixture_ids):
+    """v15.3 (owner, 18 Dec): texts are not working yet, so a rider carries on without the code, applies and sees the
+    app; going online waits until the phone is confirmed, here by IQP staff who called the number."""
+    make_rider("none")
+    php('\\DB::run("UPDATE users SET phone=\'+2348031112222\', phone_verified_at=NULL WHERE email=?", ["%s"]); \\DB::run("DELETE FROM rate_limits");' % RIDER)
+    c, pg = ctx(browser, SELLER_AT, mobile=True)
+    rider_login(pg, RIDER)
+    # texts may or may not be set up on this machine: either way the rider can carry on
+    later = pg.get_by_role("button", name="Confirm later and continue")
+    expect(later).to_be_visible(timeout=10000)
+    later.click()
+    expect(pg.get_by_role("heading", name="Become an IQP Rider")).to_be_visible()
+    # staff approve the documents; the phone is still not confirmed
+    php('\\DB::run("UPDATE riders r JOIN users u ON u.id=r.user_id SET r.status=\'approved\' WHERE u.email=?", ["%s"]) ?: \\DB::run("INSERT INTO riders (user_id,status,nin_enc,nin_last4,id_photo,selfie,vehicle,state) SELECT id,\'approved\',\'x\',\'1234\',\'a.jpg\',\'b.jpg\',\'bike\',\'Oyo\' FROM users WHERE email=?", ["%s"]);' % (RIDER, RIDER))
+    pg.reload(wait_until="networkidle")
+    note = pg.locator("[data-rider=phone-note]")
+    expect(note).to_contain_text("Confirm your phone to start deliveries", timeout=10000)
+    assert pg.get_by_role("button", name="Go online").count() == 0
+    # the server refuses going online too, whatever the page does
+    r = pg.evaluate("async () => { const me = await (await fetch('/api/auth.php?action=me')).json(); const fd = new FormData(); fd.append('action','online'); fd.append('online','1'); fd.append('csrf_token', me.csrf_token); return (await (await fetch('/api/rider.php', { method: 'POST', body: fd })).json()).message; }")
+    assert "Confirm your phone" in r, r
+    # IQP staff call the rider and mark the phone confirmed
+    rid = int(php('echo \\DB::fetch("SELECT id FROM users WHERE email=?", ["%s"])["id"];' % RIDER))
+    php('\\IqpBox\\Services\\RiderService::staffConfirmPhone(1, %d);' % rid)
+    pg.reload(wait_until="networkidle")
+    expect(pg.get_by_role("button", name="Go online")).to_be_visible(timeout=10000)
+    assert pg.locator("[data-rider=phone-note]").count() == 0
+    assert not pg.errors, pg.errors
     c.close()

@@ -262,6 +262,8 @@ final class RiderService
         $done = (int)(\DB::fetch("SELECT COUNT(*) n FROM rider_jobs WHERE rider_id=? AND status IN ('delivered','dropped')", [$userId])['n'] ?? 0);
         return ['rider' => $r ? ['status' => $r['status'], 'vehicle' => $r['vehicle'], 'vehicle_label' => self::VEHICLES[$r['vehicle']] ?? $r['vehicle'], 'plate' => $r['plate'],
                 'state' => $r['state'], 'lga' => $r['lga'], 'online' => (bool)$r['online'], 'reason' => $r['reject_reason'], 'since' => $r['created_at']] : null,
+            'phone' => (function () use ($userId) { $u = \DB::fetch('SELECT phone FROM users WHERE id=?', [$userId]); $p = (string)($u['phone'] ?? '');
+                return ['confirmed' => self::phoneConfirmed($userId), 'has' => $p !== '', 'masked' => $p !== '' ? \IqpBox\Support\Phone::mask($p) : null, 'texts' => \IqpBox\Services\PhoneCodeService::smsReady($p ?: null)]; })(),
             'earned_total' => $earned, 'deliveries' => $done, 'vehicles' => self::VEHICLES, 'settings' => self::settings(), 'rating' => self::ratingOf($userId)];
     }
 
@@ -272,9 +274,33 @@ final class RiderService
         return $r;
     }
 
+    /** v15.3: buyers and sellers call riders, so a rider's phone must be confirmed (texted code, or IQP staff who called it). */
+    public static function phoneConfirmed(int $userId): bool
+    {
+        $u = \DB::fetch('SELECT phone, phone_verified_at FROM users WHERE id=?', [$userId]);
+        return $u && !empty($u['phone_verified_at']) && str_starts_with((string)$u['phone'], '+');
+    }
+
+    private static function requirePhone(int $riderId): void
+    {
+        if (!self::phoneConfirmed($riderId)) throw new \DomainException('Confirm your phone number before you take deliveries: Profile → Confirm my phone. If the text does not arrive, IQP staff can confirm it by calling you.');
+    }
+
+    /** Staff confirm a rider's phone after calling it (used while text messages are not working). */
+    public static function staffConfirmPhone(int $adminId, int $riderId): void
+    {
+        $u = \DB::fetch('SELECT phone FROM users WHERE id=?', [$riderId]);
+        if (!$u || !str_starts_with((string)$u['phone'], '+')) throw new \DomainException('This rider has no phone number with a country code on their account.');
+        if (\DB::fetch('SELECT 1 x FROM users WHERE phone=? AND phone_verified_at IS NOT NULL AND id<>?', [$u['phone'], $riderId])) throw new \DomainException('That number is already confirmed on another account.');
+        \DB::run('UPDATE users SET phone_verified_at=NOW() WHERE id=?', [$riderId]);
+        if (function_exists('audit')) audit('rider.phone_confirmed_by_call', 'users', $riderId, null, ['by' => $adminId]);
+        if (function_exists('createNotification')) createNotification($riderId, 'system', 'Your phone number is confirmed', 'IQP staff confirmed your number by phone. You can take deliveries once your documents are approved.', riderUrl());
+    }
+
     public static function setOnline(int $riderId, bool $online, $lat, $lng): void
     {
         self::requireApproved($riderId);
+        if ($online) self::requirePhone($riderId);
         $ok = self::okLatLng($lat, $lng);
         \DB::run('UPDATE riders SET online=?, lat=?, lng=?, loc_at=IF(?, NOW(), loc_at) WHERE user_id=?',
             [$online ? 1 : 0, $ok ? round((float)$lat, 6) : null, $ok ? round((float)$lng, 6) : null, $ok ? 1 : 0, $riderId]);
@@ -321,6 +347,7 @@ final class RiderService
     public static function accept(int $riderId, int $jobId): void
     {
         self::requireApproved($riderId);
+        self::requirePhone($riderId);
         $s = self::settings();
         $pdo = \DB::conn(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();
         try {
@@ -675,7 +702,7 @@ final class RiderService
     public static function adminList(string $status = 'applied'): array
     {
         $where = $status === 'all' ? '1' : 'r.status=?';
-        return \DB::fetchAll('SELECT r.user_id, r.status, r.nin_last4, r.vehicle, r.plate, r.state, r.lga, r.online, r.reject_reason, r.created_at, r.reviewed_at, u.name, u.email, u.phone,
+        return \DB::fetchAll('SELECT r.user_id, r.status, r.nin_last4, r.vehicle, r.plate, r.state, r.lga, r.online, r.reject_reason, r.created_at, r.reviewed_at, u.name, u.email, u.phone, u.phone_verified_at,
                                 (SELECT COUNT(*) FROM rider_jobs j WHERE j.rider_id=r.user_id AND j.status IN ("delivered","dropped")) AS deliveries,
                                 (SELECT ROUND(AVG(stars),1) FROM rider_ratings rr WHERE rr.rider_id=r.user_id) AS rating,
                                 (SELECT COUNT(*) FROM rider_ratings rr WHERE rr.rider_id=r.user_id) AS ratings

@@ -17,6 +17,7 @@ if (!function_exists('rider_fixture')) {
         $rid = \DB::fetch("SELECT id FROM users WHERE email='t-rider@test.local'");
         $rid = $rid ? (int)$rid['id'] : (int)\DB::insert("INSERT INTO users (name,email,password,role,status,verified) VALUES ('Ronke Rider','t-rider@test.local','x','buyer','active',1)");
         \DB::run('DELETE FROM riders WHERE user_id=?', [$rid]);
+        \DB::run("UPDATE users SET phone='+2348031112222', phone_verified_at=NOW() WHERE id=?", [$rid]);   // v15.3: riders need a confirmed phone to work
         \DB::run("INSERT INTO riders (user_id,status,nin_enc,nin_last4,id_photo,selfie,vehicle,state) VALUES (?,'approved','x','1234','a.jpg','b.jpg','bike','Oyo')", [$rid]);
         return [$i, $rid];
     }
@@ -81,7 +82,7 @@ return [
     'a job can be taken once; the rider then sees the pickup, and can give it back' => function () {
         [$i, $rid] = rider_fixture(); [$oid] = rider_order($i);
         $jid = (int)\DB::fetch('SELECT id FROM rider_jobs WHERE order_id=?', [$oid])['id'];
-        $other = (int)\DB::insert("INSERT INTO users (name,email,password,role,status) VALUES ('Second Rider',?,'x','buyer','active')", ['t-rider2-' . random_int(1, 1e9) . '@test.local']);
+        $other = (int)\DB::insert("INSERT INTO users (name,email,password,role,status,phone,phone_verified_at) VALUES ('Second Rider',?,'x','buyer','active',?,NOW())", ['t-rider2-' . random_int(1, 1e9) . '@test.local', '+23480' . random_int(10000000, 99999999)]);
         \DB::run("INSERT INTO riders (user_id,status,nin_enc,nin_last4,id_photo,selfie,vehicle,state) VALUES (?,'approved','x','9999','a.jpg','b.jpg','bike','Oyo')", [$other]);
         R::accept($rid, $jid);
         v13_throws(fn() => R::accept($other, $jid), 'taken');

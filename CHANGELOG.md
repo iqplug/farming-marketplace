@@ -1,5 +1,15 @@
 # Changelog
 
+## v15.3.2 · Riders can confirm their phone later (18 December 2026)
+
+- While text messages are not working yet (Termii and Twilio verification pending), a new rider taps "Confirm later and
+  continue", sends their application and uses the app. A yellow "Confirm your phone to start deliveries" card replaces
+  the GO button until the number is confirmed.
+- The rule now lives on the server: going online and accepting a delivery need a confirmed phone (`RiderService::
+  phoneConfirmed`), whatever the page does.
+- Two ways to confirm: the texted code (once texts work), or IQP staff in Admin → IQP Riders: "I called them: phone
+  confirmed" (asks "Did you call … and speak to …?", logged in the audit trail, the rider is notified).
+
 ## v15.3.1 · Create your account inside IQP Rider (18 December 2026)
 
 - rider.iqpbox.com now has its own sign-up ("New rider? Create your account"): name, email, phone (Nigeria), password and

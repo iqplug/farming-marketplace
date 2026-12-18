@@ -13,6 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if ($act === 'approve') { R::review((int)$me['id'], $id, true); flash('success', 'Approved. The rider was notified.'); }
         elseif ($act === 'reject') { R::review((int)$me['id'], $id, false, (string)($_POST['reason'] ?? '')); flash('success', 'Sent back with your reason.'); }
+        elseif ($act === 'phone_ok') { R::staffConfirmPhone((int)$me['id'], $id); flash('success', 'Phone marked as confirmed. The rider was notified.'); }
         elseif ($act === 'suspend') { R::suspend((int)$me['id'], $id, (string)($_POST['reason'] ?? '')); flash('success', 'Suspended.'); }
         elseif ($act === 'rates') { R::saveSettings($_POST, (int)$me['id']); \DB::run("INSERT INTO app_settings (setting_key, setting_value) VALUES ('rider_rates_reviewed','1') ON DUPLICATE KEY UPDATE setting_value='1'"); flash('success', 'Rates saved.'); }
     } catch (\DomainException $e) { flash('error', $e->getMessage()); }
@@ -72,11 +73,12 @@ table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}td,th{p
   <a href="/api/rider.php?action=doc&amp;rider=<?= $uid ?>&amp;which=id_photo" target="_blank" rel="noopener"><img src="/api/rider.php?action=doc&amp;rider=<?= $uid ?>&amp;which=id_photo" alt="ID photo of <?= h($r['name']) ?>" loading="lazy"></a>
   <a href="/api/rider.php?action=doc&amp;rider=<?= $uid ?>&amp;which=selfie" target="_blank" rel="noopener"><img src="/api/rider.php?action=doc&amp;rider=<?= $uid ?>&amp;which=selfie" alt="Selfie of <?= h($r['name']) ?>" loading="lazy"></a>
   <div class="t"><b><?= h($r['name']) ?></b> · <?= h($r['status']) ?><br>
-    <?= h($r['email']) ?> · <?= h((string)$r['phone']) ?><br>
+    <?= h($r['email']) ?> · <?= h((string)$r['phone']) ?> · <?= $r['phone_verified_at'] ? 'phone confirmed' : '<b>phone not confirmed</b>' ?><br>
     NIN ending <?= h($r['nin_last4']) ?> · <?php if ($showNin === $uid): $n = R::ninFor($uid); ?><b><?= h($n ?? 'cannot be read (APP_KEY changed?)') ?></b><?php else: ?><a href="?status=<?= h($status) ?>&amp;nin=<?= $uid ?>">show full NIN</a><?php endif; ?><br>
     <?= h(R::VEHICLES[$r['vehicle']] ?? $r['vehicle']) ?><?= $r['plate'] ? ' · ' . h($r['plate']) : '' ?> · <?= h($r['state']) ?><?= $r['lga'] ? ', ' . h($r['lga']) : '' ?><br>
     Applied <?= h($r['created_at']) ?> · <?= (int)$r['deliveries'] ?> deliveries<?= $r['reject_reason'] ? '<br>Reason: ' . h($r['reject_reason']) : '' ?>
     <p>
+    <?php if (!$r['phone_verified_at'] && $r['phone']): ?><form method="post" style="display:inline" onsubmit="return confirm('Did you call <?= h((string)$r['phone']) ?> and speak to <?= h($r['name']) ?>?')"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="phone_ok"><input type="hidden" name="id" value="<?= $uid ?>"><button class="btn">I called them: phone confirmed</button></form><?php endif; ?>
     <?php if ($r['status'] !== 'approved'): ?><form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="approve"><input type="hidden" name="id" value="<?= $uid ?>"><button class="btn">Approve</button></form><?php endif; ?>
     <form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="id" value="<?= $uid ?>">
       <input type="text" name="reason" placeholder="Reason (the rider sees it)" aria-label="Reason" maxlength="255">
