@@ -30,3 +30,7 @@ uploads/farm/*
 !uploads/farm/index.html
 uploads/dispatch/*
 !uploads/dispatch/index.html
+
+# private chat photos (v14.9): stored by the server, never in git
+storage/dm/*
+!storage/dm/.gitkeep
