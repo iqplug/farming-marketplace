@@ -214,7 +214,7 @@ final class RiderService
                 [$to, $approve ? null : mb_substr($reason, 0, 255), $adminId, $userId]) !== 1 && !\DB::fetch('SELECT 1 x FROM riders WHERE user_id=? AND status=?', [$userId, $to])) throw new \DomainException('Rider not found.');
         if (!$approve) \DB::run('UPDATE riders SET online=0 WHERE user_id=?', [$userId]);
         if (function_exists('createNotification')) createNotification($userId, 'system', $approve ? 'You are an IQP Rider' : 'Your rider application needs a fix',
-            $approve ? 'Open the IQP Rider app, go online and take your first delivery.' : 'Reason: ' . $reason . '. Fix it and apply again in the IQP Rider app.', '/rider/');
+            $approve ? 'Open the IQP Rider app, go online and take your first delivery.' : 'Reason: ' . $reason . '. Fix it and apply again in the IQP Rider app.', riderUrl());
     }
 
     public static function suspend(int $adminId, int $userId, string $reason): void
@@ -230,7 +230,7 @@ final class RiderService
         $done = (int)(\DB::fetch("SELECT COUNT(*) n FROM rider_jobs WHERE rider_id=? AND status IN ('delivered','dropped')", [$userId])['n'] ?? 0);
         return ['rider' => $r ? ['status' => $r['status'], 'vehicle' => $r['vehicle'], 'vehicle_label' => self::VEHICLES[$r['vehicle']] ?? $r['vehicle'], 'plate' => $r['plate'],
                 'state' => $r['state'], 'lga' => $r['lga'], 'online' => (bool)$r['online'], 'reason' => $r['reject_reason'], 'since' => $r['created_at']] : null,
-            'earned_total' => $earned, 'deliveries' => $done, 'vehicles' => self::VEHICLES, 'settings' => self::settings()];
+            'earned_total' => $earned, 'deliveries' => $done, 'vehicles' => self::VEHICLES, 'settings' => self::settings(), 'rating' => self::ratingOf($userId)];
     }
 
     private static function requireApproved(int $riderId): array
@@ -405,7 +405,7 @@ final class RiderService
         $ok = \DB::run('UPDATE rider_jobs SET earned_at=NOW() WHERE id=? AND earned_at IS NULL AND rider_id IS NOT NULL', [$jobId]) === 1;
         if ($ok && function_exists('createNotification')) {
             $j = \DB::fetch('SELECT rider_id, fee FROM rider_jobs WHERE id=?', [$jobId]);
-            createNotification((int)$j['rider_id'], 'payment', 'You earned ₦' . number_format((float)$j['fee'], 2), 'The delivery is confirmed. Withdraw your earnings to your bank in the IQP Rider app.', '/rider/');
+            createNotification((int)$j['rider_id'], 'payment', 'You earned ₦' . number_format((float)$j['fee'], 2), 'The delivery is confirmed. Withdraw your earnings to your bank in the IQP Rider app.', riderUrl());
         }
         return $ok;
     }
@@ -455,14 +455,165 @@ final class RiderService
         }
     }
 
+    // ── v15.1: live position, buyer tracking, trips, ratings, alerts ───
+
+    private const LIVE_MINUTES = 10;          // a position older than this is not shown as live
+    private const SPEED_KMH = ['bike' => 25, 'tricycle' => 20, 'car' => 30, 'van' => 28];   // city averages for an "about" time
+
+    /** The rider's phone sends its position every ~15 s while the app is open and they are online or carrying deliveries. */
+    public static function ping(int $riderId, $lat, $lng, $acc = null): void
+    {
+        self::requireApproved($riderId);
+        if (!self::okLatLng($lat, $lng)) throw new \DomainException('No location.');
+        \DB::run('UPDATE riders SET lat=?, lng=?, loc_at=NOW() WHERE user_id=?', [round((float)$lat, 6), round((float)$lng, 6), $riderId]);
+    }
+
+    /** Map tiles for the live maps. OpenStreetMap's free tiles by default (light use, credit shown); MAP_TILE_URL and
+     *  MAP_TILE_ATTRIBUTION in .env switch to a paid provider (MapTiler, Stadia, Mapbox...) when traffic grows. */
+    public static function tiles(): array
+    {
+        $url = (string)(getenv('MAP_TILE_URL') ?: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+        return ['url' => preg_match('#^https://#', $url) ? $url : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            'attribution' => (string)(getenv('MAP_TILE_ATTRIBUTION') ?: '© OpenStreetMap contributors')];
+    }
+
+    /**
+     * What the buyer (or staff) sees on the order's map. The rider's live position is shared only while the rider is
+     * carrying this buyer's goods, and only if it is less than 10 minutes old.
+     */
+    public static function track(string $orderRef, int $viewerId, bool $isStaff = false): array
+    {
+        $o = \DB::fetch('SELECT id, buyer_id, drop_lat, drop_lng FROM orders WHERE order_ref=?', [$orderRef]);
+        if (!$o || (!$isStaff && (int)$o['buyer_id'] !== $viewerId)) throw new \DomainException('Order not found.');
+        $out = ['drop' => $o['drop_lat'] !== null ? ['lat' => (float)$o['drop_lat'], 'lng' => (float)$o['drop_lng']] : null, 'riders' => [], 'tiles' => self::tiles()];
+        foreach (\DB::fetchAll("SELECT j.id, j.status, j.rider_id, j.pickup_lat, j.pickup_lng, j.drop_lat, j.drop_lng, r.lat, r.lng, r.loc_at, r.vehicle, u.name,
+                                   TIMESTAMPDIFF(SECOND, r.loc_at, NOW()) AS age FROM rider_jobs j LEFT JOIN riders r ON r.user_id=j.rider_id LEFT JOIN users u ON u.id=j.rider_id
+                                  WHERE j.order_id=? AND j.status IN ('accepted','picked_up')", [(int)$o['id']]) as $j) {
+            $live = $j['status'] === 'picked_up' && $j['lat'] !== null && $j['age'] !== null && (int)$j['age'] <= self::LIVE_MINUTES * 60;
+            $row = ['job' => (int)$j['id'], 'status' => $j['status'], 'rider' => explode(' ', trim((string)$j['name']))[0], 'vehicle' => self::VEHICLES[$j['vehicle']] ?? $j['vehicle'],
+                'pickup' => ['lat' => (float)$j['pickup_lat'], 'lng' => (float)$j['pickup_lng']], 'live' => $live];
+            if ($live) {
+                $km = self::roadKm((float)$j['lat'], (float)$j['lng'], (float)$j['drop_lat'], (float)$j['drop_lng']);
+                $row += ['lat' => (float)$j['lat'], 'lng' => (float)$j['lng'], 'seen_seconds' => (int)$j['age'], 'km_left' => $km,
+                    'minutes_left' => max(1, (int)ceil($km / (self::SPEED_KMH[$j['vehicle']] ?? 25) * 60))];
+            }
+            $out['riders'][] = $row;
+        }
+        return $out;
+    }
+
+    /**
+     * The order to visit the stops of all the rider's current deliveries: start from where the rider is, always go to
+     * the nearest stop that is allowed next (a drop only after its pickup). Drops are known only after pickup (privacy),
+     * so the plan grows as goods are collected.
+     */
+    public static function trip(int $riderId, $lat = null, $lng = null): array
+    {
+        $jobs = self::active($riderId);
+        $stops = [];
+        foreach ($jobs as $j) {
+            if ($j['status'] === 'accepted') $stops[] = ['job' => $j['id'], 'kind' => 'pickup', 'lat' => $j['pickup_lat'], 'lng' => $j['pickup_lng'], 'label' => 'Collect from ' . $j['seller'], 'ref' => $j['order_ref']];
+            if ($j['drop_lat'] !== null) $stops[] = ['job' => $j['id'], 'kind' => 'drop', 'lat' => $j['drop_lat'], 'lng' => $j['drop_lng'], 'label' => 'Deliver to ' . ($j['buyer'] ?: 'buyer'), 'ref' => $j['order_ref']];
+        }
+        $here = self::okLatLng($lat, $lng) ? [(float)$lat, (float)$lng] : null;
+        if (!$here) { $r = \DB::fetch('SELECT lat, lng FROM riders WHERE user_id=?', [$riderId]); if ($r && $r['lat'] !== null) $here = [(float)$r['lat'], (float)$r['lng']]; }
+        $plan = []; $done = []; $cur = $here;
+        while ($stops) {
+            $best = null; $bestD = INF;
+            foreach ($stops as $i => $st) {
+                $pickupLeft = $st['kind'] === 'drop' && array_filter($stops, fn($o) => $o['kind'] === 'pickup' && $o['job'] === $st['job']);
+                if ($pickupLeft) continue;
+                $d = $cur ? self::straightKm($cur[0], $cur[1], $st['lat'], $st['lng']) : 0;
+                if ($d < $bestD) { $bestD = $d; $best = $i; }
+            }
+            $st = $stops[$best]; unset($stops[$best]);
+            $st['km_from_last'] = $cur ? round(self::straightKm($cur[0], $cur[1], $st['lat'], $st['lng']), 1) : null;
+            $plan[] = $st; $cur = [$st['lat'], $st['lng']];
+        }
+        $url = null;
+        if ($plan) {
+            $last = end($plan);
+            $way = array_map(fn($s) => $s['lat'] . ',' . $s['lng'], array_slice($plan, 0, -1));
+            $url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' . $last['lat'] . ',' . $last['lng'] . ($way ? '&waypoints=' . rawurlencode(implode('|', $way)) : '');
+        }
+        return ['stops' => $plan, 'directions' => $url];
+    }
+
+    /** Open jobs that fit the rider's current trip: pickup within 1.5 km of a pickup they already hold. */
+    public static function fitsTrip(int $riderId, array $jobs): array
+    {
+        $mine = \DB::fetchAll("SELECT pickup_lat, pickup_lng, seller_id FROM rider_jobs WHERE rider_id=? AND status='accepted'", [$riderId]);
+        if (!$mine) return $jobs;
+        foreach ($jobs as &$j) {
+            $p = \DB::fetch('SELECT pickup_lat, pickup_lng, seller_id FROM rider_jobs WHERE id=?', [$j['id']]);
+            foreach ($mine as $m) {
+                if ((int)$m['seller_id'] === (int)$p['seller_id']) { $j['fits'] = 'Same seller as a delivery you are collecting'; break; }
+                if (self::straightKm((float)$m['pickup_lat'], (float)$m['pickup_lng'], (float)$p['pickup_lat'], (float)$p['pickup_lng']) <= 1.5) { $j['fits'] = 'Pickup close to one you are collecting'; break; }
+            }
+        }
+        unset($j);
+        usort($jobs, fn($a, $b) => [empty($a['fits']), $a['to_pickup_km'] ?? 1e9] <=> [empty($b['fits']), $b['to_pickup_km'] ?? 1e9]);
+        return $jobs;
+    }
+
+    /** After payment: a push to up to 20 online approved riders whose last position (30 min) is within 15 km of a pickup. */
+    public static function announce(int $orderId): int
+    {
+        if (!dbTableExists('rider_jobs')) return 0;
+        $n = 0;
+        foreach (\DB::fetchAll("SELECT id, pickup_lat, pickup_lng, fee, km FROM rider_jobs WHERE order_id=? AND status='open'", [$orderId]) as $j) {
+            $near = [];
+            foreach (\DB::fetchAll("SELECT user_id, lat, lng FROM riders WHERE status='approved' AND online=1 AND lat IS NOT NULL AND loc_at > NOW() - INTERVAL 30 MINUTE") as $r) {
+                $d = self::straightKm((float)$r['lat'], (float)$r['lng'], (float)$j['pickup_lat'], (float)$j['pickup_lng']);
+                if ($d <= 15) $near[] = [$d, (int)$r['user_id']];
+            }
+            sort($near);
+            foreach (array_slice($near, 0, 20) as [$d, $uid]) {
+                if (function_exists('createNotification')) createNotification($uid, 'rider', 'New delivery near you: ₦' . number_format((float)$j['fee']),
+                    round($d, 1) . ' km to pickup · ' . $j['km'] . ' km trip. Open IQP Rider to take it.', riderUrl('?tab=jobs'));
+                $n++;
+            }
+        }
+        return $n;
+    }
+
+    /** The buyer rates the rider once, within 14 days of delivery. */
+    public static function rate(int $buyerId, int $jobId, int $stars, string $comment = ''): void
+    {
+        $j = \DB::fetch('SELECT j.id, j.rider_id, j.status, j.delivered_at, o.buyer_id FROM rider_jobs j JOIN orders o ON o.id=j.order_id WHERE j.id=?', [$jobId]);
+        if (!$j || (int)$j['buyer_id'] !== $buyerId || !$j['rider_id']) throw new \DomainException('Delivery not found.');
+        if (!in_array($j['status'], ['delivered', 'dropped'], true)) throw new \DomainException('You can rate the rider once the goods are delivered.');
+        if ($j['delivered_at'] && strtotime((string)$j['delivered_at']) < time() - 14 * 86400) throw new \DomainException('Ratings close 14 days after delivery.');
+        if ($stars < 1 || $stars > 5) throw new \DomainException('Choose 1 to 5 stars.');
+        $comment = trim(preg_replace('/\s+/', ' ', strip_tags($comment)));
+        try {
+            \DB::insert('INSERT INTO rider_ratings (job_id, rider_id, buyer_id, stars, comment) VALUES (?,?,?,?,?)', [$jobId, (int)$j['rider_id'], $buyerId, $stars, $comment !== '' ? mb_substr($comment, 0, 280) : null]);
+        } catch (\PDOException $e) {
+            if ($e->getCode() === '23000') throw new \DomainException('You already rated this delivery.');
+            throw $e;
+        }
+        if ($stars <= 2 && function_exists('notifyAdmin')) notifyAdmin('Low rider rating', 'Delivery #' . $jobId . ' got ' . $stars . ' star(s)' . ($comment !== '' ? ': ' . mb_substr($comment, 0, 200) : '.'));
+    }
+
+    /** @return array{average:?float,count:int,recent:list<array>} comments are shown to the rider without the buyer's name */
+    public static function ratingOf(int $riderId, int $recent = 5): array
+    {
+        if (!dbTableExists('rider_ratings')) return ['average' => null, 'count' => 0, 'recent' => []];
+        $a = \DB::fetch('SELECT AVG(stars) a, COUNT(*) n FROM rider_ratings WHERE rider_id=?', [$riderId]);
+        return ['average' => $a['n'] ? round((float)$a['a'], 1) : null, 'count' => (int)$a['n'],
+            'recent' => \DB::fetchAll('SELECT stars, comment, created_at FROM rider_ratings WHERE rider_id=? ORDER BY created_at DESC LIMIT ' . max(0, min(20, $recent)), [$riderId])];
+    }
+
     // ── what buyers, sellers and staff see ────────────────────────────
 
     /** Rider jobs of an order: buyers see status, rider's first name and vehicle; the seller also sees their pickup code. */
     public static function forOrder(int $orderId, int $viewerId, bool $isStaff = false): array
     {
         if (!dbTableExists('rider_jobs')) return [];
-        $rows = \DB::fetchAll('SELECT j.id, j.seller_id, j.rider_id, j.status, j.fee, j.km, j.accepted_at, j.picked_up_at, j.delivered_at, r.vehicle, r.plate, ru.name AS rider_name, ru.phone AS rider_phone, su.name AS seller
-                               FROM rider_jobs j JOIN users su ON su.id=j.seller_id LEFT JOIN riders r ON r.user_id=j.rider_id LEFT JOIN users ru ON ru.id=j.rider_id WHERE j.order_id=? ORDER BY j.id', [$orderId]);
+        $rated = dbTableExists('rider_ratings') ? 'rt.stars' : 'NULL';
+        $rows = \DB::fetchAll('SELECT j.id, j.seller_id, j.rider_id, j.status, j.fee, j.km, j.accepted_at, j.picked_up_at, j.delivered_at, r.vehicle, r.plate, ru.name AS rider_name, ru.phone AS rider_phone, su.name AS seller, ' . $rated . ' AS rated
+                               FROM rider_jobs j JOIN users su ON su.id=j.seller_id LEFT JOIN riders r ON r.user_id=j.rider_id LEFT JOIN users ru ON ru.id=j.rider_id'
+                               . ($rated !== 'NULL' ? ' LEFT JOIN rider_ratings rt ON rt.job_id=j.id' : '') . ' WHERE j.order_id=? ORDER BY j.id', [$orderId]);
         return array_map(function ($r) use ($viewerId, $isStaff) {
             $isSeller = (int)$r['seller_id'] === $viewerId;
             $hasRider = $r['rider_id'] !== null;
@@ -472,7 +623,9 @@ final class RiderService
                 // the rider's phone is shown once they have the goods (buyer) or once they have accepted (seller)
                 'rider_phone' => $hasRider && ($isStaff || ($isSeller && $r['status'] === 'accepted') || $r['status'] === 'picked_up') ? $r['rider_phone'] : null,
                 'pickup_code' => ($isSeller || $isStaff) && $r['status'] === 'accepted' ? self::pickupCode((int)$r['id']) : null,
-                'accepted_at' => $r['accepted_at'], 'picked_up_at' => $r['picked_up_at'], 'delivered_at' => $r['delivered_at']];
+                'accepted_at' => $r['accepted_at'], 'picked_up_at' => $r['picked_up_at'], 'delivered_at' => $r['delivered_at'],
+                'rated' => $r['rated'] !== null ? (int)$r['rated'] : null,
+                'can_rate' => $r['rated'] === null && $hasRider && in_array($r['status'], ['delivered', 'dropped'], true) && $r['delivered_at'] && strtotime((string)$r['delivered_at']) > time() - 14 * 86400];
         }, $rows);
     }
 
@@ -480,7 +633,9 @@ final class RiderService
     {
         $where = $status === 'all' ? '1' : 'r.status=?';
         return \DB::fetchAll('SELECT r.user_id, r.status, r.nin_last4, r.vehicle, r.plate, r.state, r.lga, r.online, r.reject_reason, r.created_at, r.reviewed_at, u.name, u.email, u.phone,
-                                (SELECT COUNT(*) FROM rider_jobs j WHERE j.rider_id=r.user_id AND j.status IN ("delivered","dropped")) AS deliveries
+                                (SELECT COUNT(*) FROM rider_jobs j WHERE j.rider_id=r.user_id AND j.status IN ("delivered","dropped")) AS deliveries,
+                                (SELECT ROUND(AVG(stars),1) FROM rider_ratings rr WHERE rr.rider_id=r.user_id) AS rating,
+                                (SELECT COUNT(*) FROM rider_ratings rr WHERE rr.rider_id=r.user_id) AS ratings
                               FROM riders r JOIN users u ON u.id=r.user_id WHERE ' . $where . ' ORDER BY r.created_at DESC LIMIT 200', $status === 'all' ? [] : [$status]);
     }
 

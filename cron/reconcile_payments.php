@@ -18,6 +18,10 @@ try {
 try { echo date('c') . ' rider ' . json_encode(\IqpBox\Services\RiderService::settle()) . "\n"; }
 catch (\Throwable $e) { error_log('rider cron: ' . $e->getMessage()); }
 
+// v15.1 push notifications that could not be sent straight away (push service busy or the page ended early)
+try { echo date('c') . ' push sent to ' . \IqpBox\Services\PushService::flush() . " device(s)\n"; }
+catch (\Throwable $e) { error_log('push cron: ' . $e->getMessage()); }
+
 // v12: close group buys past their deadline (orders for successful groups, notices for missed ones)
 try { echo date('c') . ' group buys ' . json_encode(\IqpBox\Services\GroupBuyService::closeDue()) . "\n"; }
 catch (\Throwable $e) { error_log('group buys cron: ' . $e->getMessage()); }

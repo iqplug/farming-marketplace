@@ -172,6 +172,60 @@ return [
         t_equal(\DB::fetch('SELECT status FROM rider_jobs WHERE id=?', [$j2])['status'], 'picked_up', 'a rider carrying the goods is left for staff to decide');
         t_equal((int)\DB::fetch("SELECT COUNT(*) n FROM wallet_ledger WHERE order_id=? AND entry_type='REFUND' AND note LIKE '%IQP Rider%'", [$o2])['n'], 0, 'fee not refunded automatically');
     },
+    'the buyer sees the rider live only while the rider has their goods, with time left' => function () {
+        [$i, $rid] = rider_fixture(); [$oid, $ref] = rider_order($i);
+        $jid = (int)\DB::fetch('SELECT id FROM rider_jobs WHERE order_id=?', [$oid])['id'];
+        R::accept($rid, $jid); R::ping($rid, 7.4300, 3.9100);
+        $t = R::track($ref, (int)$i['buyer']);
+        t_assert(!$t['riders'][0]['live'] && !isset($t['riders'][0]['lat']), 'not shared while going to the seller');
+        R::pickup($rid, $jid, R::pickupCode($jid)); R::ping($rid, 7.4100, 3.9050);
+        $t = R::track($ref, (int)$i['buyer'])['riders'][0];
+        t_assert($t['live'] && abs($t['lat'] - 7.41) < 1e-6 && $t['km_left'] > 1 && $t['minutes_left'] >= 1, 'live with distance and minutes: ' . json_encode($t));
+        \DB::run('UPDATE riders SET loc_at = NOW() - INTERVAL 20 MINUTE WHERE user_id=?', [$rid]);
+        t_assert(!R::track($ref, (int)$i['buyer'])['riders'][0]['live'], 'an old position is not shown as live');
+        v13_throws(fn() => R::track($ref, (int)$i['sellerB']), 'not found');
+    },
+    'a trip visits each pickup before its drop, nearest first, with one directions link' => function () {
+        [$i, $rid] = rider_fixture(); [$o1] = rider_order($i); [$o2] = rider_order($i);
+        $j1 = (int)\DB::fetch('SELECT id FROM rider_jobs WHERE order_id=?', [$o1])['id']; $j2 = (int)\DB::fetch('SELECT id FROM rider_jobs WHERE order_id=?', [$o2])['id'];
+        R::accept($rid, $j1);
+        $hint = array_values(array_filter(R::fitsTrip($rid, R::openJobs($rid, 7.43, 3.91)), fn($j) => $j['id'] === $j2));
+        t_assert(!empty($hint[0]['fits']), 'a second order from the same seller is marked as fitting the trip');
+        R::accept($rid, $j2); R::pickup($rid, $j1, R::pickupCode($j1));
+        $t = R::trip($rid, 7.4400, 3.9200);
+        $order = array_map(fn($s) => $s['kind'] . $s['job'], $t['stops']);
+        t_equal(count($order), 2, 'the first drop and the second pickup: ' . json_encode($order));
+        t_assert(array_search('pickup' . $j2, $order) !== false && !in_array('drop' . $j2, $order, true), 'the second drop stays hidden until pickup');
+        t_assert(str_starts_with($t['directions'], 'https://www.google.com/maps/dir/?api=1') && str_contains($t['directions'], 'waypoints='), 'multi-stop link');
+        R::pickup($rid, $j2, R::pickupCode($j2));
+        $order = array_map(fn($s) => $s['kind'] . $s['job'], R::trip($rid, 7.4352, 3.9133)['stops']);
+        t_equal(count($order), 2, 'both drops once both are collected');
+    },
+    'paid deliveries are announced to online riders nearby, not far away ones' => function () {
+        [$i, $rid] = rider_fixture();
+        \DB::run("UPDATE riders SET online=1, lat=7.43, lng=3.91, loc_at=NOW() WHERE user_id=?", [$rid]);
+        $far = (int)\DB::insert("INSERT INTO users (name,email,password,role,status) VALUES ('Far Rider',?,'x','buyer','active')", ['t-far-' . random_int(1, 1e9) . '@test.local']);
+        \DB::run("INSERT INTO riders (user_id,status,nin_enc,nin_last4,id_photo,selfie,vehicle,state,online,lat,lng,loc_at) VALUES (?,'approved','x','1','a.jpg','b.jpg','bike','FCT',1,9.07,7.39,NOW())", [$far]);
+        \DB::run('DELETE FROM notifications WHERE user_id IN (?,?)', [$rid, $far]);
+        rider_order($i);
+        t_equal((int)\DB::fetch("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND title LIKE 'New delivery near you%'", [$rid])['n'], 1, 'nearby rider told');
+        t_equal((int)\DB::fetch("SELECT COUNT(*) n FROM notifications WHERE user_id=?", [$far])['n'], 0, 'far rider not told');
+        \DB::run('DELETE FROM users WHERE id=?', [$far]);
+    },
+    'the buyer rates the rider once after delivery; the rider sees the average' => function () {
+        [$i, $rid] = rider_fixture(); \DB::run('DELETE FROM rider_ratings WHERE rider_id=?', [$rid]); [$oid, $ref] = rider_order($i);
+        $jid = (int)\DB::fetch('SELECT id FROM rider_jobs WHERE order_id=?', [$oid])['id'];
+        R::accept($rid, $jid);
+        v13_throws(fn() => R::rate((int)$i['buyer'], $jid, 5), 'once the goods are delivered');
+        R::pickup($rid, $jid, R::pickupCode($jid)); R::deliver($rid, $jid, HO::buyerView($ref, (int)$i['buyer'])['code'], null, null, null, null);
+        v13_throws(fn() => R::rate((int)$i['sellerA'], $jid, 5), 'not found');
+        v13_throws(fn() => R::rate((int)$i['buyer'], $jid, 6), '1 to 5');
+        R::rate((int)$i['buyer'], $jid, 4, ' Fast, <b>polite</b> ');
+        v13_throws(fn() => R::rate((int)$i['buyer'], $jid, 5), 'already');
+        $r = R::ratingOf($rid);
+        t_equal([$r['average'], $r['count'], $r['recent'][0]['comment']], [4.0, 1, 'Fast, polite'], 'average and clean comment');
+        t_equal(R::forOrder($oid, (int)$i['buyer'])[0]['rated'], 4, 'the order page knows it is rated');
+    },
     'a rider cannot hold more than the active limit' => function () {
         [$i, $rid] = rider_fixture();
         \DB::run("REPLACE INTO app_settings (setting_key, setting_value) VALUES ('rider_max_active','1')");

@@ -1,0 +1,58 @@
+# v15.1 iPhone apps: IQP Farms and IQP Rider as Capacitor shells around their live sites (mobile/ios/<app>).
+# This build proves both Xcode projects compile, for the iOS Simulator, with no signing. Publishing to the App Store
+# needs an Apple Developer account (US$99/year) and signing on a Mac or a cloud Mac service: see docs/APP_STORES.md.
+name: iOS apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['mobile/ios/**', '.github/workflows/ios-apps.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [iqp, rider]
+    defaults:
+      run:
+        working-directory: mobile/ios/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Capacitor
+        run: npm install --no-audit --no-fund
+      - name: Create the Xcode project
+        run: npx cap add ios
+      - name: App icon, permission texts, name
+        run: |
+          set -e
+          ICONS=ios/App/App/Assets.xcassets/AppIcon.appiconset
+          cp AppIcon-1024.png "$ICONS/AppIcon-512@2x.png"
+          PL=ios/App/App/Info.plist
+          add() { /usr/libexec/PlistBuddy -c "Delete :$1" "$PL" 2>/dev/null || true; /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$PL"; }
+          add NSLocationWhenInUseUsageDescription "IQP uses your location to show deliveries near you and to set where your order is delivered."
+          add NSCameraUsageDescription "IQP uses the camera for delivery photos and product pictures."
+          add NSPhotoLibraryUsageDescription "IQP lets you choose photos to send in chats and for your products."
+          npx cap sync ios
+      - name: Build for the iOS Simulator (no signing)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -40
+          ls build/Build/Products/Debug-iphonesimulator/
+          (cd build/Build/Products/Debug-iphonesimulator && zip -qr "$GITHUB_WORKSPACE/${{ matrix.app }}-ios-simulator.zip" App.app)
+          echo "### ${{ matrix.app == 'iqp' && 'IQP Farms' || 'IQP Rider' }} — iOS Simulator build compiled (unsigned, not for the App Store)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-ios-simulator
+          path: ${{ matrix.app }}-ios-simulator.zip
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,22 @@
+{
+  "appId": "com.iqpbox.app",
+  "appName": "IQP Farms",
+  "webDir": "www",
+  "server": {
+    "url": "https://iqpbox.com/?source=ios",
+    "allowNavigation": [
+      "iqpbox.com",
+      "iqpbox.com",
+      "*.iqpbox.com",
+      "checkout.paystack.com",
+      "*.paystack.co",
+      "checkout.flutterwave.com"
+    ]
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#0c0c0c",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {}
+}

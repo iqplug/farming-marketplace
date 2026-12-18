@@ -91,7 +91,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
             ((window.__iqpSettings || {}).gateways || {}).forgelayer === true ? React.createElement(CryptoPay,{order,onPaid:()=>{setPayMsg("✅ Payment confirmed. Funds are held in escrow until you confirm delivery.");loadOrder();}}) : null),
 
         user && order && order.order_ref && order.viewer_is_buyer === true && React.createElement(GiftPay, { order }),
-        user && order && order.order_ref && React.createElement(OrderRiderPanel, { orderRef: order.order_ref }),
+        user && order && order.order_ref && React.createElement(OrderRiderPanel, { orderRef: order.order_ref, isBuyer: !!order.viewer_is_buyer }),
         user && order && order.order_ref && React.createElement(HandoverBox, { order, onDone: loadOrder }),
         user && order && order.order_ref && React.createElement(QualityBox, { order, user }),
         user && order && order.order_ref && String(order.payment_status) === "paid" && React.createElement(SaveBasket, { order }),
@@ -308,6 +308,7 @@ const NotificationsInner = ({ user, setNav }) => {
         React.createElement(SH,{title:"🔔 Notifications",
             sub:`${unread} unread`,
             action:React.createElement("button",{className:"btn btn-g btn-sm",onClick:markAll},"✓ Mark all read")}),
+        React.createElement(PushToggle, null),
 
         React.createElement("div",{style:{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap"}},
             [["all","All"],["unread","Unread"],["order","Orders"],["payment","Payments"],["alert","Alerts"],["info","Info"]].map(([v,l])=>

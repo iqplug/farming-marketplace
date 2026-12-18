@@ -47,7 +47,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}td,th{p
 </style></head><body>
 <?php include __DIR__ . '/partials/top.php'; ?><div class="w">
 <a href="/admin/">← Admin</a>
-<h1>🛵 IQP Riders</h1><p class="s">Riders collect goods from sellers' pickup points and deliver them; the buyer pays the fee at checkout and it is earned when the buyer's code is entered. <a href="/rider/" target="_blank" rel="noopener">Open the rider app</a></p>
+<h1>🛵 IQP Riders</h1><p class="s">Riders collect goods from sellers' pickup points and deliver them; the buyer pays the fee at checkout and it is earned when the buyer's code is entered. <a href="<?= h(riderUrl()) ?>" target="_blank" rel="noopener">Open the rider app (<?= h(parse_url(riderUrl(), PHP_URL_HOST)) ?>)</a></p>
 <?php foreach ($flashes as $f): ?><div class="f <?= h($f['type']) ?>"><?= h($f['msg']) ?></div><?php endforeach; ?>
 
 <h2>Delivery rates</h2>

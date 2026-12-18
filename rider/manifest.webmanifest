@@ -2,15 +2,51 @@
   "name": "IQP Rider",
   "short_name": "IQP Rider",
   "description": "Deliver farm produce for IQP Farms and earn a fee for every delivery.",
-  "start_url": "/rider/?source=app",
-  "scope": "/rider/",
+  "start_url": "/?source=app",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0D4D2C",
   "theme_color": "#12633A",
   "lang": "en-NG",
   "icons": [
-    { "src": "/assets/images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/assets/images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {
+      "src": "/assets/images/rider-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/images/rider-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/images/rider-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/",
+  "categories": [
+    "business",
+    "productivity",
+    "navigation"
+  ],
+  "shortcuts": [
+    {
+      "name": "Deliveries near me",
+      "url": "/?tab=jobs"
+    },
+    {
+      "name": "My jobs",
+      "url": "/?tab=active"
+    },
+    {
+      "name": "Earnings",
+      "url": "/?tab=earn"
+    }
   ]
 }

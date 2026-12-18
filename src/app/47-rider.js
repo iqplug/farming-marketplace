@@ -82,17 +82,84 @@ const PickupPointCard = () => {
         err && React.createElement("p", { role: "alert", style: { color: "var(--pepper)", fontWeight: 600, margin: "8px 0 0" } }, err));
 };
 
+// v15.1 live map: Leaflet is loaded only when an order has a rider on the road (it is ~150 KB).
+let riderLeaflet = null;
+const loadLeaflet = () => riderLeaflet || (riderLeaflet = new Promise((ok, bad) => {
+    if (window.L) return ok(window.L);
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/assets/vendor/leaflet/leaflet.css"; document.head.appendChild(css);
+    const js = document.createElement("script"); js.src = "/assets/vendor/leaflet/leaflet.js"; js.onload = () => ok(window.L); js.onerror = () => { riderLeaflet = null; bad(new Error("map")); };
+    document.head.appendChild(js);
+}));
+
+const RiderLiveMap = ({ orderRef }) => {
+    const box = React.useRef(null), st = React.useRef({});
+    const [info, setInfo] = useState(null);
+    React.useEffect(() => {
+        let stop = false;
+        const draw = async () => {
+            const { data } = await getJsonEndpoint("api/rider.php", { action: "track", ref: orderRef });
+            if (stop || !data || !data.success) return;
+            setInfo(data);
+            const live = (data.riders || []).find((r) => r.live);
+            if (!live || !box.current) return;
+            const L = await loadLeaflet(); if (stop) return;
+            const s = st.current;
+            if (!s.map) {
+                s.map = L.map(box.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: false });
+                L.tileLayer(data.tiles.url, { maxZoom: 19, attribution: data.tiles.attribution }).addTo(s.map);
+                const pin = (c, t) => L.divIcon({ className: "", html: '<div style="font-size:26px;line-height:26px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))">' + c + "</div>", iconSize: [26, 26], iconAnchor: [13, 13], tooltipAnchor: [0, -14] });
+                s.rider = L.marker([live.lat, live.lng], { icon: pin("🛵"), title: "Rider", keyboard: false }).addTo(s.map).bindTooltip(live.rider, { permanent: true, direction: "top" });
+                if (data.drop) s.home = L.marker([data.drop.lat, data.drop.lng], { icon: pin("🏠"), title: "You", keyboard: false }).addTo(s.map);
+                s.map.fitBounds(L.latLngBounds([[live.lat, live.lng]].concat(data.drop ? [[data.drop.lat, data.drop.lng]] : [])).pad(0.35), { maxZoom: 16 });
+            } else s.rider.setLatLng([live.lat, live.lng]);
+        };
+        draw().catch(() => { });
+        const t = setInterval(() => draw().catch(() => { }), 15000);
+        return () => { stop = true; clearInterval(t); if (st.current.map) { st.current.map.remove(); st.current = {}; } };
+    }, [orderRef]);
+    const live = info && (info.riders || []).find((r) => r.live);
+    const coming = info && (info.riders || []).find((r) => r.status === "picked_up" && !r.live);
+    return React.createElement("div", { "data-rider": "map", style: { marginTop: 10 } },
+        live && React.createElement("p", { role: "status", style: { margin: "0 0 8px", fontWeight: 700 } },
+            "🛵 " + live.rider + " is about " + live.minutes_left + " min away (" + live.km_left + " km)",
+            React.createElement("span", { style: { fontWeight: 400, color: "var(--muted)", fontSize: 14 } }, " · updated " + (live.seen_seconds < 60 ? "just now" : Math.round(live.seen_seconds / 60) + " min ago"))),
+        coming && !live && React.createElement("p", { style: { margin: "0 0 8px", color: "var(--muted)" } }, "The rider's location will show here when their phone next reports it."),
+        React.createElement("div", { ref: box, role: live ? "img" : undefined, "aria-label": live ? "Map: the rider and your delivery point" : undefined,
+            style: { height: live ? 260 : 0, borderRadius: 12, overflow: "hidden", border: live ? "1px solid var(--line)" : 0 } }));
+};
+
+const RiderRate = ({ job, onDone }) => {
+    const [stars, setStars] = useState(0); const [note, setNote] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+    const send = async () => {
+        if (!stars) { setErr("Choose 1 to 5 stars."); return; }
+        setBusy(true); setErr("");
+        const { data } = await postJsonEndpoint("api/rider.php", { action: "rate", job: job.id, stars, comment: note }).catch(() => ({ data: null }));
+        setBusy(false);
+        if (!data || !data.success) { setErr((data && data.message) || "Not sent. Try again."); return; }
+        onDone();
+    };
+    return React.createElement("div", { style: { marginTop: 10, padding: 12, borderRadius: 12, background: "var(--field, #F4F6F2)" } },
+        React.createElement("div", { style: { fontWeight: 700, marginBottom: 6 } }, "How was " + job.rider + "?"),
+        React.createElement("div", { role: "radiogroup", "aria-label": "Stars for the rider", style: { display: "flex", gap: 4 } },
+            [1, 2, 3, 4, 5].map((n) => React.createElement("button", { key: n, type: "button", role: "radio", "aria-checked": stars === n, "aria-label": n + (n === 1 ? " star" : " stars"),
+                onClick: () => setStars(n), style: { fontSize: 28, lineHeight: 1, minWidth: 44, minHeight: 44, background: "none", border: 0, cursor: "pointer", color: n <= stars ? "#E0A100" : "#B9C0B5" } }, "★"))),
+        React.createElement("input", { className: "fi", style: { marginTop: 6 }, maxLength: 280, value: note, onChange: (e) => setNote(e.target.value), placeholder: "Anything to add? (optional)", "aria-label": "Comment for the rider (optional)" }),
+        err && React.createElement("p", { role: "alert", style: { color: "var(--pepper)", fontWeight: 600, margin: "6px 0 0" } }, err),
+        React.createElement("button", { type: "button", className: "btn btn-p btn-sm", style: { marginTop: 8 }, disabled: busy, onClick: send }, busy ? "Sending…" : "Send rating"));
+};
+
 const RIDER_STATUS = { open: "Looking for a rider", accepted: "Rider on the way to the seller", picked_up: "Rider has the goods, on the way to the buyer",
     delivered: "Delivered", dropped: "Left with a photo; waiting for the buyer to confirm", cancelled: "Cancelled" };
 
-const OrderRiderPanel = ({ orderRef }) => {
+const OrderRiderPanel = ({ orderRef, isBuyer }) => {
     const [jobs, setJobs] = useState(null);
+    const [n, setN] = useState(0);
     React.useEffect(() => {
         let stop = false;
         const f = () => getJsonEndpoint("api/rider.php", { action: "order", ref: orderRef }).then(({ data }) => { if (!stop && data && data.success) setJobs(data.jobs); }).catch(() => { });
         f(); const t = setInterval(f, 30000);
         return () => { stop = true; clearInterval(t); };
-    }, [orderRef]);
+    }, [orderRef, n]);
     if (!jobs || !jobs.length) return null;
     return React.createElement("div", { className: "card", style: { padding: 20, marginBottom: 16 }, "data-rider": "order" },
         React.createElement("h3", { style: { fontSize: 16, fontWeight: 800, marginBottom: 8 } }, "🛵 IQP Rider"),
@@ -105,5 +172,8 @@ const OrderRiderPanel = ({ orderRef }) => {
             j.pickup_code && React.createElement("div", { style: { background: "var(--field, #F4F6F2)", borderRadius: 12, padding: 12, marginTop: 8 } },
                 React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, "Pickup code for the rider"),
                 React.createElement("div", { style: { fontSize: 30, fontWeight: 900, letterSpacing: ".3em" } }, j.pickup_code),
-                React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, "Read it to the rider only when you hand over the goods. It marks your part dispatched.")))));
+                React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, "Read it to the rider only when you hand over the goods. It marks your part dispatched.")),
+            isBuyer && j.can_rate && React.createElement(RiderRate, { job: j, onDone: () => setN(n + 1) }),
+            j.rated && React.createElement("p", { style: { margin: "6px 0 0", fontSize: 15 } }, "You rated " + j.rider + " " + "★".repeat(j.rated) + "☆".repeat(5 - j.rated)))),
+        isBuyer && jobs.some((j) => j.status === "picked_up") && React.createElement(RiderLiveMap, { orderRef }));
 };

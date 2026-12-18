@@ -1,5 +1,34 @@
 # Changelog
 
+## v15.1 · IQP Rider on rider.iqpbox.com, live tracking, push notifications, trips, ratings, phone app builds (18 December 2026)
+
+- **rider.iqpbox.com.** The rider app now lives on its own address, with its own sign-in (email + password, texted code
+  when the account uses one), phone confirmation inside the app and Sign out. In cPanel the subdomain **shares the
+  document root** with iqpbox.com; `.htaccess` serves the rider app for the `rider.` host. iqpbox.com/rider/ redirects
+  there. DNS: CNAME rider → iqpbox.com (Cloudflare, proxied) was added on 18 December. `riderUrl()` / `RIDER_URL`.
+- **Live tracking.** While a rider carries a buyer's goods, the rider app reports its position every 15 s and the
+  buyer's order page shows a map (Leaflet, OpenStreetMap tiles; `MAP_TILE_URL` switches provider) with "about N min
+  away". Before pickup and after delivery nothing is shared; a position older than 10 minutes is not shown as live.
+- **Push notifications** (Web Push, VAPID, encrypted with PHP's OpenSSL; no Composer). Every in-app notification is also
+  pushed to devices where the user turned it on: Notifications page on the site, Earnings → Account in the rider app.
+  Online riders within 15 km of a pickup get "New delivery near you" when an order is paid. Works in Chrome / Edge /
+  Firefox and in the Android apps; on iPhone for apps added to the Home Screen (iOS 16.4+). Keys: VAPID_* in .env
+  (`php scripts/vapid_keys.php`), else made once and kept in the database. The cron resends what failed.
+- **Several deliveries in one trip.** Jobs whose pickup is close to one the rider is collecting are marked "Fits your
+  trip" and listed first; My jobs shows the stops in order (each drop after its pickup) with one multi-stop directions
+  link. A rider may carry up to the admin's limit (3 by default).
+- **Rider ratings.** After delivery the buyer gives 1-5 stars and an optional comment (once, within 14 days). Riders see
+  their average and recent comments; Admin → Riders shows averages; 1-2 stars alert the admin.
+- **Phone apps.** Store-ready manifests and icons (maskable; a distinct IQP Rider icon). Android: Trusted Web Activity
+  configs (`mobile/android/<app>/twa-manifest.json`, packages com.iqpbox.app and com.iqpbox.rider) and a GitHub build
+  (`.github/workflows/android-apps.yml`) that makes the APK and Play bundle, test-signed until your signing keys are
+  added as secrets. iOS: Capacitor 9 shells (`mobile/ios/<app>`) and a build (`ios-apps.yml`) that compiles both for the
+  iOS Simulator. `/.well-known/assetlinks.json` answers per host. Publishing steps: `docs/APP_STORES.md`.
+- Cash on delivery was decided against (18 December).
+- Migration 038. Tests: PHP 296 (PushTest 4, RiderTest 17), site browser 109 incl. the rider journey on the rider host
+  with live map and rating. Not tested here: delivery through a real push service, map tiles (both blocked from this
+  machine), a phone install of the Android/iOS builds, App Store / Play review.
+
 ## v15.0 · IQP Rider: riders collect from sellers and deliver to buyers (18 December 2026)
 
 Design: `docs/superpowers/specs/2026-12-18-iqp-rider-design.md`.

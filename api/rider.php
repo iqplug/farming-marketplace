@@ -7,9 +7,13 @@
 // GET  action=earnings                    delivered jobs and payout balance
 // GET  action=order&ref                   rider jobs of an order (its buyer, its sellers, staff)
 // GET  action=pickup_point                the seller's pickup point
+// GET  action=track&ref                   the rider's live position on an order (its buyer, while the rider has the goods)
+// GET  action=trip&lat&lng                the rider's stops in order, with one multi-stop directions link
 // GET  action=doc&rider&which             a rider's ID photo or selfie (that rider or staff)
 // POST action=apply                       nin, vehicle, plate, state, lga, id_photo (file), selfie (file)
 // POST action=online                      online 0|1, lat, lng
+// POST action=ping                        lat, lng, accuracy (every ~15 s while the app is open)
+// POST action=rate                        job, stars 1-5, comment (the buyer, after delivery)
 // POST action=accept|release              job
 // POST action=pickup                      job, code (seller's 4-digit pickup code)
 // POST action=deliver                     job, code (buyer's 6-digit code), photo (file), lat, lng, accuracy
@@ -36,7 +40,11 @@ try {
             case 'quote':
                 $out(['success' => true, 'sellers' => R::quoteCart($uid, $num('lat'), $num('lng')), 'settings' => R::settings()]);
             case 'jobs':
-                $out(['success' => true, 'jobs' => R::openJobs($uid, $num('lat'), $num('lng'))]);
+                $out(['success' => true, 'jobs' => R::fitsTrip($uid, R::openJobs($uid, $num('lat'), $num('lng')))]);
+            case 'trip':
+                $out(['success' => true] + R::trip($uid, $num('lat'), $num('lng')));
+            case 'track':
+                $out(['success' => true] + R::track(trim((string)($_GET['ref'] ?? '')), $uid, $staff));
             case 'active':
                 $out(['success' => true, 'jobs' => R::active($uid)]);
             case 'earnings':
@@ -69,7 +77,7 @@ try {
     }
 
     verifyCsrf();
-    if (!RateLimiter::hit('rider:' . $action, (string)$uid, $action === 'online' ? 240 : 60, 3600)) $out(['success' => false, 'message' => 'Too many tries in the last hour. Try again later.'], 429);
+    if (!RateLimiter::hit('rider:' . $action, (string)$uid, in_array($action, ['online', 'ping'], true) ? 600 : 60, 3600)) $out(['success' => false, 'message' => 'Too many tries in the last hour. Try again later.'], 429);
     $job = (int)($_POST['job'] ?? 0);
     switch ($action) {
         case 'apply':
@@ -78,6 +86,10 @@ try {
         case 'online':
             R::setOnline($uid, ($_POST['online'] ?? '0') === '1', $num('lat'), $num('lng'));
             $out(['success' => true]);
+        case 'ping':
+            R::ping($uid, $num('lat'), $num('lng'), $num('accuracy')); $out(['success' => true]);
+        case 'rate':
+            R::rate($uid, $job, (int)($_POST['stars'] ?? 0), (string)($_POST['comment'] ?? '')); $out(['success' => true, 'message' => 'Thank you for rating your rider.']);
         case 'accept':
             R::accept($uid, $job); $out(['success' => true, 'message' => 'It is yours. Go to the pickup point.', 'jobs' => R::active($uid)]);
         case 'release':

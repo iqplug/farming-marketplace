@@ -169,6 +169,9 @@ final class PaymentVerifyService
                 foreach (\IqpBox\Services\EscrowService::sellerIds($orderId) as $sid) { \IqpBox\Services\IqpScoreService::computeFor($sid); }
             } catch (\Throwable $e) { error_log('iqpscore on payment: ' . $e->getMessage()); }
 
+            // v15.1: tell online IQP Riders near each pickup that a paid delivery is waiting
+            try { \IqpBox\Services\RiderService::announce($orderId); } catch (\Throwable $e) { error_log('rider announce: ' . $e->getMessage()); }
+
             notifyAdmin('Payment verified', "Order #{$order['order_ref']} paid via {$gateway} (ref: {$reference})");
 
             // Email + SMS the buyer on payment confirmation

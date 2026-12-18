@@ -854,6 +854,12 @@ function notifyAdmin(string $subject, string $message, bool $isHtml = false): vo
     }
 }
 
+/** v15.1: address of the IQP Rider app (its own host). RIDER_URL in .env overrides it, e.g. for a staging copy. */
+function riderUrl(string $path = ''): string {
+    $base = rtrim((string)(getenv('RIDER_URL') ?: 'https://rider.iqpbox.com'), '/');
+    return $base . '/' . ltrim($path, '/');
+}
+
 function createNotification(int $userId, string $type, string $title, string $message, ?string $link = null): void {
     try {
         if (!dbTableExists('notifications')) {
@@ -863,6 +869,8 @@ function createNotification(int $userId, string $type, string $title, string $me
             'INSERT INTO notifications (user_id, type, title, message, link) VALUES (?,?,?,?,?)',
             [$userId, $type, $title, $message, $link]
         );
+        // v15.1: also a push to the phones / computers where the user turned notifications on
+        \IqpBox\Services\PushService::queue($userId, $title, $message, $link, $type, in_array($type, ['order', 'payment', 'rider'], true) ? 'high' : 'normal');
     } catch (Throwable) {
     }
 }

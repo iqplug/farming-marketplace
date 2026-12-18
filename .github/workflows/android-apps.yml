@@ -1,0 +1,91 @@
+# v15.1 Android apps for the Play Store: IQP Farms (iqpbox.com) and IQP Rider (rider.iqpbox.com), as Trusted Web
+# Activities built with Bubblewrap from mobile/android/<app>/twa-manifest.json. See docs/APP_STORES.md.
+#
+# Signing: add these repository secrets (Settings → Secrets and variables → Actions) for each app, KEY = IQP or RIDER:
+#   ANDROID_KEYSTORE_B64_<KEY>        the upload keystore, base64 (base64 -w0 android.keystore)
+#   ANDROID_KEYSTORE_PASSWORD_<KEY>   its password
+#   ANDROID_KEY_PASSWORD_<KEY>        the password of the key "upload" inside it
+# Without them the build makes a throwaway key each run and the files are TEST BUILDS: fine to install on a phone,
+# never upload them to Play (a later real build could not update them).
+name: Android apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['mobile/android/**', '.github/workflows/android-apps.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: iqp
+            key: IQP
+          - app: rider
+            key: RIDER
+    defaults:
+      run:
+        working-directory: mobile/android/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Bubblewrap
+        run: npm install --global @bubblewrap/cli@1.28.1
+      - name: Point Bubblewrap at the runner's JDK and Android SDK
+        run: |
+          mkdir -p ~/.bubblewrap
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "${ANDROID_SDK_ROOT:-$ANDROID_HOME}" > ~/.bubblewrap/config.json
+          yes | "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Signing key
+        id: key
+        env:
+          KS_B64: ${{ secrets[format('ANDROID_KEYSTORE_B64_{0}', matrix.key)] }}
+          KS_PASS: ${{ secrets[format('ANDROID_KEYSTORE_PASSWORD_{0}', matrix.key)] }}
+          KEY_PASS: ${{ secrets[format('ANDROID_KEY_PASSWORD_{0}', matrix.key)] }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            printf '%s' "$KS_B64" | base64 -d > android.keystore
+            { echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$KS_PASS"; echo "BUBBLEWRAP_KEY_PASSWORD=${KEY_PASS:-$KS_PASS}"; } >> "$GITHUB_ENV"
+            echo "kind=release" >> "$GITHUB_OUTPUT"
+          else
+            P=$(openssl rand -hex 16); echo "::add-mask::$P"
+            keytool -genkeypair -keystore android.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$P" -keypass "$P" -dname "CN=IQP test build (throwaway key), O=IQP Farms Limited, C=NG"
+            { echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$P"; echo "BUBBLEWRAP_KEY_PASSWORD=$P"; } >> "$GITHUB_ENV"
+            echo "kind=test" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Generate the Android project
+        run: bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json < /dev/null
+      - name: Build APK and app bundle
+        run: bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json < /dev/null
+      - name: Signing fingerprint (for .env and Play Console)
+        run: |
+          keytool -list -v -keystore android.keystore -alias upload -storepass "$BUBBLEWRAP_KEYSTORE_PASSWORD" | grep 'SHA256:' | sed 's/.*SHA256: //' > fingerprint.txt
+          ls -la *.apk *.aab
+          {
+            echo "### ${{ matrix.app == 'iqp' && 'IQP Farms' || 'IQP Rider' }} — ${{ steps.key.outputs.kind == 'test' && 'TEST build (throwaway key: install on a phone, do not upload to Play)' || 'release build' }}"
+            echo "Package: \`$(python3 -c "import json;print(json.load(open('twa-manifest.json'))['packageId'])")\`"
+            echo "Signing SHA-256: \`$(cat fingerprint.txt)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-android-${{ steps.key.outputs.kind }}
+          path: |
+            mobile/android/${{ matrix.app }}/app-release-signed.apk
+            mobile/android/${{ matrix.app }}/app-release-bundle.aab
+            mobile/android/${{ matrix.app }}/fingerprint.txt
+          if-no-files-found: error
+          retention-days: 30

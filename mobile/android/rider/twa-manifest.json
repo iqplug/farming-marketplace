@@ -1,0 +1,58 @@
+{
+  "packageId": "com.iqpbox.rider",
+  "host": "rider.iqpbox.com",
+  "name": "IQP Rider",
+  "launcherName": "IQP Rider",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#12633A",
+  "themeColorDark": "#12633A",
+  "navigationColor": "#000000",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#0D4D2C",
+  "enableNotifications": true,
+  "startUrl": "/?source=android",
+  "iconUrl": "https://raw.githubusercontent.com/iqplug/farming-marketplace/main/assets/images/rider-512.png",
+  "maskableIconUrl": "https://raw.githubusercontent.com/iqplug/farming-marketplace/main/assets/images/rider-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "upload"
+  },
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Deliveries",
+      "shortName": "Deliveries",
+      "url": "/?tab=jobs",
+      "chosenIconUrl": "https://raw.githubusercontent.com/iqplug/farming-marketplace/main/assets/images/rider-192.png"
+    },
+    {
+      "name": "Earnings",
+      "shortName": "Earnings",
+      "url": "/?tab=earn",
+      "chosenIconUrl": "https://raw.githubusercontent.com/iqplug/farming-marketplace/main/assets/images/rider-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": {
+      "enabled": true
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://rider.iqpbox.com/",
+  "minSdkVersion": 21,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "15.1.0"
+}

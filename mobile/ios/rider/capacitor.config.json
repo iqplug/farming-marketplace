@@ -1,0 +1,22 @@
+{
+  "appId": "com.iqpbox.rider",
+  "appName": "IQP Rider",
+  "webDir": "www",
+  "server": {
+    "url": "https://rider.iqpbox.com/?source=ios",
+    "allowNavigation": [
+      "rider.iqpbox.com",
+      "iqpbox.com",
+      "*.iqpbox.com",
+      "checkout.paystack.com",
+      "*.paystack.co",
+      "checkout.flutterwave.com"
+    ]
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#0D4D2C",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {}
+}

@@ -5,6 +5,16 @@ import re
 from playwright.sync_api import expect
 from conftest import BASE, BUYER, SELLER, PASS, php, login_api
 
+# v15.1: the rider app runs on its own host (rider.iqpbox.com). Locally *.localhost reaches this machine.
+RBASE = BASE.replace("://127.0.0.1", "://rider.localhost").replace("://localhost", "://rider.localhost")
+
+
+def rider_login(pg, email):
+    """Sign in through the rider app's own form (its host has its own session)."""
+    pg.goto(RBASE + "/", wait_until="networkidle")
+    pg.get_by_label("Email").fill(email); pg.get_by_label("Password").fill(PASS)
+    pg.get_by_role("button", name="Sign in").click()
+
 SELLER_AT = {"latitude": 7.4352, "longitude": 3.9133}   # Bodija, Ibadan
 BUYER_AT = {"latitude": 7.3900, "longitude": 3.8960}    # about 5 km away
 RIDER = "t-rider@test.local"
@@ -29,23 +39,37 @@ def make_rider(status="approved"):
 
 def test_visitor_sees_what_iqp_rider_is_and_how_to_sign_in(browser, fixture_ids):
     c, pg = ctx(browser, BUYER_AT, mobile=True)
-    pg.goto(BASE + "/rider/", wait_until="networkidle")
+    pg.goto(RBASE + "/", wait_until="networkidle")
     expect(pg.get_by_role("heading", level=1)).to_contain_text("Get paid for every trip")
-    expect(pg.get_by_role("link", name="Sign in")).to_have_attribute("href", "/login?next=%2Frider%2F")
+    expect(pg.get_by_role("button", name="Sign in")).to_be_visible()
+    # a deep link on the rider host is the rider app too, with its own manifest scope and worker
+    pg.goto(RBASE + "/some/old/link", wait_until="networkidle")
+    expect(pg.get_by_role("heading", level=1)).to_contain_text("Get paid for every trip")
+    assert pg.evaluate("fetch('/manifest.webmanifest').then(r => r.json()).then(m => m.scope + '|' + m.name)") == "/|IQP Rider"
+    pg.get_by_role("button", name="Sign in").click()
+    expect(pg.get_by_role("alert")).to_contain_text("Enter your email and password")
     assert not pg.errors, pg.errors
     c.close()
 
 
-def test_signing_in_from_the_rider_app_comes_back_to_it(browser, fixture_ids):
+def test_signing_in_on_the_rider_app_and_applying(browser, fixture_ids):
     make_rider("none")
+    php('\\DB::run("UPDATE users SET phone_verified_at=NULL WHERE email=?", ["%s"]);' % RIDER)
     c, pg = ctx(browser, BUYER_AT, mobile=True)
     php('\\DB::run("DELETE FROM rate_limits");')
-    pg.goto(BASE + "/login?next=%2Frider%2F", wait_until="networkidle")
-    pg.get_by_label(re.compile("email", re.I)).first.fill(RIDER)
-    pg.get_by_label(re.compile("password", re.I)).first.fill(PASS)
-    pg.locator("main form button[type=submit]").first.click()
-    pg.wait_for_url(re.compile(r"/rider/"), timeout=15000)
-    expect(pg.get_by_role("heading", name="Become an IQP Rider")).to_be_visible(timeout=10000)
+    pg.goto(RBASE + "/", wait_until="networkidle")
+    pg.get_by_label("Email").fill(RIDER); pg.get_by_label("Password").fill("wrong-password")
+    pg.get_by_role("button", name="Sign in").click()
+    expect(pg.get_by_role("alert")).to_contain_text("Invalid email or password")
+    pg.get_by_label("Password").fill(PASS); pg.get_by_role("button", name="Sign in").click()
+    # phone confirmation happens in the app when SMS is set up; otherwise the form shows straight away
+    phone = pg.get_by_role("heading", name="Confirm your phone number")
+    form = pg.get_by_role("heading", name="Become an IQP Rider")
+    expect(phone.or_(form)).to_be_visible(timeout=10000)
+    if phone.is_visible():
+        php('\\DB::run("UPDATE users SET phone=\'+2348031112222\', phone_verified_at=NOW() WHERE email=?", ["%s"]);' % RIDER)
+        pg.reload(wait_until="networkidle")
+    expect(form).to_be_visible(timeout=10000)
     # the form says what is missing instead of sending a half-filled application
     pg.get_by_label("NIN (11 digits)").fill("123")
     pg.get_by_role("button", name="Send my application").click()
@@ -88,8 +112,7 @@ def test_full_delivery_seller_buyer_rider(browser, fixture_ids):
 
     # 3. the rider goes online, sees the job (no buyer details yet) and takes it
     rc, rp = ctx(browser, SELLER_AT, mobile=True)
-    login_api(rp, RIDER)
-    rp.goto(BASE + "/rider/", wait_until="networkidle")
+    rider_login(rp, RIDER)
     rp.get_by_role("button", name="Go online").click()
     card = rp.locator(".card", has_text="Test sellerA item 0").first
     expect(card).to_be_visible(timeout=10000)
@@ -109,6 +132,11 @@ def test_full_delivery_seller_buyer_rider(browser, fixture_ids):
     rp.get_by_role("button", name="I collected the goods").click()
     expect(rp.get_by_text("12 Ring Road, Ibadan")).to_be_visible(timeout=10000)   # the buyer's address only now
 
+    # 4b. the buyer now sees the rider live on a map, with about how long they will take
+    bp.reload(wait_until="networkidle")
+    expect(bp.locator("[data-rider=map]")).to_contain_text(re.compile(r"is about \d+ min away"), timeout=20000)
+    expect(bp.locator("[data-rider=map] .leaflet-container")).to_be_visible()
+
     # 5. at the door: the buyer's 6-digit code delivers and pays the rider
     bp.reload(wait_until="networkidle")
     hcode = bp.locator("[data-handover-code]").inner_text().strip()
@@ -120,6 +148,13 @@ def test_full_delivery_seller_buyer_rider(browser, fixture_ids):
     assert php(f'echo \\DB::fetch("SELECT status FROM orders WHERE order_ref=?", ["{ref}"])["status"];') == "delivered"
     bp.reload(wait_until="networkidle")
     expect(bp.locator("[data-rider=order]")).to_contain_text("Delivered")
+    # 6. the buyer rates the rider; the rider sees it
+    bp.get_by_role("radio", name="5 stars").click()
+    bp.get_by_label("Comment for the rider (optional)").fill("Quick and careful")
+    bp.get_by_role("button", name="Send rating").click()
+    expect(bp.locator("[data-rider=order]")).to_contain_text("You rated Ronke ★★★★★")
+    rp.get_by_role("button", name="Earnings").click()
+    expect(rp.get_by_text("“Quick and careful”")).to_be_visible(timeout=10000)
     for p in (sp, bp, rp): assert not p.errors, p.errors
     for c in (sc, bc, rc): c.close()
 

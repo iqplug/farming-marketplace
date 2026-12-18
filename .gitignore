@@ -37,3 +37,14 @@ storage/dm/*
 # IQP Rider ID photos and selfies (v15.0): stored by the server, never in git
 storage/rider/*
 !storage/rider/.gitkeep
+
+# v15.1 phone apps: only the configs are kept; generated projects, builds and signing keys never go in git
+mobile/android/*/*
+!mobile/android/*/twa-manifest.json
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+mobile/ios/*/node_modules/
+mobile/ios/*/ios/

@@ -1,0 +1,16 @@
+{
+  "name": "iqp-ios-iqp",
+  "private": true,
+  "version": "15.1.0",
+  "description": "IQP Farms for iPhone: a Capacitor shell around https://iqpbox.com (built by .github/workflows/ios-apps.yml).",
+  "scripts": {
+    "sync": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}

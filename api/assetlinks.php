@@ -5,8 +5,10 @@
 // fingerprint, AA:BB:...; several allowed, comma-separated) are set in .env.
 require_once dirname(__DIR__) . '/config/env.php';
 header('Content-Type: application/json'); header('Cache-Control: public, max-age=3600');
-$pkg = trim((string)getenv('ANDROID_PACKAGE'));
-$fps = array_values(array_filter(array_map('trim', explode(',', strtoupper((string)getenv('ANDROID_CERT_SHA256')))), fn($f) => preg_match('/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/', $f)));
+// v15.1: rider.iqpbox.com answers for the IQP Rider app (RIDER_ANDROID_PACKAGE, RIDER_ANDROID_CERT_SHA256).
+$rider = str_starts_with(strtolower((string)($_SERVER['HTTP_HOST'] ?? '')), 'rider.');
+$pkg = trim((string)getenv($rider ? 'RIDER_ANDROID_PACKAGE' : 'ANDROID_PACKAGE'));
+$fps = array_values(array_filter(array_map('trim', explode(',', strtoupper((string)getenv($rider ? 'RIDER_ANDROID_CERT_SHA256' : 'ANDROID_CERT_SHA256')))), fn($f) => preg_match('/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/', $f)));
 if (!preg_match('/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/', $pkg) || !$fps) { echo '[]'; exit; }
 echo json_encode([['relation' => ['delegate_permission/common.handle_all_urls'],
     'target' => ['namespace' => 'android_app', 'package_name' => $pkg, 'sha256_cert_fingerprints' => $fps]]], JSON_UNESCAPED_SLASHES);

@@ -1,12 +1,16 @@
-/* IQP Rider (v15.0): apply → approved → go online → take a nearby delivery → collect with the seller's pickup code →
-   deliver with the buyer's handover code → earnings → withdraw to bank. Talks to /api/rider.php and /api/payouts.php.
-   Location is only read while the app is open and the rider is online; nothing tracks in the background. */
+/* IQP Rider (v15.0, on rider.iqpbox.com since v15.1): sign in → apply → approved → go online → take nearby deliveries
+   (several at once make a trip) → collect with the seller's pickup code → deliver with the buyer's handover code →
+   earnings and ratings → withdraw to bank. Talks to /api/auth.php, /api/rider.php, /api/payouts.php and /api/push.php.
+   Location is read only while the app is open: for nearby jobs when online, and every 15 s while carrying deliveries
+   (the buyer sees it on their map only while the rider has their goods). Nothing tracks in the background. */
 (function () {
   'use strict';
   const STATES = ['Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu',
     'FCT (Abuja)', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo',
     'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'];
-  const S = { me: null, csrf: '', tab: 'jobs', pos: null, jobs: [], active: [], timer: 0, watch: null, lastSent: 0, confirm: {} };
+  const S = { me: null, csrf: '', tab: new URLSearchParams(location.search).get('tab') || 'jobs', pos: null, jobs: [], active: [], trip: null, timer: 0, watch: null, lastSent: 0, confirm: {}, login: {} };
+  if (!['jobs', 'active', 'earn'].includes(S.tab)) S.tab = 'jobs';
+  const SITE = location.hostname.startsWith('rider.') ? location.protocol + '//' + location.host.replace(/^rider\./, '') : '';
   const $app = document.getElementById('app'), $tabs = document.getElementById('tabs'), $online = document.getElementById('online'), $toast = document.getElementById('toast');
   const naira = (n) => '₦' + Number(n || 0).toLocaleString('en-NG', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
@@ -41,6 +45,7 @@
     return d;
   }
   const act = (action, fields) => post('/api/rider.php', Object.assign({ action }, fields));
+  const auth = (action, fields) => post('/api/auth.php', Object.assign({ action }, fields));
 
   /** Runs a button's job with a busy state and shows errors in $err (or a toast). */
   function busy(btn, $err, fn) {
@@ -62,17 +67,22 @@
   // ── load ────────────────────────────────────────────────────────────
   async function load() {
     try {
+      const a = await fetch('/api/auth.php?action=me', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((r) => r.json());
+      S.csrf = a.csrf_token || S.csrf;
+      if (!a.user) { S.me = null; render(); return; }
       const d = await get('me');
-      S.me = d; S.csrf = d.csrf_token || '';
-    } catch (e) { if (S.me !== null) toast(e.message); S.me = null; }
+      S.me = d; S.csrf = d.csrf_token || S.csrf;
+    } catch (e) { if (S.me) toast(e.message); S.me = null; }
     render();
-    if (S.me && S.me.rider && S.me.rider.status === 'approved') { await refresh(); if (S.me.rider.online) startOnline(false); }
+    if (S.me && S.me.rider && S.me.rider.status === 'approved') { await refresh(); if (S.me.rider.online || S.active.length) startOnline(false); }
   }
 
   async function refresh() {
     if (!(S.me && S.me.rider && S.me.rider.status === 'approved')) return;
     try {
       const a = await get('active'); S.active = a.jobs;
+      S.trip = S.active.length > 1 ? await get('trip', S.pos ? { lat: S.pos.lat, lng: S.pos.lng } : {}) : null;
+      if (S.active.length && S.watch == null) startOnline(false);
       if (S.me.rider.online) { const j = await get('jobs', S.pos ? { lat: S.pos.lat, lng: S.pos.lng } : {}); S.jobs = j.jobs; }
     } catch (e) { toast(e.message); }
     // Redraw only when something changed, and never while the rider is typing a code or picking a photo.
@@ -99,12 +109,20 @@
     if (navigator.geolocation && S.watch == null) {
       S.watch = navigator.geolocation.watchPosition((p) => {
         S.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
-        if (Date.now() - S.lastSent > 60000) { S.lastSent = Date.now(); act('online', { online: '1', lat: S.pos.lat, lng: S.pos.lng }).catch(() => {}); }
+        const busy = S.active.length > 0, gap = busy ? 15000 : 60000;
+        if (Date.now() - S.lastSent > gap) {
+          S.lastSent = Date.now();
+          (busy ? act('ping', { lat: S.pos.lat, lng: S.pos.lng, accuracy: S.pos.acc }) : act('online', { online: '1', lat: S.pos.lat, lng: S.pos.lng })).catch(() => {});
+        }
       }, () => {}, { enableHighAccuracy: true, maximumAge: 30000 });
     }
     if (!fresh && !S.pos) here().then((p) => { if (p) { S.pos = p; refresh(); } });
   }
-  function stopOnline() { clearInterval(S.timer); S.timer = 0; if (S.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.jobs = []; }
+  function stopOnline() {
+    S.jobs = [];
+    if (S.active.length) return;   // still carrying deliveries: keep sharing the position with those buyers
+    clearInterval(S.timer); S.timer = 0; if (S.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(S.watch); S.watch = null;
+  }
 
   // ── screens ─────────────────────────────────────────────────────────
   function render() {
@@ -113,9 +131,10 @@
     $online.textContent = '';
     const r = S.me && S.me.rider;
     if (!S.me) return $app.append(signedOut());
-    if (!r || r.status === 'rejected') { $tabs.hidden = true; return $app.append(applyForm(r)); }
-    if (r.status === 'applied') { $tabs.hidden = true; return $app.append(waiting(r)); }
-    if (r.status === 'suspended') { $tabs.hidden = true; return $app.append(h('div', { class: 'card' }, h('h1', null, 'Your rider account is suspended'), h('p', null, r.reason ? 'Reason: ' + r.reason : ''), h('p', { class: 'muted' }, 'Contact the IQP team from the Help page on iqpbox.com.'))); }
+    const outBtn = () => { const b = h('button', { class: 'btn alt small', style: 'margin-top:8px' }, 'Sign out'); b.addEventListener('click', busy(b, null, signOut)); return b; };
+    if (!r || r.status === 'rejected') { $tabs.hidden = true; return $app.append(applyForm(r), outBtn()); }
+    if (r.status === 'applied') { $tabs.hidden = true; return $app.append(waiting(r), outBtn()); }
+    if (r.status === 'suspended') { $tabs.hidden = true; return $app.append(h('div', { class: 'card' }, h('h1', null, 'Your rider account is suspended'), h('p', null, r.reason ? 'Reason: ' + r.reason : ''), h('p', { class: 'muted' }, 'Contact the IQP team from the Help page on iqpbox.com.')), outBtn()); }
     const sw = h('button', { class: 'switch' + (r.online ? ' on' : ''), 'aria-pressed': r.online ? 'true' : 'false' }, h('span', { class: 'dot' }), r.online ? 'Online' : 'Offline');
     sw.addEventListener('click', busy(sw, null, () => setOnline(!r.online)));
     $online.append(sw);
@@ -134,13 +153,60 @@
 
   function signedOut() {
     $tabs.hidden = true;
-    const next = encodeURIComponent('/rider/');
-    return h('div', null,
-      h('div', { class: 'card hero' }, h('h1', null, 'Deliver farm produce. Get paid for every trip.'),
-        h('p', { class: 'muted' }, 'Pick up from sellers\' shops and farms and take the goods to buyers near you. You see the fee before you accept, and it is paid when the buyer confirms with their code.')),
-      h('a', { class: 'btn', href: '/login?next=' + next }, 'Sign in'), h('p'),
-      h('a', { class: 'btn alt', href: '/register?next=' + next }, 'Create an IQP account'),
-      h('p', { class: 'muted', style: 'margin-top:16px' }, 'You need an IQP account with a confirmed phone number, your NIN, a photo of your ID and a selfie.'));
+    const L = S.login, $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' });
+    const wrap = h('div', null, h('div', { class: 'card hero' }, h('h1', null, 'Deliver farm produce. Get paid for every trip.'),
+      h('p', { class: 'muted' }, 'Pick up from sellers\' shops and farms and take the goods to buyers near you. You see the fee before you accept, and it is paid when the buyer confirms with their code.')));
+    if (L.code) {
+      const code = h('input', { id: 'lcode', class: 'code', inputmode: 'numeric', maxlength: '6', autocomplete: 'one-time-code' });
+      const b = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
+      const f = h('form', { class: 'card', novalidate: true }, h('h2', null, 'Enter your sign-in code'), h('p', { class: 'muted' }, 'We sent a code to ' + L.code + '.'),
+        h('label', { for: 'lcode' }, 'Code'), code, $err, b);
+      f.addEventListener('submit', busy(b, $err, async () => { await auth('login_code', { code: code.value }); S.login = {}; await load(); }));
+      wrap.append(f); return wrap;
+    }
+    const email = h('input', { id: 'lemail', type: 'email', autocomplete: 'username', required: true, value: L.email || '' });
+    const pass = h('input', { id: 'lpass', type: 'password', autocomplete: 'current-password', required: true });
+    const b = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
+    const f = h('form', { class: 'card', novalidate: true }, h('h2', null, 'Sign in to IQP Rider'), h('p', { class: 'muted' }, 'Use your IQP Farms account (the same as on ' + (SITE ? SITE.replace(/^https?:\/\//, '') : 'iqpbox.com') + ').'),
+      h('label', { for: 'lemail' }, 'Email'), email, h('label', { for: 'lpass' }, 'Password'), pass, $err, b);
+    f.addEventListener('submit', busy(b, $err, async () => {
+      if (!email.value || !pass.value) { (email.value ? pass : email).focus(); throw new Error('Enter your email and password.'); }
+      L.email = email.value;
+      const d = await auth('login', { email: email.value, password: pass.value });
+      if (d.csrf_token) S.csrf = d.csrf_token;
+      if (d.need_code) { L.code = d.sent_to; render(); return; }
+      await load();
+    }));
+    wrap.append(f, h('a', { class: 'btn alt', href: (SITE || '') + '/register', target: SITE ? '_blank' : null, rel: 'noopener' }, 'Create an IQP account'),
+      h('p', { class: 'muted', style: 'margin-top:16px' }, 'New here? Create your account, then come back and sign in. You need a confirmed phone number, your NIN, a photo of your ID and a selfie.'));
+    return wrap;
+  }
+
+  /** Confirm the phone number inside the app (texted code), since buyers and sellers call riders. */
+  function phoneCard() {
+    const $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' }), P = S.phone || (S.phone = {});
+    const card = h('div', { class: 'card' }, h('h1', null, 'Confirm your phone number'), h('p', null, 'Buyers and sellers call riders, so your number must be confirmed before you apply.'));
+    if (!P.sent) {
+      const num = h('input', { id: 'pnum', type: 'tel', autocomplete: 'tel', placeholder: 'e.g. 0803 123 4567', value: P.num || '' });
+      const b = h('button', { class: 'btn' }, 'Text me a code');
+      b.addEventListener('click', busy(b, $err, async () => { P.num = num.value; const d = await auth('phone_change', { phone: num.value, country: 'NG' }); P.sent = d.message; render(); }));
+      card.append(h('label', { for: 'pnum' }, 'Your phone number (Nigeria)'), num, $err, b);
+    } else {
+      const code = h('input', { id: 'pcode', class: 'code', inputmode: 'numeric', maxlength: '6', autocomplete: 'one-time-code' });
+      const b = h('button', { class: 'btn' }, 'Confirm');
+      b.addEventListener('click', busy(b, $err, async () => { await auth('phone_verify', { code: code.value }); S.phone = null; toast('Phone number confirmed.'); await load(); }));
+      const again = h('button', { class: 'btn alt small' }, 'Use another number');
+      again.addEventListener('click', () => { S.phone = { num: P.num }; render(); });
+      card.append(h('p', { class: 'muted' }, P.sent), h('label', { for: 'pcode' }, 'Code'), code, $err, b, h('p'), again);
+    }
+    return card;
+  }
+
+  async function signOut() {
+    stopOnline(); S.active = []; stopOnline();
+    try { if (S.me && S.me.rider && S.me.rider.online) await act('online', { online: '0' }); } catch (_) {}
+    try { await auth('logout', {}); } catch (_) {}
+    S.me = null; S.login = {}; location.replace('/');
   }
 
   function waiting(r) {
@@ -151,8 +217,7 @@
 
   function applyForm(r) {
     const me = S.me, $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' });
-    if (!me.user.phone_ok) return h('div', { class: 'card' }, h('h1', null, 'Confirm your phone number first'),
-      h('p', null, 'Buyers and sellers call riders, so your phone number must be confirmed before you apply.'), h('a', { class: 'btn', href: '/dashboard' }, 'Confirm my phone'));
+    if (!me.user.phone_ok) return phoneCard();
     const nin = h('input', { id: 'nin', inputmode: 'numeric', autocomplete: 'off', maxlength: '11', pattern: '[0-9]{11}', required: true });
     const veh = h('select', { id: 'veh', required: true }, h('option', { value: '' }, 'Choose…'), Object.entries(me.vehicles).map(([k, v]) => h('option', { value: k }, v)));
     const plate = h('input', { id: 'plate', autocomplete: 'off', maxlength: '16', placeholder: 'e.g. ABC-123XY' });
@@ -198,6 +263,7 @@
       b.addEventListener('click', busy(b, $err, async () => { const d = await act('accept', { job: j.id }); S.active = d.jobs; S.tab = 'active'; toast(d.message); render(); refresh(); }));
       wrap.append(h('div', { class: 'card' },
         h('div', { class: 'row', style: 'align-items:center' }, h('div', { class: 'fee' }, naira(j.fee)), h('div', { style: 'text-align:right' }, h('span', { class: 'pill' }, j.trip_km + ' km trip'))),
+        j.fits ? h('p', { style: 'margin:8px 0 0' }, h('span', { class: 'pill' }, '➕ FITS YOUR TRIP'), ' ', h('span', { class: 'hint' }, j.fits)) : null,
         h('div', { class: 'meta' }, j.to_pickup_km != null ? h('span', null, '📍 ' + j.to_pickup_km + ' km to pickup') : null, h('span', null, '🏪 ' + j.seller)),
         h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))),
         h('p', { class: 'hint' }, 'You see the exact pickup and the buyer after you accept.'), $err, b));
@@ -207,6 +273,12 @@
 
   function activeView() {
     const wrap = h('div', null, h('h1', null, 'My deliveries'));
+    if (S.trip && S.trip.stops.length > 1) {
+      wrap.append(h('div', { class: 'card', 'data-trip': '1' }, h('h2', { style: 'margin-top:0' }, '🗺️ Your trip: ' + S.trip.stops.length + ' stops'),
+        h('ol', { class: 'items' }, S.trip.stops.map((st) => h('li', null, (st.kind === 'pickup' ? '📦 ' : '🏠 ') + st.label + ' · ' + st.ref + (st.km_from_last != null ? ' (' + st.km_from_last + ' km)' : '')))),
+        h('a', { class: 'btn', href: S.trip.directions, target: '_blank', rel: 'noopener' }, '🧭 Directions for the whole trip'),
+        h('p', { class: 'hint' }, 'Nearest allowed stop first; a delivery is added once you collect it.')));
+    }
     if (!S.active.length) wrap.append(h('div', { class: 'card empty' }, h('span', { class: 'i', 'aria-hidden': 'true' }, '🛵'), h('p', null, 'No deliveries yet. Accept one from Deliveries.')));
     for (const j of S.active) wrap.append(j.status === 'accepted' ? collectCard(j) : deliverCard(j));
     return wrap;
@@ -218,6 +290,7 @@
     b.addEventListener('click', busy(b, $err, async () => {
       if (!/^\d{4}$/.test(code.value)) { code.focus(); throw new Error('Enter the seller\'s 4-digit pickup code.'); }
       const d = await act('pickup', { job: j.id, code: code.value }); S.active = d.jobs; toast(d.message); render();
+      const p = await here(); if (p) { S.pos = p; S.lastSent = Date.now(); act('ping', { lat: p.lat, lng: p.lng, accuracy: p.acc }).catch(() => {}); }   // the buyer's map starts now
     }));
     const give = h('button', { class: 'btn alt small' }, S.confirm[j.id] ? 'Tap again to give it back' : 'Give back');
     give.addEventListener('click', busy(give, $err, async () => {
@@ -274,12 +347,53 @@
             wrap.append($err, b);
           }
         }
+        const rt = e.rating || {};
+        wrap.append(h('div', { class: 'card' }, h('h2', { style: 'margin-top:0' }, 'Your rating'),
+          rt.count ? h('div', null, h('span', { class: 'big', 'aria-label': rt.average + ' out of 5' }, rt.average + ' ★'), h('span', { class: 'muted' }, '  from ' + rt.count + ' buyer' + (rt.count === 1 ? '' : 's')),
+            h('ul', { class: 'list' }, rt.recent.filter((r) => r.comment).map((r) => h('li', null, h('span', null, '“' + r.comment + '”'), h('b', null, '★'.repeat(r.stars))))))
+            : h('p', { class: 'muted' }, 'Buyers rate you after each delivery. Your average shows here.')));
         wrap.append(h('h2', null, 'Deliveries'), e.jobs.length ? h('ul', { class: 'list card' }, e.jobs.map((j) => h('li', null,
           h('span', null, j.order_ref, h('br'), h('span', { class: 'muted' }, String(j.delivered_at || '').slice(0, 16) + (j.earned_at ? '' : ' · waiting for buyer'))),
           h('b', null, naira(j.fee))))) : h('p', { class: 'muted' }, 'Your deliveries appear here.'));
+        wrap.append(accountCard());
       } catch (err) { wrap.textContent = ''; wrap.append(h('p', { class: 'err' }, err.message)); }
     })();
     return wrap;
+  }
+
+  // ── push notifications (v15.1) ──────────────────────────────────────
+  const keyBytes = (b64) => { const x = atob((b64 + '==='.slice((b64.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(x, (c) => c.charCodeAt(0)); };
+  async function pushState() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'ios-install' : 'none';
+    if (Notification.permission === 'denied') return 'denied';
+    try { const reg = await navigator.serviceWorker.ready; return (await reg.pushManager.getSubscription()) ? 'on' : 'off'; } catch (_) { return 'off'; }
+  }
+  function accountCard() {
+    const box = h('div', { class: 'card', 'data-push': '' }, h('h2', { style: 'margin-top:0' }, 'Account'));
+    const line = h('p', { class: 'muted' }), $err = h('p', { class: 'err', role: 'alert' }), btns = h('div', { class: 'row' });
+    const out = h('button', { class: 'btn alt small' }, 'Sign out'); out.addEventListener('click', busy(out, $err, signOut));
+    box.append(h('p', null, (S.me.user.name || '') + ' · ' + (S.me.rider ? S.me.rider.vehicle_label : '')), h('b', null, '📲 Notifications'), line, btns, $err, h('p'), out);
+    const draw = async () => {
+      const st = await pushState(); box.dataset.push = st; btns.textContent = '';
+      line.textContent = { on: 'On: new deliveries near you, pickups and payments arrive even when the app is closed.',
+        off: 'Get new deliveries near you and payment alerts even when the app is closed.', denied: 'Blocked for this app. Allow notifications in your phone\'s settings for this site, then come back.',
+        'ios-install': 'On iPhone: tap Share → Add to Home Screen, open IQP Rider from there, then turn notifications on.', none: 'This browser cannot show notifications.' }[st];
+      if (st === 'off') { const b = h('button', { class: 'btn small' }, 'Turn on'); b.addEventListener('click', busy(b, $err, async () => {
+        if (await Notification.requestPermission() !== 'granted') { await draw(); return; }
+        const k = await fetch('/api/push.php?action=key', { credentials: 'same-origin' }).then((r) => r.json());
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(k.key) });
+        const d = await post('/api/push.php', { action: 'subscribe', app: 'rider', subscription: JSON.stringify(sub) }); toast(d.message); await draw(); })); btns.append(b); }
+      if (st === 'on') {
+        const t = h('button', { class: 'btn alt small' }, 'Send a test'); t.addEventListener('click', busy(t, $err, async () => toast((await post('/api/push.php', { action: 'test', app: 'rider' })).message)));
+        const o = h('button', { class: 'btn alt small' }, 'Turn off'); o.addEventListener('click', busy(o, $err, async () => {
+          const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+          if (sub) { await post('/api/push.php', { action: 'unsubscribe', endpoint: sub.endpoint }); await sub.unsubscribe(); } await draw(); }));
+        btns.append(t, o);
+      }
+    };
+    draw();
+    return box;
   }
 
   function bankForm(p, $err) {
@@ -298,6 +412,6 @@
   }
 
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.me && S.me.rider && S.me.rider.status === 'approved') refresh(); });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/rider/sw.js', { scope: '/rider/' }).catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   load();
 })();

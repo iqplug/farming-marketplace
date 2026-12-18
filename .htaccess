@@ -35,7 +35,7 @@ RewriteBase /
 # Force HTTPS (not on localhost; honours a proxy/CDN that terminates TLS)
 RewriteCond %{HTTPS} off
 RewriteCond %{HTTP:X-Forwarded-Proto} !https
-RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$
+RewriteCond %{HTTP_HOST} !^((.+\.)?localhost|127\.0\.0\.1)(:[0-9]+)?$
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 # Block known scanner user agents
@@ -61,6 +61,17 @@ RewriteRule ^actions/process\.php$ - [L]
 RewriteRule ^actions(/|$) - [F,L]
 
 # The API is public
+# v15.1 rider.iqpbox.com: the IQP Rider app lives at the root of its own host. In cPanel the subdomain shares this
+# folder (document root = public_html). Its API calls, images and uploads use the same files as the main site.
+RewriteCond %{HTTP_HOST} ^rider\. [NC]
+RewriteRule ^(sw\.js|manifest\.webmanifest|rider\.css|rider\.js|leaflet\.js|leaflet\.css)$ rider/$1 [L]
+RewriteCond %{HTTP_HOST} ^rider\. [NC]
+RewriteCond %{REQUEST_URI} !^/(api|assets|uploads|rider|\.well-known)/
+RewriteRule ^ rider/index.html [L]
+# the old address iqpbox.com/rider/ now opens the app on its own host
+RewriteCond %{HTTP_HOST} ^(www\.)?iqpbox\.com$ [NC]
+RewriteRule ^rider/?$ https://rider.iqpbox.com/ [R=301,L]
+
 RewriteRule ^api/ - [L]
 
 # v12: Android app (Trusted Web Activity) link check, built from ANDROID_PACKAGE and ANDROID_CERT_SHA256 in .env

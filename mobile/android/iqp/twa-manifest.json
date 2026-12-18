@@ -1,0 +1,58 @@
+{
+  "packageId": "com.iqpbox.app",
+  "host": "iqpbox.com",
+  "name": "IQP Farms",
+  "launcherName": "IQP Farms",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#12633A",
+  "themeColorDark": "#12633A",
+  "navigationColor": "#000000",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#0c0c0c",
+  "enableNotifications": true,
+  "startUrl": "/?source=android",
+  "iconUrl": "https://raw.githubusercontent.com/iqplug/farming-marketplace/main/assets/images/icon-512.png",
+  "maskableIconUrl": "https://raw.githubusercontent.com/iqplug/farming-marketplace/main/assets/images/maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "upload"
+  },
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Shop",
+      "shortName": "Shop",
+      "url": "/shop",
+      "chosenIconUrl": "https://raw.githubusercontent.com/iqplug/farming-marketplace/main/assets/images/icon-192.png"
+    },
+    {
+      "name": "My orders",
+      "shortName": "My orders",
+      "url": "/dashboard#orders",
+      "chosenIconUrl": "https://raw.githubusercontent.com/iqplug/farming-marketplace/main/assets/images/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": {
+      "enabled": true
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://iqpbox.com/",
+  "minSdkVersion": 21,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "15.1.0"
+}
