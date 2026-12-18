@@ -6,6 +6,7 @@ return [
     'save from a past order, then reorder into the cart with price changes shown' => function () {
         [$i, $oid, $ref] = v13_paid_order(3); $b = (int)$i['buyer']; $pid = (int)$i['products']['sellerA'][0];
         \DB::run('DELETE FROM cart WHERE user_id=?', [$b]);
+        \DB::run('DELETE FROM saved_baskets WHERE buyer_id=?', [$b]);   // earlier runs' baskets would hit the 20-basket limit
         v13_throws(fn() => BK::fromOrder((int)$i['sellerB'], $ref, 'Weekly'), 'not found');
         $id = BK::fromOrder($b, $ref, 'Weekly garri');
         $old = (float)\DB::fetch('SELECT price FROM products WHERE id=?', [$pid])['price'];
@@ -18,6 +19,7 @@ return [
     'a scheduled basket fills the cart when due and moves to the next date; out of stock is skipped' => function () {
         [$i, $oid, $ref] = v13_paid_order(); $b = (int)$i['buyer']; $pid = (int)$i['products']['sellerA'][0];
         \DB::run('DELETE FROM cart WHERE user_id=?', [$b]);
+        \DB::run('DELETE FROM saved_baskets WHERE buyer_id=?', [$b]);   // earlier runs' baskets would hit the 20-basket limit
         $id = BK::fromOrder($b, $ref, 'Fortnightly');
         BK::setSchedule($b, $id, 'biweekly');
         \DB::run('UPDATE saved_baskets SET next_run_at = NOW() - INTERVAL 1 MINUTE WHERE id=?', [$id]);

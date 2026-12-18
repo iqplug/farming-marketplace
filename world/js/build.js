@@ -61,7 +61,7 @@ function stallMesh(data, slot, marketId) {
   }
   if (taken) S.stallObjs[+data.id] = g;
   if (taken && +data.featured) { // paid "featured stall": gold marker that bobs above the sign (labelled in the stall panel)
-    const star = T.labelSprite('★ Featured', null, 0.5, { bg: 'rgba(250,204,21,.95)', fg: '#1a1400' }); star.position.set(0, 6.3, 1.2); g.add(star); g.userData.dynamic = true;
+    const star = T.labelSprite('★ Featured', null, 0.45, { bg: 'rgba(250,204,21,.95)', fg: '#1a1400' }); B.badge(g, 'featured', star); g.userData.dynamic = true;
     B.anim.push((t) => { star.position.y = 6.3 + Math.sin(t * 2 + slot) * 0.15; }); }
   const hit = new THREE.Mesh(new THREE.BoxGeometry(6.4, 4.4, 3.8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, visible: false })); B.geos.push(hit.geometry); B.mats.push(hit.material);
   hit.position.set(0, 2.2, 0.4); hit.userData.pick = { type: 'stall', marketId, slot, data, name: taken ? data.title : 'Open stall' }; g.add(hit); S.pickables.push(hit);
@@ -117,6 +117,7 @@ function landmark(kind, seed) {
 function trees(biome, city, count, ok) {
   const r = rng(city.id * 7919 + 1), kinds = biome === 'tropical' ? ['palm', 'broad', 'broad'] : biome === 'savanna' ? ['acacia', 'acacia', 'baobab'] : ['palm', 'scrub', 'scrub'];
   const pts = []; for (let i = 0, tries = 0; i < count && tries < count * 8; tries++) { const x = (r() - 0.5) * 560, z = (r() - 0.5) * 300 - 10; if (ok(x, z)) { pts.push([x, z, kinds[Math.floor(r() * kinds.length)], r()]); i++; } }
+  S.treeSpots = (S.treeSpots || []).concat(pts.map(([x, z]) => [x, z]));
   const trunkM = std({ color: 0x6b4a2b }), leafM = std({ color: biome === 'tropical' ? 0x2f7d3a : biome === 'savanna' ? 0x6b8a3a : 0x6f7a3f, roughness: 1 }), leafM2 = std({ color: 0x3d8f3f });
   const tr = inst(unitCyl, trunkM, pts.length), cr = inst(unitSph, leafM, pts.length), cr2 = inst(unitSph, leafM2, pts.length); tr.castShadow = cr.castShadow = cr2.castShadow = true;
   pts.forEach(([x, z, k, q], i) => { let h, w, ch, cw, cy;
@@ -314,14 +315,25 @@ FW.fade = { u: FU, patch(root) { root.traverse((o) => { const ms = Array.isArray
 
 /* ───────────── main city build ───────────── */
 /** "Live now" marker over a stall whose seller is in the world (green pulsing pill, removed when they leave). */
-B.setLive = (id, on) => { const g = S.stallObjs && S.stallObjs[id]; if (!g) return; if (on && !g.userData.live) { const sp = T.labelSprite('● LIVE · seller here', null, 0.45, { bg: 'rgba(22,163,74,.95)', fg: '#ffffff' }); sp.position.set(0, 5.9, 1.25); g.add(sp); g.userData.live = sp; B.texs.push(sp.material.map); B.mats.push(sp.material); }
-  else if (!on && g.userData.live) { g.remove(g.userData.live); g.userData.live = null; } };
+/* v14.9: small tags over a stall (★ Featured, ● LIVE, 🏭 Warehouse) stand in one tidy column just above its name board,
+   one row each, so none of them covers the stall's name or another tag. */
+const BADGE_ORDER = ['featured', 'live', 'warehouse'], SIGN_TOP = 5.72, BADGE_GAP = 0.14;
+B.badge = (g, key, sprite) => {
+  const all = g.userData.badges || (g.userData.badges = {});
+  if (all[key]) { g.remove(all[key]); delete all[key]; }
+  if (sprite) { all[key] = sprite; g.add(sprite); if (sprite.material.map) B.texs.push(sprite.material.map); B.mats.push(sprite.material); }
+  let y = SIGN_TOP + BADGE_GAP;
+  for (const k of BADGE_ORDER) { const sp = all[k]; if (!sp) continue; const hgt = sp.scale.y; sp.position.set(0, y + hgt / 2, 1.2); y += hgt + BADGE_GAP; }
+};
+B.setLive = (id, on) => { const g = S.stallObjs && S.stallObjs[id]; if (!g) return;
+  if (on && !g.userData.live) { const sp = T.labelSprite('● LIVE · seller here', null, 0.45, { bg: 'rgba(22,163,74,.95)', fg: '#ffffff' }); B.badge(g, 'live', sp); g.userData.live = sp; }
+  else if (!on && g.userData.live) { B.badge(g, 'live', null); g.userData.live = null; } };
 B.dispose = () => { if (B.world) { FW.scene.remove(B.world); B.world.traverse((o) => { if (o.material && o.material.dispose && !o.material.userData.keep) o.material.dispose(); }); }
   B.geos.forEach((g) => g.dispose()); B.texs.forEach((t) => t.dispose()); B.mats.forEach((m) => m.dispose()); B.geos = []; B.texs = []; B.mats = []; B.anim = []; B.matCache = new Map(); FW.sky.emissive = []; FW.sky.lamps = []; };
 B.buildCity = (c) => {
   if (FW.stream) FW.stream.reset();
   B.dispose(); const scene = FW.scene, W = (B.world = new THREE.Group()); scene.add(W);
-  S.solids = []; S.pickables = []; S.markets = []; S.boards = []; S.landmarks = []; S.featured = []; S.stallObjs = {}; S.liveStalls && S.liveStalls.clear();
+  S.solids = []; S.pickables = []; S.markets = []; S.boards = []; S.treeSpots = []; S.landmarks = []; S.featured = []; S.stallObjs = {}; S.liveStalls && S.liveStalls.clear();
   const biome = T.biome(c), SQ = c.markets.slice(0, 4), EXTRA = c.markets.slice(4), m = Math.max(1, SQ.length), ZM = 20;   // v14: the first four are the market square; the rest stand on the district grid
   // ground: laterite with grass verges in tropical/savanna cities, sand in desert ones
   const gt = biome === 'desert' ? T.ground('desert') : T.laterite(1).clone(); if (biome !== 'desert') { gt.needsUpdate = true; gt.repeat.set(80, 80); B.texs.push(gt); }
@@ -429,7 +441,9 @@ B.buildCity = (c) => {
   const inBuilding = (x, z) => S.solids.some((q) => q.x0 !== undefined && x > q.x0 - 2 && x < q.x1 + 2 && z > q.z0 - 2 && z < q.z1 + 2);
   const onRoad = (x, z) => roads.some((q) => (q.axis === 'x' ? Math.abs(z - q.c) < q.width / 2 + 1.5 && x > q.from && x < q.to : Math.abs(x - q.c) < q.width / 2 + 1.5 && z > q.from && z < q.to));
   const inMarket = (x, z) => S.markets.some((q) => x > q.x0 - 3 && x < q.x1 + 3 && z > q.z0 - 3 && z < q.z1 + 6) || parks.some((q) => x > q.x0 - 1 && x < q.x1 + 1 && z > q.z0 - 1 && z < q.z1 + 1) || Math.hypot(x, z - ZM) < 8;
-  const okTree = (x, z) => !onRoad(x, z) && !inBuilding(x, z) && !inMarket(x, z) && !S.landmarks.some((l) => Math.hypot(x - l.x, z - l.z) < 26);
+  // v14.9: keep a clear view of every billboard: no tree in a 18 m wide strip in front of it (the road side) or just behind it
+  const nearBoard = (x, z) => S.boards.some((b) => Math.abs(x - b.x) < 9 && z > b.z - 16 && z < b.z + 12);
+  const okTree = (x, z) => !onRoad(x, z) && !inBuilding(x, z) && !inMarket(x, z) && !nearBoard(x, z) && !S.landmarks.some((l) => Math.hypot(x - l.x, z - l.z) < 26);
   W.add(trees(biome, c, real ? 90 : 220, real ? (x, z) => okTree(x, z) && x > core.x0 - 40 && x < core.x1 + 40 && z > core.z0 - 30 && z < core.z1 + 50 : okTree));
   B.layout = { roads, streetsX, zFore, zBack, ZM, XE: XR, real: !!real, parks, markets: mks.map((q) => ({ x0: q.mx - 33, x1: q.mx + 33, z0: q.z0, z1: q.zS, mx: q.mx, rows: q.rows, mz: q.mz, depth: q.depth })) };
   FW.sky.setCity(c, biome); S.biome = biome;

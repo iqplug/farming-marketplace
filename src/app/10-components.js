@@ -15,7 +15,17 @@ const Header = ({ nav, setNav, cart, user, setUser, notifCount, globalSearch, se
     const [menuOpen, setMenuOpen] = React.useState(false);
     const [moreOpen, setMoreOpen] = React.useState(false);
     const [searchOpen, setSearchOpen] = React.useState(false);
-    const go = (id) => { setMenuOpen(false); setMoreOpen(false); if (id === "world3d") { location.href = "world/"; return; } setNav(id); };
+    const [acctOpen, setAcctOpen] = React.useState(false);
+    const acctRef = React.useRef(null);
+    // The desktop account menu closes on Escape or a click anywhere else.
+    React.useEffect(() => {
+        if (!acctOpen) return;
+        const out = (e) => { if (acctRef.current && !acctRef.current.contains(e.target)) setAcctOpen(false); };
+        const key = (e) => { if (e.key === "Escape") setAcctOpen(false); };
+        document.addEventListener("mousedown", out); document.addEventListener("keydown", key);
+        return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", key); };
+    }, [acctOpen]);
+    const go = (id) => { setMenuOpen(false); setMoreOpen(false); setAcctOpen(false); if (id === "world3d") { location.href = "world/"; return; } setNav(id); };
     const handleLogout = async () => { try { await postJsonEndpoint("api/auth.php", { action: "logout" }); } catch (_) {} setUser(null); go("home"); };
     const linkStyle = (on) => ({ background: "none", border: 0, borderBottom: on ? "3px solid var(--green)" : "3px solid transparent", padding: "0 2px", minHeight: 44, fontWeight: 700, fontSize: 15, color: "var(--ink)", cursor: "pointer", fontFamily: "inherit" });
     const iconBtn = { minWidth: 44, minHeight: 44, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, background: "none", border: 0, borderRadius: 10, color: "var(--ink)", fontSize: 15, fontWeight: 700, cursor: "pointer", position: "relative", fontFamily: "inherit" };
@@ -39,7 +49,11 @@ const Header = ({ nav, setNav, cart, user, setUser, notifCount, globalSearch, se
                 // Names hold the words and numbers people see, separated by spaces, so voice control matches them (checkup F-10).
                 user && React.createElement("button", { onClick: () => go("notifications"), "aria-label": "Notifications" + (notifCount ? " " + notifCount + " new" : ""), style: iconBtn }, React.createElement("span", { "aria-hidden": "true" }, "🔔 "), badge(notifCount, "var(--pepper)")),
                 React.createElement("button", { onClick: () => go("cart"), "aria-label": "Cart" + (cart ? " " + cart + " " + (cart === 1 ? "item" : "items") : ""), style: iconBtn }, React.createElement("span", { "aria-hidden": "true" }, "🛒 "), React.createElement("span", { className: "hm" }, "Cart "), badge(cart, "var(--green)")),
-                user ? React.createElement("button", { className: "hm", onClick: () => go("dashboard"), style: Object.assign({}, iconBtn, { padding: "0 10px", border: "1px solid var(--line)" }) }, (user.name || "Account").split(" ")[0])
+                user ? React.createElement("div", { className: "hm", ref: acctRef, style: { position: "relative" } },
+                        React.createElement("button", { onClick: () => setAcctOpen(v => !v), "aria-expanded": acctOpen, "aria-haspopup": "menu", style: Object.assign({}, iconBtn, { padding: "0 10px", border: "1px solid var(--line)" }) }, (user.name || "Account").split(" ")[0] + " ▾"),
+                        acctOpen && React.createElement("div", { role: "menu", style: { position: "absolute", top: "100%", right: 0, marginTop: 6, background: "#fff", border: "1px solid var(--line)", borderRadius: 12, boxShadow: "0 10px 30px rgba(27,29,26,.12)", padding: 6, minWidth: 200, zIndex: 300 } },
+                            [["dashboard", "My account"], ["notifications", "Notifications"]].map(([id, l]) => React.createElement("button", { key: id, role: "menuitem", onClick: () => go(id), style: { display: "block", width: "100%", textAlign: "left", minHeight: 44, padding: "0 12px", background: "none", border: 0, borderRadius: 8, fontSize: 15, fontWeight: 600, color: "var(--ink)", cursor: "pointer", fontFamily: "inherit" } }, l)),
+                            React.createElement("button", { role: "menuitem", onClick: () => { setAcctOpen(false); handleLogout(); }, style: { display: "block", width: "100%", textAlign: "left", minHeight: 44, padding: "0 12px", background: "none", border: 0, borderTop: "1px solid var(--line)", borderRadius: 0, fontSize: 15, fontWeight: 700, color: "var(--pepper)", cursor: "pointer", fontFamily: "inherit" } }, "Sign out")))
                      : React.createElement("button", { className: "hm btn btn-p btn-sm", onClick: () => go("login") }, "Sign in"),
                 React.createElement("button", { className: "mobile-toggle", style: Object.assign({}, iconBtn, { display: "none" }), onClick: () => setMenuOpen(v => !v), "aria-expanded": menuOpen, "aria-controls": "mobile-nav", "aria-label": menuOpen ? "Close menu" : "Open menu" }, menuOpen ? "✕" : "☰"))),
         searchOpen && React.createElement("div", { className: "wrapx", style: { paddingBottom: 12 } }, search),

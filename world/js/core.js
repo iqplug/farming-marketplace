@@ -61,6 +61,7 @@ FW.isAdmin = () => !!(FW.S.user && ['admin', 'superadmin'].includes(FW.S.user.ro
 /* ───────────── side panel + modal ───────────── */
 FW.closeSide = () => { $('side').classList.remove('on'); };
 FW.openSide = function (...kids) {
+  if (FW.ui) FW.ui.dmOpen = null;   // v14.9: another panel replaces the chat, so a new message must not take the panel back
   const s = $('side'); s.textContent = '';
   s.append(FW.h('button', { class: 'x', onclick: FW.closeSide, 'aria-label': 'Close panel' }, '✕'), ...kids);
   s.classList.add('on'); s.scrollTop = 0;

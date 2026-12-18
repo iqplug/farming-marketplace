@@ -42,6 +42,8 @@ final class WorldController
                 'promo_cancel' => $this->promoCancel(),
                 'wallet'      => $this->wallet(),
                 'dm_send'     => $this->dmSend(),
+                'dm_photo_send' => $this->dmPhotoSend(),
+                'dm_photo'    => $this->dmPhoto(),
                 'report'      => $this->report(),
                 'block'       => $this->block(),
                 'rt_token'    => $this->rtToken(),
@@ -231,6 +233,38 @@ final class WorldController
         $r = ChatService::sendDm($u, (int)($_POST['to'] ?? 0), (string)($_POST['body'] ?? ''), (int)($_POST['stall_id'] ?? 0) ?: null);
         RealtimeService::publishUser((int)($_POST['to'] ?? 0), ['t' => 'dm']);
         JsonResponse::success($r);
+    }
+
+    /** v14.9: send a photo in a private message (multipart field "photo"). */
+    private function dmPhotoSend(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') JsonResponse::failure('Use POST.', 405, [], ApiErrorCode::VALIDATION_FAILED);
+        verifyCsrf();
+        $u = $this->requireLogin();
+        $f = $_FILES['photo'] ?? null;
+        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$f['tmp_name'])) {
+            $err = (int)($f['error'] ?? UPLOAD_ERR_NO_FILE);
+            JsonResponse::validationFailure(in_array($err, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'That photo is too large (8 MB at most).' : 'Choose a photo to send.');
+        }
+        $to = (int)($_POST['to'] ?? 0);
+        $r = ChatService::sendDmPhoto($u, $to, (string)$f['tmp_name'], (int)($_POST['stall_id'] ?? 0) ?: null);
+        RealtimeService::publishUser($to, ['t' => 'dm']);
+        JsonResponse::success($r);
+    }
+
+    /** v14.9: show a private-message photo, only to the two people in that conversation. */
+    private function dmPhoto(): void
+    {
+        $u = $this->requireLogin();
+        $path = ChatService::dmPhotoPath((int)$u['id'], (int)($_GET['id'] ?? 0));
+        if ($path === null) JsonResponse::failure('Not found.', 404, [], ApiErrorCode::NOT_FOUND);
+        header('Content-Type: image/jpeg');
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: private, max-age=900');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: inline; filename="photo.jpg"');
+        readfile($path);
+        exit;
     }
 
     /** One anonymous frame-rate report per visit (v12, WorldPerfService). Signed-in or not. */

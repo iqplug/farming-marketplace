@@ -37,11 +37,14 @@ UI.openLoginCode = (sentTo) => {
 };
 UI.openAvatar = () => {
   const a = Object.assign({}, S.avatar), A = FW.avatar;
-  const row = (lbl, n, key, fmt) => { const d = h('div', { class: 'opts' }, h('span', null, lbl)); for (let i = 0; i < n; i++) d.append(h('button', { class: a[key] === i ? 'on' : '', onclick: (e) => { a[key] = i; [...d.querySelectorAll('button')].forEach((b, j) => b.classList.toggle('on', j === i)); FW.hooks.previewAvatar(a); } }, fmt(i))); return d; };
-  FW.modal(h('h3', null, 'Your avatar'), row('Skin', 6, 'skin', (i) => h('i', { style: { background: '#' + A.SKIN[i].toString(16).padStart(6, '0') }, class: 'sw' })), row('Outfit', 8, 'outfit', (i) => h('i', { style: { background: '#' + A.OUTFIT[i].toString(16).padStart(6, '0') }, class: 'sw' })),
+  // v14.9: the body (man / woman) is chosen here and saved inside the hat number; a.hat below is the headwear only.
+  a.g = A.body(a.hat, a.outfit) === 'woman' ? 1 : 0; a.hat = A.hatStyle(a.hat);
+  const full = () => Object.assign({}, a, { hat: A.withBody(a.hat, a.g ? 'woman' : 'man') });
+  const row = (lbl, n, key, fmt) => { const d = h('div', { class: 'opts' }, h('span', null, lbl)); for (let i = 0; i < n; i++) d.append(h('button', { class: a[key] === i ? 'on' : '', onclick: (e) => { a[key] = i; [...d.querySelectorAll('button')].forEach((b, j) => b.classList.toggle('on', j === i)); FW.hooks.previewAvatar(full()); } }, fmt(i))); return d; };
+  FW.modal(h('h3', null, 'Your avatar'), row('Body', 2, 'g', (i) => A.BODY[i]), row('Skin', 6, 'skin', (i) => h('i', { style: { background: '#' + A.SKIN[i].toString(16).padStart(6, '0') }, class: 'sw' })), row('Outfit', 8, 'outfit', (i) => h('i', { style: { background: '#' + A.OUTFIT[i].toString(16).padStart(6, '0') }, class: 'sw' })),
     row('Headwear', 4, 'hat', (i) => ['None', 'Cap', 'Farm hat', 'Wrap'][i]),
-    h('button', { class: 'pri', onclick: async () => { if (!S.user) { S.avatar = a; FW.hooks.rebuildMe(); FW.closeModal(); toast('Sign in to save your avatar'); return; } try { const r = await api(FW.API, { action: 'avatar_save', skin: a.skin, outfit: a.outfit, hat: a.hat }); S.avatar = r.avatar; FW.hooks.rebuildMe(); FW.closeModal(); } catch (e) { toast(e.message); } } }, 'Save'));
-  FW.hooks.previewAvatar(a);
+    h('button', { class: 'pri', onclick: async () => { const f = full(); delete f.g; if (!S.user) { S.avatar = f; FW.hooks.rebuildMe(); FW.closeModal(); toast('Sign in to save your avatar'); return; } try { const r = await api(FW.API, { action: 'avatar_save', skin: f.skin, outfit: f.outfit, hat: f.hat }); S.avatar = r.avatar; FW.hooks.rebuildMe(); FW.closeModal(); } catch (e) { toast(e.message); } } }, 'Save'));
+  FW.hooks.previewAvatar(full());
 };
 
 /* ───────────── stalls ───────────── */
@@ -251,14 +254,29 @@ UI.openCart = async () => {
   for (const it of cart.items) { const q = h('input', { type: 'number', min: Math.max(1, it.moq || 1), value: it.qty, style: { width: '64px' }, onchange: () => set(it.id, +q.value) });
     list.append(h('div', { class: 'cline' }, h('div', null, h('b', null, it.name), h('small', null, money(it.price) + ' / ' + it.unit + (it.seller ? ' · ' + it.seller : ''))), q, h('span', { class: 'price' }, money(it.line_total)), h('button', { 'aria-label': 'Remove', onclick: () => set(it.id, 0) }, '✕'))); }
   const f = (lbl, val, attrs = {}) => { const i = h('input', Object.assign({ value: val || '' }, attrs)); return [i, h('label', null, lbl, i)]; };
-  const [nm, l1] = f('Full name', S.user.name), [em, l2] = f('Email', S.user.email || '', { type: 'email' }), [ph, l3] = f('Phone', S.user.phone || '', { type: 'tel' }), [ad, l4] = f('Delivery address', '', { placeholder: 'Street, area, city, state' });
+  const saved = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
+  const [nm, l1] = f('Full name', S.user.name), [em, l2] = f('Email', S.user.email || '', { type: 'email' }), [ph, l3] = f('Phone', S.user.phone || saved('fw_phone'), { type: 'tel' }), [ad, l4] = f('Delivery address', saved('fw_addr'), { placeholder: 'Street, area, city, state' });
   let gw = 'paystack'; const gws = h('div', { class: 'row2' }); const drawG = () => { gws.textContent = ''; for (const [k, l] of [['paystack', '💳 Paystack'], ['flutterwave', '🦋 Flutterwave'], ['wallet', '👛 Wallet']]) gws.append(h('button', { class: gw === k ? 'pri' : '', onclick: () => { gw = k; drawG(); } }, l)); }; drawG();
-  const go = h('button', { class: 'pri big', onclick: async () => { go.disabled = true;
-    try { const r = await api(FW.MKT, { action: 'checkout', gateway: gw, name: nm.value, email: em.value, phone: ph.value, address: ad.value }); UI.setCart(0);
-      const p = await UI.pay('order', 0, gw, { order_ref: r.order.order_ref, return_to: location.pathname + '#' + S.city.slug }); if (p && p.paid) UI.openOrders(); }
-    catch (e) { go.disabled = false; } } }, 'Place order & pay ' + money(cart.total));
+  // v14.9: say why an order cannot be placed (it used to fail without a word), and keep a placed order safe if paying fails.
+  const msg = h('p', { class: 'err', role: 'alert' }), label = 'Place order & pay ' + money(cart.total);
+  const need = [[nm, 'your full name'], [em, 'your email'], [ad, 'a delivery address']];
+  const go = h('button', { class: 'pri big', onclick: async () => {
+    msg.textContent = '';
+    const miss = need.find(([el]) => !el.value.trim());
+    if (miss) { msg.textContent = 'Please add ' + miss[1] + ' before placing the order.'; miss[0].focus(); return; }
+    go.disabled = true; go.textContent = 'Placing your order…';
+    let r;
+    try { r = await api(FW.MKT, { action: 'checkout', gateway: gw, name: nm.value, email: em.value, phone: ph.value, address: ad.value }); }
+    catch (e) { msg.textContent = e.message || 'The order could not be placed. Please try again.'; go.disabled = false; go.textContent = label; return; }
+    try { localStorage.setItem('fw_addr', ad.value.trim()); if (ph.value.trim()) localStorage.setItem('fw_phone', ph.value.trim()); } catch (_) {}
+    UI.setCart(0);
+    try { const p = await UI.pay('order', 0, gw, { order_ref: r.order.order_ref, return_to: location.pathname + '#' + S.city.slug }); if (p && p.paid) UI.openOrders(); }
+    catch (e) {
+      FW.openSide(h('h3', null, '🛒 Order ' + r.order.order_ref), h('p', { class: 'err', role: 'alert' }, 'Your order is saved but not paid yet: ' + (e.message || 'the payment did not go through') + '.'),
+        h('p', null, 'Open My orders to pay for it with another method. Nothing has been taken from you.'), h('button', { class: 'pri', onclick: UI.openOrders }, '📦 My orders'));
+    } } }, label);
   FW.openSide(h('h3', null, '🛒 Cart'), list, h('div', { class: 'totals' }, h('span', null, 'Subtotal ' + money(cart.subtotal)), h('span', null, 'Service fee ' + money(cart.fee)), h('b', null, 'Total ' + money(cart.total))),
-    h('h4', null, 'Delivery'), l1, l2, l3, l4, h('h4', null, 'Payment'), gws, go,
+    h('h4', null, 'Delivery'), l1, l2, l3, l4, h('h4', null, 'Payment'), gws, msg, go,
     h('p', { class: 'note' }, '🔒 Your money is held in escrow and released to the seller only after you confirm delivery. Card payments open Paystack or Flutterwave\'s secure page.'), ordersBtn);
 };
 UI.openOrders = async () => {
@@ -431,16 +449,54 @@ UI.openDmList = () => { S.dmUnread = 0; $('dmN').textContent = ''; const list = 
   for (const [uid, t] of [...S.dms].sort((a, b) => b[1].last - a[1].last)) { const m = t.msgs.at(-1); list.append(h('button', { class: 'dmrow', onclick: () => UI.openDm(uid, t.name, t.stall) }, h('b', null, t.name), h('small', null, (m.mine ? 'You: ' : '') + m.body))); }
   FW.openSide(h('h3', null, '💬 Messages'), list, h('p', { class: 'note' }, 'Private messages disappear after 15 quiet minutes. Reported messages are kept 7 days for review only.')); UI.dmOpen = null; };
 const QUICK = ['Is this available?', 'What is your last price?', 'Do you deliver to my area?', 'Can I see a photo?', 'Thank you!'];
+/* v14.9: reply suggestions fit the person (the buyer who started the chat, or the seller) and answer the last message.
+   Anything you already sent in this chat is not suggested again. '📷 Send a photo' opens the photo picker. */
+const PHOTO_CHIP = '📷 Send a photo';
+const dmRole = (t) => t.role || (t.msgs.length ? (t.msgs[0].mine ? 'buyer' : (FW.isSeller() ? 'seller' : 'buyer')) : (FW.isSeller() && !t.stall ? 'seller' : 'buyer'));
+const has = (s, ...w) => w.some((x) => s.includes(x));
+const quickFor = (t) => {
+  const role = dmRole(t), last = [...t.msgs].reverse().find((m) => !m.mine), txt = last ? String(last.body || '').toLowerCase() : '';
+  let out;
+  if (role === 'seller') {
+    if (!last) out = ['Hello! How can I help?', 'Yes, it is available.', PHOTO_CHIP];
+    else if (has(txt, 'photo', 'picture', 'pic', 'image')) out = [PHOTO_CHIP, 'Sure, sending a photo now.'];
+    else if (has(txt, 'price', 'discount', 'last', 'reduce', 'cheaper', 'how much')) out = ['That is my best price.', 'I can give a small discount for a bigger order.', 'Make me an offer on the stall.'];
+    else if (has(txt, 'deliver', 'delivery', 'ship', 'transport', 'send to')) out = ['Yes, we deliver. Order through IQP checkout so escrow covers you.', 'Where are you? Delivery depends on your area.'];
+    else if (has(txt, 'available', 'in stock', 'do you have', 'still')) out = ['Yes, it is available.', 'How many do you need?', 'Sorry, it is sold out right now.'];
+    else if (has(txt, 'thank')) out = ['You are welcome!', 'Thank you for your order!'];
+    else out = ['Yes, it is available.', 'How many do you need?', 'You can order with Add to cart.', PHOTO_CHIP, 'Thank you!'];
+  } else {
+    if (last && last.photo) out = ['Looks good!', 'I will order now.', 'Can I see another photo?'];
+    else if (has(txt, 'sold out', 'not available')) out = ['When will you have more?', 'Okay, thank you.'];
+    else if (has(txt, 'price', 'discount', 'offer')) out = ['Okay, I will take it.', 'Can you do a little less?', 'Thank you!'];
+    else if (has(txt, 'deliver', 'area', 'where are you')) out = ['How long will delivery take?', 'Okay, I will order now.'];
+    else if (has(txt, 'how many')) out = ['Just one for now.', 'I need a bulk order.'];
+    else out = QUICK.slice();
+  }
+  const sent = new Set(t.msgs.filter((m) => m.mine).map((m) => String(m.body).trim()));
+  return out.filter((q) => !sent.has(q)).slice(0, 5);
+};
 UI.openDm = (uid, name, stallId, keep) => { if (!S.user) return UI.openLogin('Sign in to message sellers.'); S.dmNames = S.dmNames || {}; S.dmNames[uid] = name;
   if (!S.dms.has(uid)) S.dms.set(uid, { name, msgs: [], last: Date.now() }); const t = S.dms.get(uid); if (name && name !== 'Seller') t.name = name; name = t.name; if (stallId) t.stall = stallId; UI.dmOpen = uid;
-  const log = h('div', { class: 'dmlog' }, t.msgs.map((m) => h('div', { class: 'dm' + (m.mine ? ' me' : '') }, m.body, m.mine ? null : h('button', { class: 'tiny', title: 'Report', onclick: async () => { try { const r = await api(FW.API, { action: 'report', kind: 'dm', id: m.id }); toast(r.message, 5000); } catch (er) { toast(er.message); } } }, '🚩'))));
+  if (stallId && uid && !t.role) t.role = 'buyer';      // opened from a stall's "Ask seller": you are the buyer
+  const pic = (m) => m.photo ? h('a', { href: FW.BASE + m.photo, target: '_blank', rel: 'noopener', class: 'dmpic', title: 'Open the photo' },
+    h('img', { src: FW.BASE + m.photo, alt: m.mine ? 'Your photo' : 'Photo from ' + name, loading: 'lazy', onload: () => { log.scrollTop = log.scrollHeight; } })) : m.body;
+  const log = h('div', { class: 'dmlog' }, t.msgs.map((m) => h('div', { class: 'dm' + (m.mine ? ' me' : '') + (m.photo ? ' ph' : '') }, pic(m), m.mine ? null : h('button', { class: 'tiny', title: 'Report', onclick: async () => { try { const r = await api(FW.API, { action: 'report', kind: 'dm', id: m.id }); toast(r.message, 5000); } catch (er) { toast(er.message); } } }, '🚩'))));
   const inp = h('input', { maxlength: 200, placeholder: 'Message ' + name + '…', oninput: () => { const n = performance.now(); if (!UI.lastTyp || n - UI.lastTyp > 1500) { UI.lastTyp = n; FW.rtTyping(uid); } } });
   const send = async (txt) => { const v = (txt || inp.value).trim(); if (!v) return; try { const r = await api(FW.API, { action: 'dm_send', to: uid, body: v, stall_id: t.stall || '' }); inp.value = ''; UI.dmIn({ id: r.id, with: uid, mine: true, name: S.user.name, body: r.body, ts: Date.now() / 1000 }); } catch (er) { toast(er.message); } };
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+  const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: async () => {
+    const f = file.files && file.files[0]; file.value = ''; if (!f) return;
+    if (f.size > 8 * 1024 * 1024) return toast('That photo is too large (8 MB at most).');
+    toast('Sending photo…', 3000);
+    try { const r = await api(FW.API, { action: 'dm_photo_send', to: uid, stall_id: t.stall || '', photo: f });
+      UI.dmIn({ id: r.id, with: uid, mine: true, name: S.user.name, body: r.body, photo: r.photo, ts: Date.now() / 1000 }); } catch (er) { toast(er.message, 5000); } } });
+  const picBtn = h('button', { 'aria-label': 'Send a photo', title: 'Send a photo from your gallery or camera', onclick: () => file.click() }, '📷');
+  const chip = (q) => h('button', { onclick: () => (q === PHOTO_CHIP ? file.click() : send(q)) }, q);
   FW.openSide(h('h3', null, '💬 ' + name), h('div', { class: 'row2' }, h('button', { onclick: UI.openDmList }, '← All messages'), h('button', { onclick: async () => { if (!confirm('Block ' + name + '?')) return; try { await api(FW.API, { action: 'block', user_id: uid, on: 1 }); toast(name + ' blocked.'); FW.closeSide(); } catch (er) { toast(er.message); } } }, '🚫 Block')),
-    log, h('small', { id: 'dmTyping', class: 'note' }), h('div', { class: 'quick' }, QUICK.map((q) => h('button', { onclick: () => send(q) }, q))), h('div', { class: 'row2' }, inp, h('button', { class: 'pri', onclick: () => send() }, 'Send')),
+    log, h('small', { id: 'dmTyping', class: 'note' }), h('div', { class: 'quick' }, quickFor(t).map(chip)), h('div', { class: 'row2 dmsend' }, picBtn, inp, h('button', { class: 'pri', onclick: () => send() }, 'Send'), file),
     h('p', { class: 'note' }, 'Messages vanish after 15 quiet minutes. Never pay outside IQP checkout: escrow only protects payments made here.'));
-  log.scrollTop = log.scrollHeight; if (!keep) setTimeout(() => inp.focus(), 50); };
+  UI.dmOpen = uid; log.scrollTop = log.scrollHeight; if (!keep) setTimeout(() => inp.focus(), 50); };
 
 /* sellers who are in the world now: "Live" marker on their stall + "Ask seller" */
 S.liveStalls = new Set();

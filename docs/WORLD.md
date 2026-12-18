@@ -5,7 +5,7 @@ Open `/world/`. A browser 3D world of African market towns: every Nigerian state
 Related: [PAYMENTS](PAYMENTS.md) (webhooks, paid ads), [REALTIME](REALTIME.md) (optional WebSocket server).
 
 ## What is new in v4
-People are animated 3D characters (CC0, Quaternius) in the skin and outfit colours each visitor chose. Extras near you use the same characters without name tags and are never counted; one extra steps off the street for each real visitor. Farther extras stay as cheap instanced figures.
+People are lifelike animated men and women (CC0, Quaternius; built by `tools/models/build_humans.mjs` into `world/models/human_man.glb` and `human_woman.glb`) in the body, skin shade, shirt colour and headwear each visitor chose. The Low quality setting uses the smaller `man_casual` / `woman_casual` figures instead. The body is stored in the hat number: 0-3 headwear only (older avatars), 4-7 man, 8-11 woman. Extras near you use the same characters without name tags and are never counted; one extra steps off the street for each real visitor. Farther extras stay as cheap instanced figures.
 
 Driving: walk up to a parked car, danfo, keke or okada in a motor park and press E or tap Drive. One of each kind per motor park can be driven. W/S or the joystick go and brake, A/D steer, E parks. Top speed is 40 km/h on streets and 15 km/h within 22 m of a market; market cores are walk-only. The vehicle stops at walls and kerbs and for anyone in front of it. Ambient traffic slows down for you. Your vehicle and speed are part of your presence, so others see you driving (WebSocket at about 10 updates a second, polling every 2 seconds without it).
 

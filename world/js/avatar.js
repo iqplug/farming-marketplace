@@ -18,16 +18,48 @@ function hats(hat, wax) {
   return grp;
 }
 
-/* v4: CC0 animated people (Quaternius, world/models). Skin and outfit colours are the visitor's own choice; the model
-   (two on Low, four on Medium/High) follows the outfit number. Same userData shape as the v3 figure. */
-const PEOPLE = ['man_casual', 'woman_casual', 'man_shirt', 'woman_dress'];
-A.people = () => PEOPLE.filter((n) => FW.assets && FW.assets.has(n));
+/* v14.9: lifelike people (CC0, Quaternius Universal Base Characters + Modular Outfits + Universal Animation Library,
+   built by tools/models/build_humans.mjs). A man and a woman, chosen by the visitor. The older cartoon people
+   (v4) are kept only as a fallback if the new files cannot load.
+   The hat number carries the body: 0-3 = headwear only (body follows the outfit, as before), +4 = man, +8 = woman. */
+const HUMANS = { man: 'human_man', woman: 'human_woman' }, OLD = ['man_casual', 'woman_casual', 'man_shirt', 'woman_dress'];
+A.BODY = ['Man', 'Woman'];
+A.hatStyle = (hat) => (hat | 0) % 4;
+A.body = (hat, outfit) => { hat |= 0; return hat >= 8 ? 'woman' : hat >= 4 ? 'man' : (outfit % 2 ? 'woman' : 'man'); };
+A.withBody = (style, body) => (style % 4) + (body === 'woman' ? 8 : 4);
+A.people = () => { const h = Object.values(HUMANS).filter((n) => FW.assets && FW.assets.has(n)); return h.length ? h : OLD.filter((n) => FW.assets && FW.assets.has(n)); };
+/* Skin shades are multipliers on the model's own skin texture (lighter to darker), so faces keep their detail. */
+const SKIN_K = [1.32, 1.17, 1.02, 0.86, 0.72, 0.6];
+const HAIR = [0x1a120c, 0x120c08, 0x231710, 0x0d0a08];
+/** Paints the light parts of the clothes (shirt, blouse) in the chosen colour; dark trousers, belts and boots stay. */
+function tintClothes(mat, col) {
+  mat.userData.tint = col;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTint = { value: new THREE.Color(col) };
+    // Measured on the clothing texture in sRGB: the cream cloth is l 0.45-0.65, saturation under 0.17; skin, boots,
+    // belts and trousers fall outside and keep their colour.
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 sc = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(1.0 / 2.2)); float l = dot(sc, vec3(0.299, 0.587, 0.114));
+        float sat = max(sc.r, max(sc.g, sc.b)) - min(sc.r, min(sc.g, sc.b));
+        float k = smoothstep(0.40, 0.50, l) * (1.0 - smoothstep(0.15, 0.21, sat));
+        vec3 t = pow(uTint, vec3(1.0 / 2.2)) * (0.25 + 1.0 * l);
+        diffuseColor.rgb = mix(diffuseColor.rgb, pow(t, vec3(2.2)), k); }`).replace('void main() {', 'uniform vec3 uTint;\nvoid main() {');
+  };
+  mat.customProgramCacheKey = () => 'tint' + col;
+}
 A.dress = (obj, skin, outfit) => {
+  const human = /^human_/.test(obj.userData.model || '');
   const sk = new THREE.Color(SKIN[skin % 6]), cl = new THREE.Color(OUTFIT[outfit % 8]), dark = new THREE.Color(0x1d1712), low = new THREE.Color(0x2f3a4a);
   obj.traverse((o) => {
     if (!o.isMesh || !o.material) return;
     const list = Array.isArray(o.material) ? o.material : [o.material];
     const out = list.map((mt) => { const n = (mt.name || '').toLowerCase(), c = mt.clone(); c.userData.keep = false;
+      if (human) {
+        if (/hair/.test(n)) c.color.setHex(HAIR[(skin + outfit) % 4]);
+        else if (/regular|superhero/.test(n)) { const k = SKIN_K[skin % 6]; c.color.setRGB(k, k * 0.97, k * 0.95); }
+        else if (/peasant/.test(n)) tintClothes(c, OUTFIT[outfit % 8]);
+        return c;
+      }
       if (/skin|face|hand/.test(n)) c.color.copy(sk);
       else if (/hair|brow|beard/.test(n)) c.color.copy(dark);
       else if (/shirt|top|dress|jacket|tank|coat|blouse|cloth|torso/.test(n)) c.color.copy(cl);
@@ -36,20 +68,36 @@ A.dress = (obj, skin, outfit) => {
     o.material = Array.isArray(o.material) ? out : out[0];
   });
 };
-function makeGlb(names, skin, outfit, hat, name) {
-  const obj = FW.assets.get(names[outfit % names.length]); if (!obj) return null;
+function makeGlb(skin, outfit, hat, name) {
+  const body = A.body(hat, outfit), style = A.hatStyle(hat);
+  let model = FW.assets.has(HUMANS[body]) ? HUMANS[body] : null;
+  if (!model) { const old = OLD.filter((n) => FW.assets.has(n)); if (!old.length) return null; model = old.find((n) => n.startsWith(body)) || old[outfit % old.length]; }
+  const obj = FW.assets.get(model); if (!obj) return null;
   A.dress(obj, skin, outfit);
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.add(obj);
+  const human = /^human_/.test(model);
+  // A head wrap covers the hair, so the buns/long hair under it are hidden (caps and farm hats sit on top of it).
+  if (human && style === 3) obj.traverse((o) => { if (o.isMesh && /hair_(buns|long)/i.test(o.name)) o.visible = false; });
+  const g = new THREE.Group(), bodyG = new THREE.Group(); g.add(bodyG); bodyG.add(obj);
   const wax = new THREE.MeshStandardMaterial({ map: T.fabric(outfit * 3 + 1, [1, 1]), roughness: 0.9 });
-  const hg = hats(hat, wax); hg.position.y = -0.24; hg.scale.setScalar(0.9); body.add(hg);
+  const hg = hats(style, wax); bodyG.add(hg);
+  let headBone = null; if (human) obj.traverse((o) => { if (o.isBone && o.name === 'Head') headBone = o; });
+  if (headBone) {
+    // The hat shapes were made for a cartoon head of radius 0.27 centred at y 1.9. Measured on these models the crown is
+    // ~21 cm (man) / ~18 cm (woman) above the Head bone, so the skull centre is ~11 / ~10 cm above it, radius ~10 cm.
+    // The hat is then fixed to that bone so it nods with the head.
+    const hp = new THREE.Vector3(); g.updateMatrixWorld(true); headBone.getWorldPosition(hp);
+    const k = body === 'woman' ? 0.36 : 0.38, up = body === 'woman' ? 0.10 : 0.115;
+    hg.scale.setScalar(k); hg.position.set(hp.x, hp.y + up - 1.9 * k + (style === 3 ? 0.035 : 0), hp.z + 0.005);   // a wrap sits above the brows
+    g.updateMatrixWorld(true); headBone.attach(hg);
+  } else { hg.position.y = -0.24; hg.scale.setScalar(0.9); }
   const stub = () => new THREE.Object3D();
-  const u = (g.userData = { skin, outfit, hat, body, head: stub(), legL: stub(), legR: stub(), armL: stub(), armR: stub(), t: 0, glb: true, anim: FW.assets.animate(obj) });
+  const u = (g.userData = { skin, outfit, hat, gender: body, body: bodyG, head: stub(), legL: stub(), legR: stub(), armL: stub(), armR: stub(), t: 0, glb: true, human, anim: FW.assets.animate(obj) });
   const tag = T.labelSprite(name, null, 0.55); tag.position.y = 2.3; g.add(tag); u.tag = tag; return g;
 }
 
 A.make = (skin, outfit, hat, name) => {
   const names = A.people();
-  if (names.length) { const g = makeGlb(names, skin, outfit, hat, name); if (g) return g; }
+  if (names.length) { const g = makeGlb(skin, outfit, hat, name); if (g) return g; }
   const g = new THREE.Group(), s = m(SKIN[skin % 6], { roughness: 0.65 }), cloth = m(OUTFIT[outfit % 8]), wax = new THREE.MeshStandardMaterial({ map: T.fabric(outfit * 3 + 1, [1, 1]), roughness: 0.9 }), dark = m(0x2a2a2a);
   const body = new THREE.Group(); g.add(body);
   const torso = new THREE.Mesh(geo('torso', () => new THREE.CylinderGeometry(0.34, 0.4, 0.95, 14)), cloth); torso.position.y = 1.15; torso.castShadow = true; body.add(torso);
@@ -61,7 +109,7 @@ A.make = (skin, outfit, hat, name) => {
   const legG = geo('leg', () => new THREE.CylinderGeometry(0.11, 0.1, 0.78, 8)), armG = geo('arm', () => new THREE.CylinderGeometry(0.075, 0.07, 0.72, 8));
   const u = (g.userData = { skin, outfit, hat, body, head, legL: limb(legG, m(0x2f3a4a), -0.16, 0.78), legR: limb(legG, m(0x2f3a4a), 0.16, 0.78), armL: limb(armG, cloth, -0.43, 1.55), armR: limb(armG, cloth, 0.43, 1.55), t: 0, emote: 0, emoteAt: 0 });
   for (const sx of [-1, 1]) { const hand = new THREE.Mesh(geo('hand', () => new THREE.SphereGeometry(0.08, 8, 6)), s); hand.position.y = -0.74; (sx < 0 ? u.armL : u.armR).add(hand); }
-  body.add(hats(hat, wax));
+  body.add(hats(A.hatStyle(hat), wax));
   const tag = T.labelSprite(name, null, 0.55); tag.position.y = 2.75; g.add(tag); u.tag = tag; return g;
 };
 A.say = (g, text) => { const u = g.userData; if (u.bubble) { g.remove(u.bubble); u.bubble.material.map.dispose(); u.bubble.material.dispose(); } const b = T.bubble(text); b.position.y = u.glb ? 2.6 : 2.95; g.add(b); u.bubble = b; u.bubbleUntil = performance.now() + 6500; };
@@ -71,7 +119,9 @@ A.setEmote = (g, code) => { const u = g.userData; if (u.emojiSp) { g.remove(u.em
 A.animate = (g, moving, dt) => { const u = g.userData;
   if (u.glb && u.anim) {
     const now = performance.now(), clap = u.emote === 2 && now - u.emoteAt < 3800;
-    u.anim.play(clap ? 'Clap' : moving > 0.75 ? 'Run' : moving > 0.05 ? 'Walk' : 'Idle');
+    // Lifelike people talk with their hands while their chat bubble shows, and reach out for wave / handshake.
+    const reach = (u.emote === 1 || u.emote === 6) && now - u.emoteAt < 2600, talk = u.bubble && now < u.bubbleUntil;
+    u.anim.play(clap ? 'Clap' : moving > 0.75 ? 'Run' : moving > 0.05 ? 'Walk' : reach && u.anim.acts.Interact ? 'Interact' : talk && u.anim.acts.Talk ? 'Talk' : 'Idle');
     u.anim.mixer.update(dt * (moving > 0.05 && moving <= 0.75 ? 0.6 + moving * 0.8 : 1));
     if (u.emote && !clap && now - u.emoteAt >= 3800 && u.emojiSp) A.setEmote(g, 0);
     if (u.bubble && now > u.bubbleUntil) { g.remove(u.bubble); u.bubble.material.map.dispose(); u.bubble.material.dispose(); u.bubble = null; }

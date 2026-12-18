@@ -43,7 +43,7 @@ TD.city = () => {
 async function loadWholesalers() {
   if (!S.city) return; const j = await get(API + '?action=wholesalers&city_id=' + S.city.id); TD.wholesalers = (j && j.wholesalers) || [];
   for (const w of TD.wholesalers) { const o = S.stallObjs && S.stallObjs[w.stall_id]; if (!o) continue;
-    const v = new THREE.Vector3(); o.getWorldPosition(v); const m = FW.tex.labelSprite('🏭 Warehouse', null, 0.55); m.position.set(v.x, 5.2, v.z); FW.build.world.add(m); TD.markers.push(m); w.x = v.x; w.z = v.z; }
+    const v = new THREE.Vector3(); o.getWorldPosition(v); const m = FW.tex.labelSprite('🏭 Warehouse', null, 0.45); FW.build.badge(o, 'warehouse', m); m.userData.stall = o; TD.markers.push(m); w.x = v.x; w.z = v.z; }
 }
 
 /* ── panel ── */

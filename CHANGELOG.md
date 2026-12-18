@@ -1,5 +1,36 @@
 # Changelog
 
+## v14.9 · Farm World: lifelike men and women, photos in private chat, working 3D checkout (17 December 2026)
+
+- **People look like people.** Your avatar and the passers-by near you are now lifelike men and women with real faces,
+  eyes, brows and hair, clothes and proper walking, running, idle and talking movement (CC0 models by Quaternius:
+  Universal Base Characters, Modular Character Outfits and the Universal Animation Library, combined by
+  `tools/models/build_humans.mjs`). Pick **Man** or **Woman** in the avatar window; skin shade, shirt colour and
+  headwear still apply, and hats now sit on the head and move with it. People talk with their hands while their chat
+  bubble shows. The Low quality setting keeps the small older figures (it has a 450 KB model budget for slow data).
+  The body choice is saved in the existing hat number (4-7 man, 8-11 woman), so nothing in the database changes;
+  avatars saved before keep the look they had.
+- **Place order in 3D.** Checkout now says what is missing (name, email, delivery address) and puts the cursor there;
+  your address and phone are remembered for next time; payment errors are shown; an order that was saved but not
+  paid says so and links to My orders.
+- **Photos in private chat.** A 📷 button sends a photo from the phone gallery or computer (JPEG, PNG or WebP, up to
+  8 MB, at most 6 in 10 minutes). Photos are resized, turned upright and stored outside the web folder
+  (`storage/dm/`); only the two people in the chat can open them. Migration 036 adds `world_dm.photo`.
+- **Suggested replies fit who you are.** A buyer is offered buyer questions ("Is this available?"), a seller is offered
+  seller answers, and they follow the last message ("Can I see a photo?" offers the seller "📷 Send a photo").
+  Questions already asked are not offered again.
+- **Billboards are clear.** No tree is planted in front of or just behind a billboard.
+- **Nothing on top of anything else.** Stall tags (Featured, LIVE, Warehouse) stack neatly above the name board; on
+  phones the tap prompt, map credit, place name and mini-map no longer overlap (checked at 360, 390, 1280 and 1366 px,
+  with the chat open and closed). An incoming message no longer replaces another open panel.
+- **Sign out on a laptop.** The name button in the site header opens a menu with My account, Notifications and
+  Sign out (before, Sign out was only in the phone menu). Escape or a click elsewhere closes it.
+- Tests: tests/php/DmPhotoTest.php (5), tests/php/AvatarBodyTest.php (2), tests/e2e/test_desktop_signout.py,
+  tests/world_v149_ui.py (20 checks); tests/world_assets.py checks the new people. BasketTest now clears its own
+  baskets so repeated runs do not hit the 20-basket limit.
+- Not checked here: frame rate on real phones. In this container's software rendering the new people cost about 16%
+  (0.66 vs 0.79 fps on Medium); fewer of them are drawn up close (Medium 10, High 16, before 14 and 24) to compensate.
+
 ## v14.8 · Phone numbers from about 170 countries (17 December 2026)
 
 - The country list in every phone box (sign-up, account, checkout) grew from 77 to 172 countries: the rest of Europe

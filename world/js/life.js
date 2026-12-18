@@ -98,15 +98,17 @@ function stepCrowd(C, t, dt, act) {
 }
 
 /* v4 LOD: the extras nearest to you are drawn with the CC0 animated people (no name tag, not clickable, never counted);
-   the rest stay as the cheap instanced figures. Pool size: Low 6, Medium 14, High 24. */
+   the rest stay as the cheap instanced figures. Pool size: Low 6, Medium 14, High 24 (v14.9 lifelike people: 4 / 10 / 16). */
 const POOL = { list: [], W: null };
 function nearPeople(C, dt) {
   const names = FW.avatar && FW.avatar.people ? FW.avatar.people() : [];
   if (!names.length || !POOL.W) return;
-  const max = S.tier === 'low' ? 6 : S.tier === 'high' ? 24 : 14;
+  // v14.9 lifelike people cost more to draw than the v4 ones, so fewer are shown up close (the rest stay simple figures).
+  const human = names[0] && /^human_/.test(names[0]), max = human ? (S.tier === 'low' ? 4 : S.tier === 'high' ? 16 : 10) : (S.tier === 'low' ? 6 : S.tier === 'high' ? 24 : 14);
   while (POOL.list.length < max) {
     const i = POOL.list.length, obj = FW.assets.get(names[i % names.length]); if (!obj) break;
-    FW.avatar.dress(obj, 2 + (i % 4), (i * 3) % 8); obj.visible = false; obj.userData.extra = true; POOL.W.add(obj);
+    FW.avatar.dress(obj, 1 + (i % 5), (i * 3) % 8);
+    if (/^human_/.test(obj.userData.model || '')) obj.traverse((o) => { if (o.isMesh) o.castShadow = S.tier === 'high'; }); obj.visible = false; obj.userData.extra = true; POOL.W.add(obj);
     POOL.list.push({ obj, anim: FW.assets.animate(obj) });
   }
   const me = S.me, order = [];

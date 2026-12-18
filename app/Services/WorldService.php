@@ -216,7 +216,8 @@ final class WorldService
 
     public function saveAvatar(int $userId, int $skin, int $outfit, int $hat): array
     {
-        if ($skin < 0 || $skin > 5 || $outfit < 0 || $outfit > 7 || $hat < 0 || $hat > 3) throw new \InvalidArgumentException('Invalid avatar option.');
+        // hat: 0-3 headwear as before; +4 = man, +8 = woman (v14.9). 0-3 keep the body the outfit gave them.
+        if ($skin < 0 || $skin > 5 || $outfit < 0 || $outfit > 7 || $hat < 0 || $hat > 11) throw new \InvalidArgumentException('Invalid avatar option.');
         \DB::run('INSERT INTO world_avatars(user_id,skin,outfit,hat) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE skin=VALUES(skin),outfit=VALUES(outfit),hat=VALUES(hat)', [$userId, $skin, $outfit, $hat]);
         return ['skin' => $skin, 'outfit' => $outfit, 'hat' => $hat];
     }

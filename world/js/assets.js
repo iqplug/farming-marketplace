@@ -8,6 +8,7 @@ const FW = window.FW, S = FW.S;
 const DIR = FW.BASE + 'world/models/';
 /** Target size per model: h = height in metres, len = length along the direction of travel. */
 const SIZE = {
+  human_man: { h: 1.78 }, human_woman: { h: 1.68 },
   man_casual: { h: 1.75 }, woman_casual: { h: 1.68 }, man_shirt: { h: 1.78 }, woman_dress: { h: 1.66 },
   car: { len: 4.3 }, taxi: { len: 4.3 }, bus: { len: 5.6, flip: true }, bicycle: { len: 1.75 },
   cone: { h: 0.7 }, streetlight: { h: 6.5 }, tree1: { h: 7 }, tree2: { h: 8 }, tree3: { h: 6 }, bush: { h: 1.2 },
@@ -85,16 +86,17 @@ A.animate = function animate(obj) {
   return { mixer, acts, play, get current() { return cur ? cur.getClip().name : null; } };
 };
 
-/** Loads the set for a tier: "low" = models marked low; otherwise everything in the manifest. Never rejects. */
+/** Loads the set for a tier: "low" = models marked low; otherwise everything except the Low-only people. Never rejects. */
 A.preload = function preload(tier) {
   const man = A.manifest ? A.manifest.models : [];
-  const want = man.filter((m) => m.file.endsWith('.glb') && (tier !== 'low' || m.tier === 'low'));
+  // only_low: the small v4 people, used on Low instead of the v14.9 lifelike ones (which Medium/High load instead).
+  const want = man.filter((m) => m.file.endsWith('.glb') && (tier !== 'low' ? !m.only_low : m.tier === 'low'));
   return Promise.all(want.map((m) => A.load(m.name).then((e) => { if (e) A.stats.bytes += m.bytes; })));
 };
 
 A.ready = (async () => {
   try {
-    const r = await fetch(DIR + 'manifest.json', { cache: 'force-cache' });
+    const r = await fetch(DIR + 'manifest.json?v=149', { cache: 'force-cache' });   // change ?v= when the model list changes
     A.manifest = r.ok ? await r.json() : { models: [] };
   } catch (_) { A.manifest = { models: [] }; }
   const t = preTier(); A.tier = t;

@@ -116,3 +116,18 @@ body.photo .photobar{display:flex!important}
 .tdfield{display:grid;gap:4px;font-size:14px}
 .tdquotes{display:grid;gap:6px}.tdq{border-top:1px dashed var(--line);padding-top:6px;display:grid;gap:4px}
 .tdsteps{display:flex;gap:10px;flex-wrap:wrap;list-style:none;padding:0;margin:0;font-size:14px}.tdsteps li{opacity:.6}.tdsteps li.done{opacity:1;font-weight:700;color:var(--gold)}
+
+/* v14.9: photos in private messages */
+.dm.ph{padding:4px;background:transparent}
+.dmpic{display:block;line-height:0}
+.dmpic img{max-width:220px;max-height:220px;border-radius:10px;display:block;object-fit:cover}
+.dmsend button[aria-label="Send a photo"]{flex:0 0 44px;min-width:44px;font-size:18px}
+/* v14.9 phone layout: nothing sits on top of anything else.
+   The tap prompt moves down, just above the chat bar (where the thumb is), instead of over the 3D view and the map credit;
+   the map credit sits under the mini-map, no wider than it. */
+@media (max-width:640px){
+  #prompt{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 74px);max-width:calc(100% - 16px)}
+  body.chatopen #prompt{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 186px)}
+  #attrib{top:212px;bottom:auto;right:8px;max-width:96px;white-space:normal;font-size:10px;line-height:1.2;padding:3px 5px;text-align:center}
+  #where,#goto{max-width:calc(100% - 128px)}
+}

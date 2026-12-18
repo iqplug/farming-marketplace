@@ -10,3 +10,11 @@ CC0 1.0 Universal (CC0 1.0)
 Public Domain Dedication
 https://creativecommons.org/publicdomain/zero/1.0/
 
+
+-------------------------------------------------------
+human_man.glb and human_woman.glb (v14.9) are built from three further CC0 1.0 packs by Quaternius
+(quaternius.com), each shipped with the same CC0 1.0 licence text as above:
+  - Modular Character Outfits - Fantasy [Standard]
+  - Universal Base Characters [Standard]
+  - Universal Animation Library [Standard]
+See tools/models/build_humans.mjs for exactly how they were combined.
