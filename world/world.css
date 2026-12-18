@@ -150,3 +150,11 @@ body.indoors .fwchip{display:none}
 .flybtns[hidden]{display:none}
 .flybtn{width:58px;height:58px;border-radius:50%;border:2px solid var(--gold);background:rgba(10,20,14,.85);font-size:24px;touch-action:none;cursor:pointer}
 body.nohud .flybtns{display:none!important}
+/* v15.5 cinema mode: 2.39:1 letterbox bars that slide in, a quiet exit button */
+.lbox{position:fixed;left:0;right:0;z-index:6;background:#000;height:0;transition:height .6s ease;pointer-events:none}
+.lbox-t{top:0}.lbox-b{bottom:0}
+body.cinema .lbox{height:max(0px,calc((100vh - 100vw / 2.39) / 2))}
+.lbox-exit{position:fixed;top:10px;right:12px;z-index:7;display:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.45);color:#fff;font:600 14px/1 inherit;cursor:pointer;opacity:.6}
+.lbox-exit:hover,.lbox-exit:focus-visible{opacity:1}
+body.cinema .lbox-exit{display:block}
+body.cinema #top,body.cinema #chat,body.cinema #mini,body.cinema #where,body.cinema #prompt,body.cinema #goto,body.cinema #menu,body.cinema #attrib{display:none!important}

@@ -47,6 +47,7 @@ final class WorldController
                 'report'      => $this->report(),
                 'block'       => $this->block(),
                 'rt_token'    => $this->rtToken(),
+                'osm_detail'  => (function () { @set_time_limit(130); return JsonResponse::success(\IqpBox\Services\OsmDetailService::ensure((string)($_GET['slug'] ?? ''))); })(),
                 'weather'     => JsonResponse::success(['weather' => \IqpBox\Services\WeatherService::forCity((int)($_GET['city_id'] ?? 0))]),
                 'insights'    => JsonResponse::success($this->world->insights($this->requireLogin())),
                 'offer'       => $this->offer(),

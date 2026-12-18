@@ -48,3 +48,6 @@ mobile/android/*/*
 *.mobileprovision
 mobile/ios/*/node_modules/
 mobile/ios/*/ios/
+# v15.5 Farm World live OpenStreetMap detail (fetched on the server)
+world/tiles/live/*
+!world/tiles/live/.htaccess

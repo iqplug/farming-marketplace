@@ -12,6 +12,9 @@ renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.A
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = (FW.scene = new THREE.Scene()), camera = (FW.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 900));
 const cam = (FW.cam = { yaw: Math.PI, pitch: 0.42, dist: 11, first: false, pos: new THREE.Vector3(), look: new THREE.Vector3() });
+const REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+/** Critically damped spring (smooth time st seconds); vel[k] keeps the speed between frames. */
+function damp(cur, target, vel, k, st, dt) { const w = 2 / Math.max(0.0001, st), x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur - target, tmp = (vel[k] + w * ch) * dt; vel[k] = (vel[k] - w * tmp) * e; return target + (ch + tmp) * e; }
 FW.sky.init(scene, renderer);
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), frustum = new THREE.Frustum(), pm = new THREE.Matrix4();
 const BOUND = (FW.BOUND = { x0: -195, x1: 195, z0: -150, z1: 140 });
@@ -82,15 +85,19 @@ async function loadCity(slug, keepPos, openStallId) {
   if (FW.drive) FW.drive.abandon();
   S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 30));
   try {
+    // v15.5: live OpenStreetMap building detail (types, storeys, roofs, names), saved on the server; the city opens without it after 7 s
+    const detailP = tileIndex().then((ix) => (ix.includes(slug) && !S.dataSaver ? Promise.race([api(FW.API + '?action=osm_detail&slug=' + encodeURIComponent(slug))
+      .then((st) => (st && st.ready ? fetch(FW.BASE + st.url, { cache: 'force-cache' }).then((x) => (x.ok ? x.json() : null)) : null)), new Promise((ok) => setTimeout(() => ok(null), 7000))]) : null)).catch(() => null);
     const [r, tile] = await Promise.all([api(FW.API + '?action=city&slug=' + encodeURIComponent(slug)), tileIndex().then((ix) => (ix.includes(slug) ? fetch(FW.BASE + 'world/tiles/' + encodeURIComponent(slug) + '.json', { cache: 'force-cache' }).then((x) => (x.ok ? x.json() : null)) : null)).catch(() => null)]);
-    const c = r.city, old = S.city, px = S.me.x, pz = S.me.z; c.tile = tile;
+    const c = r.city, old = S.city, px = S.me.x, pz = S.me.z; c.tile = tile; if (tile) tile.detail = await detailP;
     // v4: a big OpenStreetMap tile (≥ 1 km radius) opens the whole town up to walking and driving (max 1.2 km out)
     { const RB = tile && tile.radius >= 1000 ? Math.min(tile.radius - 80, 1200) : 0; Object.assign(BOUND, RB ? { x0: -RB, x1: RB, z0: -RB, z1: RB } : { x0: -195, x1: 195, z0: -150, z1: 140 }); }
     S.city = c; S.hourBase = c.local_hour; S.hourAt = performance.now(); S.since = 0; S.market = null; S.goto = S.goto && old && old.slug === c.slug ? S.goto : null; $('log').textContent = ''; $('feed').textContent = '';
-    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); if (FW.look) FW.look.city(); if (FW.trade) FW.trade.city(); if (FW.homes) FW.homes.city(c, { spawn: !keepPos && !openStallId }); if (FW.build.safeSpot && !(FW.homes && FW.homes.inside)) { const f = FW.build.safeSpot(S.me.x, S.me.z); S.me.x = f.x; S.me.z = f.z; }   // v15.4: never start inside a building if (FW.movers) FW.movers.city(); $('where').dataset.ok = '';
+    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); if (FW.look) FW.look.city(); if (FW.live) FW.live.city(); if (FW.trade) FW.trade.city(); if (FW.homes) FW.homes.city(c, { spawn: !keepPos && !openStallId }); if (FW.build.safeSpot && !(FW.homes && FW.homes.inside)) { const f = FW.build.safeSpot(S.me.x, S.me.z); S.me.x = f.x; S.me.z = f.z; }   // v15.4: never start inside a building if (FW.movers) FW.movers.city(); $('where').dataset.ok = '';
     if (keepPos && old && old.slug === c.slug) { S.me.x = px; S.me.z = pz; }
-    FW.closeSide(); UI.updateWhere(true); gotoChanged(); $('attrib').hidden = !tile; $('attrib').textContent = tile ? 'Streets © OpenStreetMap contributors' : '';
-    FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) FW.sky.setWeather(w.weather); }).catch(() => {});
+    FW.closeSide(); UI.updateWhere(true); gotoChanged(); $('attrib').hidden = !tile; $('attrib').textContent = tile ? 'Streets & buildings © OpenStreetMap contributors' : '';
+    { const hs = FW.build.heightStats; $('attrib').title = tile && hs ? 'Building outlines are real (OpenStreetMap' + (hs.detail ? ', updated ' + String(hs.at || '').slice(0, 10) : '') + '). Heights: ' + hs.measured + ' measured by mappers, ' + hs.estimated + ' estimated from each building\'s type and size.' : ''; }
+    FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) { FW.sky.setWeather(w.weather); if (FW.live) FW.live.setWeather(w.weather); } }).catch(() => {});
     S.sinceSale = c.sales.reduce((m, s) => Math.max(m, +s.id), 0); for (const s of c.sales.slice().reverse().slice(-4)) UI.sale(s);
     if (FW.v13) FW.v13.city(c); else { FW.marketDays(c); FW.liveNow(c); }
     { S.cineSeen = S.cineSeen || new Set(); const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -272,20 +279,34 @@ function frame(now) {
   // camera
   const fy = cam.first ? 1.7 : 1.55;
   if (cam.first) { cam.pos.set(S.me.x, fy, S.me.z); cam.look.set(S.me.x - Math.sin(cam.yaw) * Math.cos(cam.pitch) * 5, fy + Math.sin(-cam.pitch) * 5, S.me.z - Math.cos(cam.yaw) * Math.cos(cam.pitch) * 5); camera.position.copy(cam.pos); camera.lookAt(cam.look); }
-  else { const yb = S.me.y || 0, tx = S.me.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * -cam.dist, ty = 1.8 + yb + Math.sin(cam.pitch) * cam.dist, tz = S.me.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * -cam.dist, k2 = 1 - Math.pow(0.0008, dt);
+  else { const yb = S.me.y || 0, D = FW.drive, drv = driving && D.car, air = drv && D.kind === 'heli';
+    // v15.5 camera operator: the focus point leads the vehicle a little (you see where you are going) and both the focus
+    // and the camera move on critically damped springs, so turns and stops feel like a real camera following you.
+    const lead = drv ? Math.max(-3, Math.min(9, (D.speed || 0) * 0.32)) : 0, fxT = S.me.x + (drv ? Math.cos(D.h) * lead : 0), fzT = S.me.z + (drv ? -Math.sin(D.h) * lead : 0), fyT = fy + yb;
+    if (!cam.f || frames < 3) { cam.f = new THREE.Vector3(fxT, fyT, fzT); cam.fv = new THREE.Vector3(); cam.pv = new THREE.Vector3(); }
+    const st = air ? 0.35 : drv ? 0.2 : 0.09;
+    cam.f.x = damp(cam.f.x, fxT, cam.fv, 'x', st, dt); cam.f.y = damp(cam.f.y, fyT, cam.fv, 'y', air ? 0.25 : 0.12, dt); cam.f.z = damp(cam.f.z, fzT, cam.fv, 'z', st, dt);
+    const hx = cam.f.x, hy = cam.f.y + 0.25, hz = cam.f.z, tx = hx + Math.sin(cam.yaw) * Math.cos(cam.pitch) * -cam.dist, ty = hy + Math.sin(cam.pitch) * cam.dist, tz = hz + Math.cos(cam.yaw) * Math.cos(cam.pitch) * -cam.dist;
     // keep the camera out of stalls/buildings: shorten the boom until the point is free
-    let ft = 1, hx = S.me.x, hy = 1.8 + yb, hz = S.me.z; for (; ft > 0.12; ft -= 0.08) { const px = hx + (tx - hx) * ft, py = hy + (ty - hy) * ft, pz = hz + (tz - hz) * ft; if (camFree(px, py, pz)) break; }
+    let ft = 1; for (; ft > 0.12; ft -= 0.08) { const px = hx + (tx - hx) * ft, py = hy + (ty - hy) * ft, pz = hz + (tz - hz) * ft; if (camFree(px, py, pz)) break; }
     const cx2 = hx + (tx - hx) * ft, cy2 = hy + (ty - hy) * ft, cz2 = hz + (tz - hz) * ft;
-    if (frames < 3) cam.pos.set(cx2, cy2, cz2); else { const kk = ft < 1 ? Math.min(1, k2 * 2.5) : k2; cam.pos.x += (cx2 - cam.pos.x) * kk; cam.pos.y += (cy2 - cam.pos.y) * kk; cam.pos.z += (cz2 - cam.pos.z) * kk; } cam.pos.y = Math.max(cam.pos.y, 0.8); camera.position.copy(cam.pos); camera.lookAt(S.me.x, fy + yb, S.me.z);
+    if (frames < 3) cam.pos.set(cx2, cy2, cz2);
+    else { const ps = ft < 1 ? 0.04 : air ? 0.45 : drv ? 0.24 : 0.14; cam.pos.x = damp(cam.pos.x, cx2, cam.pv, 'x', ps, dt); cam.pos.y = damp(cam.pos.y, cy2, cam.pv, 'y', ps, dt); cam.pos.z = damp(cam.pos.z, cz2, cam.pv, 'z', ps, dt); }
+    cam.pos.y = Math.max(cam.pos.y, 0.8); camera.position.copy(cam.pos);
+    // a hand-held feel: tiny slow drift (breathing), a little more when walking fast, engine shake in vehicles, rotor buzz in the air
+    if (!REDUCE) { const amp = air ? 0.05 : drv ? Math.min(0.04, Math.abs(D.speed || 0) * 0.0025) : 0.012 + Math.min(1, speed / 7) * 0.02, tt = now / 1000;
+      camera.position.x += (Math.sin(tt * 1.3) + Math.sin(tt * 2.9 + 1.7) * 0.5) * amp; camera.position.y += (Math.sin(tt * 1.7 + 0.5) + Math.sin(tt * 3.7) * 0.4) * amp * 0.8 + (drv && !air ? Math.sin(tt * 31) * amp * 0.15 : 0); }
+    camera.lookAt(hx, hy - 0.25, hz);
+    if (FW.cinema && FW.cinema.update(dt, now, camera)) S.cine = null;
     // v14 arrival shot: a slow descent from above the city that ends behind you; any key, click or tap skips it
     if (S.cine) { const u = Math.min(1, (now - S.cine.t0) / S.cine.dur), e = u * u * (3 - 2 * u), a = S.cine.a + (1 - e) * 1.2;
       const sx = S.me.x + Math.sin(a) * 150, sy = 95, sz = S.me.z + Math.cos(a) * 150;
       camera.position.set(sx + (cam.pos.x - sx) * e, sy + (cam.pos.y - sy) * e, sz + (cam.pos.z - sz) * e); camera.lookAt(S.me.x, fy * e, S.me.z); if (u >= 1) S.cine = null; } }
   // v15.4 cinematic lens: the view widens a little with speed (and in the air), eased so it never jumps
-  { const sp = driving ? Math.abs(FW.drive.speed || 0) : 0, air = (S.me.y || 0) > 2 ? 6 : 0, want = (cam.first ? 66 : 58) + Math.min(14, sp * 0.45) + air;
+  { const sp = driving ? Math.abs(FW.drive.speed || 0) : 0, air = (S.me.y || 0) > 2 ? 6 : 0, want = FW.cinema && FW.cinema.on ? FW.cinema.fov : (cam.first ? 66 : 58) + Math.min(14, sp * 0.45) + air;
     if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * 2); camera.updateProjectionMatrix(); } }
   if (FW.fade) { FW.fade.u.uFadeA.value.copy(camera.position); FW.fade.u.uFadeB.value.set(S.me.x, 1.55 + (S.me.y || 0), S.me.z); FW.fade.u.uFadeOn.value = cam.first || driving ? 0 : 1; }
-  rtSend(now); FW.sky.update(dt, S.me); if (FW.look) FW.look.update(dt); if (FW.stream) FW.stream.update(S.me, camera.far);
+  rtSend(now); FW.sky.update(dt, S.me); if (FW.live) FW.live.update(now); if (FW.look) FW.look.update(dt); if (FW.stream) FW.stream.update(S.me, camera.far);
   for (const fn of FW.build.anim) fn(t, dt);
   if (S.goto) { beacon.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.2); const d = Math.hypot(S.goto.x - S.me.x, S.goto.z - S.me.z); if (d < 3.5 && !S.goto.auto) { S.goto = null; gotoChanged(); toast('You have arrived.'); } else { $('gotoTxt').textContent = (S.goto.label || 'Destination') + ' · ' + Math.round(d) + ' m'; const ang = Math.atan2(S.goto.x - S.me.x, S.goto.z - S.me.z) - cam.yaw + Math.PI; $('gotoArrow').style.transform = 'rotate(' + (-ang * 180 / Math.PI + 180) + 'deg)'; } }
   if (frames % 15 === 0) { if (FW.homes) FW.homes.update(); UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? (TOUCH ? '👆 Tap here · ' : 'F · ') + (pk.prompt ? pk.prompt : pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }

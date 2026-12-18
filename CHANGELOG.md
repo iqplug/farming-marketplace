@@ -1,5 +1,34 @@
 # Changelog
 
+## v15.5 · Farm World: real building shapes and heights, live data, realistic camera, cinema mode (18 December 2026)
+
+- **Every building on its real outline, near and far.** The far town (beyond 330 m) used to be plain boxes; it now uses
+  the same real OpenStreetMap shapes. All of them are solid out to the edge of the walkable town; roads stay free.
+- **Heights and roofs.** Where mappers recorded storeys, height or roof shape, Farm World uses them (measured). Where
+  nothing is recorded (most buildings in Nigerian cities today), the height and roof come from the building's type
+  and size (estimated): houses get hipped corrugated roofs in Ibadan browns and zinc greys, flats and offices flat
+  roofs with a parapet and black water tanks, churches a steep gable, mosques a dome and minaret, warehouses a low
+  metal gable. Walls get the red-earth splash band rain leaves at their foot. Hover the "Streets & buildings ©
+  OpenStreetMap" note, or open Live data, to see how many heights are measured and how many estimated.
+- **Live map detail from OpenStreetMap** (`OsmDetailService`, `?action=osm_detail`): the server reads each city's
+  building types, storeys, heights, roofs, colours and names, named places (banks, schools, shops…) and mapped trees
+  from the Overpass API, saves `world/tiles/live/<city>.json`, and `cron/daily.php` refreshes up to 3 cities a day
+  (missing or 30+ days old). The first visitor to a city triggers the first read; the world opens without it after
+  7 s and uses it on the next visit.
+- **Real names over real places**: the 14 nearest named places within 140 m float above them as you pass.
+- **Live weather, more of it**: wind speed and direction blow the rain and the clouds the real way; real visibility
+  (harmattan dust) closes the view; the weather is re-read every 10 minutes while you are in the city.
+- **Menu → 📡 Live data**: local time and sun, weather now with its source and time, the map's measured/estimated
+  split and date, people in the city, IQP Riders on the road, latest sales. Every line says where it comes from.
+- **Realistic camera**: the camera now follows on critically damped springs with a little lag, looks ahead of a
+  moving vehicle, has a slight hand-held drift (engine shake in vehicles, rotor buzz in the helicopter), and the lens
+  widens with speed. Turned off for people who ask their device for reduced motion.
+- **🎬 Cinema mode (V)**: a virtual camera crew films you while you keep playing: low tracking shots, side dollies,
+  crane shots over the rooftops, street cameras you drive past, slow orbits when you stand still, drone shots in the
+  air; hard cuts every 5–9 s, 2.39:1 letterbox, longer lenses. Esc leaves.
+- Tests: PHP 327 passed (new `OsmDetailTest`); `tests/world_v155_ui.py` (detail, measured/estimated, roofs, labels,
+  wind/visibility, Live data, cinema) and the v15.2/v15.4 world suites pass.
+
 ## v15.4 · Seller commission, notifications, rider fixes, helicopter and solid buildings in Farm World (18 December 2026)
 
 - **IQP earns 1% from the seller, not the buyer.** Checkout no longer adds a "Platform Fee": the buyer pays the goods and

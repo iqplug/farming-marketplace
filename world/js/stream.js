@@ -31,28 +31,35 @@ const WALL = [0xd8cbb0, 0xe6dccb, 0xc9b79a, 0xbfa98a, 0xe0d2bb, 0xcbbca5], ROOF 
 let mat = null;
 /** LOD 0: a box per building. LOD 1: one box per 25 m cell (average height). LOD 2: one low box per 50 m cell. */
 function geometry(c, lod) {
+  // v15.5 LOD 0: the real outline with its roof (FW.bldg), in plain colour
+  if (lod === 0 && FW.bldg && c.list.some((b) => b.pts)) {
+    const o = FW.bldg.buffers(false); for (const b of c.list) { if (b.pts && b.s) FW.bldg.emit(b.pts, b.s, o); }
+    const pos = o.wp.concat(o.rp), col = o.wc.concat(o.rc), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+  }
   const cell = lod === 0 ? 0 : lod === 1 ? 25 : 50, boxes = [];
   if (!cell) for (const b of c.list) boxes.push(b);
   else { const m = new Map();
-    for (const b of c.list) { const k = Math.floor(b.x0 / cell) + ',' + Math.floor(b.z0 / cell); let q = m.get(k); if (!q) { q = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, h: 0, n: 0, c: b.c }; m.set(k, q); }
+    for (const b of c.list) { const k = Math.floor(b.x0 / cell) + ',' + Math.floor(b.z0 / cell); let q = m.get(k); if (!q) { q = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, h: 0, n: 0, c: b.c, s: b.s }; m.set(k, q); }
       q.x0 = Math.min(q.x0, b.x0); q.x1 = Math.max(q.x1, b.x1); q.z0 = Math.min(q.z0, b.z0); q.z1 = Math.max(q.z1, b.z1); q.h += b.h; q.n++; }
     for (const q of m.values()) { q.h = (q.h / q.n) * (lod === 2 ? 0.8 : 1); boxes.push(q); } }
   const pos = [], col = [], C = new THREE.Color();
   const quad = (a, b, cc, d, color) => { pos.push(...a, ...b, ...cc, ...a, ...cc, ...d); for (let i = 0; i < 6; i++) col.push(color.r, color.g, color.b); };
   for (const b of boxes) {
-    const { x0, x1, z0, z1, h } = b; C.setHex(WALL[b.c % WALL.length]);
+    const { x0, x1, z0, z1, h } = b; C.setHex(b.s ? b.s.wall : WALL[b.c % WALL.length]);
     quad([x0, 0, z1], [x1, 0, z1], [x1, h, z1], [x0, h, z1], C); quad([x1, 0, z0], [x0, 0, z0], [x0, h, z0], [x1, h, z0], C);
     quad([x1, 0, z1], [x1, 0, z0], [x1, h, z0], [x1, h, z1], C); quad([x0, 0, z0], [x0, 0, z1], [x0, h, z1], [x0, h, z0], C);
-    C.setHex(ROOF[b.c % ROOF.length]); quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], C);
+    C.setHex(b.s ? b.s.rcol : ROOF[b.c % ROOF.length]); quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], C);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
   return g;
 }
 function build(c, lod) {
   if (c.lod === lod) return; dispose(c);
-  mat = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  mat = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   c.mesh = new THREE.Mesh(geometry(c, lod), mat); c.mesh.castShadow = lod === 0 && S.tier === 'high'; c.mesh.receiveShadow = lod === 0; c.lod = lod; ST.group.add(c.mesh);
-  if (lod === 0) for (const b of c.list) { const s = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, stream: true }; c.solids.push(s); S.solids.push(s); }
+  if (lod === 0) for (const b of c.list) { if (b.pts) continue;   // v15.5: real outlines are already solid (FW.build.bldgHit)
+    const s = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, stream: true }; c.solids.push(s); S.solids.push(s); }
 }
 function dispose(c) {
   if (c.mesh) { c.mesh.geometry.dispose(); if (c.mesh.parent) c.mesh.parent.remove(c.mesh); c.mesh = null; }

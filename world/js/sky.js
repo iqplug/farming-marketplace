@@ -49,7 +49,10 @@ sky.init = (scene, renderer) => {
 };
 /* real weather (Open-Meteo via api/world.php?action=weather): clouds dim the sun, rain falls around you, haze shortens the view */
 sky.weather = { kind: 'clear', cloud: 0, rain: 0 };
-sky.setWeather = (w) => { sky.weather = w ? { kind: w.kind || 'clear', cloud: Math.min(100, +w.cloud || 0) / 100, rain: w.kind === 'storm' ? 1 : w.kind === 'rain' ? Math.min(1, 0.35 + (+w.rain_mm || 0) / 6) : 0, temp: w.temp_c } : { kind: 'clear', cloud: 0, rain: 0 }; if (sky.rainPts) sky.rainPts.visible = sky.weather.rain > 0; };
+sky.setWeather = (w) => { sky.weather = w ? { kind: w.kind || 'clear', cloud: Math.min(100, +w.cloud || 0) / 100, rain: w.kind === 'storm' ? 1 : w.kind === 'rain' ? Math.min(1, 0.35 + (+w.rain_mm || 0) / 6) : 0, temp: w.temp_c,
+    // v15.5: real wind (km/h, the direction it blows FROM, degrees from north) → a drift vector in metres/second in world axes (north = -z)
+    wind: w.wind_kmh != null ? (() => { const v = (+w.wind_kmh) / 3.6, b = (((+w.wind_dir || 0) + 180) * Math.PI) / 180; return { x: Math.sin(b) * v, z: -Math.cos(b) * v }; })() : { x: 0, z: 0 },
+    vis: w.visibility_m != null ? +w.visibility_m : null } : { kind: 'clear', cloud: 0, rain: 0 }; if (sky.rainPts) sky.rainPts.visible = sky.weather.rain > 0; };
 sky.initRain = (scene) => { const n = 2600, pos = new Float32Array(n * 6), r = FW.rng(9); for (let i = 0; i < n; i++) { const x = (r() - 0.5) * 70, y = r() * 30, z = (r() - 0.5) * 70; pos.set([x, y, z, x + 0.05, y - 0.7, z], i * 6); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sky.rainPts = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xaabbcc, transparent: true, opacity: 0.45, depthWrite: false })); sky.rainPts.frustumCulled = false; sky.rainPts.visible = false; scene.add(sky.rainPts); };
 sky.setCity = (city, biome) => { sky.city = city; sky.biome = biome; sky.haze = biome === 'desert' ? 0.9 : biome === 'savanna' ? 0.6 : 0.35; };
@@ -68,8 +71,8 @@ sky.update = (dt, focus) => {
   const hor = C(0x0d1428).lerp(C(sky.biome === 'desert' ? 0xe3d3b0 : 0xb7d6ee), day).lerp(C(0xff9a4d), twi * 0.75);
   sky.uni.top.value.copy(top); sky.uni.hor.value.copy(hor); sky.uni.sunCol.value.copy(C(0xfff1c8).lerp(C(0xff7a2e), twi)).multiplyScalar(day > 0 ? 1 : 0);
   if (W.cloud > 0.3 || W.rain) { const grey = C(0x8a96a3).multiplyScalar(0.35 + 0.65 * day); sky.uni.top.value.lerp(grey, Math.min(0.85, W.cloud * 0.7 + W.rain * 0.3)); sky.uni.hor.value.lerp(grey, Math.min(0.8, W.cloud * 0.6 + W.rain * 0.3)); }
-  sky.fog.color.copy(sky.uni.hor.value).lerp(C(0x0a1020), sky.night * 0.5); sky.fog.near = W.kind === 'haze' ? 30 : 70; sky.fog.far = (360 - sky.haze * 120 - sky.night * 80) * (W.kind === 'haze' ? 0.45 : W.rain ? 0.7 : 1);
-  if (sky.rainPts && sky.rainPts.visible) { const p = sky.rainPts.geometry.attributes.position, a = p.array, f2 = focus || { x: 0, z: 0 }; for (let i = 0; i < a.length; i += 6) { a[i + 1] -= dt * 22; a[i + 4] -= dt * 22; if (a[i + 1] < 0) { a[i + 1] += 30; a[i + 4] += 30; } } p.needsUpdate = true; sky.rainPts.position.set(f2.x, 0, f2.z); sky.rainPts.material.opacity = 0.25 + 0.35 * W.rain; }
+  sky.fog.color.copy(sky.uni.hor.value).lerp(C(0x0a1020), sky.night * 0.5); sky.fog.near = W.kind === 'haze' ? 30 : 70; sky.fog.far = (360 - sky.haze * 120 - sky.night * 80) * (W.kind === 'haze' ? 0.45 : W.rain ? 0.7 : 1); if (W.vis != null && W.vis < 8000) { sky.fog.far = Math.min(sky.fog.far, Math.max(70, W.vis * 0.09)); sky.fog.near = Math.min(sky.fog.near, sky.fog.far * 0.3); }   // v15.5 real visibility (harmattan dust)
+  if (sky.rainPts && sky.rainPts.visible) { const wd = W.wind || { x: 0, z: 0 }; sky.rainPts.rotation.set(FW.clamp(-wd.z / 22, -0.5, 0.5), 0, FW.clamp(wd.x / 22, -0.5, 0.5));  const p = sky.rainPts.geometry.attributes.position, a = p.array, f2 = focus || { x: 0, z: 0 }; for (let i = 0; i < a.length; i += 6) { a[i + 1] -= dt * 22; a[i + 4] -= dt * 22; if (a[i + 1] < 0) { a[i + 1] += 30; a[i + 4] += 30; } } p.needsUpdate = true; sky.rainPts.position.set(f2.x, 0, f2.z); sky.rainPts.material.opacity = 0.25 + 0.35 * W.rain; }
   // lights
   const sunUp = el > -1;
   const dim = 1 - 0.55 * W.cloud * (W.kind === 'partly' ? 0.4 : 1) - 0.2 * W.rain;
@@ -84,7 +87,7 @@ sky.update = (dt, focus) => {
   sky.dome.scale.setScalar(kf); sky.stars.scale.setScalar(kf); if (FW.scene && !FW.scene.background) FW.scene.background = sky.fog.color;
   sky.moon.position.set(-dir.x * 440 * kf, Math.max(30, -dir.y * 440 * kf), -dir.z * 440 * kf); sky.moon.visible = el < 2; sky.moon.material.opacity = 1;
   sky.stars.material.opacity = FW.clamp(sky.night * 1.3 - 0.1, 0, 1); sky.group.position.set(f.x, 0, f.z);
-  for (const c of sky.clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 420) c.position.x = -420; c.material.opacity = 0.15 + 0.5 * day; c.material.color.copy(tmp.set(0xffffff).lerp(C(0x394466), sky.night).lerp(C(0xffb88a), twi * 0.6)); }
+  for (const c of sky.clouds) { const wd = W.wind; if (wd && (wd.x || wd.z)) { c.position.x += wd.x * dt * 3; c.position.z += wd.z * dt * 3; if (c.position.z > 420) c.position.z = -420; if (c.position.z < -420) c.position.z = 420; if (c.position.x < -420) c.position.x = 420; } else c.position.x += c.userData.v * dt; if (c.position.x > 420) c.position.x = -420; c.material.opacity = 0.15 + 0.5 * day; c.material.color.copy(tmp.set(0xffffff).lerp(C(0x394466), sky.night).lerp(C(0xffb88a), twi * 0.6)); }
   // night-time emissive things (windows, lanterns, lamp posts)
   const glow = FW.clamp(sky.night * 1.4, 0, 1);
   for (const m of sky.emissive) m.emissiveIntensity = (m.userData.base || 1) * glow;

@@ -36,6 +36,15 @@ try {
     echo "[" . date('Y-m-d H:i:s') . "] IQPScore recomputed for {$n} sellers.\n";
 } catch (\Throwable $e) { error_log('cron iqpscore: ' . $e->getMessage()); }
 
+// ── v15.5 Farm World: refresh live OpenStreetMap building detail for up to 3 cities a day (missing or 30+ days old) ──
+try {
+    foreach (\IqpBox\Services\OsmDetailService::stale(3) as $slug) {
+        $ok = \IqpBox\Services\OsmDetailService::refresh($slug);
+        echo "[" . date('Y-m-d H:i:s') . "] Farm World map detail for {$slug}: " . ($ok ? 'updated' : 'not available now') . ".\n";
+        sleep(10);   // be gentle with the public Overpass service
+    }
+} catch (\Throwable $e) { error_log('cron osm detail: ' . $e->getMessage()); }
+
 echo "[" . date('Y-m-d H:i:s') . "] Done. No prices were auto-generated (real data only).\n";
 
 // ── NIGHTLY LEDGER RECONCILIATION (0-drift) ──

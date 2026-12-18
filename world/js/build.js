@@ -283,30 +283,37 @@ function realLayer(W, tile, ox, oz, core) {
   const flat = (polys, mat, y) => { const pos = []; for (const p of polys) { const pts = p.map(([x, z]) => new THREE.Vector2(x + ox, z + oz)); if (pts.some((v) => inCore(v.x, v.y))) continue; let tris; try { tris = THREE.ShapeUtils.triangulateShape(pts, []); } catch (_) { continue; }
     for (const t of tris) for (const k of t) pos.push(pts[k].x, 0, pts[k].y); } mk(pos, null, mat, y); };
   flat(tile.water || [], std({ color: 0x2f6f8f, roughness: 0.15, metalness: 0.3, side: THREE.DoubleSide }), 0.02); flat(tile.parks || [], std({ map: T.ground('tropical'), roughness: 1, side: THREE.DoubleSide }), 0.012);
-  // buildings: walls tiled with one window bay per 3.2 m × one storey per 3.3 m, flat roofs; all merged
-  const wp = [], wuv = [], wc = [], fp = [], fc = [], r = rng(tile.buildings.length + 7);
-  let n = 0;
-  const farList = [];   // v4: buildings beyond the near town go to the streaming layer (stream.js)
-  for (const b of tile.buildings) {
+  // v15.5 buildings: real outlines; height and roof from OpenStreetMap detail (world/tiles/live, fetched on the server) where mapped,
+  // otherwise worked out from the building's type and size (FW.bldg.spec). Near town in full detail with window bays; farther out
+  // the streaming layer draws the same shapes in plain colour. Every building is solid, out to the edge of the walkable town.
+  const list = (tile.detail && tile.detail.buildings && tile.detail.buildings.length) ? tile.detail.buildings : tile.buildings;
+  const out = FW.bldg.buffers(true), farList = [], RB = (FW.BOUND && FW.BOUND.x1) || 1200;
+  let n = 0, nEst = 0, nMeasured = 0; B.named = [];
+  for (const b of list) {
     const pts = b.p.map(([x, z]) => [x + ox, z + oz]); if (pts.length < 3 || pts.some(([x, z]) => inCore(x, z, 1))) continue;
-    if (pts.some(([x, z]) => far(x, z)) || n >= 2600) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-      if (x1 - x0 < 120 && z1 - z0 < 120) farList.push({ x0, x1, z0, z1, h: (b.l || (b.h ? Math.max(1, Math.round(b.h / 3.3)) : 1 + (farList.length % 3))) * 3.3, c: farList.length }); continue; }
-    ++n;
-    const fl = b.l || (b.h ? Math.max(1, Math.round(b.h / 3.3)) : 1 + Math.floor(Math.pow(r(), 2) * 3)), H = fl * 3.3, col = COL.set(PAINT[Math.floor(r() * PAINT.length)]).clone();
-    // orientation: make the ring counter-clockwise (seen from above) so walls face outwards
-    let area = 0; for (let i = 0; i < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[(i + 1) % pts.length]; area += x0 * z1 - x1 * z0; } if (area > 0) pts.reverse();
-    for (let i = 0; i < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[(i + 1) % pts.length], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.2) continue; const u = Math.max(1, Math.round(L / 3.2));
-      wp.push(x0, 0, z0, x1, 0, z1, x1, H, z1, x0, 0, z0, x1, H, z1, x0, H, z0); wuv.push(0, 0, u, 0, u, fl, 0, 0, u, fl, 0, fl); for (let k = 0; k < 6; k++) wc.push(col.r, col.g, col.b); }
-    let tris; try { tris = THREE.ShapeUtils.triangulateShape(pts.map(([x, z]) => new THREE.Vector2(x, z)), []); } catch (_) { tris = []; }
-    const rc = COL.set(0x8d8a84).clone().lerp(col, 0.25); for (const t of tris) for (const k of t) { fp.push(pts[k][0], H, pts[k][1]); fc.push(rc.r, rc.g, rc.b); }
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-    addBldg(pts, x0, x1, z0, z1); B.buildings.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, nz: 1, nx: 0 }); }
-  if (wp.length) { const g2 = geo(new THREE.BufferGeometry()); g2.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2)); g2.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3)); g2.computeVertexNormals();
-    const bt = T.bay(), mt = bt.map.clone(), et = bt.emissiveMap.clone(); for (const t of [mt, et]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; B.texs.push(t); }
-    const m = std({ map: mt, emissiveMap: et, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }, true); m.userData.base = 1.1; FW.sky.emissive.push(m);
-    const mesh = new THREE.Mesh(g2, m); mesh.castShadow = mesh.receiveShadow = true; W.add(mesh); }
-  if (fp.length) { const g2 = geo(new THREE.BufferGeometry()); g2.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); g2.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3)); g2.computeVertexNormals();
-    const mesh = new THREE.Mesh(g2, std({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }, true)); mesh.receiveShadow = true; W.add(mesh); }
+    if (x1 - x0 > 160 || z1 - z0 > 160) continue;   // a mis-mapped giant outline
+    const sp = FW.bldg.spec(b, pts); if (sp.est) nEst++; else nMeasured++;
+    if (b.n) B.named.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: sp.H + sp.rise, n: b.n, t: b.t, u: b.u });
+    if (Math.abs((x0 + x1) / 2) < RB + 40 && Math.abs((z0 + z1) / 2) < RB + 40) addBldg(pts, x0, x1, z0, z1);
+    if (pts.some(([x, z]) => far(x, z)) || n >= 3200) { farList.push({ x0, x1, z0, z1, h: sp.H, pts, s: sp, c: farList.length }); continue; }
+    ++n; FW.bldg.emit(pts, sp, out);
+    B.buildings.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, nz: 1, nx: 0 }); }
+  B.heightStats = { measured: nMeasured, estimated: nEst, detail: !!(tile.detail && tile.detail.buildings && tile.detail.buildings.length), at: tile.detail && tile.detail.at };
+  { const bt = T.bay(), mt = bt.map.clone(), et = bt.emissiveMap.clone(); for (const t of [mt, et]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; B.texs.push(t); }
+    const wm = std({ map: mt, emissiveMap: et, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }, true); wm.userData.base = 1.1; FW.sky.emissive.push(wm);
+    const rm = std({ vertexColors: true, roughness: 0.72, metalness: 0.18, side: THREE.DoubleSide }, true);
+    for (const m of FW.bldg.meshes(out, wm, rm, geo)) W.add(m); }
+  // black plastic water tanks on flat roofs, minarets beside domes
+  if (out.tanks.length) { const im = inst(unitCyl, std({ color: 0x1d1f22, roughness: 0.6 }), out.tanks.length); out.tanks.forEach(([x, y, z], i) => put(im, i, x, y + 0.75, z, 0.75, 1.5, 0.75)); im.castShadow = true; im.instanceMatrix.needsUpdate = true; W.add(im); }
+  if (out.minarets.length) { const n2 = out.minarets.length, sh = inst(unitCyl, std({ color: 0xf2efe6 }), n2), cap = inst(geo(new THREE.ConeGeometry(1, 1, 10)), std({ color: 0x3e8a5a }), n2);
+    out.minarets.forEach(([x, y, z], i) => { put(sh, i, x, (y + 9) / 2, z, 0.9, y + 9, 0.9); put(cap, i, x, y + 9 + 1.2, z, 1.1, 2.4, 1.1); }); sh.castShadow = true; sh.instanceMatrix.needsUpdate = cap.instanceMatrix.needsUpdate = true; W.add(sh, cap); }
+  // trees mapped in OpenStreetMap stand where they really are
+  if (tile.detail && tile.detail.trees && tile.detail.trees.length) { const pts = tile.detail.trees.map(([x, z]) => [x + ox, z + oz]).filter(([x, z]) => !far(x, z) && !inCore(x, z, 2) && !B.inBldg(x, z, 0.5));
+    if (pts.length) { const tr = inst(unitCyl, std({ color: 0x6b4a2b }), pts.length), cr = inst(unitSph, std({ color: 0x2f7d3a, roughness: 1 }), pts.length), r2 = rng(pts.length);
+      pts.forEach(([x, z], i) => { const h = 4 + r2() * 4, w = 2.6 + r2() * 2; put(tr, i, x, h / 2, z, 0.22, h, 0.22); put(cr, i, x, h + 0.6, z, w, w * 0.7, w, r2() * 6); }); tr.castShadow = cr.castShadow = true; tr.instanceMatrix.needsUpdate = cr.instanceMatrix.needsUpdate = true; W.add(tr, cr);
+      S.treeSpots = (S.treeSpots || []).concat(pts); } }
+  B.places = ((tile.detail && tile.detail.places) || []).map((q) => ({ x: q.x + ox, z: q.z + oz, n: q.n, k: q.k }));
   if (FW.stream) FW.stream.load(W, farList, tile.radius || 700);
   return n;
 }
@@ -371,7 +378,7 @@ B.setLive = (id, on) => { const g = S.stallObjs && S.stallObjs[id]; if (!g) retu
   if (on && !g.userData.live) { const sp = T.labelSprite('● LIVE · seller here', null, 0.45, { bg: 'rgba(22,163,74,.95)', fg: '#ffffff' }); B.badge(g, 'live', sp); g.userData.live = sp; }
   else if (!on && g.userData.live) { B.badge(g, 'live', null); g.userData.live = null; } };
 B.dispose = () => { if (B.world) { FW.scene.remove(B.world); B.world.traverse((o) => { if (o.material && o.material.dispose && !o.material.userData.keep) o.material.dispose(); }); }
-  B.geos.forEach((g) => g.dispose()); B.texs.forEach((t) => t.dispose()); B.mats.forEach((m) => m.dispose()); B.geos = []; B.texs = []; B.mats = []; B.anim = []; B.matCache = new Map(); FW.sky.emissive = []; FW.sky.lamps = []; };
+  B.geos.forEach((g) => g.dispose()); B.texs.forEach((t) => t.dispose()); B.mats.forEach((m) => m.dispose()); B.geos = []; B.texs = []; B.mats = []; B.anim = []; B.matCache = new Map(); B.named = []; B.places = []; B.heightStats = null; FW.sky.emissive = []; FW.sky.lamps = []; };
 B.buildCity = (c) => {
   if (FW.stream) FW.stream.reset();
   B.dispose(); const scene = FW.scene, W = (B.world = new THREE.Group()); scene.add(W);
@@ -480,7 +487,7 @@ B.buildCity = (c) => {
   const parkG = T.ground(biome === 'desert' ? 'savanna' : biome).clone(); parkG.repeat.set(30, 10); parkG.needsUpdate = true; B.texs.push(parkG);
   const lawn = new THREE.Mesh(geo(new THREE.PlaneGeometry(2 * XE - 60, 70)), std({ map: parkG, roughness: 1 })); lawn.rotation.x = -Math.PI / 2; lawn.position.set(0, 0.03, 96); lawn.receiveShadow = true; W.add(lawn);
   // far skyline ring (cheap boxes beyond the playable area)
-  { const r2 = rng(c.id * 17 + 3), n = 160, far = inst(unitBox, std({ color: 0xffffff, roughness: 1 }), n); for (let i = 0; i < n; i++) { const a = r2() * 6.283, d = 330 + r2() * 160, hh = 6 + Math.pow(r2(), 2) * 26; put(far, i, Math.cos(a) * d, hh / 2, Math.sin(a) * d * 0.85, 10 + r2() * 14, hh, 10 + r2() * 14, r2() * 3, PAINT[i % PAINT.length]); } far.instanceMatrix.needsUpdate = true; far.instanceColor.needsUpdate = true; W.add(far); }
+  if (!real) { const r2 = rng(c.id * 17 + 3), n = 160, far = inst(unitBox, std({ color: 0xffffff, roughness: 1 }), n); for (let i = 0; i < n; i++) { const a = r2() * 6.283, d = 330 + r2() * 160, hh = 6 + Math.pow(r2(), 2) * 26; put(far, i, Math.cos(a) * d, hh / 2, Math.sin(a) * d * 0.85, 10 + r2() * 14, hh, 10 + r2() * 14, r2() * 3, PAINT[i % PAINT.length]); } far.instanceMatrix.needsUpdate = true; far.instanceColor.needsUpdate = true; W.add(far); }
   // trees: street trees, forecourt shade, civic park, outskirts
   const inBuilding = (x, z) => S.solids.some((q) => q.x0 !== undefined && x > q.x0 - 2 && x < q.x1 + 2 && z > q.z0 - 2 && z < q.z1 + 2);
   const onRoad = (x, z) => roads.some((q) => (q.axis === 'x' ? Math.abs(z - q.c) < q.width / 2 + 1.5 && x > q.from && x < q.to : Math.abs(x - q.c) < q.width / 2 + 1.5 && z > q.from && z < q.to));

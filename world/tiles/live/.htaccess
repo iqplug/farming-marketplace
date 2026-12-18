@@ -1,0 +1,9 @@
+# v15.5 Farm World live OpenStreetMap detail: serve the .json files, hide the fetch bookkeeping
+<FilesMatch "\.(lock|fail|tmp)$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+  <FilesMatch "\.json$">
+    Header set Cache-Control "public, max-age=86400"
+  </FilesMatch>
+</IfModule>
