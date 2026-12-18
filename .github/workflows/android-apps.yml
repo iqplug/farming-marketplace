@@ -46,9 +46,12 @@ jobs:
         run: npm install --global @bubblewrap/cli@1.28.1
       - name: Point Bubblewrap at the runner's JDK and Android SDK
         run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          # Bubblewrap looks for <sdk>/tools/bin/sdkmanager; the runner has it under cmdline-tools/latest
+          [ -e "$SDK/tools/bin/sdkmanager" ] || sudo ln -sfn "$SDK/cmdline-tools/latest" "$SDK/tools"
           mkdir -p ~/.bubblewrap
-          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "${ANDROID_SDK_ROOT:-$ANDROID_HOME}" > ~/.bubblewrap/config.json
-          yes | "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$SDK" > ~/.bubblewrap/config.json
+          yes | "$SDK/tools/bin/sdkmanager" --licenses > /dev/null || true
       - name: Signing key
         id: key
         env:
