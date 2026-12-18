@@ -59,10 +59,18 @@ def test_login_wrong_password_shows_alert(page):
     expect(page.get_by_role("alert")).to_contain_text("Invalid email or password")
 
 def test_login_success_goes_to_dashboard(page):
+    """v15.3: on a new device the emailed code comes after the password, then the dashboard."""
+    import time
+    from conftest import mailed_code
     page.goto(BASE + "/login", wait_until="networkidle")
     page.get_by_label("Email Address").fill(BUYER)
     page.get_by_label("Password").fill(PASS)
+    t0 = time.time()
     page.get_by_role("button", name=re.compile("Sign In")).click()
+    box = page.locator("[data-login=code]")
+    expect(box).to_be_visible(timeout=10000)
+    box.get_by_role("textbox").first.fill(mailed_code(BUYER, t0))
+    box.get_by_role("button", name=re.compile("Sign In")).click()
     expect(page.get_by_text("Your dashboard")).to_be_visible(timeout=10000)
 
 def test_login_button_shows_busy_state(page):

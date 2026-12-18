@@ -70,7 +70,7 @@ final class SessionManager
 
     public static function regenerate(): void
     {
-        session_regenerate_id(true);
+        if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) session_regenerate_id(true);   // (no session in CLI tests)
         self::touch();
     }
 

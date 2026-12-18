@@ -121,6 +121,7 @@ const ProductExtras = ({ p }) => {
             React.createElement("h2", { style: { fontSize: 18, margin: "4px 0" } }, "🌾 The farm"),
             React.createElement("p", { style: { margin: "0 0 6px" } }, farm.name + "'s farm in " + farm.lga + ", " + farm.state + " · grows " + farm.crops + (farm.harvest_months.length ? " · harvests in " + farm.harvest_months.map((m) => MONTHS[m - 1]).join(", ") : "")),
             farm.about ? React.createElement("p", { style: { margin: "0 0 6px", color: "var(--muted)" } }, farm.about) : null,
+            farm.journey ? React.createElement("a", { className: "btn btn-o btn-sm", href: "/farm/" + farm.seller_id, style: { margin: "0 0 8px", display: "inline-flex" } }, "🎬 " + farm.name + "'s farm journey") : null,
             graded ? React.createElement("p", { style: { margin: "0 0 6px" } }, graded + " lots graded: " + g.A + " A, " + g.B + " B, " + g.C + " C") : null,
             farm.photos.length ? React.createElement("div", { style: { display: "flex", gap: 8, overflowX: "auto" } }, farm.photos.map((ph) => React.createElement("img", { onError: (e) => { e.currentTarget.style.display = "none"; }, key: ph.id, src: "/" + ph.path, alt: ph.caption || "Farm photo", loading: "lazy", style: { width: 160, height: 110, objectFit: "cover", borderRadius: 8 } }))) : null) : null);
 };

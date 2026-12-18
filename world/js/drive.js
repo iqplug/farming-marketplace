@@ -17,7 +17,8 @@ function nearestParked(maxD = 4) {
   for (const v of (FW.life && FW.life.parked) || []) { if (!v.parent || v.userData.driven || !v.userData.drivable) continue; const d = Math.hypot(v.position.x - S.me.x, v.position.z - S.me.z); if (d < bd) { bd = d; best = v; } }
   return best;
 }
-D.near = () => !D.on && !!nearestParked();
+const indoors = () => !!(FW.homes && (FW.homes.inside || FW.homes.entering));
+D.near = () => !D.on && !indoors() && !!nearestParked();
 
 /** A point is blocked if it is inside a wall, kerb, stall or post (the same solids people walk around). */
 function hitsSolid(x, z, r) {
@@ -40,6 +41,7 @@ function personAhead(x, z, h, dist) {
 function warn(msg) { const now = performance.now(); if (now - D.lastWarn > 3500) { D.lastWarn = now; FW.toast(msg); } }
 
 D.enter = () => {
+  if (indoors()) return false;   // v15.3: never drive from inside a building (the street is hidden there)
   const v = nearestParked(); if (!v) { FW.toast('Walk up to a parked car, danfo, keke or okada to drive it.'); return false; }
   D.on = true; D.car = v; D.kind = v.userData.kind || 'car'; D.speed = 0; D.h = v.rotation.y; v.userData.driven = true;
   if (v.userData.solid) { const i = S.solids.indexOf(v.userData.solid); if (i >= 0) S.solids.splice(i, 1); }

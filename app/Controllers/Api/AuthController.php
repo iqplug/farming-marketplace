@@ -2,6 +2,8 @@
 
 namespace IqpBox\Controllers\Api;
 
+use IqpBox\Services\LoginVerifyService as LV;
+
 use IqpBox\Http\ApiErrorCode;
 use IqpBox\Middleware\JsonResponse;
 use IqpBox\Services\AuthService;
@@ -36,6 +38,11 @@ final class AuthController
                 'phone_send' => $this->phoneSend(),
                 'phone_verify' => $this->phoneVerify(),
                 'sms_2fa' => $this->smsTwoFactor(),
+                'verify_state' => JsonResponse::success(['verify' => LV::state((int)$this->signedIn()['id'])]),
+                'verify_method' => $this->verifyMethod(),
+                'verify_app_start' => JsonResponse::success(LV::appStart((int)$this->signedIn()['id'])),
+                'verify_app_confirm' => $this->verifyAppConfirm(),
+                'verify_forget' => $this->verifyForget(),
                 'register' => $this->register(),
                 'logout' => $this->logout(),
                 'forgot', 'forgot_password' => $this->forgot(),
@@ -45,7 +52,7 @@ final class AuthController
                 default => JsonResponse::failure('Unknown action.', 400, [], ApiErrorCode::UNKNOWN_ACTION),
             };
         } catch (\IqpBox\Services\NeedsCodeException $e) {
-            JsonResponse::success(['need_code' => true, 'sent_to' => $e->sentTo, 'message' => $e->getMessage(), 'csrf_token' => csrfToken()]);
+            JsonResponse::success(['need_code' => true, 'sent_to' => $e->sentTo, 'method' => $e->method, 'message' => $e->getMessage(), 'csrf_token' => csrfToken()]);
         } catch (\DomainException $e) {
             JsonResponse::failure($e->getMessage(), 400, [], ApiErrorCode::VALIDATION_FAILED);
         } catch (\InvalidArgumentException $e) {
@@ -128,6 +135,29 @@ final class AuthController
         $u = $this->signedIn();
         $this->auth->confirmPhone((int)$u['id'], (string)($_POST['code'] ?? ''), (string)($u['role'] ?? ''));
         JsonResponse::success(['phone' => $this->auth->phoneState((int)$u['id']), 'message' => 'Phone number confirmed.']);
+    }
+
+    // ── v15.3 login verification settings (Dashboard → Account → Sign-in security) ──
+    private function verifyMethod(): void
+    {
+        $u = $this->signedIn();
+        LV::setMethod((int)$u['id'], (string)($_POST['method'] ?? ''), (string)($_POST['password'] ?? ''));
+        JsonResponse::success(['verify' => LV::state((int)$u['id']), 'message' => 'Saved.']);
+    }
+
+    private function verifyAppConfirm(): void
+    {
+        $u = $this->signedIn();
+        LV::appConfirm((int)$u['id'], (string)($_POST['code'] ?? ''));
+        JsonResponse::success(['verify' => LV::state((int)$u['id']), 'message' => 'Authenticator app is set up. You will use it for sign-in codes.']);
+    }
+
+    private function verifyForget(): void
+    {
+        $u = $this->signedIn();
+        $id = (int)($_POST['device'] ?? 0);
+        LV::forget((int)$u['id'], $id ?: null);
+        JsonResponse::success(['verify' => LV::state((int)$u['id']), 'message' => $id ? 'That device will be asked for a code next time.' : 'Every device will be asked for a code next time.']);
     }
 
     private function smsTwoFactor(): void

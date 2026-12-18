@@ -16,9 +16,16 @@ ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshade
 SHOTS = os.environ.get('SHOTS')
 
 def login(pg, email):
-    pg.evaluate("""async (email) => { const m = await (await fetch('/api/auth.php?action=me', { credentials: 'same-origin' })).json();
+    import time
+    sys.path.insert(0, os.path.join(ROOT, 'tests', 'e2e'))
+    from conftest import mailed_code
+    t0 = time.time()
+    r = pg.evaluate("""async (email) => { const m = await (await fetch('/api/auth.php?action=me', { credentials: 'same-origin' })).json();
         const fd = new FormData(); fd.append('action', 'login'); fd.append('email', email); fd.append('password', 'LocalTestPass123!'); fd.append('csrf_token', m.csrf_token);
-        const j = await (await fetch('/api/auth.php', { method: 'POST', body: fd, credentials: 'same-origin' })).json(); FW.S.user = j.user; }""", email)
+        const j = await (await fetch('/api/auth.php', { method: 'POST', body: fd, credentials: 'same-origin' })).json(); if (j.user) FW.S.user = j.user; return j; }""", email)
+    if r.get('need_code'):   # v15.3: a new device enters the emailed sign-in code
+        pg.evaluate("""async ([c, t]) => { const fd = new FormData(); fd.append('action', 'login_code'); fd.append('code', c); fd.append('csrf_token', t);
+            const j = await (await fetch('/api/auth.php', { method: 'POST', body: fd, credentials: 'same-origin' })).json(); if (j.user) FW.S.user = j.user; }""", [mailed_code(email, t0), r.get('csrf_token', '')])
     pg.evaluate("async () => { const j = await (await fetch('/api/world.php?action=bootstrap', { credentials: 'same-origin' })).json(); if (j.csrf_token) FW.S.csrf = j.csrf_token; if (j.user) FW.S.user = j.user; }")
 
 def wait(pg, js, ms=8000):
@@ -81,6 +88,14 @@ with sync_playwright() as p:
     pg.keyboard.press('KeyF'); wait(pg, "() => !FW.homes.inside", 3000)
     out = pg.evaluate("() => ({ inside: !!FW.homes.inside, shown: FW.build.world.visible, d: Math.hypot(FW.S.me.x - FW.homes.mine.ox, FW.S.me.z - FW.homes.mine.oz), solids: FW.S.solids.length })")
     check('the door takes you back out to the street', not out['inside'] and out['shown'] and out['d'] < 3 and out['solids'] > 50, out)
+    # owner, 18 Dec: pressing Drive while the door fades in left the player "indoors" in an empty sky
+    race = pg.evaluate("""async () => { const H = FW.homes, d = H.mine; FW.S.me.x = d.ox; FW.S.me.z = d.oz; await new Promise(r => setTimeout(r, 300)); H.update();
+        H.enter(d); FW.drive.enter(); await new Promise(r => setTimeout(r, 1200));
+        const res = { inside: !!H.inside, driving: !!FW.drive.on, shown: FW.build.world.visible }; if (FW.drive.on) FW.drive.exit(); if (H.inside) H.exit(true); return res; }""")
+    check('Drive pressed during the door fade never leaves you indoors and driving', not (race['inside'] and race['driving']) and (race['inside'] or race['shown']), race)
+    indrive = pg.evaluate("""async () => { const H = FW.homes, d = H.mine; FW.S.me.x = d.ox; FW.S.me.z = d.oz; H.update(); H.enter(d); await new Promise(r => setTimeout(r, 1200));
+        const ok = FW.drive.enter() === false && !FW.drive.on && !FW.drive.near(); H.exit(true); await new Promise(r => setTimeout(r, 400)); return ok; }""")
+    check('inside a building you cannot start driving', indrive, indrive)
 
     # a shop along the street
     kinds = pg.evaluate("() => { const r = {}; for (const d of FW.homes.doors) r[d.kind] = (r[d.kind] || 0) + 1; return r; }")
@@ -106,7 +121,7 @@ with sync_playwright() as p:
         pg.evaluate("() => { const d = FW.trade.desks[0]; FW.S.me.x = d.x; FW.S.me.z = d.z + 14; FW.S.me.ry = Math.PI; FW.cam.yaw = Math.PI; }"); pg.wait_for_timeout(1500)
         pg.screenshot(path=SHOTS + '/desk_real.jpg', type='jpeg', quality=80)
     # ── C · live IQP Riders on the real streets (owner, 18 Dec: "show movement of our rider agent activities on the 3d") ──
-    SETUP = """foreach ([['t-w-rider1@test.local','Kunle Bike','bike',7.3790,3.9480],['t-w-rider2@test.local','Musa Truck','truck',7.3760,3.9500]] as [$e,$n,$v,$la,$lo]) {
+    SETUP = """\\DB::run("UPDATE riders SET online=0"); foreach ([['t-w-rider1@test.local','Kunle Bike','bike',7.3790,3.9480],['t-w-rider2@test.local','Musa Truck','truck',7.3760,3.9500]] as [$e,$n,$v,$la,$lo]) {
         $u = \\DB::fetch('SELECT id FROM users WHERE email=?', [$e]); $id = $u ? (int)$u['id'] : (int)\\DB::insert("INSERT INTO users (name,email,password,role,status,verified) VALUES (?,?,'x','buyer','active',1)", [$n, $e]);
         \\DB::run('DELETE FROM riders WHERE user_id=?', [$id]);
         \\DB::run("INSERT INTO riders (user_id,status,nin_enc,nin_last4,id_photo,selfie,vehicle,state,online,lat,lng,loc_at) VALUES (?,'approved','x','1','a','b',?,'Oyo',1,?,?,NOW())", [$id, $v, $la, $lo]); }"""

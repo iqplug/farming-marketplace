@@ -1,5 +1,33 @@
 # Changelog
 
+## v15.3 · Sign-in codes, seller farm journeys, new rider app look, Farm World fix (18 December 2026)
+
+- **Sign-in codes on new devices.** After the password, a phone or computer not used for this account in the last 30
+  days enters a 6-digit code. By default it is **emailed**; in Dashboard → Account → Sign-in security a person can switch
+  to an **authenticator app** (Google Authenticator, Microsoft Authenticator…; QR code or key, secret stored encrypted
+  with APP_KEY, a code cannot be used twice) or, with a confirmed phone, a **text message**. "Remember this device for
+  30 days" (only a hash of the device token is stored); remembered devices can be listed and forgotten; a new password
+  forgets them all. Works on iqpbox.com and rider.iqpbox.com. Staff can switch it off in Admin → Settings (for example if
+  email stops working). Admin sign-in keeps its own authenticator step. Migration 041.
+- **Phone optional.** A phone number is no longer needed to sign up, buy or list produce; it is used for alerts,
+  notifications and (if chosen) texted sign-in codes. IQP Riders still confirm their phone, because buyers call them.
+- **Seller farm journey.** Dashboard → Farm journey (and the "My farm journey" quick action): sellers paste links to
+  posts from their own Facebook, Instagram, TikTok, YouTube or X and add their profile pages. Buyers see them on the
+  seller's page **/farm/<id>**, browse all sellers at **/farm** ("Farm journeys" quick action for buyers), and reach them
+  from the farm section of a product page and the seller's Farm World stall. A post loads from the platform only when
+  the buyer taps "Show here" (iframes from hosts allowed in the Content-Security-Policy; TikTok and X added). IQP's own
+  story stays on /journey ("Our story"). Migration 042.
+- **IQP Rider, new look.** Courier-style app: dark header with online status, today's earnings strip, a live map with
+  your position and your stops, a big GO button to go online, order cards (fee, distance, load, pickup → drop-off route),
+  a three-step tracker on each order, earnings with the last 7 days as bars, and a Profile tab (rating, notifications,
+  sign out). All earlier functions are unchanged.
+- **Farm World fix.** Pressing Drive while the door of a building was fading in left you "inside" with the street
+  hidden (an empty sky). Driving now cannot start indoors or during the fade.
+- Directory listings stay off (`Options -Indexes`); the live server was showing a file index of /rider/ because its
+  .htaccess was older than v15.1.
+- Tests: `LoginVerifyTest` (9), `FarmJourneyTest` (3), e2e `test_login_verify.py`, `test_farm_journey.py`, the e2e sign-in
+  helpers now enter the emailed code like a person, two new Farm World checks.
+
 ## v15.2 · Farm World homes and vehicles, live riders in 3D, collect it yourself, trucks, Features page (18 December 2026)
 
 - **Trade Desk off the road.** The desk now stands in the market forecourt and every placement is checked against the

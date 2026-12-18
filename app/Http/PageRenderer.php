@@ -71,6 +71,8 @@ final class PageRenderer
         if ($n === 1 && $first === 'faq') return $this->faq();
         if ($n === 1 && $first === 'prices') return $this->prices();
         if ($n === 2 && $first === 'bag') return $this->bag($seg[1]);
+        if ($n === 2 && $first === 'farm') return $this->farmJourney($seg[1]);
+        if ($n === 1 && $first === 'farm') return $this->page('Farm journeys: farm updates from IQP sellers | IQP Farms', 'Farm updates that IQP sellers share from Facebook, Instagram, TikTok, YouTube and X.', '/farm', '<section class="ssr"><h1>Farm journeys</h1><p>Farm updates that IQP sellers share from their own social media.</p></section>', ['tab' => 'farm', 'arg' => null]);
         if ($n === 2 && $first === 'product') return $this->product($seg[1]);
         if ($n === 1 && $first === 'b2b') return $this->b2b();
         if ($n === 2 && $first === 'rfq') return $this->rfq($seg[1]);
@@ -412,6 +414,23 @@ final class PageRenderer
             . '<p style="font-size:13px">These details are written by the seller. IQP Farms holds your payment in escrow until you confirm delivery.</p></section>';
         $r = $this->page($b['product'] . ' · bag ' . $b['code'] . ' | IQP Farms', 'Where this bag of ' . $b['product'] . ' came from.', '/bag/' . $b['code'], $html, ['tab' => 'bag', 'arg' => $b['code']]);
         $r['noindex'] = true; $r['data'] = ['bag' => $b];
+        return $r;
+    }
+
+    /** v15.3: a seller's farm journey: their farm, their social pages and the posts they chose to show. */
+    private function farmJourney(string $id): array
+    {
+        if (!ctype_digit($id)) return $this->notFound();
+        try { $j = \IqpBox\Services\FarmJourneyService::view((int)$id); } catch (\Throwable $e) { error_log('page farm: ' . $e->getMessage()); $j = null; }
+        if (!$j) return $this->notFound();
+        $f = $j['farm'];
+        $html = '<section class="ssr"><h1>' . $this->e($j['name']) . '\'s farm journey</h1>'
+            . ($f ? '<p>Farm in ' . $this->e($f['lga']) . ', ' . $this->e($f['state']) . '. Grows ' . $this->e($f['crops']) . '.</p>' . ($f['about'] ? '<p>' . $this->e($f['about']) . '</p>' : '') : '')
+            . '<ul>';
+        foreach ($j['posts'] as $p) $html .= '<li><a href="' . $this->e($p['url']) . '" rel="nofollow noopener">' . $this->e($p['label']) . ($p['caption'] ? ': ' . $this->e($p['caption']) : '') . '</a></li>';
+        $html .= '</ul></section>';
+        $r = $this->page($j['name'] . '\'s farm journey | IQP Farms', 'Farm updates from ' . $j['name'] . ', a seller on IQP Farms.', '/farm/' . (int)$id, $html, ['tab' => 'farm', 'arg' => (string)(int)$id]);
+        $r['data'] = ['journey' => $j];
         return $r;
     }
 

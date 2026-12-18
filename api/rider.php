@@ -36,7 +36,7 @@ try {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
         switch ($action) {
             case 'me':
-                $out(['success' => true, 'user' => ['id' => $uid, 'name' => $u['name'] ?? '', 'phone_ok' => \IqpBox\Services\AuthService::phoneNotConfirmed($uid) === null], 'csrf_token' => csrfToken()] + R::me($uid));
+                $out(['success' => true, 'user' => ['id' => $uid, 'name' => $u['name'] ?? '', 'phone_ok' => \IqpBox\Services\AuthService::phoneNotConfirmed($uid) === null], 'csrf_token' => csrfToken(), 'tiles' => R::tiles()] + R::me($uid));
             case 'quote':
                 $out(['success' => true, 'sellers' => R::quoteCart($uid, $num('lat'), $num('lng')), 'settings' => R::settings()]);
             case 'jobs':

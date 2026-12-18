@@ -8,8 +8,8 @@
   const STATES = ['Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu',
     'FCT (Abuja)', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo',
     'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'];
-  const S = { me: null, csrf: '', tab: new URLSearchParams(location.search).get('tab') || 'jobs', pos: null, jobs: [], active: [], trip: null, timer: 0, watch: null, lastSent: 0, confirm: {}, login: {} };
-  if (!['jobs', 'active', 'earn'].includes(S.tab)) S.tab = 'jobs';
+  const S = { me: null, csrf: '', tab: new URLSearchParams(location.search).get('tab') || 'jobs', pos: null, jobs: [], active: [], trip: null, timer: 0, watch: null, lastSent: 0, confirm: {}, login: {}, earn: null, map: null };
+  if (!['jobs', 'active', 'earn', 'me'].includes(S.tab)) S.tab = 'jobs';
   const SITE = location.hostname.startsWith('rider.') ? location.protocol + '//' + location.host.replace(/^rider\./, '') : '';
   const $app = document.getElementById('app'), $tabs = document.getElementById('tabs'), $online = document.getElementById('online'), $toast = document.getElementById('toast');
   const naira = (n) => '₦' + Number(n || 0).toLocaleString('en-NG', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -74,7 +74,7 @@
       S.me = d; S.csrf = d.csrf_token || S.csrf;
     } catch (e) { if (S.me) toast(e.message); S.me = null; }
     render();
-    if (S.me && S.me.rider && S.me.rider.status === 'approved') { await refresh(); if (S.me.rider.online || S.active.length) startOnline(false); }
+    if (S.me && S.me.rider && S.me.rider.status === 'approved') { loadEarn(); await refresh(); if (S.me.rider.online || S.active.length) startOnline(false); }
   }
 
   async function refresh() {
@@ -108,7 +108,7 @@
     clearInterval(S.timer); S.timer = setInterval(() => { if (!document.hidden) refresh(); }, 20000);
     if (navigator.geolocation && S.watch == null) {
       S.watch = navigator.geolocation.watchPosition((p) => {
-        S.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
+        S.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) }; moveMe();
         const busy = S.active.length > 0, gap = busy ? 15000 : 60000;
         if (Date.now() - S.lastSent > gap) {
           S.lastSent = Date.now();
@@ -124,27 +124,75 @@
     clearInterval(S.timer); S.timer = 0; if (S.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(S.watch); S.watch = null;
   }
 
+  // ── map (v15.3) ──────────────────────────────────────────────────────
+  let leafletP = null;
+  const leaflet = () => leafletP || (leafletP = new Promise((ok, bad) => {
+    if (window.L) return ok(window.L);
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/assets/vendor/leaflet/leaflet.css'; document.head.append(css);
+    const sc = document.createElement('script'); sc.src = '/assets/vendor/leaflet/leaflet.js'; sc.onload = () => ok(window.L); sc.onerror = () => { leafletP = null; bad(new Error('map')); }; document.head.append(sc);
+  }));
+  /** Draws a map into el: the rider (blue dot) and stops [{lat,lng,kind:'pick'|'drop',n}]. */
+  function drawMap(el, stops, opts) {
+    leaflet().then((L) => {
+      if (!el.isConnected) return;
+      if (S.map) { try { S.map.remove(); } catch (_) {} S.map = null; }
+      const m = L.map(el, { zoomControl: false, attributionControl: false }); S.map = m;
+      L.control.attribution({ position: 'topright', prefix: false }).addTo(m);
+      const t = (S.me && S.me.tiles) || { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '© OpenStreetMap contributors' };
+      L.tileLayer(t.url, { maxZoom: 19, attribution: t.attribution }).addTo(m);
+      const pts = [];
+      if (S.pos) { S.meMark = L.marker([S.pos.lat, S.pos.lng], { icon: L.divIcon({ className: '', html: '<div class="me-pin"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), keyboard: false, title: 'You' }).addTo(m); pts.push([S.pos.lat, S.pos.lng]); }
+      for (const st of stops || []) {
+        if (st.lat == null) continue;
+        L.marker([st.lat, st.lng], { icon: L.divIcon({ className: '', html: '<div class="stop-pin ' + st.kind + '"><span>' + (st.n || (st.kind === 'pick' ? 'P' : 'D')) + '</span></div>', iconSize: [34, 34], iconAnchor: [17, 34] }), keyboard: false, title: st.kind === 'pick' ? 'Pickup' : 'Drop-off' }).addTo(m);
+        pts.push([st.lat, st.lng]);
+      }
+      if (pts.length > 1) m.fitBounds(L.latLngBounds(pts).pad(0.25), { maxZoom: 16 }); else if (pts.length) m.setView(pts[0], 15); else m.setView([7.3775, 3.947], 12);   // Ibadan until we know where you are
+      if (opts && opts.recenter) opts.recenter.onclick = () => { if (S.pos) m.setView([S.pos.lat, S.pos.lng], 16); else here().then((p) => { if (p) { S.pos = p; m.setView([p.lat, p.lng], 16); moveMe(); } }); };
+    }).catch(() => { el.textContent = ''; el.append(h('p', { class: 'muted pad' }, 'The map could not load. Deliveries still work below.')); });
+  }
+  function moveMe() { if (S.meMark && S.pos) S.meMark.setLatLng([S.pos.lat, S.pos.lng]); }
+
+  // ── earnings summary for the top strip ─────────────────────────────
+  async function loadEarn() { try { S.earn = await get('earnings'); if (S.tab === 'jobs') { const t = document.querySelector('.today'); if (t) t.replaceWith(todayStrip()); } } catch (_) {} }
+  const dayKey = (d) => d.toISOString().slice(0, 10);
+  function sums() {
+    const e = S.earn; if (!e) return null;
+    const today = dayKey(new Date()), weekAgo = Date.now() - 6 * 864e5; let t = 0, tn = 0, w = 0;
+    for (const j of e.jobs || []) { const d = String(j.delivered_at || '').slice(0, 10); if (!d) continue; if (d === today) { t += +j.fee; tn++; } if (new Date(d).getTime() >= weekAgo - 864e5) w += +j.fee; }
+    return { today: t, todayN: tn, week: w, balance: e.balance };
+  }
+  function todayStrip() {
+    const x = sums();
+    return h('div', { class: 'today', 'aria-label': 'Today' },
+      h('div', { class: 'money' }, h('small', null, 'Today'), h('b', null, x ? naira(x.today) : '—')),
+      h('div', null, h('small', null, 'Trips today'), h('b', null, x ? String(x.todayN) : '—')),
+      h('div', { class: 'money' }, h('small', null, 'Balance'), h('b', null, x ? naira(x.balance) : '—')));
+  }
+
   // ── screens ─────────────────────────────────────────────────────────
   function render() {
     S.sig = JSON.stringify([S.tab, S.active, S.jobs, S.me && S.me.rider && S.me.rider.online]);
+    if (S.map) { try { S.map.remove(); } catch (_) {} S.map = null; S.meMark = null; }
     $app.textContent = '';
     $online.textContent = '';
     const r = S.me && S.me.rider;
     if (!S.me) return $app.append(signedOut());
     const outBtn = () => { const b = h('button', { class: 'btn alt small', style: 'margin-top:8px' }, 'Sign out'); b.addEventListener('click', busy(b, null, signOut)); return b; };
-    if (!r || r.status === 'rejected') { $tabs.hidden = true; return $app.append(applyForm(r), outBtn()); }
-    if (r.status === 'applied') { $tabs.hidden = true; return $app.append(waiting(r), outBtn()); }
-    if (r.status === 'suspended') { $tabs.hidden = true; return $app.append(h('div', { class: 'card' }, h('h1', null, 'Your rider account is suspended'), h('p', null, r.reason ? 'Reason: ' + r.reason : ''), h('p', { class: 'muted' }, 'Contact the IQP team from the Help page on iqpbox.com.')), outBtn()); }
-    const sw = h('button', { class: 'switch' + (r.online ? ' on' : ''), 'aria-pressed': r.online ? 'true' : 'false' }, h('span', { class: 'dot' }), r.online ? 'Online' : 'Offline');
+    const padded = (...k) => h('div', { class: 'pad' }, ...k);
+    if (!r || r.status === 'rejected') { $tabs.hidden = true; return $app.append(padded(applyForm(r), outBtn())); }
+    if (r.status === 'applied') { $tabs.hidden = true; return $app.append(padded(waiting(r), outBtn())); }
+    if (r.status === 'suspended') { $tabs.hidden = true; return $app.append(padded(h('div', { class: 'card' }, h('h1', null, 'Your rider account is suspended'), h('p', null, r.reason ? 'Reason: ' + r.reason : ''), h('p', { class: 'muted' }, 'Contact the IQP team from the Help page on iqpbox.com.')), outBtn())); }
+    const sw = h('button', { class: 'status' + (r.online ? ' on' : ''), 'aria-pressed': r.online ? 'true' : 'false', 'aria-label': 'Status: ' + (r.online ? 'online' : 'offline') + ' (tap to switch)' }, h('span', { class: 'dot' }), r.online ? 'Online' : 'Offline');
     sw.addEventListener('click', busy(sw, null, () => setOnline(!r.online)));
     $online.append(sw);
     renderTabs();
-    $app.append(S.tab === 'active' ? activeView() : S.tab === 'earn' ? earnView() : jobsView());
+    $app.append(S.tab === 'active' ? activeView() : S.tab === 'earn' ? earnView() : S.tab === 'me' ? profileView() : jobsView());
   }
 
   function renderTabs() {
     $tabs.hidden = false; $tabs.textContent = '';
-    for (const [id, i, l] of [['jobs', '📦', 'Deliveries'], ['active', '🛵', 'My jobs'], ['earn', '💰', 'Earnings']]) {
+    for (const [id, i, l] of [['jobs', '🗺️', 'Home'], ['active', '📦', 'My orders'], ['earn', '💰', 'Earnings'], ['me', '👤', 'Profile']]) {
       const b = h('button', { 'aria-current': S.tab === id ? 'page' : null }, h('span', { class: 'i', 'aria-hidden': 'true' }, i), h('span', null, l, id === 'active' && S.active.length ? h('span', { class: 'n' }, S.active.length) : null));
       b.addEventListener('click', () => { S.tab = id; render(); window.scrollTo(0, 0); });
       $tabs.append(b);
@@ -154,30 +202,36 @@
   function signedOut() {
     $tabs.hidden = true;
     const L = S.login, $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' });
-    const wrap = h('div', null, h('div', { class: 'card hero' }, h('h1', null, 'Deliver farm produce. Get paid for every trip.'),
-      h('p', { class: 'muted' }, 'Pick up from sellers\' shops and farms and take the goods to buyers near you. You see the fee before you accept, and it is paid when the buyer confirms with their code.')));
+    const wrap = h('div', null, h('div', { class: 'hero' }, h('h1', null, 'Deliver farm produce. Get paid for every trip.'),
+      h('p', { class: 'muted' }, 'Collect from sellers\' shops and farms and bring the goods to buyers near you, by bike, car or truck.'),
+      h('div', { class: 'perks' }, h('div', null, h('b', null, '₦'), 'See the fee before you accept'), h('div', null, h('b', null, '🔐'), 'Paid when the buyer gives the code'), h('div', null, h('b', null, '🕑'), 'Go online when you want'))));
+    const body = h('div', { class: 'pad overlap' }); wrap.append(body);
     if (L.code) {
       const code = h('input', { id: 'lcode', class: 'code', inputmode: 'numeric', maxlength: '6', autocomplete: 'one-time-code' });
+      const keep = h('input', { id: 'lkeep', type: 'checkbox', checked: true });
       const b = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
-      const f = h('form', { class: 'card', novalidate: true }, h('h2', null, 'Enter your sign-in code'), h('p', { class: 'muted' }, 'We sent a code to ' + L.code + '.'),
-        h('label', { for: 'lcode' }, 'Code'), code, $err, b);
-      f.addEventListener('submit', busy(b, $err, async () => { await auth('login_code', { code: code.value }); S.login = {}; await load(); }));
-      wrap.append(f); return wrap;
+      const f = h('form', { class: 'card', novalidate: true }, h('h2', { style: 'margin-top:0' }, '🔐 Check it\'s you'),
+        h('p', { class: 'muted' }, L.how === 'app' ? 'Enter the 6-digit code from your authenticator app.' : 'We sent a 6-digit code to ' + L.code + '.'),
+        h('label', { for: 'lcode' }, 'Code'), code, h('label', { class: 'check', for: 'lkeep' }, keep, h('span', null, 'Remember this phone for 30 days')), $err, b);
+      f.addEventListener('submit', busy(b, $err, async () => { await auth('login_code', { code: code.value, remember: keep.checked ? '1' : '0' }); S.login = {}; await load(); }));
+      const mail = h('button', { class: 'btn alt small', type: 'button' }, L.how === 'email' ? 'Email me a new code' : 'Email me a code instead');
+      mail.addEventListener('click', busy(mail, $err, async () => { const d = await auth('login_code_resend', { channel: 'email' }); L.code = d.sent_to; L.how = 'email'; toast(d.message); render(); }));
+      body.append(f, mail); return wrap;
     }
     const email = h('input', { id: 'lemail', type: 'email', autocomplete: 'username', required: true, value: L.email || '' });
     const pass = h('input', { id: 'lpass', type: 'password', autocomplete: 'current-password', required: true });
     const b = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
-    const f = h('form', { class: 'card', novalidate: true }, h('h2', null, 'Sign in to IQP Rider'), h('p', { class: 'muted' }, 'Use your IQP Farms account (the same as on ' + (SITE ? SITE.replace(/^https?:\/\//, '') : 'iqpbox.com') + ').'),
+    const f = h('form', { class: 'card', novalidate: true }, h('h2', { style: 'margin-top:0' }, 'Sign in to IQP Rider'), h('p', { class: 'muted' }, 'Use your IQP Farms account (the same as on ' + (SITE ? SITE.replace(/^https?:\/\//, '') : 'iqpbox.com') + ').'),
       h('label', { for: 'lemail' }, 'Email'), email, h('label', { for: 'lpass' }, 'Password'), pass, $err, b);
     f.addEventListener('submit', busy(b, $err, async () => {
       if (!email.value || !pass.value) { (email.value ? pass : email).focus(); throw new Error('Enter your email and password.'); }
       L.email = email.value;
       const d = await auth('login', { email: email.value, password: pass.value });
       if (d.csrf_token) S.csrf = d.csrf_token;
-      if (d.need_code) { L.code = d.sent_to; render(); return; }
+      if (d.need_code) { L.code = d.sent_to; L.how = d.method || 'email'; render(); return; }
       await load();
     }));
-    wrap.append(f, h('a', { class: 'btn alt', href: (SITE || '') + '/register', target: SITE ? '_blank' : null, rel: 'noopener' }, 'Create an IQP account'),
+    body.append(f, h('a', { class: 'btn alt', href: (SITE || '') + '/register', target: SITE ? '_blank' : null, rel: 'noopener' }, 'Create an IQP account'),
       h('p', { class: 'muted', style: 'margin-top:16px' }, 'New here? Create your account, then come back and sign in. You need a confirmed phone number, your NIN, a photo of your ID and a selfie.'));
     return wrap;
   }
@@ -214,7 +268,6 @@
       h('p', null, 'The IQP team checks your NIN, ID and selfie, usually within 2 working days. You will get a notification when you can start.'),
       h('p', { class: 'muted' }, 'Vehicle: ' + r.vehicle_label + (r.plate ? ' · ' + r.plate : '') + ' · ' + r.state + (r.lga ? ', ' + r.lga : '')));
   }
-
   function applyForm(r) {
     const me = S.me, $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' });
     if (!me.user.phone_ok) return phoneCard();
@@ -251,36 +304,59 @@
     return form;
   }
 
+  const chips = (j) => h('div', { class: 'chips' },
+    j.trip_km != null ? h('span', { class: 'chip' }, '🛣️ ' + j.trip_km + ' km trip') : null,
+    j.to_pickup_km != null ? h('span', { class: 'chip' }, '📍 ' + j.to_pickup_km + ' km away') : null,
+    j.kg ? h('span', { class: 'chip' }, '⚖️ ' + j.kg + ' kg') : null,
+    j.fits ? h('span', { class: 'chip hot' }, '➕ Fits your trip') : null);
+
   function jobsView() {
     const r = S.me.rider, wrap = h('div');
-    if (!r.online) return h('div', { class: 'card empty' }, h('span', { class: 'i', 'aria-hidden': 'true' }, '😴'), h('h2', null, 'You are offline'),
-      h('p', null, 'Go online to see deliveries near you. IQP reads your location only while this app is open.'),
-      (() => { const b = h('button', { class: 'btn' }, 'Go online'); b.addEventListener('click', busy(b, null, () => setOnline(true))); return b; })());
-    wrap.append(h('h1', null, 'Deliveries near you'), h('p', { class: 'muted' }, S.pos ? 'Nearest pickup first. Updated every 20 seconds.' : 'Allow location to sort by distance.'));
-    if (!S.jobs.length) wrap.append(h('div', { class: 'card empty' }, h('span', { class: 'i', 'aria-hidden': 'true' }, '📭'), h('p', null, 'No deliveries near you right now. Keep the app open; new ones appear here.')));
+    wrap.append(todayStrip());
+    const mapEl = h('div', { class: 'map', role: 'img', 'aria-label': 'Map with your position' }), rc = h('button', { class: 'recenter', 'aria-label': 'Show where I am', type: 'button' }, '◎');
+    wrap.append(h('div', { class: 'mapwrap' }, mapEl, h('div', { class: 'mapnote' }, r.online ? (S.jobs.length ? S.jobs.length + ' deliver' + (S.jobs.length === 1 ? 'y' : 'ies') + ' near you' : 'Looking for deliveries…') : 'You are offline'), rc));
+    drawMap(mapEl, S.active.map((j, i) => j.status === 'accepted' ? { lat: j.pickup_lat, lng: j.pickup_lng, kind: 'pick', n: i + 1 } : { lat: j.drop_lat, lng: j.drop_lng, kind: 'drop', n: i + 1 }), { recenter: rc });
+    const sheet = h('div', { class: 'sheet' }); wrap.append(sheet);
+    if (!r.online) {
+      const go = h('button', { class: 'go-btn', type: 'button', 'aria-label': 'Go online' }, 'GO');
+      go.addEventListener('click', busy(go, null, () => setOnline(true)));
+      sheet.append(h('div', { class: 'go' }, go, h('h2', { style: 'margin:4px 0 0' }, 'Go online to get deliveries'),
+        h('p', { class: 'muted', style: 'margin:0' }, 'IQP reads your location only while this app is open.')));
+      return wrap;
+    }
+    sheet.append(h('div', { class: 'sheet-h' }, h('h1', null, 'Deliveries near you'), h('span', { class: 'muted' }, S.pos ? 'nearest first' : 'allow location')));
+    if (!S.jobs.length) sheet.append(h('div', { class: 'card empty' }, h('span', { class: 'i', 'aria-hidden': 'true' }, '📭'), h('p', null, 'No deliveries near you right now. Keep the app open; new ones appear here.')));
     for (const j of S.jobs) {
       const $err = h('p', { class: 'err', role: 'alert' }), b = h('button', { class: 'btn' }, 'Accept delivery');
       b.addEventListener('click', busy(b, $err, async () => { const d = await act('accept', { job: j.id }); S.active = d.jobs; S.tab = 'active'; toast(d.message); render(); refresh(); }));
-      wrap.append(h('div', { class: 'card' },
-        h('div', { class: 'row', style: 'align-items:center' }, h('div', { class: 'fee' }, naira(j.fee)), h('div', { style: 'text-align:right' }, h('span', { class: 'pill' }, j.trip_km + ' km trip'))),
-        j.fits ? h('p', { style: 'margin:8px 0 0' }, h('span', { class: 'pill' }, '➕ FITS YOUR TRIP'), ' ', h('span', { class: 'hint' }, j.fits)) : null,
-        h('div', { class: 'meta' }, j.to_pickup_km != null ? h('span', null, '📍 ' + j.to_pickup_km + ' km to pickup') : null, h('span', null, '🏪 ' + j.seller)),
-        h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))),
-        j.kg ? h('p', { class: 'muted' }, 'Load: about ' + j.kg + ' kg') : null,
-        h('p', { class: 'hint' }, 'You see the exact pickup and the buyer after you accept.'), $err, b));
+      sheet.append(h('article', { class: 'card order' },
+        h('div', { class: 'head' }, h('div', { class: 'fee' }, naira(j.fee), h('small', null, 'you earn')), h('span', { class: 'pill' }, 'NEW')),
+        h('div', { class: 'body' }, chips(j),
+          h('ul', { class: 'route' }, h('li', null, h('b', null, j.seller), h('span', null, 'Pickup · exact place shown after you accept')), h('li', { class: 'drop' }, h('b', null, 'Buyer'), h('span', null, 'Drop-off · shown after you collect'))),
+          h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))), $err, b)));
     }
     return wrap;
   }
 
+  function track(step) {   // 1 accepted, 2 collected, 3 delivered
+    const s = (n, l) => h('div', { class: 's' + (step > n ? ' on' : step === n ? ' now' : '') }, h('i', null, step > n ? '✓' : String(n)), l);
+    return h('div', { class: 'track', role: 'img', 'aria-label': 'Step ' + step + ' of 3' }, s(1, 'Go to pickup'), h('div', { class: 'bar' + (step > 1 ? ' on' : '') }), s(2, 'Deliver'), h('div', { class: 'bar' + (step > 2 ? ' on' : '') }), s(3, 'Paid'));
+  }
+
   function activeView() {
-    const wrap = h('div', null, h('h1', null, 'My deliveries'));
+    const wrap = h('div', { class: 'pad' }, h('h1', null, 'My orders'));
+    if (S.active.length) {
+      const mapEl = h('div', { class: 'map small', role: 'img', 'aria-label': 'Map of your stops' });
+      wrap.append(mapEl);
+      drawMap(mapEl, S.active.map((j, i) => j.status === 'accepted' ? { lat: j.pickup_lat, lng: j.pickup_lng, kind: 'pick', n: i + 1 } : { lat: j.drop_lat, lng: j.drop_lng, kind: 'drop', n: i + 1 }));
+    }
     if (S.trip && S.trip.stops.length > 1) {
       wrap.append(h('div', { class: 'card', 'data-trip': '1' }, h('h2', { style: 'margin-top:0' }, '🗺️ Your trip: ' + S.trip.stops.length + ' stops'),
-        h('ol', { class: 'items' }, S.trip.stops.map((st) => h('li', null, (st.kind === 'pickup' ? '📦 ' : '🏠 ') + st.label + ' · ' + st.ref + (st.km_from_last != null ? ' (' + st.km_from_last + ' km)' : '')))),
-        h('a', { class: 'btn', href: S.trip.directions, target: '_blank', rel: 'noopener' }, '🧭 Directions for the whole trip'),
+        h('ul', { class: 'route' }, S.trip.stops.map((st) => h('li', { class: st.kind === 'pickup' ? '' : 'drop' }, h('b', null, st.label), h('span', null, st.ref + (st.km_from_last != null ? ' · ' + st.km_from_last + ' km' : ''))))),
+        h('a', { class: 'btn dark', href: S.trip.directions, target: '_blank', rel: 'noopener' }, '🧭 Directions for the whole trip'),
         h('p', { class: 'hint' }, 'Nearest allowed stop first; a delivery is added once you collect it.')));
     }
-    if (!S.active.length) wrap.append(h('div', { class: 'card empty' }, h('span', { class: 'i', 'aria-hidden': 'true' }, '🛵'), h('p', null, 'No deliveries yet. Accept one from Deliveries.')));
+    if (!S.active.length) wrap.append(h('div', { class: 'card empty' }, h('span', { class: 'i', 'aria-hidden': 'true' }, '🛵'), h('p', null, 'No orders yet. Accept one from Home.')));
     for (const j of S.active) wrap.append(j.status === 'accepted' ? collectCard(j) : deliverCard(j));
     return wrap;
   }
@@ -298,13 +374,14 @@
       if (!S.confirm[j.id]) { S.confirm[j.id] = 1; give.textContent = 'Tap again to give it back'; setTimeout(() => { S.confirm[j.id] = 0; }, 5000); return; }
       const d = await act('release', { job: j.id }); S.confirm[j.id] = 0; toast(d.message); await refresh();
     }));
-    return h('div', { class: 'card' }, h('div', { class: 'steps', role: 'img', 'aria-label': 'Step 1 of 2: collect' }, h('span', { class: 'on' }), h('span')),
-      h('div', { class: 'row', style: 'align-items:center' }, h('div', { class: 'fee' }, naira(j.fee)), h('div', { style: 'text-align:right' }, h('span', { class: 'pill wait' }, 'GO TO PICKUP'))),
-      h('div', { class: 'where' }, h('b', null, j.seller), j.pickup_address), h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))),
-      h('div', { class: 'actions' }, h('a', { class: 'btn alt small', href: dirLink(j.pickup_lat, j.pickup_lng), target: '_blank', rel: 'noopener' }, '🧭 Directions'),
-        j.seller_phone ? h('a', { class: 'btn alt small', href: 'tel:' + j.seller_phone }, '📞 Call seller') : h('span')),
-      h('label', { for: 'pc' + j.id }, 'Seller\'s pickup code'), code, h('p', { class: 'hint' }, 'The seller reads it from their order page when they hand you the goods. Check the items first.'),
-      $err, b, h('p'), give);
+    return h('article', { class: 'card order' }, h('div', { class: 'head' }, h('div', { class: 'fee' }, naira(j.fee)), h('span', { class: 'pill wait' }, 'GO TO PICKUP')),
+      h('div', { class: 'body' }, track(1),
+        h('ul', { class: 'route' }, h('li', null, h('b', null, j.seller), h('span', null, j.pickup_address)), h('li', { class: 'drop' }, h('b', null, 'Buyer'), h('span', null, 'Shown after you collect'))),
+        h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))),
+        h('div', { class: 'actions' }, h('a', { class: 'btn dark small', href: dirLink(j.pickup_lat, j.pickup_lng), target: '_blank', rel: 'noopener' }, '🧭 Directions'),
+          j.seller_phone ? h('a', { class: 'btn alt small', href: 'tel:' + j.seller_phone }, '📞 Call seller') : h('span')),
+        h('label', { for: 'pc' + j.id }, 'Seller\'s pickup code'), code, h('p', { class: 'hint' }, 'The seller reads it from their order page when they hand you the goods. Check the items first.'),
+        $err, b, h('p'), give));
   }
 
   function deliverCard(j) {
@@ -315,30 +392,43 @@
       if (!withCode && !photo.files[0]) { photo.focus(); throw new Error('Take a photo of the goods where you left them.'); }
       const p = await here();
       const d = await act('deliver', { job: j.id, code: withCode ? code.value : '', photo: photo.files[0] || null, lat: p ? p.lat : '', lng: p ? p.lng : '', accuracy: p ? p.acc : '' });
-      toast(d.message); S.tab = 'earn'; await refresh(); render();
+      toast(d.message); S.tab = 'earn'; loadEarn(); await refresh(); render();
     };
     const b = h('button', { class: 'btn' }, 'Delivered'), drop = h('button', { class: 'btn alt small' }, 'Buyer not there? Leave with a photo');
     b.addEventListener('click', busy(b, $err, () => finish(true)));
     drop.addEventListener('click', busy(drop, $err, () => finish(false)));
-    return h('div', { class: 'card' }, h('div', { class: 'steps', role: 'img', 'aria-label': 'Step 2 of 2: deliver' }, h('span', { class: 'on' }), h('span', { class: 'on' })),
-      h('div', { class: 'row', style: 'align-items:center' }, h('div', { class: 'fee' }, naira(j.fee)), h('div', { style: 'text-align:right' }, h('span', { class: 'pill' }, 'DELIVER'))),
-      h('div', { class: 'where' }, h('b', null, j.buyer || 'Buyer'), j.drop_address || ''), h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))),
-      h('div', { class: 'actions' }, j.drop_lat != null ? h('a', { class: 'btn alt small', href: dirLink(j.drop_lat, j.drop_lng), target: '_blank', rel: 'noopener' }, '🧭 Directions') : h('span'),
-        j.buyer_phone ? h('a', { class: 'btn alt small', href: 'tel:' + j.buyer_phone }, '📞 Call buyer') : h('span')),
-      h('label', { for: 'dc' + j.id }, 'Buyer\'s 6-digit code'), code, h('p', { class: 'hint' }, 'Ask for it only when the goods are in the buyer\'s hands. That confirms the delivery and pays you.'),
-      h('label', { for: 'ph' + j.id }, 'Photo (optional with the code)'), photo,
-      $err, b, h('p'), drop, h('p', { class: 'hint' }, 'With a photo only, you are paid when the buyer confirms delivery.'));
+    return h('article', { class: 'card order' }, h('div', { class: 'head' }, h('div', { class: 'fee' }, naira(j.fee)), h('span', { class: 'pill' }, 'DELIVER')),
+      h('div', { class: 'body' }, track(2),
+        h('ul', { class: 'route' }, h('li', null, h('b', null, j.seller), h('span', null, 'Collected')), h('li', { class: 'drop' }, h('b', null, j.buyer || 'Buyer'), h('span', null, j.drop_address || ''))),
+        h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))),
+        h('div', { class: 'actions' }, j.drop_lat != null ? h('a', { class: 'btn dark small', href: dirLink(j.drop_lat, j.drop_lng), target: '_blank', rel: 'noopener' }, '🧭 Directions') : h('span'),
+          j.buyer_phone ? h('a', { class: 'btn alt small', href: 'tel:' + j.buyer_phone }, '📞 Call buyer') : h('span')),
+        h('label', { for: 'dc' + j.id }, 'Buyer\'s 6-digit code'), code, h('p', { class: 'hint' }, 'Ask for it only when the goods are in the buyer\'s hands. That confirms the delivery and pays you.'),
+        h('label', { for: 'ph' + j.id }, 'Photo (optional with the code)'), photo,
+        $err, b, h('p'), drop, h('p', { class: 'hint' }, 'With a photo only, you are paid when the buyer confirms delivery.')));
+  }
+
+  function weekBars(jobs) {
+    const days = [], by = {};
+    for (const j of jobs || []) { const d = String(j.delivered_at || '').slice(0, 10); if (d) by[d] = (by[d] || 0) + +j.fee; }
+    for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5); days.push([dayKey(d), d.toLocaleDateString('en-NG', { weekday: 'short' }).slice(0, 2)]); }
+    const max = Math.max(1, ...days.map(([k]) => by[k] || 0));
+    return h('div', { role: 'img', 'aria-label': 'Earnings for the last 7 days: ' + days.map(([k, l]) => l + ' ' + naira(by[k] || 0)).join(', ') },
+      h('div', { class: 'bars' }, days.map(([k]) => h('div', { class: by[k] ? '' : 'zero', style: 'height:' + Math.max(3, Math.round((by[k] || 0) / max * 100)) + '%' }))),
+      h('div', { class: 'bars-l' }, days.map(([, l]) => h('span', null, l))));
   }
 
   function earnView() {
-    const wrap = h('div', null, h('h1', null, 'Earnings'), h('p', { class: 'loading' }, 'Loading…'));
+    const wrap = h('div', { class: 'pad' }, h('h1', null, 'Earnings'), h('p', { class: 'loading' }, 'Loading…'));
     (async () => {
       try {
         const [e, p] = await Promise.all([get('earnings'), fetch('/api/payouts.php?action=summary', { credentials: 'same-origin' }).then((r) => r.json()).catch(() => ({}))]);
+        S.earn = e; const x = sums();
         wrap.textContent = '';
         const $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' });
-        wrap.append(h('h1', null, 'Earnings'), h('div', { class: 'card hero' }, h('p', { class: 'muted' }, 'You can withdraw'), h('div', { class: 'big' }, naira(e.balance)),
-          h('p', { class: 'muted' }, e.deliveries + ' deliveries · ' + naira(e.earned_total) + ' earned in total')));
+        wrap.append(h('h1', null, 'Earnings'), h('div', { class: 'card wallet' }, h('p', { class: 'muted', style: 'margin:0' }, 'You can withdraw'), h('div', { class: 'big' }, naira(e.balance)),
+          h('p', { class: 'muted', style: 'margin:4px 0 0' }, 'Today ' + naira(x.today) + ' · last 7 days ' + naira(x.week) + ' · ' + e.deliveries + ' deliveries in total')));
+        wrap.append(h('div', { class: 'card' }, h('b', null, 'Last 7 days'), weekBars(e.jobs)));
         if (p && p.success) {
           if (!p.account) wrap.append(bankForm(p, $err));
           else {
@@ -348,17 +438,29 @@
             wrap.append($err, b);
           }
         }
-        const rt = e.rating || {};
-        wrap.append(h('div', { class: 'card' }, h('h2', { style: 'margin-top:0' }, 'Your rating'),
-          rt.count ? h('div', null, h('span', { class: 'big', 'aria-label': rt.average + ' out of 5' }, rt.average + ' ★'), h('span', { class: 'muted' }, '  from ' + rt.count + ' buyer' + (rt.count === 1 ? '' : 's')),
-            h('ul', { class: 'list' }, rt.recent.filter((r) => r.comment).map((r) => h('li', null, h('span', null, '“' + r.comment + '”'), h('b', null, '★'.repeat(r.stars))))))
-            : h('p', { class: 'muted' }, 'Buyers rate you after each delivery. Your average shows here.')));
         wrap.append(h('h2', null, 'Deliveries'), e.jobs.length ? h('ul', { class: 'list card' }, e.jobs.map((j) => h('li', null,
           h('span', null, j.order_ref, h('br'), h('span', { class: 'muted' }, String(j.delivered_at || '').slice(0, 16) + (j.earned_at ? '' : ' · waiting for buyer'))),
           h('b', null, naira(j.fee))))) : h('p', { class: 'muted' }, 'Your deliveries appear here.'));
-        wrap.append(accountCard());
       } catch (err) { wrap.textContent = ''; wrap.append(h('p', { class: 'err' }, err.message)); }
     })();
+    return wrap;
+  }
+
+  function profileView() {
+    const r = S.me.rider, name = S.me.user.name || '';
+    const wrap = h('div', { class: 'pad' }, h('h1', null, 'Profile'),
+      h('div', { class: 'card prof' }, h('div', { class: 'avatar', 'aria-hidden': 'true' }, (name.trim()[0] || 'R').toUpperCase()),
+        h('div', null, h('b', { style: 'font-size:19px' }, name), h('div', { class: 'muted' }, r.vehicle_label + (r.plate ? ' · ' + r.plate : '')), h('div', { class: 'muted' }, r.state + (r.lga ? ', ' + r.lga : '')))));
+    const rateCard = h('div', { class: 'card' }, h('h2', { style: 'margin-top:0' }, 'Your rating'), h('p', { class: 'muted' }, 'Loading…'));
+    const drawRating = (rt) => {
+      rateCard.textContent = ''; rateCard.append(h('h2', { style: 'margin-top:0' }, 'Your rating'));
+      rateCard.append(rt && rt.count ? h('div', null, h('span', { class: 'big', 'aria-label': rt.average + ' out of 5' }, rt.average + ' ★'), h('span', { class: 'muted' }, '  from ' + rt.count + ' buyer' + (rt.count === 1 ? '' : 's')),
+        h('ul', { class: 'list' }, (rt.recent || []).filter((x) => x.comment).map((x) => h('li', null, h('span', null, '“' + x.comment + '”'), h('b', null, '★'.repeat(x.stars))))))
+        : h('p', { class: 'muted' }, 'Buyers rate you after each delivery. Your average shows here.'));
+    };
+    get('earnings').then((e) => { S.earn = e; drawRating(e.rating); }).catch(() => drawRating(S.me.rating));
+    wrap.append(rateCard);
+    wrap.append(accountCard(), h('p', { class: 'muted' }, 'Sign-in security (email code or authenticator app) is in your account on ', h('a', { href: (SITE || '') + '/dashboard#account', target: '_blank', rel: 'noopener' }, SITE ? SITE.replace(/^https?:\/\//, '') : 'iqpbox.com'), '.'));
     return wrap;
   }
 

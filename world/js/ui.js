@@ -87,7 +87,7 @@ UI.openStall = async (pick) => {
       h('div', { class: 'seller' }, h('div', { class: 'av' }, first.charAt(0).toUpperCase()), h('div', null, h('b', null, first), +st.verified ? h('span', { class: 'badge' }, '✓ verified') : null,
         h('small', null, (mk ? mk.name : '') + ' · ' + st.visits + ' visit' + (+st.visits === 1 ? '' : 's') + ' · ' + st.products.length + ' product' + (st.products.length === 1 ? '' : 's')))),
       S.liveStalls.has(+st.id) ? h('div', { class: 'live' }, '🟢 ' + first + ' is in the market now') : null,
-      h('div', { class: 'actions' }, mine ? null : h('button', { class: 'pri', onclick: () => UI.openDm(+st.seller_id, first, st.id) }, '💬 Ask seller'), h('button', { onclick: () => { UI.setGoto({ x: pick.x, z: pick.z, label: st.title }); FW.closeSide(); } }, '📍 Directions'),
+      h('div', { class: 'actions' }, mine ? null : h('button', { class: 'pri', onclick: () => UI.openDm(+st.seller_id, first, st.id) }, '💬 Ask seller'), h('button', { onclick: () => { UI.setGoto({ x: pick.x, z: pick.z, label: st.title }); FW.closeSide(); } }, '📍 Directions'), h('a', { class: 'btn', href: '/farm/' + (+st.seller_id), target: '_blank', rel: 'noopener' }, '🎬 Farm journey'),
         h('button', { onclick: () => UI.qrCard(st, link) }, '🔳 QR'),
         h('button', { onclick: () => { (navigator.share ? navigator.share({ title: st.title, text: st.title + ' on IQP Farm World', url: link }) : navigator.clipboard ? navigator.clipboard.writeText(link).then(() => toast('Link copied')) : Promise.reject()).catch(() => prompt('Copy this link', link)); } }, '🔗 Share'),
         mine ? h('button', { onclick: () => UI.openShop(st.id) }, '✏️ Edit') : null,

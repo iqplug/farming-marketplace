@@ -59,6 +59,9 @@
         </div>
       </div>
       <div class="card" style="padding:22px;margin-bottom:18px">
+        <h3 style="color:#1B1D1A;font-weight:700;margin-bottom:10px;font-size:15px">🔐 Sign-in codes on new devices</h3>
+        <p style="color:#5E655C;font-size:13px;margin-bottom:10px">After the password, a phone or computer not used in the last 30 days asks for a 6-digit code: emailed by default, or from the person's authenticator app or a text if they chose that. Switch off only while email is not working.</p>
+        <label style="display:block;margin-bottom:18px"><select name="login_verify" class="admin-input" aria-label="Sign-in codes on new devices"><option value="1" <?= ($S['login_verify'] ?? '1') !== '0' ? 'selected' : '' ?>>On (recommended)</option><option value="0" <?= ($S['login_verify'] ?? '1') === '0' ? 'selected' : '' ?>>Off</option></select></label>
         <h3 style="color:#1B1D1A;font-weight:700;margin-bottom:16px;font-size:15px">📧 Email Delivery (SMTP)</h3>
         <p style="color:#5E655C;font-size:13px;margin-bottom:14px">Recommended: create <code>noreply@iqpbox.com</code> in cPanel → Email Accounts, then enter host <code>mail.iqpbox.com</code>, port 465 (SSL). Blank host = PHP mail() fallback (poor deliverability).</p>
         <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:12px">

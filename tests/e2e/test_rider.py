@@ -3,17 +3,26 @@ an approved rider takes the delivery in the /rider app, collects with the seller
 buyer's handover code, and the fee shows in the rider's earnings. Locations are fixed with the browser's geolocation."""
 import re
 from playwright.sync_api import expect
-from conftest import BASE, BUYER, SELLER, PASS, php, login_api
+from conftest import BASE, BUYER, SELLER, PASS, php, login_api, mailed_code
 
 # v15.1: the rider app runs on its own host (rider.iqpbox.com). Locally *.localhost reaches this machine.
 RBASE = BASE.replace("://127.0.0.1", "://rider.localhost").replace("://localhost", "://rider.localhost")
 
 
 def rider_login(pg, email):
-    """Sign in through the rider app's own form (its host has its own session)."""
+    """Sign in through the rider app's own form (its host has its own session). v15.3: a new device enters the
+    emailed sign-in code, read from the test mailbox."""
+    import time
     pg.goto(RBASE + "/", wait_until="networkidle")
     pg.get_by_label("Email").fill(email); pg.get_by_label("Password").fill(PASS)
+    t0 = time.time()
     pg.get_by_role("button", name="Sign in").click()
+    code = pg.locator("#lcode")
+    try: code.wait_for(timeout=4000)
+    except Exception: return
+    code.fill(mailed_code(email, t0))
+    pg.get_by_role("button", name="Sign in").click()
+    code.wait_for(state="detached", timeout=10000)
 
 SELLER_AT = {"latitude": 7.4352, "longitude": 3.9133}   # Bodija, Ibadan
 BUYER_AT = {"latitude": 7.3900, "longitude": 3.8960}    # about 5 km away
@@ -61,7 +70,13 @@ def test_signing_in_on_the_rider_app_and_applying(browser, fixture_ids):
     pg.get_by_label("Email").fill(RIDER); pg.get_by_label("Password").fill("wrong-password")
     pg.get_by_role("button", name="Sign in").click()
     expect(pg.get_by_role("alert")).to_contain_text("Invalid email or password")
+    import time
+    t0 = time.time()
     pg.get_by_label("Password").fill(PASS); pg.get_by_role("button", name="Sign in").click()
+    # v15.3: a new phone enters the emailed sign-in code
+    expect(pg.get_by_role("heading", name=re.compile("Check it's you"))).to_be_visible(timeout=10000)
+    expect(pg.get_by_label("Remember this phone for 30 days")).to_be_checked()
+    pg.locator("#lcode").fill(mailed_code(RIDER, t0)); pg.get_by_role("button", name="Sign in").click()
     # phone confirmation happens in the app when SMS is set up; otherwise the form shows straight away
     phone = pg.get_by_role("heading", name="Confirm your phone number")
     form = pg.get_by_role("heading", name="Become an IQP Rider")
@@ -153,8 +168,8 @@ def test_full_delivery_seller_buyer_rider(browser, fixture_ids):
     bp.get_by_label("Comment for the rider (optional)").fill("Quick and careful")
     bp.get_by_role("button", name="Send rating").click()
     expect(bp.locator("[data-rider=order]")).to_contain_text("You rated Ronke ★★★★★")
-    rp.get_by_role("button", name="Earnings").click()
-    expect(rp.get_by_text("“Quick and careful”")).to_be_visible(timeout=10000)
+    rp.get_by_role("button", name="Profile").click()
+    expect(rp.get_by_text("“Quick and careful”").first).to_be_visible(timeout=10000)
     for p in (sp, bp, rp): assert not p.errors, p.errors
     for c in (sc, bc, rc): c.close()
 

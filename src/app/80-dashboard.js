@@ -55,7 +55,9 @@ const DashboardPage = ({ user, setNav }) => {
     const scoreComponents = iqpScore && iqpScore.breakdown ? iqpScore.breakdown.map(b => ({ l: b.label, pct: b.pct, pts: b.pts, max: b.max })) : [];
     const quickActions = [
         {l:"List Product",i:"🌿",tab:"products"},{l:"Post RFQ",i:"📝",n:"marketplace"},
-        {l:"AI Advisor",i:"🤖",n:"ai"},{l:"Farm Journey",i:"🎬",n:"journey"},
+        {l:"AI Advisor",i:"🤖",n:"ai"},
+        // v15.3: sellers show their own farm journey (their social media posts); buyers browse sellers' farm journeys
+        (user && SELLER_ROLES.includes(user.role)) ? {l:"My farm journey",i:"🎬",tab:"journey"} : {l:"Farm journeys",i:"🎬",n:"farm"},
         {l:"Export Hub",i:"🌍",n:"export"},{l:"My orders",i:"📦",tab:"orders"},
     ].concat(partnersOn() ? [{l:"Partner services",i:"🤝",tab:"partners"}] : []);   // v14: loans and insurance only through real partners
     
@@ -76,7 +78,7 @@ const DashboardPage = ({ user, setNav }) => {
 
         // Tab bar
         React.createElement("div", { className: "tab-bar", style: { marginBottom: 22 } },
-            [["overview","📊 Overview"]].concat(user && SELLER_ROLES.includes(user.role) ? [["products","🌾 My products"],["reviews","💬 Reviews"],["payouts","💸 Payouts"],["bags","🏷️ Bag QR codes"],["marketdays","📅 Market days"],["groupbuys","👥 Group buys"],["auctions","🔨 Auctions & live"],["tools","🧰 Seller tools"],["farm","🌾 Farm page"],["coop","🏛️ Cooperative"],["export","🚢 Export"]] : []).concat([["orders","📦 Orders"],["baskets","🧺 " + tr("Baskets")],["agent","🧑🏾‍🌾 Agent"]]).concat(partnersOn() ? [["partners","🤝 Partner services"]] : []).concat([["wallet","👛 Wallet"],["score","⭐ IQPScore™"],["alerts","🔔 Alerts"],["account","📱 Account"]]).concat(((window.__iqpSettings || {}).features || []).includes("farmpass") ? [["passport","🪪 Farm passport"]] : []).map(([t,l]) =>
+            [["overview","📊 Overview"]].concat(user && SELLER_ROLES.includes(user.role) ? [["products","🌾 My products"],["reviews","💬 Reviews"],["payouts","💸 Payouts"],["bags","🏷️ Bag QR codes"],["marketdays","📅 Market days"],["groupbuys","👥 Group buys"],["auctions","🔨 Auctions & live"],["tools","🧰 Seller tools"],["farm","🌾 Farm page"],["journey","🎬 Farm journey"],["coop","🏛️ Cooperative"],["export","🚢 Export"]] : []).concat([["orders","📦 Orders"],["baskets","🧺 " + tr("Baskets")],["agent","🧑🏾‍🌾 Agent"]]).concat(partnersOn() ? [["partners","🤝 Partner services"]] : []).concat([["wallet","👛 Wallet"],["score","⭐ IQPScore™"],["alerts","🔔 Alerts"],["account","📱 Account"]]).concat(((window.__iqpSettings || {}).features || []).includes("farmpass") ? [["passport","🪪 Farm passport"]] : []).map(([t,l]) =>
                 React.createElement("button", { key: t, className: `tab${activeTab===t?" act":""}`, "aria-pressed": activeTab === t, onClick: () => { setActiveTab(t); try { history.replaceState(null, "", "#" + t); } catch (_) {} } }, l)
             )
         ),
@@ -135,6 +137,7 @@ const DashboardPage = ({ user, setNav }) => {
         activeTab === "tools" && React.createElement(PickupPointCard, null),
         activeTab === "tools" && React.createElement(SellerTools, null),
         activeTab === "farm" && React.createElement(FarmTab, { user }),
+        activeTab === "journey" && React.createElement(MyFarmJourney, { user }),
         activeTab === "coop" && React.createElement(CoopTab, null),
         activeTab === "export" && React.createElement(ExportTab, null),
         activeTab === "account" && React.createElement(React.Fragment, null, React.createElement(AccountPhone, null), React.createElement(WhatsAppPrefs, null)),

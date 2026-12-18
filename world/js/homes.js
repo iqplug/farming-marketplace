@@ -173,8 +173,10 @@ H.enter = (door) => {
   if (!door || H.inside) return;
   if (FW.drive && FW.drive.on) return FW.toast('Park first (E), then walk in.');
   const kind = door === H.mine ? 'home' : door.kind, room = rooms[kind] || (rooms[kind] = buildRoom(kind));
-  fade(true);
+  H.entering = true; fade(true);
   setTimeout(() => {
+    H.entering = false;
+    if (FW.drive && FW.drive.on) { fade(false); return; }   // they got into a vehicle during the fade: stay outside
     H.inside = { door, kind, room, saved: { x: S.me.x, z: S.me.z, ry: S.me.ry, solids: S.solids, pickables: S.pickables, pitch: FW.cam.pitch, dist: FW.cam.dist, yaw: FW.cam.yaw } };
     S.solids = room.solids; S.pickables = room.picks.slice(); S.walkTo = null; if (S.goto) S.goto.auto = false;
     H.box = { x0: ROOM.x - ROOM.w / 2 + 0.6, x1: ROOM.x + ROOM.w / 2 - 0.6, z0: ROOM.z - ROOM.d / 2 + 0.6, z1: ROOM.z + ROOM.d / 2 + 0.2 };

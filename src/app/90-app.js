@@ -1,7 +1,7 @@
 // ── ADDRESSES ──────────────────────────────────────────────
 // Same map as app/Http/PageRenderer.php: /shop, /b2b, /product/<slug>, /rfq/<id>, /blog/<slug>, /orders/<ref>, /farm-world, /<tab>.
 const APP_TABS = ["shop","features","faq","prices","haulage","ai","journey","export","farmpass","iqpscore","cropchain","weather","insurance","lend","login","forgot","reset","register","dashboard","contact","cart","privacy","terms","blog","tracking","notifications","messages"];
-const PAGE_TITLES = { home: "Farm produce from Nigeria, paid through escrow", features: "Everything IQP Farms does", shop: "Shop farm produce", prices: "Farm produce prices in Nigeria", haulage: "Haulage board", marketplace: "Bulk buying", blog: "Blog", ai: "AI farm advisor", journey: "Our story", export: "Export hub", login: "Sign in", register: "Create an account", dashboard: "Your account", contact: "Contact us", faq: "Questions and answers", cart: "Your cart", privacy: "Privacy policy", terms: "Terms of use", tracking: "Track an order", notifications: "Notifications", messages: "Messages", "order-detail": "Your order", world3d: "Farm World", notfound: "Page not found" };
+const PAGE_TITLES = { home: "Farm produce from Nigeria, paid through escrow", farm: "Farm journeys", features: "Everything IQP Farms does", shop: "Shop farm produce", prices: "Farm produce prices in Nigeria", haulage: "Haulage board", marketplace: "Bulk buying", blog: "Blog", ai: "AI farm advisor", journey: "Our story", export: "Export hub", login: "Sign in", register: "Create an account", dashboard: "Your account", contact: "Contact us", faq: "Questions and answers", cart: "Your cart", privacy: "Privacy policy", terms: "Terms of use", tracking: "Track an order", notifications: "Notifications", messages: "Messages", "order-detail": "Your order", world3d: "Farm World", notfound: "Page not found" };
 function routeFromPath(pathname) {
     const seg = String(pathname || "/").replace(/^\/+|\/+$/g, "").split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch (_) { return x; } });
     if (!seg.length) return { tab: "home", arg: null };
@@ -14,6 +14,7 @@ function routeFromPath(pathname) {
     if (seg.length <= 2 && a === "orders") return { tab: "order-detail", arg: b || null };
     if (seg.length === 1 && a === "farm-world") return { tab: "world3d", arg: null };
     if (seg.length === 2 && a === "bag") return { tab: "bag", arg: b };
+    if (seg.length <= 2 && a === "farm") return { tab: "farm", arg: b || null };
     if (seg.length === 1 && APP_TABS.includes(a)) return { tab: a, arg: null };
     return { tab: "notfound", arg: null };
 }
@@ -27,6 +28,7 @@ function pathForRoute(tab, arg) {
     if (tab === "order-detail") return arg ? "/orders/" + e(arg) : "/orders";
     if (tab === "world3d") return "/farm-world";
     if (tab === "bag") return "/bag/" + e(arg || "");
+    if (tab === "farm") return arg ? "/farm/" + e(arg) : "/farm";
     if (tab === "notfound") return window.location.pathname;
     return "/" + tab;
 }
@@ -183,6 +185,7 @@ function IQPBoxUltra() {
         shop: React.createElement(ShopPage, { onAddCart: addToCart, setNav, products, productsState, reloadProducts: loadProducts, globalSearch, initialCat: (navArg && window.__iqpData && window.__iqpData.category && window.__iqpData.category.slug === navArg) ? window.__iqpData.category.name : null }),
         faq: React.createElement(FaqPage, { setNav }),
         features: React.createElement(FeaturesPage, { setNav }),
+        farm: React.createElement(FarmJourneyPage, { id: navArg, setNav, user }),
         prices: React.createElement(PricesPage, { setNav }),
         bag: React.createElement(BagPage, { setNav }),
         marketplace: React.createElement(MarketplacePage, { user, setNav }),

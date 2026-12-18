@@ -44,6 +44,6 @@ final class FarmProfileService
         return ['seller_id' => $sellerId, 'name' => explode(' ', trim((string)$p['name']))[0], 'state' => $p['state'], 'lga' => $p['lga'], 'crops' => $p['crops'],
             'harvest_months' => array_map('intval', array_filter(explode(',', (string)$p['harvest_months']))), 'about' => $p['about'],
             'photos' => \DB::fetchAll('SELECT id, path, caption FROM farm_photos WHERE seller_id=? ORDER BY id', [$sellerId]),
-            'lots' => $lots, 'grades' => QualityService::sellerRecord($sellerId)];
+            'lots' => $lots, 'grades' => QualityService::sellerRecord($sellerId), 'journey' => FarmJourneyService::count($sellerId)];
     }
 }

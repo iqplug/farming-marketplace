@@ -22,7 +22,7 @@ def php(code: str) -> str:
 @pytest.fixture(scope="session")
 def fixture_ids():
     """Fresh test users and products; clears rate limits so repeated runs do not hit 429."""
-    return json.loads(php('$f = t_db_reset_fixture(); \\DB::run("DELETE FROM rate_limits"); echo json_encode($f);'))
+    return json.loads(php('$f = t_db_reset_fixture(); \\DB::run("DELETE FROM rate_limits"); \\DB::run("REPLACE INTO app_settings (setting_key,setting_value) VALUES (\'login_verify\',\'1\')"); echo json_encode($f);'))
 
 @pytest.fixture(scope="session")
 def browser():
@@ -48,15 +48,39 @@ def phone(browser, fixture_ids):
     yield pg
     ctx.close()
 
+def mailed_code(email, after=0.0):
+    """v15.3: the newest sign-in code emailed to this address (the test machine's sendmail saves mail in /tmp/test-mail)."""
+    import glob, os, time, re as _re
+    for _ in range(40):
+        files = sorted(glob.glob("/tmp/test-mail/*.eml"), key=os.path.getmtime, reverse=True)[:15]
+        for f in files:
+            if os.path.getmtime(f) < after - 0.2: continue
+            m = open(f, encoding="utf-8", errors="ignore").read()
+            if email.lower() in m.lower():
+                x = _re.search(r"sign-in code is (\d{6})", m)
+                if x: return x.group(1)
+        time.sleep(0.25)
+    raise AssertionError("no sign-in code emailed to " + email)
+
+
 def login_api(pg, email, password=PASS):
     """Signs in through the same API the login form uses (fast setup for flows that are not about login).
-    Clears the login rate limit first: the site allows only a few sign-ins per hour, and this suite signs in many times."""
+    Clears the login rate limit first: the site allows only a few sign-ins per hour, and this suite signs in many times.
+    v15.3: a new browser gets a sign-in code by email; this reads it from the test mailbox and enters it, like a person."""
+    import time
     php('\\DB::run("DELETE FROM rate_limits");')
     pg.goto(BASE + "/")
-    ok = pg.evaluate("""async ([e, p]) => { const me = await (await fetch('/api/auth.php?action=me')).json();
+    t0 = time.time()
+    r = pg.evaluate("""async ([e, p]) => { const me = await (await fetch('/api/auth.php?action=me')).json();
         const fd = new FormData(); fd.append('action','login'); fd.append('email',e); fd.append('password',p); fd.append('csrf_token', me.csrf_token || '');
-        return (await (await fetch('/api/auth.php', { method: 'POST', body: fd })).json()).success; }""", [email, password])
-    assert ok, "test login failed"
+        return await (await fetch('/api/auth.php', { method: 'POST', body: fd })).json(); }""", [email, password])
+    assert r.get("success"), "test login failed: " + str(r)
+    if r.get("need_code"):
+        assert r.get("method") == "email", r
+        code = mailed_code(email, t0)
+        ok = pg.evaluate("""async ([c, t]) => { const fd = new FormData(); fd.append('action','login_code'); fd.append('code',c); fd.append('csrf_token', t);
+            return (await (await fetch('/api/auth.php', { method: 'POST', body: fd })).json()).success; }""", [code, r.get("csrf_token", "")])
+        assert ok, "sign-in code was not accepted"
 
 def toast_text(pg):
     return " | ".join(pg.locator(".iqp-toast").all_inner_texts())

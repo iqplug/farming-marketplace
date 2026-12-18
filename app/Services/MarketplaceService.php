@@ -127,9 +127,7 @@ final class MarketplaceService
     /** @param array<string,string> $shipping */
     public function checkout(int $userId, array $shipping, string $gateway = 'wallet'): array
     {
-        if ($why = AuthService::phoneNotConfirmed($userId)) {
-            throw new \InvalidArgumentException($why);
-        }
+        // v15.3: a phone is optional for buyers (owner, 18 Dec 2026)
         $result = $this->orders->createFromCart($userId, $shipping, $gateway);
         \IqpBox\Services\LoggerService::get()->purchase((string)$result['order_ref'], [
             'order_id' => $result['order_id'],
