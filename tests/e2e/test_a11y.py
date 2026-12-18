@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 from admin_login import admin_login
 
 AXE = os.environ.get("AXE_JS", "node_modules/axe-core/axe.min.js")
-PAGES = ["/", "/shop", "/product/t-sellera-0", "/prices", "/b2b", "/export", "/weather", "/ai", "/login", "/register", "/tracking", "/cart", "/orders", "/messages", "/haulage", "/blog", "/faq"]
+PAGES = ["/", "/shop", "/product/t-sellera-0", "/prices", "/b2b", "/export", "/weather", "/ai", "/login", "/register", "/tracking", "/cart", "/orders", "/messages", "/haulage", "/blog", "/faq", "/features"]
 KNOWN = {}   # rule ids allowed to fail while a fix is pending; empty since the December 2026 checkup fixes
 
 def violations(page):

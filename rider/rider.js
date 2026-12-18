@@ -266,6 +266,7 @@
         j.fits ? h('p', { style: 'margin:8px 0 0' }, h('span', { class: 'pill' }, '➕ FITS YOUR TRIP'), ' ', h('span', { class: 'hint' }, j.fits)) : null,
         h('div', { class: 'meta' }, j.to_pickup_km != null ? h('span', null, '📍 ' + j.to_pickup_km + ' km to pickup') : null, h('span', null, '🏪 ' + j.seller)),
         h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))),
+        j.kg ? h('p', { class: 'muted' }, 'Load: about ' + j.kg + ' kg') : null,
         h('p', { class: 'hint' }, 'You see the exact pickup and the buyer after you accept.'), $err, b));
     }
     return wrap;

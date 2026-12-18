@@ -1,5 +1,33 @@
 # Changelog
 
+## v15.2 · Farm World homes and vehicles, live riders in 3D, collect it yourself, trucks, Features page (18 December 2026)
+
+- **Trade Desk off the road.** The desk now stands in the market forecourt and every placement is checked against the
+  generated and real roads (`FW.build.onRoad`). **24 stalls** per market (migration 039).
+- **Bigger city.** Real streets are drawn out to 900 m from the market (buildings in detail to 330 m), ground 2.6 km.
+- **Your home and vehicle.** Signed-in visitors get their own house near the market (the same one every visit) with
+  their okada, keke, car or truck parked outside, and start the day there (menu → 🏠 My home & vehicle). Houses, shops
+  and warehouses along the streets can be entered (F / tap at the door); towers stay closed. Others see you at your
+  front door while you are inside.
+- **Live IQP Riders in Farm World.** On-duty riders with a position from the last 10 minutes move through the 3D city
+  on their real vehicle (bike → okada, tricycle → keke, car, van → danfo, truck → lorry). Everyone sees them as
+  anonymous "IQP Rider" with what they are doing, position rounded to about 10 m; the buyer and seller of an order
+  and the rider see the rider's name and the order. Needs a city built from real streets (`world/tiles`).
+  `api/world.php?action=movers`, `LiveMoversService`.
+- **Collect it yourself.** At checkout a buyer can collect from a seller's pickup point for free (never the same
+  seller as a rider). On the order page "Start my trip" shares the phone's position about every 15 s while the page or
+  Farm World is open; the seller sees distance, minutes and a map, and in Farm World sees the buyer coming. The seller
+  enters the buyer's 6-digit code to finish: that records dispatch and handover and starts the escrow release.
+  Migration 040 (`self_pickups`), `SelfPickupService`.
+- **Trucks and large loads.** New rider vehicle: Truck. Loads are weighed from kg and litre items; each vehicle is
+  offered only loads it can carry (bike 60 kg, car 150, tricycle 300, van 1,000, truck 15,000) and accepting a
+  heavier job is refused. Loads over 150 kg use **large-load rates** set in Admin → IQP Riders; until staff set them
+  (base fee above 0) large loads are not offered IQP Rider at checkout.
+- **Features page** at /features, linked from the homepage, the header menu and the footer: what the system does
+  today, with partner-dependent features marked "when switched on".
+- Tests: `tests/php/SelfPickupTest.php` (8), `tests/e2e/test_self_pickup.py`, `tests/e2e/test_features_page.py`,
+  `/features` in the accessibility check, `tests/world_v152_ui.py` (27 checks incl. live riders).
+
 ## v15.1 · IQP Rider on rider.iqpbox.com, live tracking, push notifications, trips, ratings, phone app builds (18 December 2026)
 
 - **rider.iqpbox.com.** The rider app now lives on its own address, with its own sign-in (email + password, texted code

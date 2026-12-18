@@ -77,6 +77,7 @@ function disposeAvatar(g) { scene.remove(g); g.traverse((o) => { if (o.material 
 /* ───────────── city loading ───────────── */
 /** world/tiles/index.json lists the towns that have an OpenStreetMap tile (scripts/world/fetch_osm.py); no 404s for the rest. */
 let tileIx = null; const tileIndex = () => (tileIx = tileIx || fetch(FW.BASE + 'world/tiles/index.json', { cache: 'no-cache' }).then((x) => (x.ok ? x.json() : [])).then((j) => (Array.isArray(j) ? j : j.tiles || [])).catch(() => []));
+FW.loadCity = (...a) => loadCity(...a);   // v15.2: used by homes (after signing in) and tests
 async function loadCity(slug, keepPos, openStallId) {
   if (FW.drive) FW.drive.abandon();
   S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 30));
@@ -86,7 +87,7 @@ async function loadCity(slug, keepPos, openStallId) {
     // v4: a big OpenStreetMap tile (≥ 1 km radius) opens the whole town up to walking and driving (max 1.2 km out)
     { const RB = tile && tile.radius >= 1000 ? Math.min(tile.radius - 80, 1200) : 0; Object.assign(BOUND, RB ? { x0: -RB, x1: RB, z0: -RB, z1: RB } : { x0: -195, x1: 195, z0: -150, z1: 140 }); }
     S.city = c; S.hourBase = c.local_hour; S.hourAt = performance.now(); S.since = 0; S.market = null; S.goto = S.goto && old && old.slug === c.slug ? S.goto : null; $('log').textContent = ''; $('feed').textContent = '';
-    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); if (FW.look) FW.look.city(); if (FW.trade) FW.trade.city(); $('where').dataset.ok = '';
+    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); if (FW.look) FW.look.city(); if (FW.trade) FW.trade.city(); if (FW.homes) FW.homes.city(c, { spawn: !keepPos && !openStallId }); if (FW.movers) FW.movers.city(); $('where').dataset.ok = '';
     if (keepPos && old && old.slug === c.slug) { S.me.x = px; S.me.z = pz; }
     FW.closeSide(); UI.updateWhere(true); gotoChanged(); $('attrib').hidden = !tile; $('attrib').textContent = tile ? 'Streets © OpenStreetMap contributors' : '';
     FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) FW.sky.setWeather(w.weather); }).catch(() => {});
@@ -137,7 +138,7 @@ async function sync() {
   if (!S.city || S.busy || S.pause) return; S.busy = true;
   try {
     const emote = S.emote; if (!RT.ws) S.emote = 0;
-    const r = await api(FW.API, { action: 'sync', city_id: S.city.id, x: S.me.x.toFixed(2), z: S.me.z.toFixed(2), ry: S.me.ry.toFixed(2), veh: S.me.veh || '', spd: S.me.spd || 0, since: S.since, emote, mv: S.me.mv ? 1 : 0, since_sale: S.sinceSale, since_dm: S.sinceDm || 0 });
+    const PP = FW.homes ? FW.homes.publicPos() : S.me, r = await api(FW.API, { action: 'sync', city_id: S.city.id, x: PP.x.toFixed(2), z: PP.z.toFixed(2), ry: S.me.ry.toFixed(2), veh: S.me.veh || '', spd: S.me.spd || 0, since: S.since, emote, mv: S.me.mv ? 1 : 0, since_sale: S.sinceSale, since_dm: S.sinceDm || 0 });
     if (r.fade) S.chatFade = +r.fade;
     const now = performance.now();
     // peers: from the socket when it is up (smoother); polling still adds visitors who are not on the socket
@@ -171,8 +172,8 @@ async function rtConnect() {
   ws.onerror = () => { try { ws.close(); } catch (_) {} };
 }
 function rtRetry() { RT.tries++; setTimeout(rtConnect, Math.min(30000, 2000 * Math.pow(2, Math.min(4, RT.tries - 1)))); }
-function rtSend(now) { if (!RT.ws || RT.ws.readyState !== 1) return; const st = S.me.x.toFixed(1) + ',' + S.me.z.toFixed(1) + ',' + S.me.ry.toFixed(2) + ',' + S.me.mv + ',' + (S.me.veh || '');
-  if ((st !== RT.last && now - RT.lastSend > 100) || now - RT.lastSend > 2000) { RT.ws.send(JSON.stringify({ t: 'p', veh: S.me.veh || '', spd: S.me.spd || 0, x: +S.me.x.toFixed(2), z: +S.me.z.toFixed(2), ry: +S.me.ry.toFixed(2), mv: S.me.mv })); RT.last = st; RT.lastSend = now; }
+function rtSend(now) { if (!RT.ws || RT.ws.readyState !== 1) return; const PP = FW.homes ? FW.homes.publicPos() : S.me; const st = PP.x.toFixed(1) + ',' + PP.z.toFixed(1) + ',' + S.me.ry.toFixed(2) + ',' + S.me.mv + ',' + (S.me.veh || '');
+  if ((st !== RT.last && now - RT.lastSend > 100) || now - RT.lastSend > 2000) { RT.ws.send(JSON.stringify({ t: 'p', veh: S.me.veh || '', spd: S.me.spd || 0, x: +PP.x.toFixed(2), z: +PP.z.toFixed(2), ry: +S.me.ry.toFixed(2), mv: S.me.mv })); RT.last = st; RT.lastSend = now; }
   if (S.emote) { RT.ws.send(JSON.stringify({ t: 'e', e: S.emote })); S.emote = 0; } }
 FW.rt = RT; FW.rtTyping = (to) => { if (RT.ws && RT.ws.readyState === 1) RT.ws.send(JSON.stringify({ t: 'typing', to })); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && RT.ws) RT.ws.close(); else if (!document.hidden) rtConnect(); });
@@ -200,7 +201,7 @@ function hoverAt(x, y) { const now = performance.now(); if (now - lastHover < 60
   const hit = ray.intersectObjects(S.pickables, false)[0]; hover = hit ? pickInfo(hit) : null; const t = $('tip');
   if (hover) { t.textContent = (hover.type === 'board' ? '📢 ' : hover.type === 'landmark' ? '🏛 ' : hover.data ? '🏪 ' : '➕ ') + hover.name; t.style.left = x + 14 + 'px'; t.style.top = y + 14 + 'px'; t.classList.add('on'); cv.style.cursor = 'pointer';
     if (hover.type === 'stall') { hoverRing.position.set(hit.object.parent.position.x, 0.12, hit.object.parent.position.z); hoverRing.visible = true; } else hoverRing.visible = false; } else { t.classList.remove('on'); cv.style.cursor = ''; hoverRing.visible = false; } }
-function open(pk) { if (pk.type === 'stall') UI.openStall(pk); else if (pk.type === 'board') { pk.fromClick = true; UI.openBoard(pk); } else if (pk.type === 'landmark') UI.openLandmark(pk); else if (pk.type === 'trade' && FW.trade) FW.trade.open(pk); else if (FW.v13) FW.v13.open(pk); }
+function open(pk) { if (pk.onOpen) return pk.onOpen(pk); if (pk.type === 'stall') UI.openStall(pk); else if (pk.type === 'board') { pk.fromClick = true; UI.openBoard(pk); } else if (pk.type === 'landmark') UI.openLandmark(pk); else if (pk.type === 'trade' && FW.trade) FW.trade.open(pk); else if (FW.v13) FW.v13.open(pk); }
 function clickAt(x, y) {
   mouse.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); const hit = ray.intersectObjects(S.pickables, false)[0];
   if (hit) { const pk = pickInfo(hit); if (pk.dist > 22 && pk.type !== 'landmark') { UI.setGoto({ x: pk.x, z: pk.z, label: pk.name, auto: true }); S.goto.auto = true; return toast('Walking there… tap again when you arrive.'); } return open(pk); }
@@ -223,7 +224,8 @@ function collide(p) {
   for (const s of S.solids) {
     if (s.cx !== undefined) { const dx = p.x - s.cx, dz = p.z - s.cz, d = Math.hypot(dx, dz), m = s.r + 0.55; if (d < m && d > 0) { p.x = s.cx + (dx / d) * m; p.z = s.cz + (dz / d) * m; } }
     else { const x0 = s.x0 - 0.55, x1 = s.x1 + 0.55, z0 = s.z0 - 0.55, z1 = s.z1 + 0.55; if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) { const l = p.x - x0, r = x1 - p.x, t = p.z - z0, b = z1 - p.z, mn = Math.min(l, r, t, b); if (mn === l) p.x = x0; else if (mn === r) p.x = x1; else if (mn === t) p.z = z0; else p.z = z1; } } }
-  p.x = FW.clamp(p.x, BOUND.x0, BOUND.x1); p.z = FW.clamp(p.z, BOUND.z0, BOUND.z1);
+  const BB = (FW.homes && FW.homes.box) || BOUND;   // v15.2: inside a building the room's walls are the limit
+  p.x = FW.clamp(p.x, BB.x0, BB.x1); p.z = FW.clamp(p.z, BB.z0, BB.z1);
 }
 function camFree(x, y, z) { if (y > 5.2) return true; for (const q of S.solids) { if (q.cx !== undefined) continue; if (x > q.x0 - 0.9 && x < q.x1 + 0.9 && z > q.z0 - 0.9 && z < q.z1 + 0.9) { if (q.x1 - q.x0 > 8 || q.z1 - q.z0 > 8) { if (y < 12) return false; } else if (y < 4.9) return false; } } return true; }
 let last = performance.now(), frames = 0, stepAcc = 0, vx = 0, vz = 0, fpsAcc = 0, fpsN = 0, lowStreak = 0;
@@ -282,14 +284,14 @@ function frame(now) {
   rtSend(now); FW.sky.update(dt, S.me); if (FW.look) FW.look.update(dt); if (FW.stream) FW.stream.update(S.me, camera.far);
   for (const fn of FW.build.anim) fn(t, dt);
   if (S.goto) { beacon.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.2); const d = Math.hypot(S.goto.x - S.me.x, S.goto.z - S.me.z); if (d < 3.5 && !S.goto.auto) { S.goto = null; gotoChanged(); toast('You have arrived.'); } else { $('gotoTxt').textContent = (S.goto.label || 'Destination') + ' · ' + Math.round(d) + ' m'; const ang = Math.atan2(S.goto.x - S.me.x, S.goto.z - S.me.z) - cam.yaw + Math.PI; $('gotoArrow').style.transform = 'rotate(' + (-ang * 180 / Math.PI + 180) + 'deg)'; } }
-  if (frames % 15 === 0) { UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? (TOUCH ? '👆 Tap here · ' : 'F · ') + (pk.prompt ? pk.prompt : pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
+  if (frames % 15 === 0) { if (FW.homes) FW.homes.update(); UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? (TOUCH ? '👆 Tap here · ' : 'F · ') + (pk.prompt ? pk.prompt : pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
   if (frames % 4 === 0) UI.drawMini();
   if (frames % 10 === 0) drawRoute();
   // honest ad metrics: a billboard counts as viewed after 1.2 s on screen within 60 m
   camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
   for (const b of S.boards) { if (!b.id || b.sent) continue; if (Math.hypot(b.x - S.me.x, b.z - S.me.z) < 60 && frustum.containsPoint(b.g.userData.panel.getWorldPosition(new THREE.Vector3()))) { b.seen += dt; if (b.seen > 1.2) { b.sent = true; api(FW.API, { action: 'ad_event', kind: 'view', id: b.id }).catch(() => {}); } } }
   if (S.paused3d) { requestAnimationFrame(frame); return; }
-  if (FW.life) FW.life.update(t, dt); if (post.on) { post.grade.uniforms.uTime.value = t % 10; post.composer.render(dt); if (FW.look) FW.look.afterRender(); } else renderer.render(scene, camera); if (FW.look) FW.look.afterRender(); requestAnimationFrame(frame);
+  if (FW.movers) FW.movers.step(dt); if (FW.life) FW.life.update(t, dt); if (post.on) { post.grade.uniforms.uTime.value = t % 10; post.composer.render(dt); if (FW.look) FW.look.afterRender(); } else renderer.render(scene, camera); if (FW.look) FW.look.afterRender(); requestAnimationFrame(frame);
 }
 
 

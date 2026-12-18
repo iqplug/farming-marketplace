@@ -31,7 +31,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
     const [paying, setPaying] = useState(false);
     const [shipping, setShipping] = useState({ name: "", email: "", phone: "", address: "", notes: "" });
     const [gift, setGift] = useState({ on: false, recipient_name: "", recipient_phone: "", recipient_address: "", message: "" });   // v13 C4
-    const [rider, setRider] = useState({ lat: null, lng: null, sellers: [], fee: 0 });   // v15.0 IQP Rider choice
+    const [rider, setRider] = useState({ lat: null, lng: null, sellers: [], fee: 0, collect: [] });   // v15.0 IQP Rider choice
     const [gwSettings, setGwSettings] = React.useState((typeof window !== "undefined" && window.__iqpSettings && window.__iqpSettings.gateways) || null);
     React.useEffect(() => {
         (async () => {
@@ -82,7 +82,8 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
         setPaying(true); setMsg("");
         try {
             const { data } = await postJsonEndpoint("api/marketplace.php", Object.assign({ action: "checkout", gateway: method || "wallet" }, shipping, gift.on && !shipping.address ? { address: gift.recipient_address } : {},
-                !gift.on && rider.lat != null && rider.sellers.length ? { drop_lat: rider.lat, drop_lng: rider.lng, rider_sellers: rider.sellers.join(",") } : {}));
+                !gift.on && rider.lat != null && rider.sellers.length ? { drop_lat: rider.lat, drop_lng: rider.lng, rider_sellers: rider.sellers.join(",") } : {},
+                !gift.on && (rider.collect || []).length ? { pickup_sellers: rider.collect.join(",") } : {}));
             if (data && data.success && data.order) {
                 if (refreshCart) refreshCart();
                 if (gift.on) {   // v13 C4: delivery goes to the recipient; pay on the order page (card abroad in USD/GBP/EUR/CAD there)
@@ -264,7 +265,7 @@ const Footer = ({ setNav }) => {
     const cols = [
         { title: "Buy", links: [["shop", "Browse produce"], ["marketplace", "Bulk buying (RFQ)"], ["tracking", "Track an order"], ["haulage", "Haulage board"], ["cart", "Cart and checkout"]] },
         { title: "Sell", links: [["register", "Create a seller account"], ["dashboard", "Seller dashboard"], ["export", "Export hub"]] },
-        { title: "Company", links: [["journey", "Our story"], ["blog", "Blog"], ["contact", "Contact and help"], ["ai", "IQP assistant"]] },
+        { title: "Company", links: [["features", "All features"], ["journey", "Our story"], ["blog", "Blog"], ["contact", "Contact and help"], ["ai", "IQP assistant"]] },
         { title: "Legal", links: [["faq", "Questions and answers"], ["prices", "Market prices"], ["terms", "Terms and conditions"], ["privacy", "Privacy policy"]] },
     ];
     const socials = [{ n: "Instagram", h: BRAND.igUrl, bg: "#C13584", svg: "instagram" }, { n: "WhatsApp", h: `https://wa.me/${BRAND.whatsapp}`, bg: "#075E54", svg: "whatsapp" }, { n: "Telegram", h: BRAND.telegram, bg: "#229ED9", svg: "telegram" }, { n: "TikTok", h: BRAND.tiktok, bg: "#010101", svg: "tiktok" }, { n: "YouTube", h: BRAND.youtube, bg: "#ff0000", svg: "youtube" }];

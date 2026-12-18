@@ -30,7 +30,8 @@ final class OrderRepository
         // buyer's location (the page's quote is never trusted). Sellers without a pickup point simply get no rider.
         $riderPlan = \IqpBox\Services\RiderService::planForOrder(
             array_values(array_unique(array_map(fn($i) => (int)$i['seller_id'], $items))),
-            array_map('intval', (array)($shipping['rider_sellers'] ?? [])), $shipping['drop_lat'] ?? null, $shipping['drop_lng'] ?? null);
+            array_map('intval', (array)($shipping['rider_sellers'] ?? [])), $shipping['drop_lat'] ?? null, $shipping['drop_lng'] ?? null,
+            array_map(fn($l) => \IqpBox\Services\RiderService::loadKg($l), array_reduce($items, function ($a, $i) { $a[(int)$i['seller_id']][] = $i; return $a; }, [])));
         $shippingCost = $riderPlan['fee'];
         $fee = round($subtotal * 0.01, 2);
         $total = $subtotal + $shippingCost + $fee;
@@ -61,6 +62,9 @@ final class OrderRepository
                 \DB::run('UPDATE orders SET drop_lat=?, drop_lng=? WHERE id=?', [round((float)$shipping['drop_lat'], 6), round((float)$shipping['drop_lng'], 6), $orderId]);
             }
             \IqpBox\Services\RiderService::createJobs($orderId, $riderPlan);
+            // v15.2: sellers the buyer will collect from themselves (never the same seller as a rider job)
+            if (dbTableExists('self_pickups')) \IqpBox\Services\SelfPickupService::createForOrder($orderId, $buyerId,
+                array_values(array_unique(array_map(fn($i) => (int)$i['seller_id'], $items))), (array)($shipping['pickup_sellers'] ?? []), array_column($riderPlan['jobs'], 'seller_id'));
 
             foreach ($items as $item) {
                 $qty = (int)$item['qty'];

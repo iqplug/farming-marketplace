@@ -51,6 +51,7 @@ final class WorldController
                 'insights'    => JsonResponse::success($this->world->insights($this->requireLogin())),
                 'offer'       => $this->offer(),
                 'perf'        => $this->perf(),
+                'movers'      => $this->movers(),
                 'admin_pending' => $this->adminPending(),
                 'admin_moderate' => $this->adminModerate(),
                 'admin_ad_review' => $this->adminAdReview(),
@@ -100,6 +101,13 @@ final class WorldController
         }
         unset($s['featured_product_id'], $s['banner_status']);
         JsonResponse::success(['stall' => $s]);
+    }
+
+    /** v15.2: live IQP Riders and self-pickup trips in this city (see LiveMoversService for who sees what). */
+    private function movers(): void
+    {
+        $u = auth(); session_write_close();
+        JsonResponse::success(\IqpBox\Services\LiveMoversService::forCity((int)($_GET['city_id'] ?? 0), $u ? (int)$u['id'] : null));
     }
 
     private function sync(): void

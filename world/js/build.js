@@ -221,8 +221,12 @@ function powerLine(W, pts) {
    everything outside it is drawn from real roads and building footprints, anchored on the real position of the main market. */
 function realLayer(W, tile, ox, oz, core) {
   B.realRoads = [];
+  // v15.2: real GPS → world metres on this tile (same projection as tools/fetch_osm), for live riders and pickup trips
+  const o0 = tile.origin, kx = 111320 * Math.cos(o0[0] * Math.PI / 180);
+  B.geo = (lat, lng) => [(lng - o0[1]) * kx + ox, (o0[0] - lat) * 111320 + oz];
   const inCore = (x, z, pad = 0) => x > core.x0 - pad && x < core.x1 + pad && z > core.z0 - pad && z < core.z1 + pad;
-  const far = (x, z) => Math.abs(x) > 330 || Math.abs(z) > 330;
+  // v15.2: buildings in full detail out to 330 m (beyond: the streaming layer), real roads out to 900 m so there is a city to drive through
+  const far = (x, z) => Math.abs(x) > 330 || Math.abs(z) > 330, farRoad = (x, z) => Math.abs(x) > 900 || Math.abs(z) > 900;
   // roads: one ribbon mesh for asphalt (road texture along the centreline) + one for verges
   const rp = [], ruv = [], vp = [];
   const ribbon = (pts, w, outP, outUV) => { let acc = 0;
@@ -230,7 +234,7 @@ function realLayer(W, tile, ox, oz, core) {
       const nx = -dz / L * w / 2, nz = dx / L * w / 2, u0 = acc / 48, u1 = (acc + L) / 48; acc += L;
       outP.push(x0 + nx, 0, z0 + nz, x0 - nx, 0, z0 - nz, x1 + nx, 0, z1 + nz, x1 + nx, 0, z1 + nz, x0 - nx, 0, z0 - nz, x1 - nx, 0, z1 - nz);
       if (outUV) outUV.push(u0, 1, u0, 0, u1, 1, u1, 1, u0, 0, u1, 0); } };
-  for (const r of tile.roads) { const pts = r.p.map(([x, z]) => [x + ox, z + oz]).filter(([x, z]) => !far(x, z)); const segs = []; let cur = [];
+  for (const r of tile.roads) { const pts = r.p.map(([x, z]) => [x + ox, z + oz]).filter(([x, z]) => !farRoad(x, z)); const segs = []; let cur = [];
     for (const q of pts) { if (inCore(q[0], q[1], 2)) { if (cur.length > 1) segs.push(cur); cur = []; } else cur.push(q); } if (cur.length > 1) segs.push(cur);
     for (const sg of segs) { ribbon(sg, r.w + 4, vp, null); ribbon(sg, r.w, rp, ruv); B.realRoads.push({ w: r.w, p: sg }); } }
   const mk = (pos, uv, mat, y) => { if (!pos.length) return; const g2 = geo(new THREE.BufferGeometry()); g2.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) g2.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g2.computeVertexNormals();
@@ -336,15 +340,16 @@ B.buildCity = (c) => {
   S.solids = []; S.pickables = []; S.markets = []; S.boards = []; S.treeSpots = []; S.landmarks = []; S.featured = []; S.stallObjs = {}; S.liveStalls && S.liveStalls.clear();
   const biome = T.biome(c), SQ = c.markets.slice(0, 4), EXTRA = c.markets.slice(4), m = Math.max(1, SQ.length), ZM = 20;   // v14: the first four are the market square; the rest stand on the district grid
   // ground: laterite with grass verges in tropical/savanna cities, sand in desert ones
-  const gt = biome === 'desert' ? T.ground('desert') : T.laterite(1).clone(); if (biome !== 'desert') { gt.needsUpdate = true; gt.repeat.set(80, 80); B.texs.push(gt); }
-  const ground = new THREE.Mesh(geo(new THREE.PlaneGeometry(1600, 1600)), std({ map: gt, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; W.add(ground);
+  const gt = biome === 'desert' ? T.ground('desert') : T.laterite(1).clone(); if (biome !== 'desert') { gt.needsUpdate = true; gt.repeat.set(130, 130); B.texs.push(gt); }
+  const ground = new THREE.Mesh(geo(new THREE.PlaneGeometry(2600, 2600)), std({ map: gt, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; W.add(ground);
   B.realRoads = [];
   if (biome !== 'desert' && !(c.tile && c.tile.roads)) { const gg = T.ground(biome), patches = inst(geo(new THREE.CircleGeometry(1, 18)), std({ map: gg, roughness: 1 }), 60), rr = rng(c.id * 3 + 1);
     for (let i = 0; i < 60; i++) { const a = rr() * 6.283, d = 120 + rr() * 260; E.set(-Math.PI / 2, 0, 0); Q.setFromEuler(E); M4.compose(V.set(Math.cos(a) * d, 0.012, Math.sin(a) * d * 0.8), Q, SC.set(14 + rr() * 30, 10 + rr() * 22, 1)); patches.setMatrixAt(i, M4); }
     patches.receiveShadow = true; W.add(patches); }
   // market geometry (positions unchanged from v2 so stall links and search keep working)
   B.mpos = {}; B.district = [];
-  const mks = SQ.map((mk, k) => { const rows = Math.ceil(mk.slots / 6), depth = rows * 13 + 10, mx = (k - (m - 1) / 2) * 82, mz = -45; B.mpos[mk.id] = { mx, mz, rows }; return { mk, k, rows, depth, mx, mz, zS: mz + depth / 2, z0: mz - depth / 2 }; });
+  // v15.2: markets grow north as they get more rows; the gate line (zS = -27) and the forecourt in front never move
+  const mks = SQ.map((mk, k) => { const rows = Math.ceil(mk.slots / 6), depth = rows * 13 + 10, mx = (k - (m - 1) / 2) * 82, mz = -27 - depth / 2; B.mpos[mk.id] = { mx, mz, rows }; return { mk, k, rows, depth, mx, mz, zS: mz + depth / 2, z0: mz - depth / 2 }; });
   const zFore = Math.max(...mks.map((q) => q.zS)) + 9, zBack = Math.min(...mks.map((q) => q.z0)) - 9, streetsX = Array.from({ length: m + 1 }, (_, j) => -(m * 82) / 2 + j * 82);
   const XE = 300, roads = [], real = c.tile && Array.isArray(c.tile.roads) ? c.tile : null; B.buildings = [];
   const core = { x0: streetsX[0] - 14, x1: streetsX.at(-1) + 14, z0: zBack - 10, z1: ZM + 22 };
@@ -408,6 +413,7 @@ B.buildCity = (c) => {
   for (let x = -161; x <= 168; x += 28) { if (Math.abs(x) < 12) continue; W.add(lamp(x, ZM - 9.6)); W.add(lamp(x + 14, ZM + 9.6)); }
   if (EXTRA.length) districtGrid(W, EXTRA, { GC, GW, GP, gx, zBack, zNorth, roads, ZM });
   // surroundings: real streets and buildings from OpenStreetMap when this city has a tile, otherwise a generated district
+  B.geo = null;
   if (real) { B.realCount = realLayer(W, real, mks[0].mx, mks[0].mz, core); B.real = true; }
   else { B.real = false;
     const D = District(c.id * 131 + 5, B.styleFor(c)), outer = streetsX.at(-1) + 4 + 3, sideZ = ZM + 11.2;
@@ -445,6 +451,10 @@ B.buildCity = (c) => {
   const nearBoard = (x, z) => S.boards.some((b) => Math.abs(x - b.x) < 9 && z > b.z - 16 && z < b.z + 12);
   const okTree = (x, z) => !onRoad(x, z) && !inBuilding(x, z) && !inMarket(x, z) && !nearBoard(x, z) && !S.landmarks.some((l) => Math.hypot(x - l.x, z - l.z) < 26);
   W.add(trees(biome, c, real ? 90 : 220, real ? (x, z) => okTree(x, z) && x > core.x0 - 40 && x < core.x1 + 40 && z > core.z0 - 30 && z < core.z1 + 50 : okTree));
+  // v15.2: one test for "is this point on a road or its pavement" (generated strips and real OSM streets)
+  B.onRoad = (x, z, pad = 0) => roads.some((q) => (q.axis === 'x' ? Math.abs(z - q.c) < q.half + pad && x > q.from - pad && x < q.to + pad : Math.abs(x - q.c) < q.half + pad && z > q.from - pad && z < q.to + pad))
+    || (B.realRoads || []).some((r) => { for (let i = 0; i < r.p.length - 1; i++) { const [x0, z0] = r.p[i], [x1, z1] = r.p[i + 1], dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2));
+        if (Math.hypot(x - (x0 + t * dx), z - (z0 + t * dz)) < r.w / 2 + 2 + pad) return true; } return false; });
   B.layout = { roads, streetsX, zFore, zBack, ZM, XE: XR, real: !!real, parks, markets: mks.map((q) => ({ x0: q.mx - 33, x1: q.mx + 33, z0: q.z0, z1: q.zS, mx: q.mx, rows: q.rows, mz: q.mz, depth: q.depth })) };
   FW.sky.setCity(c, biome); S.biome = biome;
   if (FW.life) FW.life.build(c, B.layout, W);

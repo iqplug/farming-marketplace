@@ -92,6 +92,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
 
         user && order && order.order_ref && order.viewer_is_buyer === true && React.createElement(GiftPay, { order }),
         user && order && order.order_ref && React.createElement(OrderRiderPanel, { orderRef: order.order_ref, isBuyer: !!order.viewer_is_buyer }),
+        user && order && order.order_ref && React.createElement(OrderCollectPanel, { orderRef: order.order_ref }),
         user && order && order.order_ref && React.createElement(HandoverBox, { order, onDone: loadOrder }),
         user && order && order.order_ref && React.createElement(QualityBox, { order, user }),
         user && order && order.order_ref && String(order.payment_status) === "paid" && React.createElement(SaveBasket, { order }),

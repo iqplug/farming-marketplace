@@ -14,11 +14,13 @@ const post = (url, data) => FW.api(url, data);
 const UNITS = ['MT', 'kg', 'bags', 'crates', 'tonnes', 'litres', 'pieces', 'cartons'];
 
 /* ── the desks: a small kiosk with a sign on each market forecourt ── */
+/** v15.2: a free spot that is not on a road or pavement, not in a vehicle park and not against a wall or stall. */
 function freeSpot(x, z) {
-  for (let r = 0; r < 14; r += 2) for (let a = 0; a < 6.28; a += 0.8) {
-    const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-    if (!S.solids.some((s) => s.cx !== undefined ? Math.hypot(px - s.cx, pz - s.cz) < s.r + 2.6 : px > s.x0 - 2.4 && px < s.x1 + 2.4 && pz > s.z0 - 1.9 && pz < s.z1 + 1.9)) return { x: px, z: pz };
-  }
+  const parks = (FW.build.layout && FW.build.layout.parks) || [];
+  const ok = (px, pz) => !(FW.build.onRoad && FW.build.onRoad(px, pz, 2.2))
+    && !parks.some((q) => px > q.x0 - 2.2 && px < q.x1 + 2.2 && pz > q.z0 - 1.8 && pz < q.z1 + 1.8)
+    && !S.solids.some((s) => s.cx !== undefined ? Math.hypot(px - s.cx, pz - s.cz) < s.r + 2.6 : px > s.x0 - 2.4 && px < s.x1 + 2.4 && pz > s.z0 - 1.9 && pz < s.z1 + 1.9);
+  for (let r = 0; r < 24; r += 1.5) for (let a = 0; a < 6.28; a += 0.5) { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (ok(px, pz)) return { x: px, z: pz }; }
   return null;
 }
 TD.city = () => {
@@ -26,7 +28,8 @@ TD.city = () => {
   const lay = FW.build.lay, W = FW.build.world; if (!lay || !W) return;
   const body = new THREE.MeshStandardMaterial({ color: 0x12633a, roughness: 0.7 }), roof = new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: 0.6 });
   for (const q of lay.markets) {
-    const spot = freeSpot(q.mx + 8, (lay.zFore != null ? lay.zFore : q.z1 + 6)); if (!spot) continue;
+    // the open strip on the forecourt between the motor park (ends mx+26) and the next street, half way to the main road
+    const spot = freeSpot(q.mx + 30, lay.zFore != null && lay.ZM != null ? (lay.zFore + 7 + lay.ZM - 15) / 2 : q.z1 + 12); if (!spot) continue;
     const g = new THREE.Group(); g.position.set(spot.x, 0, spot.z); g.userData.dynamic = true;
     const box = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.5, 2.6), body); box.position.y = 1.25; box.castShadow = box.receiveShadow = true;
     const top = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 3.2), roof); top.position.y = 2.62;

@@ -58,6 +58,9 @@ table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}td,th{p
 <label>Longest trip (km) <input type="number" name="max_km" min="1" step="1" value="<?= h((string)$s['max_km']) ?>"></label>
 <label>Road allowance (× straight line) <input type="number" name="road_factor" min="1" max="3" step="0.05" value="<?= h((string)$s['road_factor']) ?>"></label>
 <label>Deliveries a rider may carry at once <input type="number" name="max_active" min="1" max="20" step="1" value="<?= h((string)$s['max_active']) ?>"></label>
+<p class="s" style="flex-basis:100%">Large loads (over <?= \IqpBox\Services\RiderService::LARGE_KG ?> kg of kg/litre items) go to riders with a van or truck. Leave the base fee at 0 to keep large loads off IQP Rider.</p>
+<label>Large load base fee (₦) <input type="number" name="large_base_fee" min="0" step="100" value="<?= h((string)$s['large_base_fee']) ?>"></label>
+<label>Large load per km (₦) <input type="number" name="large_per_km" min="0" step="10" value="<?= h((string)$s['large_per_km']) ?>"></label>
 <br><button class="btn">Save rates</button></form>
 <p class="s">Example: a 6 km trip costs ₦<?= number_format($s['base_fee'] + $s['per_km'] * 6, 2) ?> today.</p>
 

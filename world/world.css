@@ -131,3 +131,17 @@ body.photo .photobar{display:flex!important}
   #attrib{top:212px;bottom:auto;right:8px;max-width:96px;white-space:normal;font-size:10px;line-height:1.2;padding:3px 5px;text-align:center}
   #where,#goto{max-width:calc(100% - 128px)}
 }
+
+/* v15.2 homes: fade when going through a door; home & vehicle panel */
+#fwFade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .25s;z-index:60}
+#fwFade.on{opacity:1}
+.vehset{border:1px solid rgba(255,255,255,.18);border-radius:10px;margin:10px 0;padding:8px 12px}
+.vehset legend{font-weight:700;padding:0 4px}
+.vehopt{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
+.vehopt input{width:20px;height:20px}
+body.indoors #mini{opacity:.35}
+/* v15.2 live riders and pickup trips */
+.fwchip{position:fixed;left:50%;transform:translateX(-50%);top:56px;z-index:30;background:rgba(6,20,12,.86);color:#eaf5ee;border:1px solid #2ecc71;border-radius:999px;padding:6px 14px;font:600 14px system-ui,sans-serif;min-height:36px;cursor:pointer}
+.fwchip:focus-visible{outline:3px solid #f2c94c;outline-offset:2px}
+ul.movers{list-style:none;padding:0;margin:8px 0}ul.movers li{margin:6px 0}ul.movers button{width:100%;text-align:left;min-height:44px}
+body.indoors .fwchip{display:none}

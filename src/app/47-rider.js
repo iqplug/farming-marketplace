@@ -30,6 +30,21 @@ const RiderDelivery = ({ value, onChange, gift, itemsKey }) => {
         const ids = on ? [...new Set([...(value.sellers || []), s.seller_id])] : (value.sellers || []).filter((x) => x !== s.seller_id);
         onChange(Object.assign({}, value, { sellers: ids, fee: quote.filter((q) => ids.includes(q.seller_id)).reduce((a, q) => a + q.fee, 0) }));
     };
+    // v15.2 "I'll collect it myself": sellers with a pickup point; a seller is either collected or brought by a rider, not both
+    const [collectable, setCollectable] = useState([]);
+    React.useEffect(() => { getJsonEndpoint("api/rider.php", { action: "collect_options" }).then(({ data }) => setCollectable(data && data.success ? data.sellers.filter((s) => s.can) : [])).catch(() => { }); }, [itemsKey]);
+    const toggleCollect = (s, on) => {
+        const col = on ? [...new Set([...(value.collect || []), s.seller_id])] : (value.collect || []).filter((x) => x !== s.seller_id);
+        const ids = (value.sellers || []).filter((x) => !col.includes(x));
+        onChange(Object.assign({}, value, { collect: col, sellers: ids, fee: (quote || []).filter((q) => ids.includes(q.seller_id)).reduce((a, q) => a + q.fee, 0) }));
+    };
+    const collectBox = collectable.length > 0 && React.createElement("div", { "data-rider": "collect", style: { marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" } },
+        React.createElement("div", { style: { fontWeight: 700, marginBottom: 4 } }, "🚶 Or collect it yourself (free)"),
+        collectable.map((s) => React.createElement("label", { key: s.seller_id, style: { display: "flex", gap: 12, alignItems: "center", padding: "8px 0", cursor: "pointer" } },
+            React.createElement("input", { type: "checkbox", checked: (value.collect || []).includes(s.seller_id), onChange: (e) => toggleCollect(s, e.target.checked), style: { width: 22, height: 22 } }),
+            React.createElement("span", null, "I'll collect from ", React.createElement("b", null, s.seller || "the seller"), " myself"))),
+        React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", margin: "4px 0 0" } },
+            "After you pay, the order page shows the pickup address and the seller's phone. When you set off, tap Start my trip: while the page or Farm World is open, the seller sees you coming. Give the seller your 6-digit handover code when you collect."));
     const box = { padding: 22, marginBottom: 16 };
     if (gift) return React.createElement("div", { className: "card", style: box }, React.createElement("h3", { style: { fontSize: 14, fontWeight: 700, marginBottom: 8 } }, "🛵 Delivery"),
         React.createElement("p", { style: { color: "var(--muted)", fontSize: 15, margin: 0 } }, "Gifts are delivered by the seller. IQP Rider is not available for gifts yet."));
@@ -41,14 +56,15 @@ const RiderDelivery = ({ value, onChange, gift, itemsKey }) => {
         err && React.createElement("p", { role: "alert", style: { color: "var(--pepper)", fontWeight: 600, fontSize: 15, margin: "10px 0 0" } }, err),
         quote && React.createElement("div", null,
             quote.map((s) => React.createElement("label", { key: s.seller_id, style: { display: "flex", gap: 12, alignItems: "flex-start", padding: "10px 0", borderBottom: "1px solid var(--line)", cursor: s.available ? "pointer" : "default" } },
-                React.createElement("input", { type: "checkbox", disabled: !s.available, checked: s.available && (value.sellers || []).includes(s.seller_id), onChange: (e) => toggle(s, e.target.checked), style: { width: 22, height: 22, marginTop: 2 } }),
+                React.createElement("input", { type: "checkbox", disabled: !s.available || (value.collect || []).includes(s.seller_id), checked: s.available && (value.sellers || []).includes(s.seller_id), onChange: (e) => toggle(s, e.target.checked), style: { width: 22, height: 22, marginTop: 2 } }),
                 React.createElement("span", { style: { flex: 1 } },
                     React.createElement("b", null, s.seller || "Seller"), React.createElement("br"),
-                    s.available ? React.createElement("span", { style: { fontSize: 15 } }, "IQP Rider · ", React.createElement("b", null, riderNaira(s.fee)), " · about " + s.km + " km")
+                    s.available ? React.createElement("span", { style: { fontSize: 15 } }, "IQP Rider" + (s.large ? " (" + s.vehicle.toLowerCase() + ")" : "") + " · ", React.createElement("b", null, riderNaira(s.fee)), " · about " + s.km + " km" + (s.kg ? " · about " + s.kg + " kg" : ""))
                         : React.createElement("span", { style: { fontSize: 14, color: "var(--muted)" } }, s.why + " The seller arranges delivery.")))),
             React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", margin: "10px 0 0" } },
                 "Distance is an estimate (straight line × road allowance). The rider fee is held in escrow with your order and paid to the rider only when you give them your 6-digit handover code. Not at the delivery address now? Untick to let the seller arrange it."),
-            React.createElement("button", { type: "button", className: "btn btn-o btn-sm", style: { marginTop: 10 }, onClick: locate, disabled: busy }, busy ? "Updating…" : "Update my location")));
+            React.createElement("button", { type: "button", className: "btn btn-o btn-sm", style: { marginTop: 10 }, onClick: locate, disabled: busy }, busy ? "Updating…" : "Update my location")),
+        collectBox);
 };
 
 const PickupPointCard = () => {
@@ -176,4 +192,88 @@ const OrderRiderPanel = ({ orderRef, isBuyer }) => {
             isBuyer && j.can_rate && React.createElement(RiderRate, { job: j, onDone: () => setN(n + 1) }),
             j.rated && React.createElement("p", { style: { margin: "6px 0 0", fontSize: 15 } }, "You rated " + j.rider + " " + "★".repeat(j.rated) + "☆".repeat(5 - j.rated)))),
         isBuyer && jobs.some((j) => j.status === "picked_up") && React.createElement(RiderLiveMap, { orderRef }));
+};
+
+// ── v15.2 Self-pickup on an order page ───────────────────────────────────
+// Buyer: pickup address, seller's phone, Start my trip (shares the phone's position every ~15 s while this page is open).
+// Seller: sees the buyer coming (distance, minutes, map) and enters the buyer's 6-digit code at the counter.
+const COLLECT_STATUS = { waiting: "Waiting for you to collect", on_way: "On the way to collect", collected: "Collected", cancelled: "Cancelled" };
+const OrderCollectPanel = ({ orderRef }) => {
+    const [rows, setRows] = useState(null);
+    const [n, setN] = useState(0);
+    const [msg, setMsg] = useState("");
+    const [code, setCode] = useState({});
+    const box = React.useRef(null), st = React.useRef({}), watch = React.useRef(null), last = React.useRef(0), tiles = React.useRef(null);
+    React.useEffect(() => {
+        let stop = false;
+        const f = () => getJsonEndpoint("api/rider.php", { action: "collect", ref: orderRef }).then(({ data }) => { if (!stop && data && data.success) { tiles.current = data.tiles; setRows(data.collections); } }).catch(() => { });
+        f(); const t = setInterval(f, 15000);
+        return () => { stop = true; clearInterval(t); };
+    }, [orderRef, n]);
+    const onWay = rows && rows.some((r) => r.role === "buyer" && r.status === "on_way");
+    // buyer on the way: share the phone's position while this page is open
+    React.useEffect(() => {
+        if (!onWay || !navigator.geolocation) return;
+        const send = (p) => { const now = Date.now(); if (now - last.current < 14000) return; last.current = now;
+            postJsonEndpoint("api/rider.php", { action: "collect_ping", lat: p.coords.latitude, lng: p.coords.longitude }).catch(() => { }); };
+        watch.current = navigator.geolocation.watchPosition(send, () => setMsg("Location is off, so the seller cannot see you coming. Allow location for iqpbox.com."), { enableHighAccuracy: true, maximumAge: 10000 });
+        return () => { if (watch.current != null) navigator.geolocation.clearWatch(watch.current); watch.current = null; };
+    }, [onWay]);
+    const liveRow = rows && rows.find((r) => r.live);
+    // a map with the buyer and the pickup point
+    React.useEffect(() => {
+        if (!liveRow || !box.current) return;
+        let stop = false;
+        loadLeaflet().then((L) => {
+            if (stop) return;
+            const s = st.current, me = [liveRow.lat, liveRow.lng], pp = [liveRow.pickup.lat, liveRow.pickup.lng];
+            if (!s.map) {
+                s.map = L.map(box.current, { scrollWheelZoom: false });
+                const t = tiles.current || { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: "© OpenStreetMap contributors" };
+                L.tileLayer(t.url, { maxZoom: 19, attribution: t.attribution }).addTo(s.map);
+                const pin = (c) => L.divIcon({ className: "", html: '<div style="font-size:26px;line-height:26px">' + c + "</div>", iconSize: [26, 26], iconAnchor: [13, 13], tooltipAnchor: [0, -14] });
+                s.buyer = L.marker(me, { icon: pin("🚶"), keyboard: false }).addTo(s.map).bindTooltip(liveRow.role === "buyer" ? "You" : liveRow.buyer, { permanent: true, direction: "top" });
+                L.marker(pp, { icon: pin("🏪"), keyboard: false }).addTo(s.map);
+                s.map.fitBounds(L.latLngBounds([me, pp]).pad(0.35), { maxZoom: 16 });
+            } else s.buyer.setLatLng(me);
+        }).catch(() => { });
+        return () => { stop = true; };
+    }, [liveRow && liveRow.lat, liveRow && liveRow.lng]);
+    React.useEffect(() => () => { if (st.current.map) { st.current.map.remove(); st.current = {}; } }, []);
+    if (!rows || !rows.length) return null;
+    const act = async (body, ok) => {
+        setMsg("");
+        const { data } = await postJsonEndpoint("api/rider.php", Object.assign({ ref: orderRef }, body)).catch(() => ({ data: null }));
+        setMsg((data && data.message) || "Not saved. Try again.");
+        if (data && data.success) { if (ok) ok(); setN(n + 1); }
+    };
+    const start = async (r) => {
+        if (navigator.geolocation) await new Promise((res) => navigator.geolocation.getCurrentPosition(res, res, { timeout: 8000 }));
+        act({ action: "collect_start", seller_id: r.seller_id });
+    };
+    return React.createElement("div", { className: "card", style: { padding: 20, marginBottom: 16 }, "data-collect": "order" },
+        React.createElement("h3", { style: { fontSize: 16, fontWeight: 800, marginBottom: 8 } }, "🚶 Collect it yourself"),
+        rows.map((r) => React.createElement("div", { key: r.seller_id, style: { padding: "10px 0", borderTop: "1px solid var(--line)" } },
+            React.createElement("b", null, r.role === "buyer" ? "From " + r.seller : r.buyer + " collects from you"),
+            React.createElement("p", { style: { margin: "4px 0", fontWeight: 600 } }, COLLECT_STATUS[r.status] || r.status),
+            React.createElement("p", { style: { margin: "4px 0", fontSize: 15 } }, "📍 " + r.address,
+                r.seller_phone ? React.createElement("span", null, " · ", React.createElement("a", { href: "tel:" + r.seller_phone }, "Call " + r.seller_phone)) : null),
+            r.live && React.createElement("p", { role: "status", style: { margin: "4px 0", fontWeight: 700 } },
+                (r.role === "buyer" ? "You are" : r.buyer + " is") + " about " + r.km_left + " km away (about " + r.minutes_left + " min)",
+                React.createElement("span", { style: { fontWeight: 400, color: "var(--muted)", fontSize: 14 } }, " · updated " + (r.seen_seconds < 60 ? "just now" : Math.round(r.seen_seconds / 60) + " min ago"))),
+            r.role === "seller" && r.status === "on_way" && !r.live && React.createElement("p", { style: { margin: "4px 0", color: "var(--muted)" } }, "Their position shows here when their phone next reports it."),
+            r.role === "buyer" && r.status === "waiting" && React.createElement("button", { type: "button", className: "btn btn-p btn-sm", onClick: () => start(r) }, "🚶 Start my trip"),
+            r.role === "buyer" && r.status === "on_way" && React.createElement("div", null,
+                React.createElement("p", { style: { margin: "4px 0", fontSize: 15 } }, "The seller can see you coming while this page or Farm World is open. Give them your 6-digit handover code (above) when you collect."),
+                React.createElement("a", { className: "btn btn-o btn-sm", href: "/world/", style: { marginRight: 8 } }, "🌍 See my trip in Farm World"),
+                React.createElement("button", { type: "button", className: "btn btn-g btn-sm", onClick: () => act({ action: "collect_stop", seller_id: r.seller_id }) }, "Stop sharing")),
+            r.role === "seller" && r.status !== "collected" && r.status !== "cancelled" && React.createElement("form", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 },
+                onSubmit: (e) => { e.preventDefault(); act({ action: "collect_done", code: code[r.seller_id] || "" }, () => setCode({})); } },
+                React.createElement("input", { className: "fi", inputMode: "numeric", maxLength: 6, style: { maxWidth: 170 }, "aria-label": "Buyer's 6-digit code", placeholder: "Buyer's 6-digit code",
+                    value: code[r.seller_id] || "", onChange: (e) => setCode(Object.assign({}, code, { [r.seller_id]: e.target.value.replace(/\D/g, "") })) }),
+                React.createElement("button", { type: "submit", className: "btn btn-p btn-sm" }, "Mark collected")),
+            r.collected_at && React.createElement("p", { style: { margin: "4px 0", fontSize: 14, color: "var(--muted)" } }, "Collected " + r.collected_at))),
+        msg && React.createElement("p", { role: "status", style: { margin: "8px 0 0", fontWeight: 600 } }, msg),
+        React.createElement("div", { ref: box, role: liveRow ? "img" : undefined, "aria-label": liveRow ? "Map: the buyer and the pickup point" : undefined,
+            style: { height: liveRow ? 240 : 0, borderRadius: 12, overflow: "hidden", marginTop: liveRow ? 10 : 0 } }));
 };

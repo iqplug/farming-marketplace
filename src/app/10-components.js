@@ -11,7 +11,7 @@ const InfoRow = ({ l, v }) => React.createElement("div", { style: { display: "fl
 const Header = ({ nav, setNav, cart, user, setUser, notifCount, globalSearch, setGlobalSearch }) => {
     // Main links show in the bar; the rest are under "More". On phones everything is in the menu, plus the bottom bar.
     const main = [{ id: "shop", l: tr("Shop") }, { id: "marketplace", l: tr("Bulk buying") }, { id: "world3d", l: "Farm World" }];
-    const more = [{ id: "messages", l: "Messages" }, { id: "ai", l: "IQP assistant" }, { id: "export", l: "Export hub" }, { id: "blog", l: "Blog" }, { id: "journey", l: "Our story" }, { id: "contact", l: "Contact" }, { id: "tracking", l: "Track an order" }];
+    const more = [{ id: "features", l: "All features" }, { id: "messages", l: "Messages" }, { id: "ai", l: "IQP assistant" }, { id: "export", l: "Export hub" }, { id: "blog", l: "Blog" }, { id: "journey", l: "Our story" }, { id: "contact", l: "Contact" }, { id: "tracking", l: "Track an order" }];
     const [menuOpen, setMenuOpen] = React.useState(false);
     const [moreOpen, setMoreOpen] = React.useState(false);
     const [searchOpen, setSearchOpen] = React.useState(false);
@@ -238,6 +238,7 @@ const HomePage = ({ setNav, onAddCart, products, setGlobalSearch }) => {
         catalog.length ? React.createElement("div", { className: "pgrid home-only-4", style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(220px,1fr))", gap: 18, marginBottom: 32 } }, catalog.slice(0, 8).map(p => React.createElement(PCard, { key: p.id, p, onAdd: onAddCart, setNav })))
             : React.createElement("p", { className: "empty-hint" }, "No products are listed yet. Sellers: create an account to list yours."),
         React.createElement(HomeStats, { setNav }),
+        React.createElement(HomeFeaturesBand, { setNav }),
         React.createElement("h2", { style: { fontSize: 28, margin: "8px 0 4px" } }, "How buying works"),
         React.createElement("p", { style: { color: "var(--muted)", marginBottom: 14 } }, "Three steps, the same for one bag or a truckload."),
         React.createElement("div", { className: "gr3 steps", style: { display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 16, marginBottom: 32 } },

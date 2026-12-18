@@ -49,6 +49,9 @@ final class MarketplaceValidator
         $rs = $input['rider_sellers'] ?? [];
         if (is_string($rs)) $rs = $rs === '' ? [] : explode(',', $rs);
         $shipping['rider_sellers'] = array_values(array_filter(array_map('intval', (array)$rs), fn($v) => $v > 0));
+        $ps = $input['pickup_sellers'] ?? [];   // v15.2 "I'll collect it myself"
+        if (is_string($ps)) $ps = $ps === '' ? [] : explode(',', $ps);
+        $shipping['pickup_sellers'] = array_values(array_filter(array_map('intval', (array)$ps), fn($v) => $v > 0));
         if ($shipping['name'] === '' || $shipping['email'] === '' || $shipping['address'] === '') {
             return ['error' => 'Name, email, and delivery address are required.', 'shipping' => $shipping];
         }

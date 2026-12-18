@@ -20,7 +20,11 @@ use IqpBox\Support\PrivatePhoto;
  */
 final class RiderService
 {
-    public const VEHICLES = ['bike' => 'Motorbike', 'tricycle' => 'Tricycle (keke)', 'car' => 'Car', 'van' => 'Van / pickup'];
+    public const VEHICLES = ['bike' => 'Motorbike', 'tricycle' => 'Tricycle (keke)', 'car' => 'Car', 'van' => 'Van / pickup', 'truck' => 'Truck (large farm loads)'];
+    /** v15.2: the most a rider's vehicle is offered, in kg (kg and litre items count as their quantity; bunches and pieces are not weighed). */
+    public const CAPACITY_KG = ['bike' => 60, 'tricycle' => 300, 'car' => 150, 'van' => 1000, 'truck' => 15000];
+    /** Loads heavier than this use the large-load rates (a van or truck); until staff set those rates, large loads are not offered. */
+    public const LARGE_KG = 150;
     private const MAX_TRIES = 5;
     private const PICKUP_HOURS = 2;
     private const SEE_RADIUS_KM = 40;
@@ -36,12 +40,14 @@ final class RiderService
             'max_km' => max(1.0, (float)($s['rider_max_km'] ?? 50)),
             'road_factor' => min(3.0, max(1.0, (float)($s['rider_road_factor'] ?? 1.3))),
             'max_active' => max(1, (int)($s['rider_max_active'] ?? 3)),
+            'large_base_fee' => max(0.0, (float)($s['rider_large_base_fee'] ?? 0)),   // 0 = large loads not offered yet
+            'large_per_km' => max(0.0, (float)($s['rider_large_per_km'] ?? 0)),
         ];
     }
 
     public static function saveSettings(array $in, int $adminId): array
     {
-        $map = ['base_fee' => [0, 100000], 'per_km' => [0, 10000], 'max_km' => [1, 1000], 'road_factor' => [1, 3], 'max_active' => [1, 20]];
+        $map = ['base_fee' => [0, 100000], 'per_km' => [0, 10000], 'max_km' => [1, 1000], 'road_factor' => [1, 3], 'max_active' => [1, 20], 'large_base_fee' => [0, 2000000], 'large_per_km' => [0, 100000]];
         foreach ($map as $k => [$lo, $hi]) {
             if (!isset($in[$k]) || $in[$k] === '') continue;
             if (!is_numeric($in[$k]) || (float)$in[$k] < $lo || (float)$in[$k] > $hi) throw new \DomainException("$k must be a number from $lo to $hi.");
@@ -77,16 +83,42 @@ final class RiderService
      * @param list<int> $sellerIds
      * @return array<int,array{available:bool,km:float,fee:float,why:string,pickup?:array}>
      */
-    public static function quote(array $sellerIds, $lat, $lng): array
+    /** v15.2: weight of a list of items with 'unit' and 'qty' (kg and litre count; other units are not weighed). */
+    public static function loadKg(array $items): float
+    {
+        $kg = 0.0;
+        foreach ($items as $i) if (in_array(strtolower((string)($i['unit'] ?? '')), ['kg', 'litre', 'liter', 'l'], true)) $kg += max(0, (float)($i['qty'] ?? 0));
+        return round($kg, 1);
+    }
+
+    /** The smallest vehicle that is offered a load of this weight (for messages and the 3D view). */
+    public static function vehicleFor(float $kg): string
+    {
+        foreach (['bike', 'car', 'tricycle', 'van', 'truck'] as $v) if ($kg <= self::CAPACITY_KG[$v]) return $v;
+        return 'truck';
+    }
+
+    private static function sellerLoads(int $buyerId): array
+    {
+        $out = [];
+        foreach (\DB::fetchAll('SELECT p.seller_id, p.unit, c.qty FROM cart c JOIN products p ON p.id=c.product_id WHERE c.user_id=? AND p.status="active"', [$buyerId]) as $r) $out[(int)$r['seller_id']][] = $r;
+        return array_map(fn($l) => self::loadKg($l), $out);
+    }
+
+    public static function quote(array $sellerIds, $lat, $lng, array $loads = []): array
     {
         $s = self::settings(); $out = [];
         foreach (array_unique(array_map('intval', $sellerIds)) as $sid) {
+            $kg = (float)($loads[$sid] ?? 0); $large = $kg > self::LARGE_KG;
             $p = self::pickupPoint($sid);
             if (!$p) { $out[$sid] = ['available' => false, 'km' => 0.0, 'fee' => 0.0, 'why' => 'This seller has not set a pickup point for riders yet.']; continue; }
             if (!self::okLatLng($lat, $lng)) { $out[$sid] = ['available' => false, 'km' => 0.0, 'fee' => 0.0, 'why' => 'Share your location to see the rider fee.']; continue; }
             $km = self::roadKm((float)$p['lat'], (float)$p['lng'], (float)$lat, (float)$lng);
             if ($km > $s['max_km']) { $out[$sid] = ['available' => false, 'km' => $km, 'fee' => 0.0, 'why' => 'About ' . $km . ' km away; IQP Rider goes up to ' . $s['max_km'] . ' km.']; continue; }
-            $out[$sid] = ['available' => true, 'km' => $km, 'fee' => round($s['base_fee'] + $s['per_km'] * $km, 2), 'why' => '', 'pickup' => $p];
+            if ($kg > self::CAPACITY_KG['truck']) { $out[$sid] = ['available' => false, 'km' => $km, 'fee' => 0.0, 'kg' => $kg, 'why' => 'About ' . $kg . ' kg is more than one truck carries.']; continue; }
+            if ($large && $s['large_base_fee'] <= 0) { $out[$sid] = ['available' => false, 'km' => $km, 'fee' => 0.0, 'kg' => $kg, 'why' => 'About ' . $kg . ' kg needs a van or truck, and IQP has not set large-load rider rates yet.']; continue; }
+            $fee = $large ? $s['large_base_fee'] + $s['large_per_km'] * $km : $s['base_fee'] + $s['per_km'] * $km;
+            $out[$sid] = ['available' => true, 'km' => $km, 'fee' => round($fee, 2), 'why' => '', 'pickup' => $p, 'kg' => $kg, 'vehicle' => self::VEHICLES[self::vehicleFor($kg)], 'large' => $large];
         }
         return $out;
     }
@@ -95,7 +127,7 @@ final class RiderService
     public static function quoteCart(int $buyerId, $lat, $lng): array
     {
         $sellers = array_map('intval', array_column(\DB::fetchAll('SELECT DISTINCT p.seller_id FROM cart c JOIN products p ON p.id=c.product_id WHERE c.user_id=? AND p.status="active"', [$buyerId]), 'seller_id'));
-        $q = self::quote($sellers, $lat, $lng);
+        $q = self::quote($sellers, $lat, $lng, self::sellerLoads($buyerId));
         $names = $sellers ? array_column(\DB::fetchAll('SELECT id, name FROM users WHERE id IN (' . implode(',', array_fill(0, count($sellers), '?')) . ')', $sellers), 'name', 'id') : [];
         $out = [];
         foreach ($q as $sid => $r) { unset($r['pickup']); $out[] = ['seller_id' => $sid, 'seller' => (string)($names[$sid] ?? ''), ...$r]; }
@@ -107,12 +139,12 @@ final class RiderService
      * @param list<int> $cartSellers sellers in the order; @param list<int> $chosen sellers the buyer ticked
      * @return array{fee:float,jobs:list<array>}
      */
-    public static function planForOrder(array $cartSellers, array $chosen, $lat, $lng): array
+    public static function planForOrder(array $cartSellers, array $chosen, $lat, $lng, array $loads = []): array
     {
         $chosen = array_values(array_intersect(array_map('intval', $chosen), array_map('intval', $cartSellers)));
         if (!$chosen || !self::okLatLng($lat, $lng)) return ['fee' => 0.0, 'jobs' => []];
         $jobs = []; $fee = 0.0;
-        foreach (self::quote($chosen, $lat, $lng) as $sid => $q) {
+        foreach (self::quote($chosen, $lat, $lng, $loads) as $sid => $q) {
             if (!$q['available']) continue;
             $jobs[] = ['seller_id' => $sid, 'km' => $q['km'], 'fee' => $q['fee'], 'pickup' => $q['pickup'], 'drop_lat' => (float)$lat, 'drop_lng' => (float)$lng];
             $fee += $q['fee'];
@@ -253,6 +285,11 @@ final class RiderService
     private const PAID_OPEN = "o.payment_status='paid' AND o.status NOT IN ('cancelled','refunded')";
 
     /** Items of one seller's part, as "2 × Tomatoes (kg)". */
+    private static function jobKg(int $orderId, int $sellerId): float
+    {
+        return self::loadKg(\DB::fetchAll('SELECT unit, qty FROM order_items WHERE order_id=? AND seller_id=?', [$orderId, $sellerId]));
+    }
+
     private static function items(int $orderId, int $sellerId): array
     {
         return array_map(fn($r) => (int)$r['qty'] . ' × ' . $r['product_name'] . ($r['unit'] ? ' (' . $r['unit'] . ')' : ''),
@@ -267,12 +304,15 @@ final class RiderService
                                FROM rider_jobs j JOIN orders o ON o.id=j.order_id JOIN users u ON u.id=j.seller_id
                                WHERE j.status="open" AND ' . self::PAID_OPEN . ' ORDER BY j.id DESC LIMIT 200');
         $here = self::okLatLng($lat, $lng);
+        $cap = self::CAPACITY_KG[(string)(\DB::fetch('SELECT vehicle FROM riders WHERE user_id=?', [$riderId])['vehicle'] ?? 'bike')] ?? 60;
         $out = [];
         foreach ($rows as $r) {
+            $kg = self::jobKg((int)$r['order_id'], (int)$r['seller_id']);
+            if ($kg > $cap) continue;   // too heavy for this rider's vehicle
             $to = $here ? round(self::straightKm((float)$lat, (float)$lng, (float)$r['pickup_lat'], (float)$r['pickup_lng']), 1) : null;
             if ($to !== null && $to > self::SEE_RADIUS_KM) continue;
             $out[] = ['id' => (int)$r['id'], 'order_id' => (int)$r['order_id'], 'seller' => $r['seller'], 'fee' => (float)$r['fee'], 'trip_km' => (float)$r['km'],
-                'to_pickup_km' => $to, 'items' => self::items((int)$r['order_id'], (int)$r['seller_id']), 'posted' => $r['created_at']];
+                'to_pickup_km' => $to, 'items' => self::items((int)$r['order_id'], (int)$r['seller_id']), 'kg' => $kg, 'posted' => $r['created_at']];
         }
         usort($out, fn($a, $b) => ($a['to_pickup_km'] ?? 1e9) <=> ($b['to_pickup_km'] ?? 1e9));
         return $out;
@@ -287,6 +327,9 @@ final class RiderService
             \DB::fetch('SELECT user_id FROM riders WHERE user_id=? FOR UPDATE', [$riderId]);   // one claim at a time per rider
             $busy = (int)\DB::fetch("SELECT COUNT(*) n FROM rider_jobs WHERE rider_id=? AND status IN ('accepted','picked_up')", [$riderId])['n'];
             if ($busy >= $s['max_active']) throw new \DomainException('You can carry ' . $s['max_active'] . ' deliveries at a time. Finish one first.');
+            $jr = \DB::fetch('SELECT order_id, seller_id FROM rider_jobs WHERE id=?', [$jobId]);
+            $veh = (string)(\DB::fetch('SELECT vehicle FROM riders WHERE user_id=?', [$riderId])['vehicle'] ?? 'bike');
+            if ($jr && self::jobKg((int)$jr['order_id'], (int)$jr['seller_id']) > (self::CAPACITY_KG[$veh] ?? 60)) throw new \DomainException('This load is too heavy for your ' . strtolower(self::VEHICLES[$veh] ?? $veh) . '.');
             $n = \DB::run('UPDATE rider_jobs j JOIN orders o ON o.id=j.order_id SET j.rider_id=?, j.status="accepted", j.accepted_at=NOW()
                            WHERE j.id=? AND j.status="open" AND j.rider_id IS NULL AND ' . self::PAID_OPEN, [$riderId, $jobId]);
             if ($n !== 1) throw new \DomainException('Another rider has taken this delivery.');
@@ -458,7 +501,7 @@ final class RiderService
     // ── v15.1: live position, buyer tracking, trips, ratings, alerts ───
 
     private const LIVE_MINUTES = 10;          // a position older than this is not shown as live
-    private const SPEED_KMH = ['bike' => 25, 'tricycle' => 20, 'car' => 30, 'van' => 28];   // city averages for an "about" time
+    private const SPEED_KMH = ['bike' => 25, 'tricycle' => 20, 'car' => 30, 'van' => 28, 'truck' => 22];   // city averages for an "about" time
 
     /** The rider's phone sends its position every ~15 s while the app is open and they are online or carrying deliveries. */
     public static function ping(int $riderId, $lat, $lng, $acc = null): void

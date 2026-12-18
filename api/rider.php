@@ -19,7 +19,7 @@
 // POST action=deliver                     job, code (buyer's 6-digit code), photo (file), lat, lng, accuracy
 // POST action=pickup_point                lat, lng, address (sellers)
 // POST action=review                      rider, decision approve|reject|suspend, reason (staff)
-// POST action=settings                    base_fee, per_km, max_km, road_factor, max_active (staff)
+// POST action=settings                    base_fee, per_km, max_km, road_factor, max_active, large_base_fee, large_per_km (staff)
 // GET  action=admin&status                applications / riders (staff); action=admin_jobs (staff)
 require_once dirname(__DIR__) . '/config/helpers.php';
 use IqpBox\Services\RiderService as R;
@@ -58,6 +58,13 @@ try {
                 // a seller only sees their own job (and its pickup code)
                 if (!$staff && (int)$o['buyer_id'] !== $uid) $jobs = array_values(array_filter($jobs, fn($j) => $j['seller_id'] === $uid));
                 $out(['success' => true, 'jobs' => $jobs]);
+            case 'collect_options':   // v15.2: cart sellers the buyer can collect from (they have a pickup point)
+                $sids = array_map('intval', array_column(\DB::fetchAll('SELECT DISTINCT p.seller_id FROM cart c JOIN products p ON p.id=c.product_id WHERE c.user_id=? AND p.status="active"', [$uid]), 'seller_id'));
+                $opts = [];
+                foreach ($sids as $sid) { $pp = R::pickupPoint($sid); $opts[] = ['seller_id' => $sid, 'seller' => (string)(\DB::fetch('SELECT name FROM users WHERE id=?', [$sid])['name'] ?? ''), 'can' => (bool)$pp]; }
+                $out(['success' => true, 'sellers' => $opts]);
+            case 'collect':   // v15.2 self-pickup trips on an order
+                $out(['success' => true, 'collections' => \IqpBox\Services\SelfPickupService::forOrder(trim((string)($_GET['ref'] ?? '')), $uid, $staff), 'tiles' => R::tiles()]);
             case 'pickup_point':
                 $out(['success' => true, 'point' => R::pickupPoint($uid)]);
             case 'doc':
@@ -77,7 +84,7 @@ try {
     }
 
     verifyCsrf();
-    if (!RateLimiter::hit('rider:' . $action, (string)$uid, in_array($action, ['online', 'ping'], true) ? 600 : 60, 3600)) $out(['success' => false, 'message' => 'Too many tries in the last hour. Try again later.'], 429);
+    if (!RateLimiter::hit('rider:' . $action, (string)$uid, in_array($action, ['online', 'ping', 'collect_ping'], true) ? 600 : 60, 3600)) $out(['success' => false, 'message' => 'Too many tries in the last hour. Try again later.'], 429);
     $job = (int)($_POST['job'] ?? 0);
     switch ($action) {
         case 'apply':
@@ -86,6 +93,16 @@ try {
         case 'online':
             R::setOnline($uid, ($_POST['online'] ?? '0') === '1', $num('lat'), $num('lng'));
             $out(['success' => true]);
+        case 'collect_start':
+            \IqpBox\Services\SelfPickupService::start($uid, (string)($_POST['ref'] ?? ''), (int)($_POST['seller_id'] ?? 0));
+            $out(['success' => true, 'message' => 'Have a safe trip. Keep this page or Farm World open so the seller sees you coming.']);
+        case 'collect_stop':
+            \IqpBox\Services\SelfPickupService::stop($uid, (string)($_POST['ref'] ?? ''), (int)($_POST['seller_id'] ?? 0)); $out(['success' => true, 'message' => 'Stopped sharing your location.']);
+        case 'collect_ping':
+            \IqpBox\Services\SelfPickupService::ping($uid, $num('lat'), $num('lng')); $out(['success' => true]);
+        case 'collect_done':
+            \IqpBox\Services\SelfPickupService::collect($uid, (string)($_POST['ref'] ?? ''), (string)($_POST['code'] ?? ''));
+            $out(['success' => true, 'message' => 'Handed over. The buyer\'s payment is released on the usual schedule.']);
         case 'ping':
             R::ping($uid, $num('lat'), $num('lng'), $num('accuracy')); $out(['success' => true]);
         case 'rate':
