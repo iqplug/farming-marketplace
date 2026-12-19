@@ -29,6 +29,7 @@ function findDoors() {
     if (b.w < 5 || b.d < 5 || b.w > 34 || b.d > 34 || (b.fl && b.fl > 4)) continue;   // sheds and towers stay closed
     if (Math.hypot(b.x, b.z) > 520) continue;
     if (core && b.x > core.x0 - 4 && b.x < core.x1 + 4 && b.z > core.z0 - 4 && b.z < core.z1 + 4) continue;
+    if (B.inGrand && B.inGrand(b.x, b.z, 2)) continue;   // v15.6: Grand Market and market grid
     // generated rows store their width along the street: swap it for buildings that face a north-south road
     const alongX = b.nz === undefined || Math.abs(b.nz) > 0.5, ex = (alongX ? b.w : b.d) / 2, ez = (alongX ? b.d : b.w) / 2;
     let best = null;

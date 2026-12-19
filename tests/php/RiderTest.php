@@ -29,6 +29,8 @@ if (!function_exists('rider_fixture')) {
             'drop_lat' => 7.3900, 'drop_lng' => 3.8960, 'rider_sellers' => $riderForA ? [(int)$i['sellerA']] : []], 'paystack');
         $row = \DB::fetch('SELECT * FROM orders WHERE id=?', [$o['order_id']]);
         \IqpBox\Services\PaymentVerifyService::settle($row, 'paystack', 'RIDER-' . $o['order_ref']);
+        // v15.8: these tests are about claiming and codes, not dispatch: packed and open to every nearby rider
+        if (dbColumnExists('rider_jobs', 'ready_at')) \DB::run('UPDATE rider_jobs SET ready_at=NOW(), open_to_all=1 WHERE order_id=?', [(int)$o['order_id']]);
         return [(int)$o['order_id'], $o['order_ref']];
     }
 }
@@ -202,16 +204,20 @@ return [
         $order = array_map(fn($s) => $s['kind'] . $s['job'], R::trip($rid, 7.4352, 3.9133)['stops']);
         t_equal(count($order), 2, 'both drops once both are collected');
     },
-    'paid deliveries are announced to online riders nearby, not far away ones' => function () {
+    'paid deliveries tell the seller to pack; once ready, the nearby rider gets the offer and the far one does not' => function () {
         [$i, $rid] = rider_fixture();
-        \DB::run("UPDATE riders SET online=1, lat=7.43, lng=3.91, loc_at=NOW() WHERE user_id=?", [$rid]);
-        $far = (int)\DB::insert("INSERT INTO users (name,email,password,role,status) VALUES ('Far Rider',?,'x','buyer','active')", ['t-far-' . random_int(1, 1e9) . '@test.local']);
+        \DB::run("UPDATE riders SET online=1, lat=7.43, lng=3.91, loc_at=NOW(), auto_accept=0 WHERE user_id=?", [$rid]);
+        $far = (int)\DB::insert("INSERT INTO users (name,email,password,role,status,phone_verified_at) VALUES ('Far Rider',?,'x','buyer','active',NOW())", ['t-far-' . random_int(1, 1e9) . '@test.local']);
         \DB::run("INSERT INTO riders (user_id,status,nin_enc,nin_last4,id_photo,selfie,vehicle,state,online,lat,lng,loc_at) VALUES (?,'approved','x','1','a.jpg','b.jpg','bike','FCT',1,9.07,7.39,NOW())", [$far]);
-        \DB::run('DELETE FROM notifications WHERE user_id IN (?,?)', [$rid, $far]);
-        rider_order($i);
-        t_equal((int)\DB::fetch("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND title LIKE 'New delivery near you%'", [$rid])['n'], 1, 'nearby rider told');
+        \DB::run('DELETE FROM notifications WHERE user_id IN (?,?,?)', [$rid, $far, (int)$i['sellerA']]);
+        [$oid] = rider_order($i);
+        t_assert((bool)\DB::fetch("SELECT id FROM notifications WHERE user_id=? AND title LIKE 'Pack %'", [(int)$i['sellerA']]), 'seller told to pack');
+        $jid = (int)\DB::fetch('SELECT id FROM rider_jobs WHERE order_id=?', [$oid])['id'];
+        \DB::run('UPDATE rider_jobs SET ready_at=NULL, open_to_all=0 WHERE id=?', [$jid]);
+        \IqpBox\Services\RiderDispatchService::ready((int)$i['sellerA'], $jid);
+        t_equal((int)\DB::fetch("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND title LIKE 'Delivery offer%'", [$rid])['n'], 1, 'nearby rider offered');
         t_equal((int)\DB::fetch("SELECT COUNT(*) n FROM notifications WHERE user_id=?", [$far])['n'], 0, 'far rider not told');
-        \DB::run('DELETE FROM users WHERE id=?', [$far]);
+        \DB::run('DELETE FROM users WHERE id=?', [$far]); \DB::run('UPDATE riders SET online=0 WHERE user_id=?', [$rid]);
     },
     'the buyer rates the rider once after delivery; the rider sees the average' => function () {
         [$i, $rid] = rider_fixture(); \DB::run('DELETE FROM rider_ratings WHERE rider_id=?', [$rid]); [$oid, $ref] = rider_order($i);

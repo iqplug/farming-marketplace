@@ -86,7 +86,9 @@
       const a = await get('active'); S.active = a.jobs;
       S.trip = S.active.length > 1 ? await get('trip', S.pos ? { lat: S.pos.lat, lng: S.pos.lng } : {}) : null;
       if (S.active.length && S.watch == null) startOnline(false);
-      if (S.me.rider.online) { const j = await get('jobs', S.pos ? { lat: S.pos.lat, lng: S.pos.lng } : {}); S.jobs = j.jobs; }
+      if (S.me.rider.online) { const j = await get('jobs', S.pos ? { lat: S.pos.lat, lng: S.pos.lng } : {}); S.jobs = j.jobs;
+        const offer = S.jobs.find((x) => x.offer);
+        if (offer && S.lastOffer !== offer.id) { S.lastOffer = offer.id; try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (_) {} if (S.tab !== 'jobs') { S.tab = 'jobs'; S.sig = ''; } } }
     } catch (e) { toast(e.message); }
     // Redraw only when something changed, and never while the rider is typing a code or picking a photo.
     const sig = JSON.stringify([S.tab, S.active, S.jobs, S.me.rider.online]);
@@ -108,7 +110,7 @@
     await refresh();
   }
   function startOnline(fresh) {
-    clearInterval(S.timer); S.timer = setInterval(() => { if (!document.hidden) refresh(); }, 20000);
+    clearInterval(S.timer); S.timer = setInterval(() => { if (!document.hidden) refresh(); }, 8000);   // v15.8: offers last 45 s
     if (navigator.geolocation && S.watch == null) {
       S.watch = navigator.geolocation.watchPosition((p) => {
         S.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) }; moveMe();
@@ -441,6 +443,7 @@
     sheet.append(h('div', { class: 'sheet-h' }, h('h1', null, 'Deliveries near you'), h('span', { class: 'muted' }, S.pos ? 'nearest first' : 'allow location')));
     if (!S.jobs.length) sheet.append(h('div', { class: 'card empty' }, h('span', { class: 'i', 'aria-hidden': 'true' }, '📭'), h('p', null, 'No deliveries near you right now. Keep the app open; new ones appear here.')));
     for (const j of S.jobs) {
+      if (j.offer) { sheet.append(offerCard(j)); continue; }
       const $err = h('p', { class: 'err', role: 'alert' }), b = h('button', { class: 'btn' }, 'Accept delivery');
       b.addEventListener('click', busy(b, $err, async () => { const d = await act('accept', { job: j.id }); S.active = d.jobs; S.tab = 'active'; toast(d.message); render(); refresh(); }));
       sheet.append(h('article', { class: 'card order' },
@@ -520,6 +523,22 @@
         h('label', { for: 'dc' + j.id }, 'Buyer\'s 6-digit code'), code, h('p', { class: 'hint' }, 'Ask for it only when the goods are in the buyer\'s hands. That confirms the delivery and pays you.'),
         h('label', { for: 'ph' + j.id }, 'Photo (optional with the code)'), photo,
         $err, b, h('p'), drop, h('p', { class: 'hint' }, 'With a photo only, you are paid when the buyer confirms delivery.')));
+  }
+
+  // v15.8: a delivery offered to this rider alone, with a countdown
+  function offerCard(j) {
+    const $err = h('p', { class: 'err', role: 'alert' }), ok = h('button', { class: 'btn' }, 'Accept'), no = h('button', { class: 'btn alt' }, 'Decline');
+    const left = h('b', { class: 'count', 'aria-live': 'off' }, String(j.offer_left)), until = Date.now() + j.offer_left * 1000;
+    const bar = h('div', { class: 'offer-bar' }, h('i', { style: 'animation-duration:' + j.offer_left + 's' }));
+    const t = setInterval(() => { const s = Math.max(0, Math.round((until - Date.now()) / 1000)); if (!left.isConnected) return clearInterval(t); left.textContent = String(s); if (!s) { clearInterval(t); refresh(); } }, 500);
+    ok.addEventListener('click', busy(ok, $err, async () => { const d = await act('accept', { job: j.id }); S.active = d.jobs; S.tab = 'active'; toast(d.message); render(); refresh(); }));
+    no.addEventListener('click', busy(no, $err, async () => { const d = await act('decline', { job: j.id }); toast(d.message); S.jobs = S.jobs.filter((x) => x.id !== j.id); render(); }));
+    return h('article', { class: 'card order offer', 'aria-label': 'Delivery offered to you' },
+      h('div', { class: 'head' }, h('div', { class: 'fee' }, naira(+j.fee + (+j.rush_bonus || 0)), h('small', null, 'you earn' + (j.boost > 0 ? ' (incl. ' + naira(j.boost) + ' IQP boost)' : '') + (j.rush_bonus > 0 ? ' (incl. ' + naira(j.rush_bonus) + ' rush bonus)' : ''))),
+        h('span', { class: 'pill hot' }, 'FOR YOU · ', left, ' s')),
+      bar, h('div', { class: 'body' }, chips(j),
+        h('ul', { class: 'route' }, h('li', null, h('b', null, j.seller), h('span', null, 'Pickup · packed and waiting')), h('li', { class: 'drop' }, h('b', null, 'Buyer'), h('span', null, 'Drop-off · shown after you collect'))),
+        h('ul', { class: 'items' }, j.items.map((x) => h('li', null, x))), $err, h('div', { class: 'two' }, no, ok)));
   }
 
   function weekBars(jobs) {

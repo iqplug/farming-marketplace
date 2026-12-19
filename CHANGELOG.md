@@ -1,5 +1,32 @@
 # Changelog
 
+## v15.8 · Rider dispatch like Glovo; Farm World grand markets, billboards, real markets, city styles (19 December 2026)
+
+- **Dispatch** (migration 048, `RiderDispatchService`):
+  - When the buyer pays for rider delivery, the seller is told to pack; the order page shows "The seller is packing".
+  - The seller taps **📦 Ready for pickup**. The delivery is then offered to ONE rider at a time: the best suitable
+    online rider (vehicle big enough, room for another delivery, confirmed phone, licence valid), higher level or
+    on-shift riders first, then the nearest. The rider sees a "FOR YOU" card with a 45-second countdown and a buzz,
+    and taps Accept or Decline. Riders with automatic accept take it at once.
+  - Declined or unanswered offers move to the next rider; the search widens 5 → 10 → 20 → 40 km. After 3 offers, or
+    when nobody is in reach, the delivery is also listed for every nearby rider.
+  - 15 minutes after ready with no rider: IQP adds a boost to the fee (Admin → IQP Riders, ₦200 by default, 0 = off),
+    paid to the rider with the fee.
+  - 60 minutes: the seller, the buyer and IQP staff are told. From 20 minutes the seller may tap **🚚 I'll deliver it
+    myself**; the buyer then gets the rider fee back in their IQP wallet.
+  - Timers run on every rider poll (every 8 s while online) and in `cron/reconcile_payments.php`. Deliveries already
+    waiting when the migration runs stay open to every nearby rider.
+- **Farm World**:
+  - 111 more real markets in 32 cities (migration 045), e.g. Ibadan 16 (Oja'ba, Oje, Gbagi, Bere, Ogunpa, Aleshinloye,
+    Sango, Mokola…), Lagos 21 (Balogun, Idumota, Oshodi, Ladipo, Alaba International, Computer Village…), Abuja 11.
+  - A **Grand Market** of about 1,000 stalls in long covered sheds in every city (scenery; sellers' real stalls stay
+    in the market squares), and about **100 "Advertise here" billboards** per city along the roads (tap to book).
+  - Each city has its own look (Ibadan brown roofs, Lagos dense and coastal, Abuja green and planned, the north
+    mud-plaster and dust, Port Harcourt/Calabar wet and green, Jos stone), a bigger default view, and traffic that
+    keeps its distance, waits at junctions and never drives through other vehicles.
+- Tests: PHP 341 passed (new RiderDispatchTest); browser 131 passed (new `tests/e2e/test_v158.py`); world v15.2,
+  v15.4, v15.5 and new v15.6 suites pass.
+
 ## v15.7 · IQP Rider: tips, bonuses, shifts, busy areas, help chat, levels, automatic accept (19 December 2026)
 
 Features riders know from delivery apps such as Glovo, all on real data (migration 046):

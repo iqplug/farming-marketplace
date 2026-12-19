@@ -16,6 +16,8 @@ try {
 
 // v15.0 IQP Rider: reopen deliveries not picked up within 2 hours, cancel those of cancelled orders, pay photo-only drops
 try { echo date('c') . ' rider ' . json_encode(\IqpBox\Services\RiderService::settle()) . "\n"; }
+catch (\Throwable $e) { error_log('cron rider settle: ' . $e->getMessage()); }
+try { echo date('c') . ' dispatch ' . json_encode(\IqpBox\Services\RiderDispatchService::tick(true)) . "\n"; }
 catch (\Throwable $e) { error_log('rider cron: ' . $e->getMessage()); }
 
 // v15.1 push notifications that could not be sent straight away (push service busy or the page ended early)

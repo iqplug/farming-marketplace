@@ -58,7 +58,7 @@ function instanced(name, list) {
 
 /** Free ground: not on solids, not in the market core, not on the main road or its sidewalks. */
 function free(x, z, r, verge) {
-  const c = FW.build.core; if (c && x > c.x0 - 4 && x < c.x1 + 4 && z > c.z0 - 4 && z < c.z1 + 4) return false;
+  const c = FW.build.core; if (c && x > c.x0 - 4 && x < c.x1 + 4 && z > c.z0 - 4 && z < c.z1 + 4) return false; if (FW.build.inGrand && FW.build.inGrand(x, z, 4)) return false;
   if (!verge && Math.abs(z - 20) < 14) return false;
   for (const s of S.solids) {
     if (s.cx !== undefined) { if (Math.hypot(x - s.cx, z - s.cz) < s.r + r) return false; }

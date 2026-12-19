@@ -14,7 +14,7 @@ const flyInput = () => ((S.keys.Space || S.fly > 0) ? 1 : 0) - ((S.keys.ShiftLef
 
 const fwd = (h) => ({ x: Math.cos(h), z: -Math.sin(h) });        // vehicle models face +x; rotation.y = h
 const core = () => (FW.build && FW.build.core) || null;
-const inCore = (x, z, pad = 0) => { const c = core(); return !!c && x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad; };
+const inCore = (x, z, pad = 0) => { const c = core(); return (!!c && x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad) || !!(FW.build.inGrand && FW.build.inGrand(x, z, pad)); };   // v15.6: the Grand Market is walk-only too
 
 function nearestParked(maxD = 4) {
   let best = null, bd = maxD;

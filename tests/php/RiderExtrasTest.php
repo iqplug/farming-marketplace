@@ -83,11 +83,14 @@ return [
         t_equal(count(R::openJobs($rid, 7.4352, 3.9133)), 1, 'visible once old enough');
         \DB::run('DELETE FROM riders WHERE user_id=?', [$o]); rx_reset();
     },
-    'automatic accept gives a new delivery to the nearest free rider who switched it on' => function () {
+    'automatic accept: once the seller is ready, the offer to a rider who switched it on is accepted at once' => function () {
         [$i, $rid] = rider_fixture(); rx_reset();
         \DB::run('UPDATE riders SET online=1, lat=7.436, lng=3.914, loc_at=NOW(), auto_accept=1 WHERE user_id=?', [$rid]);
-        [$oid] = rider_order($i);   // payment settles and announces
-        $j = \DB::fetch('SELECT rider_id, status, auto_assigned FROM rider_jobs WHERE order_id=?', [$oid]);
+        [$oid] = rider_order($i);
+        $jid = (int)\DB::fetch('SELECT id FROM rider_jobs WHERE order_id=?', [$oid])['id'];
+        \DB::run('UPDATE rider_jobs SET ready_at=NULL, open_to_all=0 WHERE id=?', [$jid]);
+        \IqpBox\Services\RiderDispatchService::ready((int)$i['sellerA'], $jid);
+        $j = \DB::fetch('SELECT rider_id, status, auto_assigned FROM rider_jobs WHERE id=?', [$jid]);
         t_equal((int)$j['rider_id'], $rid, 'assigned'); t_equal($j['status'], 'accepted', 'accepted'); t_equal((int)$j['auto_assigned'], 1, 'flagged');
         \DB::run('UPDATE riders SET auto_accept=0, online=0 WHERE user_id=?', [$rid]);
     },

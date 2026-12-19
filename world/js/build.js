@@ -164,6 +164,7 @@ function District(seed, style = 'coastal') {
         s += w + 0.6 + r() * 2.2; }
     },
     emit(grp) {
+      B.genList = list;   // v15.6: rooftop billboards use these
       const groups = new Map(); for (const q of list) { const k = q.fl + '_' + q.wi; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); }
       const FH = 3.3; let pitched = 0, flat = 0, tanks = 0, awn = 0, balc = 0, dishes = 0;
       for (const q of list) { if (q.fl <= 2 && q.r < ST.pitched) pitched++; else { flat++; tanks++; if (q.r > 0.55) dishes++; } if (q.r < 0.7 || q.fl === 1) awn++; if (q.fl >= 2 && q.r > 0.4) balc += q.fl - 1; }
@@ -251,7 +252,7 @@ B.bldgPush = (p, r = 0.55) => {
 /** The nearest free spot (outside buildings and solids, preferably on a road) within 60 m, for spawning and arriving. */
 B.safeSpot = (x, z, pad = 0.8) => {
   const free = (a, b) => !B.inBldg(a, b, pad) && !S.solids.some((s) => s.cx !== undefined ? Math.hypot(a - s.cx, b - s.cz) < s.r + pad - 0.2 : a > s.x0 - pad + 0.2 && a < s.x1 + pad - 0.2 && b > s.z0 - pad + 0.2 && b < s.z1 + pad - 0.2)
-    && !(B.core && a > B.core.x0 - pad && a < B.core.x1 + pad && b > B.core.z0 - pad && b < B.core.z1 + pad);
+    && !(B.core && a > B.core.x0 - pad && a < B.core.x1 + pad && b > B.core.z0 - pad && b < B.core.z1 + pad) && !(B.inGrand && B.inGrand(a, b, pad));
   if (free(x, z)) return { x, z };
   for (let rad = 2; rad <= 90; rad += 2) { let best = null; for (let a = 0; a < 24; a++) { const t = (a / 24) * Math.PI * 2, px = x + Math.cos(t) * rad, pz = z + Math.sin(t) * rad; if (free(px, pz)) { if (B.onRoad(px, pz, 0)) return { x: px, z: pz }; best = best || { x: px, z: pz }; } } if (best) return best; }
   return { x, z };
@@ -262,7 +263,7 @@ function realLayer(W, tile, ox, oz, core) {
   // v15.2: real GPS → world metres on this tile (same projection as tools/fetch_osm), for live riders and pickup trips
   const o0 = tile.origin, kx = 111320 * Math.cos(o0[0] * Math.PI / 180);
   B.geo = (lat, lng) => [(lng - o0[1]) * kx + ox, (o0[0] - lat) * 111320 + oz];
-  const inCore = (x, z, pad = 0) => x > core.x0 - pad && x < core.x1 + pad && z > core.z0 - pad && z < core.z1 + pad;
+  const inCore = (x, z, pad = 0) => (x > core.x0 - pad && x < core.x1 + pad && z > core.z0 - pad && z < core.z1 + pad) || (B.inGrand && B.inGrand(x, z, pad + 4));
   // v15.2: buildings in full detail out to 330 m (beyond: the streaming layer), real roads out to 900 m so there is a city to drive through
   const far = (x, z) => Math.abs(x) > 330 || Math.abs(z) > 330, farRoad = (x, z) => Math.abs(x) > 900 || Math.abs(z) > 900;
   // roads: one ribbon mesh for asphalt (road texture along the centreline) + one for verges
@@ -383,10 +384,11 @@ B.buildCity = (c) => {
   if (FW.stream) FW.stream.reset();
   B.dispose(); const scene = FW.scene, W = (B.world = new THREE.Group()); scene.add(W);
   S.solids = []; S.pickables = []; S.markets = []; S.boards = []; S.treeSpots = []; S.landmarks = []; S.featured = []; S.stallObjs = {}; S.liveStalls && S.liveStalls.clear();
+  const LOOK = FW.bldg.city(c);   // v15.6 this city's own palette and character
   const biome = T.biome(c), SQ = c.markets.slice(0, 4), EXTRA = c.markets.slice(4), m = Math.max(1, SQ.length), ZM = 20;   // v14: the first four are the market square; the rest stand on the district grid
   // ground: laterite with grass verges in tropical/savanna cities, sand in desert ones
   const gt = biome === 'desert' ? T.ground('desert') : T.laterite(1).clone(); if (biome !== 'desert') { gt.needsUpdate = true; gt.repeat.set(130, 130); B.texs.push(gt); }
-  const ground = new THREE.Mesh(geo(new THREE.PlaneGeometry(2600, 2600)), std({ map: gt, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; W.add(ground);
+  const ground = new THREE.Mesh(geo(new THREE.PlaneGeometry(2600, 2600)), std({ map: gt, roughness: 1, color: LOOK.ground || 0xffffff })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; W.add(ground);
   B.realRoads = [];
   if (biome !== 'desert' && !(c.tile && c.tile.roads)) { const gg = T.ground(biome), patches = inst(geo(new THREE.CircleGeometry(1, 18)), std({ map: gg, roughness: 1 }), 60), rr = rng(c.id * 3 + 1);
     for (let i = 0; i < 60; i++) { const a = rr() * 6.283, d = 120 + rr() * 260; E.set(-Math.PI / 2, 0, 0); Q.setFromEuler(E); M4.compose(V.set(Math.cos(a) * d, 0.012, Math.sin(a) * d * 0.8), Q, SC.set(14 + rr() * 30, 10 + rr() * 22, 1)); patches.setMatrixAt(i, M4); }
@@ -400,14 +402,20 @@ B.buildCity = (c) => {
   const core = { x0: streetsX[0] - 14, x1: streetsX.at(-1) + 14, z0: zBack - 10, z1: ZM + 22 };
   // v14 district grid: the city's other markets on streets north of the square (GC columns, GP metres between rows)
   const GC = 6, GW = 90, GP = 100, gRows = Math.ceil(EXTRA.length / GC), gx = (j) => (j - (GC - 1) / 2) * GW, zNorth = zBack - gRows * GP;
-  if (EXTRA.length) { core.z0 = zNorth - 10; core.x0 = Math.min(core.x0, gx(0) - GW / 2); core.x1 = Math.max(core.x1, gx(GC - 1) + GW / 2); }
+  // v15.6: the market grid north of the square is its own walk-only area (it no longer widens the square's core over the main road)
+  const DG = EXTRA.length ? { x0: gx(0) - GW / 2 - 6, x1: gx(GC - 1) + GW / 2 + 6, z0: zNorth - 10, z1: zBack + 6 } : null;
+  // v15.6 the Grand Market: a long covered market of about 1,000 stalls north of the square (and of the market grid)
+  const gTop = DG ? DG.z0 : core.z0, GM = (B.grand = { x0: -131, x1: 131, z1: gTop - 6, z0: gTop - 6 - 172 });
+  B.district = B.district || []; B.dgrid = DG;
+  // inGrand: inside the Grand Market or the market grid (both walk-only, no buildings, no billboards)
+  B.inGrand = (x, z, pad = 0) => (x > GM.x0 - pad && x < GM.x1 + pad && z > GM.z0 - pad && z < GM.z1 + pad) || (!!DG && x > DG.x0 - pad && x < DG.x1 + pad && z > DG.z0 - pad && z < DG.z1 + pad);
   B.core = core;   // v4: market cores are walk-only for vehicles (drive.js)
   const XR = real ? Math.max(core.x1, -core.x0) + 6 : XE;   // with real streets, generated roads stop at the edge of the market core
   // roads: main road (with roundabout), market front road, back road, north-south streets between markets
   const cross = (half) => streetsX.map((x) => [x - half, x + half]), nsHalf = 4 + 0.72 + 2.6, gant = [[-48 - 1, -48 + 1]];
   roads.push(roadStrip(W, 'x', ZM, -XR, XR, 14, 3, cross(nsHalf)));
   roads.push(roadStrip(W, 'x', zFore, streetsX[0] - nsHalf, streetsX.at(-1) + nsHalf, 8, 2.6, cross(nsHalf)));
-  roads.push(roadStrip(W, 'x', zBack, -XR, XR, 8, 2.6, cross(nsHalf)));
+  const XBk = DG ? Math.max(XR, DG.x1) : XR; roads.push(roadStrip(W, 'x', zBack, -XBk, XBk, 8, 2.6, cross(nsHalf)));   // v15.6: the back road also serves the market grid
   const ewGaps = [[zBack - 7.4, zBack + 7.4], [zFore - 7.4, zFore + 7.4], [ZM - 10.8, ZM + 10.8]];
   for (const x of streetsX) roads.push(roadStrip(W, 'z', x, zBack - 7.4, real ? ZM + 11 : 58, 8, 2.6, ewGaps, true));
   // roundabout with fountain
@@ -457,6 +465,7 @@ B.buildCity = (c) => {
   // lamp posts along the main road
   for (let x = -161; x <= 168; x += 28) { if (Math.abs(x) < 12) continue; W.add(lamp(x, ZM - 9.6)); W.add(lamp(x + 14, ZM + 9.6)); }
   if (EXTRA.length) districtGrid(W, EXTRA, { GC, GW, GP, gx, zBack, zNorth, roads, ZM });
+  grandMarket(W, GM, c);
   // surroundings: real streets and buildings from OpenStreetMap when this city has a tile, otherwise a generated district
   B.geo = null;
   if (real) { B.realCount = realLayer(W, real, mks[0].mx, mks[0].mz, core); B.real = true; }
@@ -464,8 +473,7 @@ B.buildCity = (c) => {
     const D = District(c.id * 131 + 5, B.styleFor(c)), outer = streetsX.at(-1) + 4 + 3, sideZ = ZM + 11.2;
     const onStreet = (x) => streetsX.some((sx) => Math.abs(x - sx) < 10) || Math.abs(x + 48) < 6;
     D.row(-XE + 20, sideZ, 1, 0, 2 * XE - 40, 0, -1, { skip: (x) => onStreet(x), maxF: 4 });                    // south side of the main road, facing north
-    if (EXTRA.length) D.row(-XE + 20, zNorth - 4 - 3 - 0.3, 1, 0, 2 * XE - 40, 0, 1, { maxF: 3 });             // north of the district grid
-    else D.row(-XE + 20, zBack - 4 - 3 - 0.3, 1, 0, 2 * XE - 40, 0, 1, { skip: (x) => onStreet(x), maxF: 3 });  // north side of the back road
+    D.row(-XE + 20, GM.z0 - 4 - 3 - 0.3, 1, 0, 2 * XE - 40, 0, 1, { maxF: 3 });   // v15.6: north of the Grand Market
     D.row(-XE + 20, ZM - 11.2, 1, 0, -outer - (-XE + 20) - 4, 0, 1, { maxF: 3 });                        // north side of the main road, west of the markets
     D.row(outer + 4, ZM - 11.2, 1, 0, XE - 20 - outer - 4, 0, 1, { maxF: 3 });                           // ... and east
     D.row(-XE + 20, zBack + 4 + 3 + 0.3, 1, 0, -outer - (-XE + 20) - 4, 0, -1, { maxF: 2 });                    // south side of the back road, outskirts
@@ -492,16 +500,19 @@ B.buildCity = (c) => {
   const inBuilding = (x, z) => S.solids.some((q) => q.x0 !== undefined && x > q.x0 - 2 && x < q.x1 + 2 && z > q.z0 - 2 && z < q.z1 + 2);
   const onRoad = (x, z) => roads.some((q) => (q.axis === 'x' ? Math.abs(z - q.c) < q.width / 2 + 1.5 && x > q.from && x < q.to : Math.abs(x - q.c) < q.width / 2 + 1.5 && z > q.from && z < q.to));
   const inMarket = (x, z) => S.markets.some((q) => x > q.x0 - 3 && x < q.x1 + 3 && z > q.z0 - 3 && z < q.z1 + 6) || parks.some((q) => x > q.x0 - 1 && x < q.x1 + 1 && z > q.z0 - 1 && z < q.z1 + 1) || Math.hypot(x, z - ZM) < 8;
-  // v14.9: keep a clear view of every billboard: no tree in a 18 m wide strip in front of it (the road side) or just behind it
-  const nearBoard = (x, z) => S.boards.some((b) => Math.abs(x - b.x) < 9 && z > b.z - 16 && z < b.z + 12);
-  const okTree = (x, z) => !onRoad(x, z) && !inBuilding(x, z) && !inMarket(x, z) && !nearBoard(x, z) && !S.landmarks.some((l) => Math.hypot(x - l.x, z - l.z) < 26);
-  W.add(trees(biome, c, real ? 90 : 220, real ? (x, z) => okTree(x, z) && x > core.x0 - 40 && x < core.x1 + 40 && z > core.z0 - 30 && z < core.z1 + 50 : okTree));
   // v15.2: one test for "is this point on a road or its pavement" (generated strips and real OSM streets)
   B.onRoad = (x, z, pad = 0) => roads.some((q) => (q.axis === 'x' ? Math.abs(z - q.c) < q.half + pad && x > q.from - pad && x < q.to + pad : Math.abs(x - q.c) < q.half + pad && z > q.from - pad && z < q.to + pad))
     || (B.realRoads || []).some((r) => { for (let i = 0; i < r.p.length - 1; i++) { const [x0, z0] = r.p[i], [x1, z1] = r.p[i + 1], dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2));
         if (Math.hypot(x - (x0 + t * dx), z - (z0 + t * dz)) < r.w / 2 + 2 + pad) return true; } return false; });
+  // v15.6: about 100 billboards along the city's roads (one instanced set), facing the traffic
+  adBoards(W, c, roads, inBuilding);
+  // v14.9: keep a clear view of every billboard: no tree in a 18 m wide strip in front of it (the road side) or just behind it
+  const nearBoard = (x, z) => S.boards.some((b) => Math.abs(x - b.x) < 9 && z > b.z - 16 && z < b.z + 12) || (B.ads || []).some((b) => Math.hypot(x - b.x, z - b.z) < 10) || B.inGrand(x, z, 3);
+  const okTree = (x, z) => !onRoad(x, z) && !inBuilding(x, z) && !inMarket(x, z) && !nearBoard(x, z) && !S.landmarks.some((l) => Math.hypot(x - l.x, z - l.z) < 26);
+  W.add(trees(biome, c, Math.round((real ? 90 : 220) * (LOOK.trees || 1)), real ? (x, z) => okTree(x, z) && x > core.x0 - 40 && x < core.x1 + 40 && z > core.z0 - 30 && z < core.z1 + 50 : okTree));
+
   B.layout = { roads, streetsX, zFore, zBack, ZM, XE: XR, real: !!real, parks, markets: mks.map((q) => ({ x0: q.mx - 33, x1: q.mx + 33, z0: q.z0, z1: q.zS, mx: q.mx, rows: q.rows, mz: q.mz, depth: q.depth })) };
-  FW.sky.setCity(c, biome); S.biome = biome;
+  FW.sky.setCity(c, biome); if (LOOK.haze != null) FW.sky.haze = LOOK.haze; S.biome = biome;
   if (FW.life) FW.life.build(c, B.layout, W);
   { const dyn = []; W.traverse((o) => { if (o.userData.dynamic || o.userData.vehicle) dyn.push(o); }); B.batch(W, dyn); }
   // v14 spawn: on open ground in front of the most central market's gate, facing it (no pole or monument in the view)
@@ -509,6 +520,106 @@ B.buildCity = (c) => {
   FW.fade.patch(W);
 };
 /* ───────────── v14 district grid: every other market in the city, built when you come near ───────────── */
+/* ───────────── v15.6 Grand Market: ~1,000 stalls in long covered rows ─────────────
+   13 rows of sheds; each row has two columns of two 60 m sheds (10 stalls a side, back to back), with a 10 m central
+   avenue, 6 m cross passages and ~7 m aisles you can walk. Everything is instanced (one draw per part). These stalls
+   are scenery: sellers' real stalls (with their listings, signs and trade desk) stay in the market squares, and the
+   entrance sign says so. */
+const LOOKOF = (c) => FW.bldg.L || {};
+function grandMarket(W, GM, c) {
+  // v15.6: three layouts so cities differ: four 60 m sheds a row, three 84 m sheds, or two long 126 m halls
+  const VAR = [[[-131, -71], [-65, -5], [5, 65], [71, 131]], [[-131, -47], [-42, 42], [47, 131]], [[-131, -5], [5, 131]]], cols = VAR[(+c.id || 0) % 3], ROWS = 13, PITCH = 12.8;
+  const sheds = []; for (let r = 0; r < ROWS; r++) { const zc = GM.z1 - 10 - r * PITCH; for (const [a, b] of cols) sheds.push({ x0: a, x1: b, zc, per: Math.floor((b - a) / 6) }); }
+  const nSt = sheds.reduce((n, sh) => n + sh.per * 2, 0), nPost = sheds.reduce((n, sh) => n + (sh.per + 1) * 2, 0), r = rng(c.id * 911 + 7);
+  B.grandVariant = (+c.id || 0) % 3;
+  // ground: one paved floor
+  const pv = T.paving('#b3a487').clone(); pv.repeat.set((GM.x1 - GM.x0) / 4, (GM.z1 - GM.z0) / 4); pv.needsUpdate = true; B.texs.push(pv);
+  const fl = new THREE.Mesh(geo(new THREE.PlaneGeometry(GM.x1 - GM.x0, GM.z1 - GM.z0)), std({ map: pv, roughness: 1 })); fl.rotation.x = -Math.PI / 2; fl.position.set((GM.x0 + GM.x1) / 2, 0.045, (GM.z0 + GM.z1) / 2); fl.receiveShadow = true; W.add(fl);
+  const counters = inst(unitBox, std({ map: T.wood(), color: 0xd2b48c }), nSt), backs = inst(unitBox, std({ map: T.wood(), color: 0xa98a63 }), sheds.length);
+  const val = inst(unitBox, std({ map: T.fabric(1, [2, 1]), roughness: 0.95 }), nSt), piles = inst(unitSph, std({ roughness: 0.6 }), nSt * 4), crates = inst(unitBox, std({ map: T.wood(), color: 0xc8a878 }), nSt);
+  const roofs = inst(unitBox, std({ roughness: 0.55, metalness: 0.35 }), sheds.length * 2), posts = inst(unitCyl, std({ color: 0x5a5148, metalness: 0.4 }), nPost);
+  let iS = 0, iP = 0, iR = 0, iQ = 0;
+  const ZINC = (LOOKOF(c).roofs) || [0x7b4a33, 0x8a5a3c, 0x77797a, 0x8a8c8d, 0x6e4330];
+  sheds.forEach((sh, k) => {
+    const cx = (sh.x0 + sh.x1) / 2, zc = sh.zc, SH = sh.x1 - sh.x0, PER = sh.per, pad = (SH - PER * 6) / 2;
+    put(backs, k, cx, 1.3, zc, SH, 2.6, 0.25);
+    for (const side of [-1, 1]) for (let i = 0; i < PER; i++) {
+      const x = sh.x0 + pad + 3 + i * 6, z = zc + side * 2.0, cols2 = B.produceColors('', (k * 31 + i * 7 + (side > 0 ? 1 : 0)) % 9);
+      put(counters, iS, x, 0.5, z, 5.4, 1.0, 1.6);
+      put(val, iS, x, 2.75, zc + side * 4.05, 5.7, 0.5, 0.06, 0, AWN[(k + i * 3 + (side > 0 ? 5 : 0)) % AWN.length]);
+      put(crates, iS, x - 1.9, 0.25, zc + side * 3.25, 0.8, 0.5, 0.6, r() * 0.5);
+      for (let q = 0; q < 4; q++) put(piles, iP++, x - 1.8 + q * 1.2, 1.13, z, 0.42, 0.26, 0.42, 0, cols2[q % cols2.length]);
+      iS++;
+    }
+    // gabled corrugated roof over both rows (eaves 3.2 m, ridge 4.6 m)
+    const col = ZINC[k % ZINC.length];
+    for (const side of [-1, 1]) { E.set(side * 0.3, 0, 0); Q.setFromEuler(E); M4.compose(V.set(cx, 3.95, zc + side * 2.25), Q, SC.set(SH + 1, 0.1, 4.75)); roofs.setMatrixAt(iR, M4); roofs.setColorAt(iR++, COL.set(col)); }
+    for (let i = 0; i <= PER; i++) for (const side of [-1, 1]) put(posts, iQ++, sh.x0 + pad + i * 6, 1.6, zc + side * 4.3, 0.08, 3.2, 0.08);
+    S.solids.push({ x0: sh.x0 - 0.3, x1: sh.x1 + 0.3, z0: zc - 2.9, z1: zc + 2.9 });   // counters and back wall: walk the aisles
+  });
+  for (const m of [counters, backs, val, piles, crates, roofs, posts]) { m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; W.add(m); }
+  // entrance arch on the south side, with an honest sign
+  const gm = std({ color: 0x5b3a1a, map: T.wood() }); for (const x of [-8, 8]) W.add(cyl(0.5, 9.5, gm, x, 0, GM.z1 + 1)); W.add(box(18, 1, 1.3, gm, 0, 9.5, GM.z1 + 1));
+  const gs = T.sign(c.name + ' Grand Market', nSt.toLocaleString() + ' stalls · scenery; sellers\u2019 stalls are in the squares', 3); B.texs.push(gs);
+  const gsm = new THREE.MeshBasicMaterial({ map: gs, transparent: true }); B.mats.push(gsm);
+  const gp = new THREE.Mesh(geo(new THREE.PlaneGeometry(14, 4.4)), gsm); gp.position.set(0, 12.1, GM.z1 + 1.05); W.add(gp); const gp2 = gp.clone(); gp2.rotation.y = Math.PI; gp2.position.z = GM.z1 + 0.95; W.add(gp2);
+  S.solids.push({ cx: -8, cz: GM.z1 + 1, r: 0.55 }, { cx: 8, cz: GM.z1 + 1, r: 0.55 });
+  B.grandStalls = sheds.map((sh) => sh);   // for tests: shed footprints
+  B.grandCount = nSt;
+}
+
+/* ───────────── v15.6 ~100 roadside billboards per city (one instanced set) ─────────────
+   They show the same "Advertise here · Book this space" poster as the market boards; tapping one opens the booking
+   panel for the nearest market's first free board slot (real bookings run on the market boards). */
+function adBoards(W, c, roads, inBuilding) {
+  const TARGET = 100, out = [], near = (x, z, d) => out.some((b) => Math.hypot(x - b.x, z - b.z) < d) || S.boards.some((b) => Math.hypot(x - b.x, z - b.z) < d);
+  const ok = (x, z, tx, tz) => {
+    if (Math.abs(x) > 680 || Math.abs(z) > 680) return false;
+    if (B.inGrand(x, z, 8) || (B.core && x > B.core.x0 - 8 && x < B.core.x1 + 8 && z > B.core.z0 - 8 && z < B.core.z1 + 8)) return false;
+    if (S.landmarks.some((l) => Math.hypot(x - l.x, z - l.z) < 30)) return false;
+    for (const s2 of [-5.4, -3.2, 0, 3.2, 5.4]) { const px = x + tx * s2, pz = z + tz * s2;
+      if (B.onRoad(px, pz, 0.6) || (B.inBldg && B.inBldg(px, pz, 1.2)) || inBuilding(px, pz)) return false; }
+    return !near(x, z, 38);
+  };
+  const tryAt = (x0, z0, tx, tz, off) => { // tx,tz: road direction (unit); board stands off the road, facing it
+    for (const sgn of [1, -1]) { const nx = -tz * sgn, nz = tx * sgn, x = x0 + nx * off, z = z0 + nz * off;
+      if (ok(x, z, tx, tz)) { out.push({ x, z, ry: Math.atan2(-nx, -nz) }); return true; } }
+    return false; };
+  const lines = [];
+  for (const q of roads) { const half = q.half || q.width / 2 || 4; if (q.axis === 'x') lines.push({ p: [[q.from, q.c], [q.to, q.c]], w: half * 2 + 3 }); else lines.push({ p: [[q.c, q.from], [q.c, q.to]], w: half * 2 + 3 }); }
+  for (const rr of (B.realRoads || []).slice().sort((a, b) => b.w - a.w)) lines.push(rr);
+  for (let pass = 0; pass < 3 && out.length < TARGET; pass++) {
+    for (const L of lines) { if (out.length >= TARGET) break; if (pass === 0 && L.w < 6) continue;
+      let acc = pass * 15;
+      for (let i = 0; i < L.p.length - 1 && out.length < TARGET; i++) { const [x0, z0] = L.p[i], [x1, z1] = L.p[i + 1], dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz); if (len < 1) continue;
+        const tx = dx / len, tz = dz / len;
+        for (; acc < len && out.length < TARGET; acc += 48) tryAt(x0 + tx * acc, z0 + tz * acc, tx, tz, L.w / 2 + 4.5);
+        acc -= len; } } }
+  // generated towns: their streets are lined wall to wall, so the rest go on flat roofs facing the street (very Lagos)
+  if (out.length < TARGET) for (const q of (B.genList || []).slice().sort((a, b) => (b.fl - a.fl) || (Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)))) {
+    if (out.length >= TARGET) break; if (q.w < 8 || near(q.x, q.z, 13) || B.inGrand(q.x, q.z, 8)) continue;
+    out.push({ x: q.x, z: q.z, ry: q.ry || 0, y: q.fl * 3.3 + 0.3, roof: true }); }
+  B.ads = out; B.adCount = out.length; if (!out.length) return;
+  const n = out.length, steel = std({ color: 0x3b4650, metalness: 0.5, roughness: 0.5 }), posts = inst(unitCyl, steel, n * 2), frames = inst(unitBox, steel, n);
+  const tx = T.board(null, null); B.texs.push(tx);
+  const mat = std({ color: 0xffffff, map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.25 }); mat.userData.base = 0.25; FW.sky.emissive.push(mat);
+  const panels = inst(geo(new THREE.PlaneGeometry(10, 5.625)), mat, n);
+  out.forEach((b, i) => { const cs = Math.cos(b.ry), sn = Math.sin(b.ry);
+    const y = b.y || 0, ph = b.roof ? 2.5 : 8.5, py = y + ph / 2;
+    const by = b.roof ? y + ph + 3.225 : 8.825;
+    put(posts, i * 2, b.x - cs * 3.2, py, b.z + sn * 3.2, 0.18, ph, 0.18); put(posts, i * 2 + 1, b.x + cs * 3.2, py, b.z - sn * 3.2, 0.18, ph, 0.18);
+    put(frames, i, b.x, by, b.z, 10.8, 6.45, 0.45, b.ry);
+    put(panels, i, b.x + sn * 0.26, by, b.z + cs * 0.26, 1, 1, 1, b.ry);
+    if (!b.roof) S.solids.push({ cx: b.x - cs * 3.2, cz: b.z + sn * 3.2, r: 0.35 }, { cx: b.x + cs * 3.2, cz: b.z - sn * 3.2, r: 0.35 }); });
+  for (const m of [posts, frames, panels]) { m.castShadow = true; m.instanceMatrix.needsUpdate = true; m.userData.noBatch = true; W.add(m); }
+  // tapping a roadside board: book a board slot in the nearest market that has one free (the bookable boards)
+  panels.userData.pick = { type: 'board', name: 'Advertise here', data: null, onOpen: () => {
+    const mk = (c.markets || []).map((m) => ({ m, free: Array.from({ length: m.board_slots || 4 }, (_, k) => k).find((k) => !(m.boards || []).some((q) => +q.slot === k)) })).find((q) => q.free !== undefined);
+    if (mk) FW.ui.openBoard({ type: 'board', marketId: mk.m.id, slot: mk.free, data: null, fromClick: true }); else FW.toast('All billboard spaces in this city are booked right now.'); } };
+  panels.userData.wp = { x: 1e6, z: 1e6, cx: 1e6, cz: 1e6 };   // no walk-up prompt for the whole set (it is one object)
+  S.pickables.push(panels);
+}
+
 function districtGrid(W, list, g) {
   const rowsN = Math.ceil(list.length / g.GC), wDist = std({ map: T.concrete(), color: 0xd8cbb0 }), gm = std({ color: 0x5b3a1a, map: T.wood() });
   // streets: an east-west road in front of each row after the first (the first row faces the square's back road) and north-south streets between columns

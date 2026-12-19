@@ -59,7 +59,7 @@ def test_busy_areas_rush_bonus_and_buyer_tip(browser, fixture_ids):
         $ref = "IQP-V157" . strtoupper(substr(md5(uniqid()), 0, 4));
         $oid = \\DB::insert("INSERT INTO orders (order_ref,buyer_id,subtotal,shipping_cost,total,status,payment_status) VALUES (?,?,25000,1500,26500,'processing','paid')", [$ref, $b]);
         \\DB::run("INSERT INTO order_items (order_id,product_id,seller_id,product_name,unit,qty,price,subtotal) VALUES (?,?,?,'Peppers','bag',1,25000,25000)", [$oid, $pid, $s]);
-        \\DB::run("INSERT INTO rider_jobs (order_id,seller_id,status,pickup_lat,pickup_lng,pickup_address,drop_lat,drop_lng,km,fee,created_at) VALUES (?,?,'open',7.4352,3.9133,'Bodija Market',7.39,3.896,6.5,1500,NOW() - INTERVAL 5 MINUTE)", [$oid, $s]);
+        \\DB::run("INSERT INTO rider_jobs (order_id,seller_id,status,pickup_lat,pickup_lng,pickup_address,drop_lat,drop_lng,km,fee,created_at,ready_at,open_to_all) VALUES (?,?,'open',7.4352,3.9133,'Bodija Market',7.39,3.896,6.5,1500,NOW() - INTERVAL 5 MINUTE,NOW() - INTERVAL 5 MINUTE,1)", [$oid, $s]);
         \\IqpBox\\Services\\WalletService::credit($b, 5000, "topup", "V157-" . uniqid());
         echo $ref;''')
     rc, rp = ctx(browser, SELLER_AT, mobile=True)

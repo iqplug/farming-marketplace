@@ -28,10 +28,10 @@ final class RiderExtrasService
 
     public static function bonusSettings(): array
     {
-        $s = array_column(\DB::fetchAll("SELECT setting_key k, setting_value v FROM app_settings WHERE setting_key IN ('rider_rush_pct','rider_rush_hours','rider_daily_target','rider_daily_bonus','rider_slot_cap')"), 'v', 'k');
+        $s = array_column(\DB::fetchAll("SELECT setting_key k, setting_value v FROM app_settings WHERE setting_key IN ('rider_rush_pct','rider_rush_hours','rider_daily_target','rider_daily_bonus','rider_slot_cap','rider_boost')"), 'v', 'k');
         return ['rush_pct' => max(0.0, min(200.0, (float)($s['rider_rush_pct'] ?? 0))), 'rush_hours' => self::hours((string)($s['rider_rush_hours'] ?? '07-10,16-19')),
             'rush_hours_text' => (string)($s['rider_rush_hours'] ?? '07-10,16-19'), 'daily_target' => max(0, (int)($s['rider_daily_target'] ?? 0)),
-            'daily_bonus' => max(0.0, (float)($s['rider_daily_bonus'] ?? 0)), 'slot_cap' => max(0, (int)($s['rider_slot_cap'] ?? 0))];
+            'daily_bonus' => max(0.0, (float)($s['rider_daily_bonus'] ?? 0)), 'slot_cap' => max(0, (int)($s['rider_slot_cap'] ?? 0)), 'boost' => max(0.0, (float)($s['rider_boost'] ?? 200))];
     }
 
     /** "07-10,16-19" → [[7,10],[16,19]] (start hour inclusive, end exclusive, Lagos time). */
@@ -47,7 +47,7 @@ final class RiderExtrasService
         $set = function (string $k, string $v) use ($adminId) {
             \DB::run('INSERT INTO app_settings (setting_key, setting_value, updated_by) VALUES (?,?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value), updated_by=VALUES(updated_by)', ['rider_' . $k, $v, $adminId]);
         };
-        foreach (['rush_pct' => [0, 200], 'daily_target' => [0, 100], 'daily_bonus' => [0, 100000], 'slot_cap' => [0, 1000]] as $k => [$lo, $hi]) {
+        foreach (['rush_pct' => [0, 200], 'daily_target' => [0, 100], 'daily_bonus' => [0, 100000], 'slot_cap' => [0, 1000], 'boost' => [0, 10000]] as $k => [$lo, $hi]) {
             if (!isset($in[$k]) || $in[$k] === '') continue;
             if (!is_numeric($in[$k]) || (float)$in[$k] < $lo || (float)$in[$k] > $hi) throw new \DomainException("$k must be a number from $lo to $hi.");
             $set($k, (string)(0 + $in[$k]));
@@ -75,9 +75,10 @@ final class RiderExtrasService
     public static function applyBonus(int $jobId): array
     {
         $b = self::bonusSettings();
-        $j = \DB::fetch('SELECT rider_id, fee, delivered_at, earned_at FROM rider_jobs WHERE id=?', [$jobId]);
+        $j = \DB::fetch('SELECT * FROM rider_jobs WHERE id=?', [$jobId]);
         if (!$j || !$j['rider_id']) return [0.0, ''];
         $amt = 0.0; $notes = [];
+        if ((float)($j['boost'] ?? 0) > 0) { $amt += (float)$j['boost']; $notes[] = 'IQP boost'; }   // v15.8: boost added while the delivery waited
         $at = $j['delivered_at'] ? new \DateTimeImmutable((string)$j['delivered_at'], new \DateTimeZone(self::TZ)) : self::now();
         if (self::isRush($at)) { $r = round((float)$j['fee'] * $b['rush_pct'] / 100, 2); if ($r > 0) { $amt += $r; $notes[] = 'rush hour +' . rtrim(rtrim(number_format($b['rush_pct'], 1), '0'), '.') . '%'; } }
         if ($b['daily_target'] > 0 && $b['daily_bonus'] > 0) {

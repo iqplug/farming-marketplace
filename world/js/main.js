@@ -11,7 +11,7 @@ FW.renderer = renderer;
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = (FW.scene = new THREE.Scene()), camera = (FW.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 900));
-const cam = (FW.cam = { yaw: Math.PI, pitch: 0.42, dist: 11, first: false, pos: new THREE.Vector3(), look: new THREE.Vector3() });
+const cam = (FW.cam = { yaw: Math.PI, pitch: 0.3, dist: 8.5, first: false, pos: new THREE.Vector3(), look: new THREE.Vector3() });   // v15.6: closer and lower by default, so the street fills the screen
 const REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 /** Critically damped spring (smooth time st seconds); vel[k] keeps the speed between frames. */
 function damp(cur, target, vel, k, st, dt) { const w = 2 / Math.max(0.0001, st), x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur - target, tmp = (vel[k] + w * ch) * dt; vel[k] = (vel[k] - w * tmp) * e; return target + (ch + tmp) * e; }
@@ -93,7 +93,8 @@ async function loadCity(slug, keepPos, openStallId) {
     // v4: a big OpenStreetMap tile (≥ 1 km radius) opens the whole town up to walking and driving (max 1.2 km out)
     { const RB = tile && tile.radius >= 1000 ? Math.min(tile.radius - 80, 1200) : 0; Object.assign(BOUND, RB ? { x0: -RB, x1: RB, z0: -RB, z1: RB } : { x0: -195, x1: 195, z0: -150, z1: 140 }); }
     S.city = c; S.hourBase = c.local_hour; S.hourAt = performance.now(); S.since = 0; S.market = null; S.goto = S.goto && old && old.slug === c.slug ? S.goto : null; $('log').textContent = ''; $('feed').textContent = '';
-    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); if (FW.look) FW.look.city(); if (FW.live) FW.live.city(); if (FW.trade) FW.trade.city(); if (FW.homes) FW.homes.city(c, { spawn: !keepPos && !openStallId }); if (FW.build.safeSpot && !(FW.homes && FW.homes.inside)) { const f = FW.build.safeSpot(S.me.x, S.me.z); S.me.x = f.x; S.me.z = f.z; }   // v15.4: never start inside a building if (FW.movers) FW.movers.city(); $('where').dataset.ok = '';
+    for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); { const Bc = FW.build.core, G = FW.build.grand, Dg = FW.build.dgrid; if (Bc) { BOUND.x0 = Math.min(BOUND.x0, Bc.x0 - 20, Dg ? Dg.x0 - 40 : 0); BOUND.x1 = Math.max(BOUND.x1, Bc.x1 + 20, Dg ? Dg.x1 + 40 : 0); BOUND.z0 = Math.min(BOUND.z0, (G ? G.z0 : Bc.z0) - 30); } }   // v15.6: the bigger market area stays reachable
+    if (FW.look) FW.look.city(); if (FW.live) FW.live.city(); if (FW.trade) FW.trade.city(); if (FW.homes) FW.homes.city(c, { spawn: !keepPos && !openStallId }); if (FW.build.safeSpot && !(FW.homes && FW.homes.inside)) { const f = FW.build.safeSpot(S.me.x, S.me.z); S.me.x = f.x; S.me.z = f.z; }   // v15.4: never start inside a building if (FW.movers) FW.movers.city(); $('where').dataset.ok = '';
     if (keepPos && old && old.slug === c.slug) { S.me.x = px; S.me.z = pz; }
     FW.closeSide(); UI.updateWhere(true); gotoChanged(); $('attrib').hidden = !tile; $('attrib').textContent = tile ? 'Streets & buildings © OpenStreetMap contributors' : '';
     { const hs = FW.build.heightStats; $('attrib').title = tile && hs ? 'Building outlines are real (OpenStreetMap' + (hs.detail ? ', updated ' + String(hs.at || '').slice(0, 10) : '') + '). Heights: ' + hs.measured + ' measured by mappers, ' + hs.estimated + ' estimated from each building\'s type and size.' : ''; }
@@ -200,7 +201,7 @@ cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY,
 cv.addEventListener('pointermove', (e) => { if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; cam.yaw -= dx * 0.006; cam.pitch = FW.clamp(cam.pitch + dy * 0.004, cam.first ? -1.2 : 0.08, cam.first ? 1.2 : 1.25); } else hoverAt(e.clientX, e.clientY); });
 cv.addEventListener('pointerup', (e) => { const click = drag && drag.moved < 6 && drag.b !== 2; drag = null; if (click) clickAt(e.clientX, e.clientY); });
 cv.addEventListener('pointerleave', () => { hover = null; $('tip').classList.remove('on'); hoverRing.visible = false; });
-cv.addEventListener('wheel', (e) => { cam.dist = FW.clamp(cam.dist + e.deltaY * 0.012, 4, 30); e.preventDefault(); }, { passive: false });
+cv.addEventListener('wheel', (e) => { cam.dist = FW.clamp(cam.dist + e.deltaY * 0.012, 3.5, 60); e.preventDefault(); }, { passive: false });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 function frontOf(hit) { const g = hit.parent, p = new THREE.Vector3(); g.getWorldPosition(p); const ry = g.rotation.y; return { x: p.x + Math.sin(ry) * 4.6, z: p.z + Math.cos(ry) * 4.6, cx: p.x, cz: p.z }; }
 function pickInfo(hit) { const o = hit.object, pk = Object.assign({}, o.userData.pick); if (pk.type === 'stall') { const f = frontOf(o); pk.x = f.x; pk.z = f.z; } else { const p = new THREE.Vector3(); o.getWorldPosition(p); pk.x = p.x; pk.z = p.z + (pk.type === 'board' ? 6 : /^v13/.test(pk.type) ? 3 : 12); } pk.dist = Math.hypot(pk.x - S.me.x, pk.z - S.me.z); return pk; }
@@ -224,7 +225,7 @@ joy.addEventListener('pointerdown', (e) => { joy.setPointerCapture(e.pointerId);
 joy.addEventListener('pointerup', () => { joy.dataset.on = ''; S.joy = { x: 0, y: 0 }; knob.style.transform = ''; });
 function moveJoy(e) { const r = joy.getBoundingClientRect(), dx = (e.clientX - r.left - r.width / 2) / 45, dy = (e.clientY - r.top - r.height / 2) / 45, m = Math.hypot(dx, dy) || 1, k = Math.min(1, m) / m; S.joy = { x: dx * k, y: dy * k }; knob.style.transform = 'translate(' + S.joy.x * 30 + 'px,' + S.joy.y * 30 + 'px)'; }
 $('mini').addEventListener('click', () => { S.miniZoom = !S.miniZoom; });
-let pinch = null; cv.addEventListener('touchmove', (e) => { if (e.touches.length === 2) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) cam.dist = FW.clamp(cam.dist - (d - pinch) * 0.03, 4, 30); pinch = d; } }, { passive: true }); cv.addEventListener('touchend', () => (pinch = null));
+let pinch = null; cv.addEventListener('touchmove', (e) => { if (e.touches.length === 2) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) cam.dist = FW.clamp(cam.dist - (d - pinch) * 0.03, 3.5, 60); pinch = d; } }, { passive: true }); cv.addEventListener('touchend', () => (pinch = null));
 
 /* ───────────── movement + collision ───────────── */
 function collide(p) {
@@ -303,7 +304,7 @@ function frame(now) {
       const sx = S.me.x + Math.sin(a) * 150, sy = 95, sz = S.me.z + Math.cos(a) * 150;
       camera.position.set(sx + (cam.pos.x - sx) * e, sy + (cam.pos.y - sy) * e, sz + (cam.pos.z - sz) * e); camera.lookAt(S.me.x, fy * e, S.me.z); if (u >= 1) S.cine = null; } }
   // v15.4 cinematic lens: the view widens a little with speed (and in the air), eased so it never jumps
-  { const sp = driving ? Math.abs(FW.drive.speed || 0) : 0, air = (S.me.y || 0) > 2 ? 6 : 0, want = FW.cinema && FW.cinema.on ? FW.cinema.fov : (cam.first ? 66 : 58) + Math.min(14, sp * 0.45) + air;
+  { const sp = driving ? Math.abs(FW.drive.speed || 0) : 0, air = (S.me.y || 0) > 2 ? 6 : 0, want = FW.cinema && FW.cinema.on ? FW.cinema.fov : (cam.first ? 66 : camera.aspect < 1 ? 72 : 62) + Math.min(14, sp * 0.45) + air;   // v15.6: wider lens, wider still on a phone held upright
     if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * 2); camera.updateProjectionMatrix(); } }
   if (FW.fade) { FW.fade.u.uFadeA.value.copy(camera.position); FW.fade.u.uFadeB.value.set(S.me.x, 1.55 + (S.me.y || 0), S.me.z); FW.fade.u.uFadeOn.value = cam.first || driving ? 0 : 1; }
   rtSend(now); FW.sky.update(dt, S.me); if (FW.live) FW.live.update(now); if (FW.look) FW.look.update(dt); if (FW.stream) FW.stream.update(S.me, camera.far);

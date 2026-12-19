@@ -148,10 +148,21 @@ L.build = (c, lay, W) => {
   L.cars = []; L.parked = []; L.lit = null; const r = rng(c.id * 911 + 7), ZM = lay.ZM, XE = lay.XE - 10;
   // traffic lanes
   const lanes = [laneX(ZM, 1, -XE, XE, 2.9, true), laneX(ZM, -1, -XE, XE, 2.9, true), laneX(lay.zBack, 1, -XE, XE, 2, false), laneX(lay.zBack, -1, -XE, XE, 2, false)];
-  for (const x of lay.streetsX) { lanes.push(laneZ(x, 1, lay.zBack, 56, 2), laneZ(x, -1, lay.zBack, 56, 2)); }
+  for (const x of lay.streetsX) { const a = laneZ(x, 1, lay.zBack, 56, 2), b = laneZ(x, -1, lay.zBack, 56, 2); a.minor = b.minor = true; lanes.push(a, b); }
+  lanes.forEach((ln, i) => { ln.id = i; if (ln.minor == null) ln.minor = false; });
+  // v15.6 junction boxes where the side streets meet the main road and the back road: a car waits until the box is clear
+  L.boxes = [];
+  for (const x of lay.streetsX) { L.boxes.push({ x0: x - 6.5, x1: x + 6.5, z0: ZM - 9, z1: ZM + 9 }, { x0: x - 6.5, x1: x + 6.5, z0: lay.zBack - 5.5, z1: lay.zBack + 5.5 }); }
+  const tmpP = { x: 0, z: 0 };
+  for (const ln of lanes) { ln.cross = [];   // [s_in, s_out, box] along this lane
+    L.boxes.forEach((bx, bi) => { let sIn = null, sOut = null; for (let s2 = 0; s2 <= ln.len; s2 += 0.5) { ln.at(s2, tmpP); const inside = tmpP.x > bx.x0 && tmpP.x < bx.x1 && tmpP.z > bx.z0 && tmpP.z < bx.z1;
+        if (inside && sIn === null) sIn = s2; if (inside) sOut = s2; } if (sIn !== null) ln.cross.push([sIn, sOut, bi]); }); }
+  L.lanes = lanes;
   const mix = ['danfo', 'danfo', 'keke', 'okada', 'okada', 'car', 'car', 'danfo', 'keke', 'lorry', 'okada', 'car'];
   const per = [9, 9, 4, 4]; lanes.forEach((ln, li) => { const n = li < 4 ? per[li] : 2; for (let i = 0; i < n; i++) { const kind = li >= 4 ? (i % 2 ? 'okada' : 'keke') : mix[(i * 5 + li * 3) % mix.length], v = makeVehicle(kind, Math.floor(r() * 10));
     v.userData.vehicle = true; W.add(v); L.cars.push({ g: v, ln, s: (i / n) * ln.len + r() * 8, sp: kind === 'okada' ? 9 + r() * 4 : kind === 'keke' ? 6 + r() * 2 : 7 + r() * 4, base: 0, pos: { x: 0, z: 0 }, ahead: { x: 0, z: 0 }, kind }); } });
+  // v15.6: nobody starts inside a junction
+  for (const q of L.cars) for (let k = 0; k < 20; k++) { q.ln.at(q.s, tmpP); if (!L.boxes.some((bx) => tmpP.x > bx.x0 - 3 && tmpP.x < bx.x1 + 3 && tmpP.z > bx.z0 - 3 && tmpP.z < bx.z1 + 3)) break; q.s = (q.s + 3) % q.ln.len; }
   // parked: motor park (danfo rows) and okada/keke park
   for (const p of lay.parks) { L.newPark(); const w = p.x1 - p.x0, d = p.z1 - p.z0;
     if (p.kind === 'motor') { const cols = Math.max(1, Math.floor(w / 2.8)), rowsN = Math.max(1, Math.floor(d / 6.5)); for (let rr = 0; rr < rowsN; rr++) for (let k = 0; k < cols; k++) { if (r() < 0.25) continue;
@@ -180,12 +191,26 @@ L.applyDensity = () => { const n = L.cars.length; L.cars.forEach((q, i) => (q.g.
 L.update = (t, dt) => {
   const lit = FW.sky.night > 0.15 || FW.sky.elev < 4; if (lit !== L.lit) { L.lit = lit; for (const q of L.cars) if (q.g.children[1]) q.g.children[1].visible = lit; for (const v of L.parked || []) if (v.children && v.children[1]) v.children[1].visible = lit; }
   const me = S.me, drv = FW.drive && FW.drive.on;
+  // v15.6 traffic rules: keep your distance in the lane, and wait for a clear junction (side streets give way to the main road)
+  const live = L.cars.filter((q) => q.g.visible), byLane = new Map(), occ = (L.boxes || []).map(() => []), near = (L.boxes || []).map(() => []);
+  for (const q of live) { if (!byLane.has(q.ln)) byLane.set(q.ln, []); byLane.get(q.ln).push(q); q.half = (q.g.userData.len || 4) / 2; }
+  for (const arr of byLane.values()) arr.sort((a, b) => a.s - b.s);
+  for (const q of live) for (const [sIn, sOut, bi] of q.ln.cross || []) {
+    if (q.s + q.half > sIn - 1 && q.s - q.half < sOut + 1) occ[bi].push(q);
+    else { const d = (sIn - (q.s + q.half) + q.ln.len) % q.ln.len; if (d < 16 && !q.ln.minor) near[bi].push(q); } }
+  for (const q of live) { let kr = 1;
+    const arr = byLane.get(q.ln); if (arr.length > 1) { const i = arr.indexOf(q), n = arr[(i + 1) % arr.length], gap = ((n.s - q.s + q.ln.len) % q.ln.len) - q.half - n.half; kr = Math.min(kr, FW.clamp((gap - 2.5) / 6, 0, 1)); }
+    for (const [sIn, sOut, bi] of q.ln.cross || []) { if (occ[bi].includes(q)) continue;
+      const d = (sIn - (q.s + q.half) + q.ln.len) % q.ln.len; if (d > 9) continue;
+      const blocked = occ[bi].some((o) => o !== q && o.ln !== q.ln) || (q.ln.minor && near[bi].some((o) => o !== q));
+      if (blocked) kr = Math.min(kr, FW.clamp((d - 1) / 5, 0, 1)); }
+    q.rule = kr; }
   for (const q of L.cars) { if (!q.g.visible) continue;
     // v4: traffic yields — slows and stops for you (walking on the road or driving) a few metres ahead in its lane
     const fx = q.ahead.x - q.pos.x, fz = q.ahead.z - q.pos.z, fl = Math.hypot(fx, fz) || 1, dx = me.x - q.pos.x, dz = me.z - q.pos.z;
     const along = (dx * fx + dz * fz) / fl, side = Math.abs((-dx * fz + dz * fx) / fl), gap = (q.g.userData.len || 4) / 2 + (drv ? 3.5 : 2);
-    const want = along > 0 && along < gap + 6 && side < (drv ? 2.4 : 1.6) ? Math.max(0, (along - gap) / 6) : 1;
-    q.k = (q.k == null ? 1 : q.k) + (want - (q.k == null ? 1 : q.k)) * Math.min(1, dt * 4);
+    const want = Math.min(q.rule == null ? 1 : q.rule, along > 0 && along < gap + 6 && side < (drv ? 2.4 : 1.6) ? Math.max(0, (along - gap) / 6) : 1);
+    q.k = q.k == null ? want : want < q.k ? Math.max(want, q.k - dt * 3) : q.k + (want - q.k) * Math.min(1, dt * 2);   // v15.6: brakes firmly, pulls away gently
     q.s = (q.s + q.sp * q.k * dt) % q.ln.len; q.ln.at(q.s, q.pos); q.ln.at((q.s + 1.5) % q.ln.len, q.ahead);
     const ang = Math.atan2(q.ahead.x - q.pos.x, q.ahead.z - q.pos.z); q.g.position.set(q.pos.x, 0, q.pos.z); if (Math.abs(q.ahead.x - q.pos.x) + Math.abs(q.ahead.z - q.pos.z) < 3) q.g.rotation.y = ang - Math.PI / 2;
     if (q.kind === 'okada') q.g.rotation.z = Math.sin(t * 3 + q.s) * 0.03; }

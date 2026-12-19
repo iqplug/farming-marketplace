@@ -126,6 +126,12 @@ try {
             R::ping($uid, $num('lat'), $num('lng'), $num('accuracy')); $out(['success' => true]);
         case 'rate':
             R::rate($uid, $job, (int)($_POST['stars'] ?? 0), (string)($_POST['comment'] ?? '')); $out(['success' => true, 'message' => 'Thank you for rating your rider.']);
+        case 'ready':     // v15.8 the seller packed the goods: riders are offered the delivery one at a time
+            \IqpBox\Services\RiderDispatchService::ready($uid, $job); $out(['success' => true, 'message' => 'Marked ready. IQP is offering it to the nearest rider now.']);
+        case 'decline':
+            \IqpBox\Services\RiderDispatchService::decline($uid, $job); $out(['success' => true, 'message' => 'Passed on. It goes to the next rider.']);
+        case 'self_deliver':
+            $fee = \IqpBox\Services\RiderDispatchService::sellerDelivers($uid, $job); $out(['success' => true, 'message' => 'Thank you. The buyer got the ₦' . number_format($fee, 2) . ' rider fee back. Hand over the goods with the buyer\'s code.']);
         case 'tip':       // v15.7 the buyer tips the rider from their wallet
             $out(['success' => true, 'message' => 'Thank you! Your tip went to the rider.'] + X::tip($uid, $job, (float)($_POST['amount'] ?? 0)));
         case 'book':

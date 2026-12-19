@@ -172,3 +172,11 @@ textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px; 
 textarea:focus { outline: 3px solid var(--sun); outline-offset: 2px; }
 .switch-row .muted { font-weight: 400; }
 .switch-row input[type=checkbox] { min-height: 0; padding: 0; }
+/* v15.8 offer to one rider, with a countdown */
+.card.offer { border: 3px solid var(--go); box-shadow: 0 6px 22px rgba(24,165,88,.25); }
+.pill.hot { background: var(--go); color: #fff; }
+.offer-bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 0 16px; }
+.offer-bar i { display: block; height: 100%; background: var(--go); animation: offer-drain linear forwards; transform-origin: left; }
+@keyframes offer-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.two { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+@media (prefers-reduced-motion: reduce) { .offer-bar i { animation: none; } }

@@ -7,7 +7,7 @@ try {
   const X = await import('../vendor/gltf-r187.module.js');
   Object.assign(window.THREE, { GLTFLoader: X.GLTFLoader, SkeletonUtils: X.SkeletonUtils, MeshoptDecoder: X.MeshoptDecoder, EXRLoader: X.EXRLoader });
 } catch (e) { console.warn('3D model loader unavailable, using built-in models', e); }
-const V = '23';   // bump whenever world/js changes, so browsers and LiteSpeed fetch the new files
+const V = '24';   // bump whenever world/js changes, so browsers and LiteSpeed fetch the new files
 const files = ['core', 'assets', 'i18n', 'tex', 'sky', 'bldg', 'build', 'stream', 'life', 'avatar', 'ui', 'extras', 'drive', 'cinema', 'live', 'look', 'trade', 'v13', 'homes', 'movers', 'main', 'guide'];
 const load = (f) => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js?v=' + V; s.onload = ok; s.onerror = () => bad(new Error('Could not load ' + f + '.js')); document.body.appendChild(s); });
 (async () => {

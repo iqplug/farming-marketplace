@@ -20,6 +20,29 @@ const PAINT = [0xf1e6cc, 0xf3dfa2, 0xf2cfa8, 0xcfe0ee, 0xd6ead2, 0xf7f4ee, 0xe9c
 const ZINC = [0x7b4a33, 0x83533a, 0x6e4330, 0x8f5d40, 0x7b4a33, 0x5c3a2c, 0x7d5037, 0x77797a, 0x8a8c8d, 0x6d6f70, 0x7b4a33, 0x83533a, 0x4a6680, 0x7c3a30];   // Ibadan's brown roofs: rusted corrugated iron, some grey zinc, a few painted
 const NAMED = { white: 0xf5f5f2, grey: 0x9a9a96, gray: 0x9a9a96, beige: 0xe6d8b8, cream: 0xf1e6cc, brown: 0x8a5a3c, red: 0xa63a2e, maroon: 0x7a2b25,
   yellow: 0xeed37a, blue: 0x4f78a8, green: 0x5f8f5a, pink: 0xe8b9b4, orange: 0xe08a3c, black: 0x333333, tan: 0xcfb48a, silver: 0xb8bcbe, terracotta: 0xc0643f, sand: 0xdcc8a0 };
+/* v15.6: every city its own look, keyed to its real character where we know it (seeded variety otherwise). */
+const LOOKS = {
+  yoruba:   { walls: PAINT, roofs: ZINC, flat: 0.1, add: 0, haze: 0.4, ground: 0xffffff, trees: 1 },
+  delta:    { walls: [0xf4efe4, 0xe9f0f4, 0xf6e7b8, 0xdfeee0, 0xf5d9c8, 0xd8e6f0], roofs: [0x2f5c86, 0x8c3429, 0x3e6a4c, 0x7a7d7f, 0x9da1a3, 0x6c4a38], flat: 0.2, add: 0, haze: 0.3, ground: 0xc8d8b0, trees: 1.5 },
+  sahel:    { walls: [0xc08a5a, 0xb5794a, 0xd2a46e, 0xc99b6b, 0xe0c49a, 0xbf8f63], roofs: [0x9a968f, 0xa58f72, 0x8f7f68], flat: 0.85, add: 0, haze: 0.85, ground: 0xf0d7a8, trees: 0.5 },
+  highland: { walls: [0xf2ede2, 0xe7dccb, 0xd9e2e8, 0xf1e3c6], roofs: [0x9c3b2b, 0x7a2f24, 0x6d6f70, 0x3e6a4c], flat: 0.15, add: 0, haze: 0.3, ground: 0xc9d6a8, trees: 1.4 },
+  south:    { walls: [0xf5f5f2, 0xe8e2d4, 0xd9d2c3, 0xf0e6d0], roofs: [0x5e6266, 0x8c3a2e, 0x707377], flat: 0.2, add: 0, haze: 0.3, ground: 0xe0d6b0, trees: 1 },
+  north:    { walls: [0xf4efe6, 0xe9dcc2, 0xd8c3a0, 0xffffff], roofs: [0xd8cfbe, 0xc9bda6], flat: 0.95, add: 0, haze: 0.7, ground: 0xf3e0b8, trees: 0.4 },
+  coastal:  { walls: [0xf6f1e6, 0xf3dfa2, 0xcfe0ee, 0xf2cfa8, 0xe9c6b6, 0xd6ead2], roofs: [0x7a7d7f, 0x8b5b3e, 0x2f5c86, 0x9da1a3, 0x8c3429], flat: 0.35, add: 0, haze: 0.45, ground: 0xe6dcc0, trees: 1.1 },
+};
+const CITY = {
+  ibadan: { base: 'yoruba', roofs: [0x7b4a33, 0x83533a, 0x6e4330, 0x8f5d40, 0x5c3a2c, 0x7d5037, 0x77797a], note: 'brown rusted roofs' },
+  lagos: { base: 'coastal', add: 1, flat: 0.55, haze: 0.55, note: 'dense, taller, coastal haze' },
+  abuja: { base: 'highland', walls: [0xf7f5ef, 0xefe7d6, 0xe2ecef, 0xf3eadb], roofs: [0x8c3429, 0x2f5c86, 0x3e6a4c, 0x6d6f70], add: 1, trees: 2, haze: 0.25, ground: 0xc4d8a4, note: 'planned, greener' },
+  'port-harcourt': { base: 'delta', trees: 1.8, haze: 0.35 }, calabar: { base: 'delta', trees: 2, haze: 0.3 },
+  kano: { base: 'sahel' }, sokoto: { base: 'sahel', haze: 0.95 }, maiduguri: { base: 'sahel', haze: 0.95 }, katsina: { base: 'sahel' },
+  jos: { base: 'highland', walls: [0xd8cbb5, 0xc9b9a0, 0xe5dccb], roofs: [0x6d6f70, 0x8c3a2e, 0x5e6266], haze: 0.35, note: 'plateau stone' },
+  enugu: { base: 'delta', roofs: [0x8c3429, 0x6c4a38, 0x7a7d7f, 0x2f5c86] },
+};
+Bd.look = (c) => { const k = (c && c.slug) || '', o = CITY[k] || {}, base = LOOKS[o.base || (FW.build && FW.build.styleFor ? FW.build.styleFor(c) : 'coastal')] || LOOKS.coastal;
+  return Object.assign({ name: k }, base, o); };
+Bd.L = LOOKS.yoruba;
+Bd.city = (c) => { Bd.L = Bd.look(c); return Bd.L; };
 const C = new THREE.Color();
 const colour = (v, fb) => { if (!v) return fb; if (v[0] === '#') { try { return C.setStyle(v).getHex(); } catch (_) { return fb; } } return NAMED[v] !== undefined ? NAMED[v] : fb; };
 const hash = (pts) => { const x = pts[0][0] * 12.9898 + pts[0][1] * 78.233 + pts.length * 37.719; const s = Math.sin(x) * 43758.5453; return s - Math.floor(s); };
@@ -46,7 +69,8 @@ function obb(pts) {
 /** What to draw for one OSM building {p, t, l, h, mh, r, rc, c, n}. pts are world metres. */
 Bd.spec = (b, pts) => {
   const t = String(b.t || 'yes').toLowerCase(), A = Math.abs(areaOf(pts)), q = hash(pts);
-  let fl, H, roof, pitch = 22, est = true, storey = 3.2, wall = PAINT[Math.floor(q * 997) % PAINT.length], rcol = ZINC[Math.floor(((q * 7919.37) % 1) * ZINC.length)];
+  const LK = Bd.L, WP = LK.walls || PAINT, RP = LK.roofs || ZINC;
+  let fl, H, roof, pitch = 22, est = true, storey = 3.2, wall = WP[Math.floor(q * 997) % WP.length], rcol = RP[Math.floor(((q * 7919.37) % 1) * RP.length)];
   if (LOW.has(t)) { fl = 1; storey = 2.8; roof = A < 60 ? 'skillion' : 'flat'; }
   else if (CHURCH.has(t)) { fl = 1; storey = 8 + q * 3; roof = 'gabled'; pitch = 34; rcol = [0x8c3429, 0x7a7d7f, 0x2f5c86][Math.floor(q * 3)]; wall = 0xf4efe4; }
   else if (MOSQUE.has(t)) { fl = 1; storey = 6.5 + q * 2; roof = 'dome'; wall = 0xf5f2ea; rcol = [0x3e8a5a, 0xd9b44a, 0xe8e6e0][Math.floor(q * 3)]; }
@@ -54,7 +78,7 @@ Bd.spec = (b, pts) => {
   else if (APT.has(t)) { fl = Math.max(3, Math.min(7, Math.round(2 + A / 300 + q * 2))); roof = 'flat'; }
   else if (COMM.has(t)) { fl = A < 200 ? 1 + (q < 0.5 ? 1 : 0) : A < 800 ? 2 + (q < 0.4 ? 1 : 0) : Math.min(6, 3 + Math.floor(q * 3)); roof = fl <= 2 && A < 500 ? 'hipped' : 'flat'; }
   else if (CIVIC.has(t)) { fl = t === 'hospital' ? 3 : t === 'stadium' ? 2 : 2; roof = A < 1500 ? 'hipped' : 'flat'; }
-  else { fl = A < 150 ? 1 : A < 350 ? (q < 0.3 ? 2 : 1) : A < 900 ? (q < 0.35 ? 3 : 2) : (q < 0.3 ? 4 : 3); roof = fl <= 2 ? 'hipped' : 'flat'; }
+  else { fl = A < 150 ? 1 : A < 350 ? (q < 0.3 ? 2 : 1) : A < 900 ? (q < 0.35 ? 3 : 2) : (q < 0.3 ? 4 : 3); if (LK.add && A > 120) fl += LK.add; roof = fl <= 2 && ((q * 31.7) % 1) >= (LK.flat || 0) ? 'hipped' : 'flat'; }
   if (b.l) { fl = b.l; est = false; storey = 3.2; if (!b.r && fl > 2 && roof === 'hipped') roof = 'flat'; }
   H = fl * storey;
   const base = b.mh && b.mh < H ? b.mh : 0;

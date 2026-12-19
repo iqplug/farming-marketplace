@@ -75,12 +75,13 @@ table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}td,th{p
 
 <?php if ($extras): ?>
 <h2>Bonuses and shifts</h2>
-<p class="s">IQP pays these on top of the delivery fee, out of IQP's own income. 0 means off. Lagos time.</p>
+<p class="s">IQP pays these on top of the delivery fee, out of IQP's own income. 0 means off. Lagos time. Dispatch: when the seller taps "Ready for pickup", the delivery is offered to one rider at a time (45 s each, nearest suitable rider, higher levels first), the search widens 5 → 10 → 20 → 40 km, the boost is added after 15 minutes, and after an hour the seller, the buyer and staff are told.</p>
 <form method="post" class="rates"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="bonus">
 <label>Rush-hour bonus (% of the fee) <input type="number" name="rush_pct" min="0" max="200" step="1" value="<?= h((string)$b['rush_pct']) ?>"></label>
 <label>Rush hours (e.g. 07-10,16-19) <input type="text" name="rush_hours" maxlength="60" value="<?= h($b['rush_hours_text']) ?>"></label>
 <label>Daily target (deliveries) <input type="number" name="daily_target" min="0" max="100" step="1" value="<?= h((string)$b['daily_target']) ?>"></label>
 <label>Daily target bonus (₦) <input type="number" name="daily_bonus" min="0" step="50" value="<?= h((string)$b['daily_bonus']) ?>"></label>
+<label>Boost when no rider takes a packed delivery in 15 min (₦) <input type="number" name="boost" min="0" max="10000" step="50" value="<?= h((string)$b['boost']) ?>"></label>
 <label>Riders per 2-hour shift (0 = no limit) <input type="number" name="slot_cap" min="0" max="1000" step="1" value="<?= h((string)$b['slot_cap']) ?>"></label>
 <br><button class="btn">Save bonuses and shifts</button></form>
 
@@ -121,8 +122,8 @@ table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}td,th{p
 <?php endforeach; if (!$list) echo '<p class="s">Nobody here.</p>'; ?>
 
 <h2>Recent deliveries</h2>
-<table><tr><th>#</th><th>Order</th><th>Seller</th><th>Rider</th><th>Status</th><th>Fee</th><th>Bonus</th><th>Tip</th><th>km</th><th>Accepted</th><th>Picked up</th><th>Delivered</th><th>Earned</th></tr>
+<table><tr><th>#</th><th>Order</th><th>Seller</th><th>Rider</th><th>Status</th><th>Fee</th><th>Bonus</th><th>Tip</th><th>Dispatch</th><th>km</th><th>Accepted</th><th>Picked up</th><th>Delivered</th><th>Earned</th></tr>
 <?php foreach ($jobs as $j): ?><tr><td><?= (int)$j['id'] ?></td><td><?= h($j['order_ref']) ?></td><td><?= h($j['seller']) ?></td><td><?= h((string)$j['rider']) ?></td><td><?= h($j['status']) ?></td>
-<td>₦<?= number_format((float)$j['fee'], 2) ?></td><td><?= isset($j['bonus']) && (float)$j['bonus'] ? '₦' . number_format((float)$j['bonus'], 2) : '–' ?></td><td><?= isset($j['tip']) && (float)$j['tip'] ? '₦' . number_format((float)$j['tip'], 2) : '–' ?></td><td><?= h((string)$j['km']) ?></td><td><?= h((string)$j['accepted_at']) ?></td><td><?= h((string)$j['picked_up_at']) ?></td><td><?= h((string)$j['delivered_at']) ?></td><td><?= h((string)$j['earned_at']) ?></td></tr><?php endforeach; ?>
-<?php if (!$jobs) echo '<tr><td colspan="13">No deliveries yet.</td></tr>'; ?></table>
+<td>₦<?= number_format((float)$j['fee'], 2) ?></td><td><?= isset($j['bonus']) && (float)$j['bonus'] ? '₦' . number_format((float)$j['bonus'], 2) : '–' ?></td><td><?= isset($j['tip']) && (float)$j['tip'] ? '₦' . number_format((float)$j['tip'], 2) : '–' ?></td><td><?= isset($j['offers']) ? ($j['status'] === 'open' ? (!$j['ready_at'] ? 'seller packing' : (int)$j['offers'] . ' offer(s), ' . h((string)$j['radius_km']) . ' km' . ((float)$j['boost'] ? ', boost ₦' . number_format((float)$j['boost']) : '') . ($j['escalated_at'] ? ' · <b>waiting 1h+</b>' : '')) : ((int)$j['seller_delivers'] ? 'seller delivered' : ((int)($j['auto_assigned'] ?? 0) ? 'auto-accepted' : (int)$j['offers'] . ' offer(s)'))) : '–' ?></td><td><?= h((string)$j['km']) ?></td><td><?= h((string)$j['accepted_at']) ?></td><td><?= h((string)$j['picked_up_at']) ?></td><td><?= h((string)$j['delivered_at']) ?></td><td><?= h((string)$j['earned_at']) ?></td></tr><?php endforeach; ?>
+<?php if (!$jobs) echo '<tr><td colspan="14">No deliveries yet.</td></tr>'; ?></table>
 </div></body></html>

@@ -122,7 +122,11 @@ def test_full_delivery_seller_buyer_rider(browser, fixture_ids):
     ref = bp.url.rstrip("/").split("/")[-1]
     row = php(f'$o = \\DB::fetch("SELECT o.payment_status, o.shipping_cost, j.fee, j.status FROM orders o JOIN rider_jobs j ON j.order_id=o.id WHERE o.order_ref=?", ["{ref}"]); echo json_encode($o);')
     assert '"payment_status":"paid"' in row and '"status":"open"' in row, row
-    expect(bp.locator("[data-rider=order]")).to_contain_text("Looking for a rider", timeout=10000)
+    expect(bp.locator("[data-rider=order]")).to_contain_text("The seller is packing", timeout=10000)
+    # 2b. v15.8: the seller packs and taps Ready for pickup; only then are riders offered the delivery
+    sp.goto(BASE + "/orders/" + ref, wait_until="networkidle")
+    sp.locator("[data-rider=dispatch]").get_by_role("button", name=re.compile("Ready for pickup")).click()
+    expect(sp.locator("[data-rider=dispatch]")).to_contain_text("Searching for riders within", timeout=10000)
 
     # 3. the rider goes online, sees the job (no buyer details yet) and takes it
     rc, rp = ctx(browser, SELLER_AT, mobile=True)
@@ -131,7 +135,7 @@ def test_full_delivery_seller_buyer_rider(browser, fixture_ids):
     card = rp.locator(".card", has_text="Test sellerA item 0").first
     expect(card).to_be_visible(timeout=10000)
     assert "Ring Road" not in card.inner_text()
-    card.get_by_role("button", name="Accept delivery").click()
+    card.get_by_role("button", name=re.compile(r"^Accept( delivery)?$")).click()   # an offer to this rider, or open to all
     expect(rp.get_by_text("Bodija Market, gate 2, shop 14")).to_be_visible(timeout=10000)
 
     # 4. the seller reads the pickup code; the rider enters it

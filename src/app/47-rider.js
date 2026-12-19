@@ -265,6 +265,39 @@ const RiderTip = ({ job, onDone }) => {
 const RIDER_STATUS = { open: "Looking for a rider", accepted: "Rider on the way to the seller", picked_up: "Rider has the goods, on the way to the buyer",
     delivered: "Delivered", dropped: "Left with a photo; waiting for the buyer to confirm", cancelled: "Cancelled" };
 
+// v15.8 dispatch: what is happening now, the seller's "Ready for pickup", and "I'll deliver it myself" when nobody comes
+const riderStatusText = (j) => {
+    if (j.seller_delivers) return "The seller is delivering it themselves (the rider fee went back to the buyer)";
+    const d = j.dispatch || {};
+    if (j.status === "open" && d.ready === false) return "The seller is packing the goods";
+    if (j.status === "open" && d.ready) return d.offering ? "Offering it to a nearby rider…" : "Looking for a rider";
+    return RIDER_STATUS[j.status] || j.status;
+};
+const DispatchBox = ({ j, onDone }) => {
+    const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+    const d = j.dispatch || {};
+    const go = async (action, ask) => {
+        if (ask && !window.confirm(ask)) return;
+        setBusy(true); setErr("");
+        const { data } = await postJsonEndpoint("api/rider.php", { action, job: j.id }).catch(() => ({ data: null }));
+        setBusy(false);
+        if (!data || !data.success) { setErr((data && data.message) || "Not done. Try again."); return; }
+        window.__iqpToast && window.__iqpToast(data.message); onDone();
+    };
+    if (j.status !== "open" || j.seller_delivers) return null;
+    return React.createElement("div", { "data-rider": "dispatch", style: { marginTop: 8, padding: 12, borderRadius: 12, background: "var(--field, #F4F6F2)" } },
+        j.can_ready && React.createElement(React.Fragment, null,
+            React.createElement("p", { style: { margin: "0 0 8px" } }, "Pack the goods first. When they are ready to hand over, tap the button: IQP then offers the delivery to the nearest rider, one at a time."),
+            React.createElement("button", { type: "button", className: "btn btn-p", disabled: busy, onClick: () => go("ready") }, busy ? "Sending…" : "📦 Ready for pickup")),
+        d.ready && React.createElement("p", { style: { margin: 0, fontSize: 15 } },
+            (d.offers ? "Offered to " + d.offers + " rider" + (d.offers === 1 ? "" : "s") + " so far, searching within " + d.radius_km + " km" : "Searching for riders within " + d.radius_km + " km") +
+            (d.minutes != null ? " · " + d.minutes + " min since ready" : "") + (d.boost > 0 ? " · IQP added a ₦" + Number(d.boost).toLocaleString() + " boost" : "") + "."),
+        d.escalated && React.createElement("p", { role: "status", style: { margin: "6px 0 0", fontWeight: 600 } }, "No rider has taken it for an hour. IQP staff have been told and are calling riders."),
+        j.can_self_deliver && React.createElement("button", { type: "button", className: "btn btn-g btn-sm", style: { marginTop: 8 }, disabled: busy,
+            onClick: () => go("self_deliver", "Deliver this order yourself? The buyer gets the rider fee back, and you hand over the goods with the buyer's code.") }, "🚚 I'll deliver it myself"),
+        err && React.createElement("p", { role: "alert", style: { color: "var(--pepper)", fontWeight: 600, margin: "6px 0 0" } }, err));
+};
+
 const OrderRiderPanel = ({ orderRef, isBuyer }) => {
     const [jobs, setJobs] = useState(null);
     const [n, setN] = useState(0);
@@ -280,7 +313,8 @@ const OrderRiderPanel = ({ orderRef, isBuyer }) => {
         jobs.map((j) => React.createElement("div", { key: j.id, style: { padding: "10px 0", borderTop: "1px solid var(--line)" } },
             React.createElement("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" } },
                 React.createElement("b", null, "From " + j.seller), React.createElement("span", null, riderNaira(j.fee) + " · about " + j.km + " km")),
-            React.createElement("p", { style: { margin: "4px 0", fontWeight: 600 } }, RIDER_STATUS[j.status] || j.status),
+            React.createElement("p", { style: { margin: "4px 0", fontWeight: 600 } }, riderStatusText(j)),
+            React.createElement(DispatchBox, { j, onDone: () => setN(n + 1) }),
             j.rider && React.createElement("p", { style: { margin: "4px 0", fontSize: 15 } }, "Rider: " + j.rider + " · " + j.vehicle + (j.plate ? " · " + j.plate : ""),
                 j.rider_phone ? React.createElement("span", null, " · ", React.createElement("a", { href: "tel:" + j.rider_phone }, "Call " + j.rider_phone)) : null),
             j.pickup_code && React.createElement("div", { style: { background: "var(--field, #F4F6F2)", borderRadius: 12, padding: 12, marginTop: 8 } },
