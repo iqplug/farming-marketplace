@@ -14,3 +14,4 @@ $__u = function_exists('auth') ? auth() : null;
     <a href="/">Back to the site</a>
   <?php endif; ?>
 </header>
+<script src="/assets/js/admin-fit.js?v=1" defer></script>

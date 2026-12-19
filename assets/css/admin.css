@@ -234,3 +234,7 @@ code,pre,.url{white-space:pre-wrap;word-break:break-all}
 
 /* Checkup (Dec 2026): footer and header links big enough to tap (WCAG 2.2 target size). */
 .site-footer a, .site-header__nav a { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 6px; }
+/* v15.9: big money figures in Business OS cards stay on one line and shrink to fit their card */
+.stats-grid .card, .card-grid .card { container-type: inline-size; min-width: 0; }
+.stats-grid .stat-value, .card-grid .stat, .stat-card .value { white-space: nowrap; font-size: min(36px, calc(96cqi / (var(--n, 6) * .62))); }
+.stat-card { container-type: inline-size; min-width: 0; }

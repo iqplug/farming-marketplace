@@ -82,8 +82,9 @@ final class RiderExtrasService
         $at = $j['delivered_at'] ? new \DateTimeImmutable((string)$j['delivered_at'], new \DateTimeZone(self::TZ)) : self::now();
         if (self::isRush($at)) { $r = round((float)$j['fee'] * $b['rush_pct'] / 100, 2); if ($r > 0) { $amt += $r; $notes[] = 'rush hour +' . rtrim(rtrim(number_format($b['rush_pct'], 1), '0'), '.') . '%'; } }
         if ($b['daily_target'] > 0 && $b['daily_bonus'] > 0) {
-            $day = self::now()->format('Y-m-d');
-            $n = (int)\DB::fetch('SELECT COUNT(*) n FROM rider_jobs WHERE rider_id=? AND earned_at IS NOT NULL AND DATE(earned_at)=?', [(int)$j['rider_id'], $day])['n'];
+            // "today" is the Lagos day, whatever time zone the database server keeps
+            $since = self::now()->getTimestamp() - self::now()->setTime(0, 0)->getTimestamp();
+            $n = (int)\DB::fetch('SELECT COUNT(*) n FROM rider_jobs WHERE rider_id=? AND earned_at IS NOT NULL AND earned_at >= NOW() - INTERVAL ? SECOND', [(int)$j['rider_id'], $since])['n'];
             if ($n === $b['daily_target']) { $amt += $b['daily_bonus']; $notes[] = $b['daily_target'] . ' deliveries today'; }
         }
         if ($amt > 0) \DB::run('UPDATE rider_jobs SET bonus=?, bonus_note=? WHERE id=?', [round($amt, 2), mb_substr(implode(', ', $notes), 0, 120), $jobId]);

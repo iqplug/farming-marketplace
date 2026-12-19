@@ -65,7 +65,6 @@ img{max-width:100%;height:auto}
 </head>
 <body>
 <?php include __DIR__ . '/partials/top.php'; ?>
-<?php include __DIR__ . '/../partials/header.php'; ?>
 <main class="page-wrap">
   <div class="section-header">
     <div>

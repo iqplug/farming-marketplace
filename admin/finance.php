@@ -72,7 +72,6 @@ img{max-width:100%;height:auto}
 </head>
 <body>
 <?php include __DIR__ . '/partials/top.php'; ?>
-<?php include __DIR__ . '/../partials/header.php'; ?>
 <main class="page-wrap">
   <div class="section-header">
     <div>
@@ -83,7 +82,10 @@ img{max-width:100%;height:auto}
   </div>
 
   <div class="card-grid">
-    <div class="card"><div class="label">Paid Revenue</div><div class="stat"><?= fmt((float)$revenue) ?></div></div>
+    <?php $iqp = iqpIncome(); ?>
+    <div class="card"><div class="label">IQP commission (income)</div><div class="stat"><?= fmt((float)$iqp['commission']) ?></div><p style="margin:6px 0 0;font-size:14px">₦<?= number_format($iqp['commission_due'], 2) ?> more to come from escrow</p></div>
+    <div class="card"><div class="label">Rider bonuses (IQP cost)</div><div class="stat"><?= fmt((float)$iqp['rider_bonuses']) ?></div></div>
+    <div class="card"><div class="label">Sales paid (sellers' money)</div><div class="stat"><?= fmt((float)$revenue) ?></div></div>
     <div class="card"><div class="label">Unpaid Orders</div><div class="stat"><?= fmt((float)$unpaid) ?></div></div>
     <div class="card"><div class="label">Pending Seller Payouts</div><div class="stat"><?= fmt((float)$pendingPayouts) ?></div></div>
   </div>

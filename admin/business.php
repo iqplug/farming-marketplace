@@ -58,7 +58,8 @@ $totalHours = dbTableExists('timesheets') ? \DB::fetch('SELECT COALESCE(SUM(hour
 $avgHours = $employeeCount > 0 ? round((float)$totalHours / $employeeCount, 1) : 0;
 $payrollTotal = dbTableExists('payroll_runs') ? \DB::fetch('SELECT COALESCE(SUM(net_pay),0) AS n FROM payroll_runs')['n'] ?? 0 : 0;
 
-$profitEstimate = $revenuePaid - $expenseTotal - $payrollTotal;
+$iqp = iqpIncome();
+$profitEstimate = $iqp['net'] - $expenseTotal - $payrollTotal;   // v15.9: IQP's income (commission less rider bonuses), not the value of sales
 
 $marketplaceEnabled = dbTableExists('product_views');
 $topViewedProducts = $marketplaceEnabled ? \DB::fetchAll(
@@ -123,7 +124,6 @@ img{max-width:100%;height:auto}
 </style>
 </head><body>
 <?php include __DIR__ . '/partials/top.php'; ?>
-<?php include __DIR__ . '/../partials/header.php'; ?>
 <main class="page-wrap">
   <section class="intro">
     <div class="card">
@@ -146,9 +146,11 @@ img{max-width:100%;height:auto}
   </section>
 
   <section class="stats-grid">
-    <div class="card"><div class="stat-value"><?= fmt((float)$revenuePaid) ?></div><div class="stat-label">Paid Revenue</div><p style="margin-top:12px;">Collected revenue from paid orders.</p></div>
+    <div class="card"><div class="stat-value"><?= fmt((float)$revenuePaid) ?></div><div class="stat-label">Sales (paid)</div><p style="margin-top:12px;">What buyers paid. It belongs to the sellers and riders, not IQP.</p></div>
+    <div class="card"><div class="stat-value"><?= fmt((float)$iqp['commission']) ?></div><div class="stat-label">IQP commission</div><p style="margin-top:12px;"><?= h((string)\IqpBox\Services\EscrowService::commissionPercent()) ?>% of money released to sellers. ₦<?= number_format($iqp['commission_due'], 2) ?> more to come from escrow.</p></div>
+    <div class="card"><div class="stat-value"><?= fmt((float)$iqp['rider_bonuses']) ?></div><div class="stat-label">Rider bonuses paid by IQP</div><p style="margin-top:12px;">Rush-hour, daily-target and boost payments. Riders also earned ₦<?= number_format($iqp['rider_fees'], 2) ?> in fees and ₦<?= number_format($iqp['tips'], 2) ?> in tips (their money).</p></div>
     <div class="card"><div class="stat-value"><?= fmt((float)$expenseTotal) ?></div><div class="stat-label">Expenses</div><p style="margin-top:12px;">Total expenses logged in finance.</p></div>
-    <div class="card"><div class="stat-value"><?= fmt((float)$profitEstimate) ?></div><div class="stat-label">Profit estimate</div><p style="margin-top:12px;">Revenue minus expenses and payroll.</p></div>
+    <div class="card"><div class="stat-value"><?= fmt((float)$profitEstimate) ?></div><div class="stat-label">Profit estimate</div><p style="margin-top:12px;">IQP commission minus rider bonuses, expenses and payroll.</p></div>
     <div class="card"><div class="stat-value"><?= fmt((float)$cashflow) ?></div><div class="stat-label">Cashflow</div><p style="margin-top:12px;">Net cash movement across ledger entries.</p></div>
     <div class="card"><div class="stat-value"><?= h((string)$ordersToday) ?></div><div class="stat-label">Orders today</div><p style="margin-top:12px;">New orders created today.</p></div>
     <div class="card"><div class="stat-value"><?= h((string)$ordersPending) ?></div><div class="stat-label">Pending orders</div><p style="margin-top:12px;">Orders still in fulfillment or payment.</p></div>
@@ -259,7 +261,7 @@ img{max-width:100%;height:auto}
           <?php foreach ($aiInsights as $insight): ?>
             <div style="margin-bottom:12px;padding:12px;border:1px solid #E2E6DF;border-radius:14px;background:#F3F5F1;">
               <div style="font-size:13px;color:#0D4D2C;margin-bottom:8px;"><strong><?= h($insight['module'] ?: 'AI') ?></strong> · <?= h(date('d M Y',strtotime($insight['created_at']))) ?></div>
-              <div style="font-size:14px;line-height:1.6;color:#0D4D2C;"><?= h(mb_substr($insight['response'],0,180)) ?><?= mb_strlen($insight['response']) > 180 ? '…' : '' ?></div>
+              <div style="font-size:14px;line-height:1.6;color:#0D4D2C;"><?php $plain = trim(preg_replace(['/[#*_`>|]+/', '/-{3,}/', '/\s+/'], ['', '', ' '], (string)$insight['response'])); ?><?= h(mb_substr($plain, 0, 180)) ?><?= mb_strlen($plain) > 180 ? '…' : '' ?></div>
             </div>
           <?php endforeach; ?>
         </div>

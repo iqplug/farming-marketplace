@@ -1,5 +1,15 @@
 # Changelog
 
+## v15.10 · Admin money pages tell the truth; Business OS tidy (19 December 2026)
+
+- Business OS and Finance count IQP's real income: the commission (and what is still to come from escrow), less
+  rider bonuses IQP pays. Sales are shown as the sellers' money. Profit = commission − rider bonuses − expenses −
+  payroll (it used to subtract from total sales).
+- Business OS pages no longer show the shop's header and menu on top of the admin header.
+- Big figures in Business OS cards stay on one line and shrink to fit; AI insight previews show plain text.
+- Rider daily-target bonus counts the Lagos day, not the database server's day.
+- Full admin review written up (admin panel inventory, CEO-only vs staff, Business OS plan, next features).
+
 ## v15.9 · Fonts that fit, a bell that follows, clear tip/rating wording (19 December 2026)
 
 - Big numbers (Total spent, Wallet balance, payouts balance, every stat card) shrink to fit their box at any size,

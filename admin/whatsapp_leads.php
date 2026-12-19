@@ -64,7 +64,6 @@ img{max-width:100%;height:auto}
 </head>
 <body class="admin-module">
 <?php include __DIR__ . '/partials/top.php'; ?>
-<?php include __DIR__ . '/../partials/header.php'; ?>
 <?php include __DIR__ . '/../partials/flash.php'; ?>
 <main id="main" class="page-wrap">
   <div class="section-header">

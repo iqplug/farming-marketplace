@@ -506,6 +506,16 @@ function activeTab(string $t): string {
 }
 
 // ---- Schema guards for optional advanced modules ----
+/** v15.9: IQP's own money. Income is the commission on money released to sellers; rider bonuses and boosts are IQP costs
+ *  (the rider fee and tips belong to the rider; the goods money belongs to the seller). */
+function iqpIncome(): array {
+    $comm = dbTableExists('wallet_ledger') ? (int)(\DB::fetch("SELECT COALESCE(SUM(amount_kobo),0) k FROM wallet_ledger WHERE entry_type='COMMISSION'")['k'] ?? 0) / 100 : 0.0;
+    $bonus = dbColumnExists('rider_jobs', 'bonus') ? (float)(\DB::fetch('SELECT COALESCE(SUM(bonus),0) b FROM rider_jobs WHERE earned_at IS NOT NULL')['b'] ?? 0) : 0.0;
+    $riderFees = dbTableExists('rider_jobs') ? (float)(\DB::fetch('SELECT COALESCE(SUM(fee),0) f FROM rider_jobs WHERE earned_at IS NOT NULL')['f'] ?? 0) : 0.0;
+    $tips = dbColumnExists('rider_jobs', 'tip') ? (float)(\DB::fetch('SELECT COALESCE(SUM(tip),0) t FROM rider_jobs')['t'] ?? 0) : 0.0;
+    $due = dbTableExists('escrow_wallets') ? round((float)(\DB::fetch("SELECT COALESCE(SUM(amount_held),0) h FROM escrow_wallets WHERE status IN ('holding','partial_release')")['h'] ?? 0) * \IqpBox\Services\EscrowService::commissionPercent() / 100, 2) : 0.0;
+    return ['commission' => round($comm, 2), 'commission_due' => $due, 'rider_bonuses' => round($bonus, 2), 'rider_fees' => round($riderFees, 2), 'tips' => round($tips, 2), 'net' => round($comm - $bonus, 2)];
+}
 /** v15.7: true when a column exists (cached 10 minutes, so a new migration is picked up soon after it runs). */
 function dbColumnExists(string $table, string $column): bool {
     static $req = [];
