@@ -18,30 +18,59 @@ const riderHere = () => new Promise((ok, bad) => {
 });
 
 // v15.4: when location cannot be shared, the buyer taps the delivery place on a map (OpenStreetMap; Ibadan to start)
-const PickOnMap = ({ onPick, onClose }) => {
+const PickOnMap = ({ onPick, onClose, title, cta, start }) => {
     const box = React.useRef(null), st = React.useRef({});
     const [pt, setPt] = useState(null); const [err, setErr] = useState("");
+    // v15.6: search an address or place instead of hunting on the map (OpenStreetMap search through our server)
+    const [q, setQ] = useState(""); const [hits, setHits] = useState(null); const [finding, setFinding] = useState(false);
+    const place = (lat, lng, name, zoom) => {
+        const L = window.L, m = st.current.map; if (!L || !m) return;
+        const ll = [lat, lng];
+        if (st.current.pin) st.current.pin.setLatLng(ll); else st.current.pin = L.marker(ll, { keyboard: false }).addTo(m);
+        if (zoom) m.setView(ll, zoom);
+        setPt({ lat, lng, name: name || "" });
+    };
     React.useEffect(() => {
         let stop = false;
         Promise.all([loadLeaflet(), getJsonEndpoint("api/rider.php", { action: "tiles" }).then(({ data }) => data && data.tiles).catch(() => null)]).then(([L, tiles]) => {
             if (stop || !box.current) return;
             const t = tiles || { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: "© OpenStreetMap contributors" };
-            const m = L.map(box.current, { scrollWheelZoom: true }).setView([7.3775, 3.947], 12); st.current.map = m;
+            const m = L.map(box.current, { scrollWheelZoom: true }).setView(start ? [start.lat, start.lng] : [7.3775, 3.947], start ? 16 : 12); st.current.map = m;
             L.tileLayer(t.url, { maxZoom: 19, attribution: t.attribution }).addTo(m);
-            m.on("click", (e) => {
-                const ll = [e.latlng.lat, e.latlng.lng];
-                if (st.current.pin) st.current.pin.setLatLng(ll); else st.current.pin = L.marker(ll, { keyboard: false }).addTo(m);
-                setPt({ lat: e.latlng.lat, lng: e.latlng.lng });
-            });
+            if (start) place(start.lat, start.lng, start.name || "");
+            m.on("click", (e) => place(e.latlng.lat, e.latlng.lng, ""));
         }).catch(() => setErr("The map could not load. Check your connection and try again."));
         return () => { stop = true; if (st.current.map) { st.current.map.remove(); st.current = {}; } };
     }, []);
+    const find = async (e) => {
+        if (e) e.preventDefault(); setErr(""); setHits(null);
+        if (q.trim().length < 3) { setErr("Type at least 3 letters of the address or place."); return; }
+        setFinding(true);
+        try {
+            const { data } = await getJsonEndpoint("api/rider.php", { action: "geocode", q: q.trim() });
+            if (!data || !data.success) throw new Error((data && data.message) || "Address search is not answering. Tap the map instead.");
+            setHits(data.results);
+            if (data.results.length === 1) place(data.results[0].lat, data.results[0].lng, data.results[0].name, 17);
+        } catch (x) { setErr(x.message); } finally { setFinding(false); }
+    };
     return React.createElement("div", { "data-rider": "pickmap", style: { marginTop: 12 } },
-        React.createElement("p", { style: { margin: "0 0 8px", fontWeight: 600 } }, "Tap the map where the rider should bring your order. Zoom in to place it on the right street."),
-        React.createElement("div", { ref: box, role: "application", "aria-label": "Map: tap to choose the delivery place", style: { height: 300, borderRadius: 12, overflow: "hidden", background: "var(--field)" } }),
-        err && React.createElement("p", { role: "alert", style: { color: "var(--pepper)", fontWeight: 600 } }, err),
+        React.createElement("form", { role: "search", onSubmit: find, style: { display: "flex", gap: 8, marginBottom: 8 } },
+            React.createElement("label", { htmlFor: "pm-q", className: "sr-only" }, "Search an address or place"),
+            React.createElement("input", { id: "pm-q", className: "fi", style: { flex: 1, minWidth: 0, margin: 0 }, value: q, maxLength: 120, autoComplete: "street-address",
+                placeholder: "Search: street, area, market or landmark", onChange: (e) => setQ(e.target.value) }),
+            React.createElement("button", { type: "submit", className: "btn btn-o", disabled: finding }, finding ? "Searching…" : "🔎 Search")),
+        hits && (hits.length
+            ? React.createElement("ul", { "data-rider": "hits", style: { listStyle: "none", padding: 0, margin: "0 0 8px", border: "1px solid var(--line)", borderRadius: 10, overflow: "hidden" } },
+                hits.map((h, i) => React.createElement("li", { key: i, style: { borderTop: i ? "1px solid var(--line)" : "none" } },
+                    React.createElement("button", { type: "button", onClick: () => { place(h.lat, h.lng, h.name, 17); setHits(null); },
+                        style: { display: "block", width: "100%", textAlign: "left", padding: "10px 12px", background: "none", border: 0, font: "inherit", cursor: "pointer", minHeight: 44 } }, "📍 " + h.name))))
+            : React.createElement("p", { role: "status", style: { margin: "0 0 8px", color: "var(--muted)" } }, "No place found with that name. Try a nearby landmark, or tap the map.")),
+        React.createElement("p", { style: { margin: "0 0 8px", fontWeight: 600 } }, title || "Search above, or tap the map where the rider should bring your order. Zoom in to place it on the right street."),
+        React.createElement("div", { ref: box, role: "application", "aria-label": "Map: tap to choose the place", style: { height: 300, borderRadius: 12, overflow: "hidden", background: "var(--field)" } }),
+        pt && pt.name && React.createElement("p", { role: "status", style: { margin: "8px 0 0", fontSize: 14 } }, "📍 " + pt.name + " — drag the map and tap again to fine-tune."),
+        err && React.createElement("p", { role: "alert", style: { color: "var(--pepper)", fontWeight: 600, margin: "8px 0 0" } }, err),
         React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" } },
-            React.createElement("button", { type: "button", className: "btn btn-p", disabled: !pt, onClick: () => pt && onPick(pt) }, pt ? "Deliver here" : "Tap the map first"),
+            React.createElement("button", { type: "button", className: "btn btn-p", disabled: !pt, onClick: () => pt && onPick(pt) }, pt ? (cta || "Deliver here") : "Search or tap the map first"),
             React.createElement("button", { type: "button", className: "btn btn-g", onClick: onClose }, "Cancel")));
 };
 
@@ -108,35 +137,41 @@ const RiderDelivery = ({ value, onChange, gift, itemsKey }) => {
 };
 
 const PickupPointCard = () => {
-    const [p, setP] = useState(null);
+    const [p, setP] = useState(null); const [loaded, setLoaded] = useState(false);
     const [addr, setAddr] = useState("");
-    const [pos, setPos] = useState(null);
-    const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-    React.useEffect(() => { getJsonEndpoint("api/rider.php", { action: "pickup_point" }).then(({ data }) => { if (data && data.point) { setP(data.point); setAddr(data.point.address); } }).catch(() => { }); }, []);
-    const save = async () => {
+    const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [map, setMap] = useState(false);
+    React.useEffect(() => { getJsonEndpoint("api/rider.php", { action: "pickup_point" }).then(({ data }) => { if (data && data.point) { setP(data.point); setAddr(data.point.address); } setLoaded(true); }).catch(() => setLoaded(true)); }, []);
+    // v15.6: one step. Taking the location (or choosing it on the map) saves the pickup point straight away.
+    const save = async (here, label) => {
         setBusy(true); setErr(""); setMsg("");
         try {
-            const here = pos || (p ? { lat: p.lat, lng: p.lng } : await riderHere());
-            const { data } = await postJsonEndpoint("api/rider.php", { action: "pickup_point", lat: here.lat, lng: here.lng, address: addr });
+            const a = (addr.trim().length >= 5 ? addr : (label || "")).trim().slice(0, 255);
+            if (a.length < 5) throw new Error("First write where riders collect the goods (for example \"Bodija Market, gate 2, shop 14\").");
+            const { data } = await postJsonEndpoint("api/rider.php", { action: "pickup_point", lat: here.lat, lng: here.lng, address: a });
             if (!data || !data.success) throw new Error((data && data.message) || "Not saved.");
-            setP(data.point); setPos(null); setMsg(data.message);
+            setP(data.point); setAddr(data.point.address); setMsg(data.message); setMap(false);
         } catch (e) { setErr(e.message); } finally { setBusy(false); }
     };
-    return React.createElement("div", { className: "card", style: { padding: 20, marginBottom: 16 }, "data-rider": "pickup" },
+    return React.createElement("div", { id: "pickup-point", className: "card", style: { padding: 20, marginBottom: 16, borderColor: loaded && !p ? "var(--gold)" : undefined }, "data-rider": "pickup" },
         React.createElement("h3", { style: { fontSize: 16, fontWeight: 800, marginBottom: 6 } }, "🛵 IQP Rider pickup point"),
+        loaded && !p && React.createElement("p", { role: "status", style: { background: "var(--gold-bg, #fff6db)", borderRadius: 10, padding: "10px 12px", fontWeight: 600, margin: "0 0 10px" } },
+            "Not set yet, so buyers cannot choose an IQP Rider for your products and riders do not see your orders. Set it below."),
         React.createElement("p", { style: { color: "var(--muted)", fontSize: 15, marginTop: 0 } },
-            "Set where riders collect your goods. Buyers near you can then pay for an IQP Rider at checkout; you hand the goods over with the 4-digit code on the order page."),
-        p && React.createElement("p", { style: { fontSize: 15 } }, "Saved: ", React.createElement("b", null, p.address), " (" + Number(p.lat).toFixed(4) + ", " + Number(p.lng).toFixed(4) + ")"),
-        React.createElement("label", { className: "fl", htmlFor: "rider-addr" }, "Where riders collect (shop, gate, landmark)"),
+            "Where riders collect your goods. Buyers near you can then pay for an IQP Rider at checkout, and nearby riders get the job; you hand the goods over with the code on the order page."),
+        p && React.createElement("p", { style: { fontSize: 15 } }, "✅ Saved: ", React.createElement("b", null, p.address), " (" + Number(p.lat).toFixed(4) + ", " + Number(p.lng).toFixed(4) + ")"),
+        React.createElement("label", { className: "fl", htmlFor: "rider-addr" }, "1. Where riders collect (shop, gate, landmark)"),
         React.createElement("input", { id: "rider-addr", className: "fi", value: addr, maxLength: 255, onChange: (e) => setAddr(e.target.value), placeholder: "e.g. Bodija Market, gate 2, shop 14" }),
-        React.createElement("div", { style: { display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 } },
-            React.createElement("button", { type: "button", className: "btn btn-o btn-sm", disabled: busy, onClick: async () => { setErr(""); try { setPos(await riderHere()); setMsg("Location taken. Now save."); } catch (e) { setErr(e.message); } } },
-                pos ? "📍 Location taken" : p ? "📍 Use where I am now instead" : "📍 Use where I am now"),
-            React.createElement("button", { type: "button", className: "btn btn-p btn-sm", disabled: busy, onClick: save }, busy ? "Saving…" : "Save pickup point")),
-        React.createElement("p", { style: { fontSize: 14, color: "var(--muted)", margin: "8px 0 0" } }, "Stand at the pickup point when you tap \"Use where I am now\"."),
+        React.createElement("p", { className: "fl", style: { margin: "12px 0 6px" } }, "2. Put it on the map (this saves it)"),
+        React.createElement("div", { style: { display: "flex", gap: 10, flexWrap: "wrap" } },
+            React.createElement("button", { type: "button", className: "btn btn-p btn-sm", disabled: busy, onClick: async () => { setErr(""); try { save(await riderHere()); } catch (e) { setErr(e.message); } } },
+                busy ? "Saving…" : "📍 I am at the pickup point now"),
+            React.createElement("button", { type: "button", className: "btn btn-o btn-sm", disabled: busy, onClick: () => setMap(!map) }, map ? "Close the map" : "🗺️ Search or pick on the map")),
+        map && React.createElement(PickOnMap, { title: "Search the shop, street or market, or tap the map where riders collect the goods.", cta: "Save this pickup point",
+            start: p ? { lat: +p.lat, lng: +p.lng, name: p.address } : null, onClose: () => setMap(false), onPick: (pt) => save(pt, pt.name) }),
         msg && React.createElement("p", { role: "status", style: { color: "var(--green)", fontWeight: 600, margin: "8px 0 0" } }, msg),
         err && React.createElement("p", { role: "alert", style: { color: "var(--pepper)", fontWeight: 600, margin: "8px 0 0" } }, err));
 };
+
 
 // v15.1 live map: Leaflet is loaded only when an order has a rider on the road (it is ~150 KB).
 let riderLeaflet = null;

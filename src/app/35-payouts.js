@@ -1,6 +1,6 @@
 // Seller payouts (v12 Next): balance from released escrow, bank account (checked with the bank when Paystack is set
 // up), payout requests and history. app/Services/PayoutService.php, api/payouts.php.
-const PAYOUT_STATUS = { requested: "Requested", processing: "Being sent", paid: "Paid", rejected: "Not sent" };
+const PAYOUT_STATUS = { requested: "Requested", processing: "Processing", paid: "Paid", rejected: "Not sent" };
 const SellerPayouts = () => {
     const [s, setS] = React.useState(null);
     const [f, setF] = React.useState({ bank_code: "", account_number: "", account_name: "", auto_payout: false });

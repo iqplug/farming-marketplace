@@ -7,6 +7,7 @@
 // GET  action=earnings                    delivered jobs and payout balance
 // GET  action=order&ref                   rider jobs of an order (its buyer, its sellers, staff)
 // GET  action=pickup_point                the seller's pickup point
+// GET  action=geocode&q                  address search (Nominatim via the server, cached)
 // GET  action=track&ref                   the rider's live position on an order (its buyer, while the rider has the goods)
 // GET  action=trip&lat&lng                the rider's stops in order, with one multi-stop directions link
 // GET  action=doc&rider&which             a rider's ID photo or selfie (that rider or staff)
@@ -63,6 +64,9 @@ try {
                 $opts = [];
                 foreach ($sids as $sid) { $pp = R::pickupPoint($sid); $opts[] = ['seller_id' => $sid, 'seller' => (string)(\DB::fetch('SELECT name FROM users WHERE id=?', [$sid])['name'] ?? ''), 'can' => (bool)$pp]; }
                 $out(['success' => true, 'sellers' => $opts]);
+            case 'geocode':   // v15.6: address search for the delivery-place and pickup-point maps
+                if (!RateLimiter::hit('rider:geocode', (string)$uid, 40, 600)) $out(['success' => false, 'message' => 'Too many searches. Wait a few minutes or tap the map.'], 429);
+                $out(['success' => true, 'results' => \IqpBox\Services\GeocodeService::search((string)($_GET['q'] ?? ''))]);
             case 'tiles':     // v15.4: map tile settings for the pick-on-map fallback at checkout
                 $out(['success' => true, 'tiles' => R::tiles()]);
             case 'collect':   // v15.2 self-pickup trips on an order
@@ -135,4 +139,5 @@ try {
     }
     $out(['success' => false, 'message' => 'Unknown action.'], 400);
 } catch (\DomainException $e) { $out(['success' => false, 'message' => $e->getMessage()], 422); }
+catch (\RuntimeException $e) { if (str_contains($e->getMessage(), 'Address search')) $out(['success' => false, 'message' => $e->getMessage()], 503); error_log('api/rider: ' . $e->getMessage()); $out(['success' => false, 'message' => 'Something went wrong. Please try again.'], 500); }
 catch (\Throwable $e) { error_log('api/rider: ' . $e->getMessage()); $out(['success' => false, 'message' => 'Something went wrong. Please try again.'], 500); }

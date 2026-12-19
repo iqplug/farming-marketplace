@@ -90,13 +90,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                     React.createElement("button",{className:"btn btn-g",disabled:payBusy,onClick:()=>payWith("momo")},"📱 Mobile money")) : null),
             ((window.__iqpSettings || {}).gateways || {}).forgelayer === true ? React.createElement(CryptoPay,{order,onPaid:()=>{setPayMsg("✅ Payment confirmed. Funds are held in escrow until you confirm delivery.");loadOrder();}}) : null),
 
-        user && order && order.order_ref && order.viewer_is_buyer === true && React.createElement(GiftPay, { order }),
-        user && order && order.order_ref && React.createElement(OrderRiderPanel, { orderRef: order.order_ref, isBuyer: !!order.viewer_is_buyer }),
-        user && order && order.order_ref && React.createElement(OrderCollectPanel, { orderRef: order.order_ref }),
-        user && order && order.order_ref && React.createElement(HandoverBox, { order, onDone: loadOrder }),
-        user && order && order.order_ref && React.createElement(QualityBox, { order, user }),
-        user && order && order.order_ref && String(order.payment_status) === "paid" && React.createElement(SaveBasket, { order }),
-        user && order && order.order_ref && React.createElement(OrderPartnerBox, { order, isBuyer: order.viewer_is_buyer === true }),
+        // v15.6 layout, top to bottom: where the order is, what to do now, the money, the goods, then extras
         // Progress bar
         React.createElement("div",{className:"card",style:{padding:22,marginBottom:20}},
             React.createElement("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:12,alignItems:"center"}},
@@ -125,6 +119,10 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
             )
         ),
 
+        user && order && order.order_ref && order.viewer_is_buyer === true && React.createElement(GiftPay, { order }),
+        user && order && order.order_ref && React.createElement(OrderRiderPanel, { orderRef: order.order_ref, isBuyer: !!order.viewer_is_buyer }),
+        user && order && order.order_ref && React.createElement(OrderCollectPanel, { orderRef: order.order_ref }),
+        user && order && order.order_ref && React.createElement(HandoverBox, { order, onDone: loadOrder }),
         // Order summary + tracking
         React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:18},className:"gr2"},
             React.createElement("div",null,
@@ -139,38 +137,31 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                 )
             ),
             React.createElement("div",null,
-                // Guest tracking
-                React.createElement("div",{className:"card",style:{padding:20,marginBottom:16}},
-                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:6,fontSize:14,fontWeight:700}},"🔍 Track any order"),
-                    React.createElement("p",{style:{fontSize: 14,color:"var(--muted)",marginBottom:14}},"Enter your order reference or tracking number"),
-                    React.createElement("div",{style:{display:"flex",gap:10}},
-                        React.createElement("input",{ "aria-label": "IQP-2026-XXXX or MLS-XXXX",className:"fi",placeholder:"IQP-2026-XXXX or MLS-XXXX",value:trackRef,onChange:e=>setTrackRef(e.target.value),style:{flex:1}}),
-                        React.createElement("button",{className:"btn btn-p btn-sm",onClick:async()=>{if(!trackRef.trim()){window.__iqpToast("Type an order reference first, for example IQP-B92AC1DF.","warn");return;}setTracked(true);setTrackData(null);try{const r=await postJsonEndpoint("api/marketplace.php",{action:"order",ref:trackRef.trim()});if(r&&r.data&&r.data.success&&r.data.order){const o=r.data.order;setTrackData({ref:o.order_ref||trackRef,status:o.status||"pending",payment:o.payment_status||"unpaid",total:o.total||0});}}catch(_){}}},"Track")
-                    ),
-                    tracked&&React.createElement("div",{style:{marginTop:14,background:"rgba(18,99,58,.06)",border:"1px solid var(--line)",borderRadius:10,padding:12,fontSize: 14,color:"var(--green-dark)",lineHeight:1.7}},
-                        (trackData ? ("✅ Found: " + trackData.ref + " · Status: " + trackData.status + " · Payment: " + trackData.payment + " · Total: ₦" + Number(trackData.total || 0).toLocaleString()) : "❌ No order found for \"" + trackRef + "\" — check the reference.")
-                    )
-                ),
-                // Escrow status
-                React.createElement("div",{className:"card",style:{padding:20,marginBottom:16}},
-                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:14,fontSize:14,fontWeight:700}},"🔒 Escrow status"),
-                    React.createElement("div",{style:{textAlign:"center",padding:"20px 0"}},
-                        React.createElement("div",{style:{fontSize:48,marginBottom:8}},"🔒"),
-                        React.createElement("div",{style:{fontSize:20,fontWeight:900,color:"var(--plantain-ink)"}},"₦"+Number(display.total||0).toLocaleString()),
-                        React.createElement("div",{style:{color:"var(--muted)",fontSize: 14,marginBottom:12}},"Held in escrow · Releases on delivery confirmation"),
-                        React.createElement("div",{style:{display:"flex",gap:8,justifyContent:"center"}},
-                            React.createElement("button", { className:"btn btn-p btn-sm", onClick: async () => {
-                                const r0 = effRef || (display && display.order_ref);
-                                if (!r0) { window.__iqpToast("Open a real order to confirm delivery","info"); return; }
-                                if (!(display && display.payment_status === "paid")) { window.__iqpToast("Delivery confirmation unlocks after payment","warn"); return; }
+                // Escrow status (v15.6: says what really happened to the money; only the buyer gets the buttons)
+                (() => { const e = order.escrow, paid = String(order.payment_status) === "paid", st = e ? e.state : (paid ? "held" : "none");
+                    const seller = order.viewer_is_seller === true, buyer = order.viewer_is_buyer === true;
+                    const amt = e ? (st === "released" ? e.released : st === "part" ? e.held : e.total) : Number(display.total || 0);
+                    const look = { held: ["🔒", "var(--plantain-ink)", seller ? "Held safely by IQP. Paid to you when the buyer confirms delivery (or 48 hours after the handover code, if no problem is reported)." : "Held in escrow · goes to the seller only when you confirm delivery"],
+                        part: ["🔓", "var(--plantain-ink)", "Part paid to the seller; the rest is still held in escrow"],
+                        released: ["✅", "var(--green)", seller ? "Paid to your IQP balance (less the 1% IQP commission). Withdraw it under Payouts." : "Released to the seller. This order is complete."],
+                        refunded: ["↩️", "var(--muted)", "Refunded to the buyer"], none: ["💳", "var(--muted)", "Nothing held yet: the order is not paid"] }[st] || ["🔒", "var(--plantain-ink)", ""];
+                    return React.createElement("div",{className:"card","data-escrow":st,style:{padding:20,marginBottom:16}},
+                    React.createElement("h3",{style:{color:"var(--ink)",marginBottom:10,fontSize:14,fontWeight:700}},"🔒 Escrow (payment protection)"),
+                    React.createElement("div",{style:{textAlign:"center",padding:"8px 0"}},
+                        React.createElement("div",{style:{fontSize:40,marginBottom:6}},look[0]),
+                        React.createElement("div",{style:{fontSize:20,fontWeight:900,color:look[1]}},"₦"+Number(amt||0).toLocaleString()),
+                        React.createElement("div",{style:{color:"var(--muted)",fontSize: 14,margin:"4px 0 12px"}},look[2]),
+                        buyer && paid && (st === "held" || st === "part") && !["shipped","delivered"].includes(String(order.status)) && React.createElement("p",{style:{fontSize:14,margin:"0 0 10px"}},"You can confirm delivery once the seller marks the order shipped, or give the handover code when the goods are in your hands."),
+                        buyer && paid && (st === "held" || st === "part") && React.createElement("div",{style:{display:"flex",gap:8,justifyContent:"center",flexWrap:"wrap"}},
+                            ["shipped","delivered"].includes(String(order.status)) && React.createElement("button", { className:"btn btn-p btn-sm", "data-act":"confirm-delivery", onClick: async () => {
+                                if (!window.confirm("Confirm you have received the goods? The money goes to the seller and cannot be taken back.")) return;
                                 try {
-                                    const r = await postJsonEndpoint("api/orders.php", { action: "confirm_delivery", ref: r0 });
-                                    if (r && r.data && r.data.success) { window.__iqpToast("✅ " + r.data.message); if (typeof loadOrder === "function") loadOrder(); }
+                                    const r = await postJsonEndpoint("api/orders.php", { action: "confirm_delivery", ref: order.order_ref });
+                                    if (r && r.data && r.data.success) { window.__iqpToast("✅ " + r.data.message); loadOrder(); }
                                     else window.__iqpToast((r && r.data && r.data.message) || "Could not confirm","warn");
                                 } catch (_) { window.__iqpToast("Network error. Try again.","warn"); }
                             } }, "✅ " + tr("Confirm delivery")),
-                            order.viewer_is_buyer === true && String(order.payment_status) === "paid" ? React.createElement("button", { className:"btn btn-danger btn-sm", "aria-expanded": problem !== null, onClick: () => setProblem(problem === null ? "" : null) }, "⚖️ Report a problem") : null
-                        ),
+                            React.createElement("button", { className:"btn btn-danger btn-sm", "aria-expanded": problem !== null, onClick: () => setProblem(problem === null ? "" : null) }, "⚖️ Report a problem")),
                         problem !== null && React.createElement("div", { style: { marginTop: 12, textAlign: "left" } },
                             React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14 } }, "What went wrong? The payment stays in escrow while IQP staff look at it with you and the seller.",
                                 React.createElement("textarea", { className: "fi", rows: 3, maxLength: 2000, value: problem, onChange: e => setProblem(e.target.value) })),
@@ -182,8 +173,7 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                                     else window.__iqpToast((r && r.data && r.data.message) || "Could not send the report.", "warn");
                                 } catch (_) { window.__iqpToast("Network error. Try again.", "warn"); }
                             } }, "Send the report"))
-                    )
-                ),
+                    )); })(),
                 // WhatsApp update
                 React.createElement("div",{className:"card",style:{padding:20}},
                     React.createElement("h3",{style:{color:"var(--ink)",marginBottom:10,fontSize:14,fontWeight:700}},"📱 Get updates"),
@@ -194,11 +184,15 @@ const OrderDetailPage = ({ user, setNav, orderId }) => {
                     )
                 )
             )
-        )
+        ),
+        user && order && order.order_ref && React.createElement(QualityBox, { order, user }),
+        user && order && order.order_ref && String(order.payment_status) === "paid" && React.createElement(SaveBasket, { order }),
+        user && order && order.order_ref && React.createElement(OrderPartnerBox, { order, isBuyer: order.viewer_is_buyer === true })
     );
 };
 
 // ── NOTIFICATIONS CENTER ────────────────────────────────────
+
 const MessagesPage = ({ user, setNav }) => {
     const [threads, setThreads] = React.useState([]);
     const [active, setActive] = React.useState(null);

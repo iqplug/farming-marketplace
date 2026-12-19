@@ -1,5 +1,28 @@
 # Changelog
 
+## v15.6 · Riders get the orders, address search, a tidy order page (19 December 2026)
+
+- **Why the rider did not get the order (owner's test, 19 Dec):** the seller account had no IQP Rider pickup point
+  saved (taking the location only filled the form; it still needed "Save"), so checkout could not offer a rider and the
+  order went out as "Delivery arranged by the seller". No rider job existed to send.
+  - Setting the pickup point is now one step: "📍 I am at the pickup point now" saves it, or "🗺️ Search or pick on
+    the map" finds the shop, street or market by name and saves it.
+  - Sellers without a pickup point see a warning on the card, and get a notification (at most once a day) when a
+    buyer wanted a rider for their goods.
+- **Address search on the maps**: the buyer's "Pick the place on a map" and the seller's pickup map have a search
+  box (street, area, market, landmark) powered by OpenStreetMap's Nominatim through our server (Nigeria by default,
+  app setting `geocode_countries`; answers cached 30 days; one request a second as Nominatim asks).
+- **Order page in a clear order**: progress first, then what to do now (rider, collection, handover code), then the
+  summary and the escrow side by side, then quality grade, buy again and partner services. The "Track any order"
+  box is gone from the order page (it lives on the tracking page).
+- **Escrow card tells the truth**: "held", "part paid", "released to the seller", "refunded" or "not paid yet", from
+  the real escrow; only the buyer gets Confirm delivery / Report a problem, and Confirm shows only once the order is
+  shipped (with a confirmation question). Sellers see "Paid to your IQP balance (less the 1% IQP commission)".
+- **Quality grade**: the seller's photos are big thumbnails on their own row; disputing is a separate small
+  "Disagree with this grade?" link that opens the reason box with Send and Cancel, so nobody disputes by accident.
+- **Payouts** read Requested → Processing → Paid (was "Being sent").
+- Tests: PHP 329 passed (new GeocodeTest); browser 127 passed (new `tests/e2e/test_v156.py`).
+
 ## v15.5 · Farm World: real building shapes and heights, live data, realistic camera, cinema mode (18 December 2026)
 
 - **Every building on its real outline, near and far.** The far town (beyond 330 m) used to be plain boxes; it now uses

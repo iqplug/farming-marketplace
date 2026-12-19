@@ -205,6 +205,13 @@ final class MarketplaceService
             : \DB::fetchAll('SELECT * FROM order_items WHERE order_id=? AND seller_id=?', [(int)$order['id'], $userId]);
         $formatted = $this->formatOrder($order);
         $formatted['viewer_is_buyer'] = $isBuyer;   // v12: pay later is offered to the buyer only
+        // v15.6: what the escrow holds now, for the order page (the viewer's part for a seller)
+        $ew = ($isAdmin || $isBuyer)
+            ? \DB::fetch('SELECT COALESCE(SUM(amount_total),0) t, COALESCE(SUM(amount_released),0) r, COALESCE(SUM(amount_held),0) h, SUM(status="refunded") rf, COUNT(*) n FROM escrow_wallets WHERE order_id=?', [(int)$order['id']])
+            : \DB::fetch('SELECT COALESCE(SUM(amount_total),0) t, COALESCE(SUM(amount_released),0) r, COALESCE(SUM(amount_held),0) h, SUM(status="refunded") rf, COUNT(*) n FROM escrow_wallets WHERE order_id=? AND seller_id=?', [(int)$order['id'], $userId]);
+        $formatted['viewer_is_seller'] = !$isBuyer && !$isAdmin;
+        $formatted['escrow'] = ((int)($ew['n'] ?? 0)) ? ['total' => (float)$ew['t'], 'released' => (float)$ew['r'], 'held' => (float)$ew['h'],
+            'state' => (int)$ew['rf'] ? 'refunded' : ((float)$ew['h'] > 0.009 ? ((float)$ew['r'] > 0.009 ? 'part' : 'held') : 'released')] : null;
         if (!$isAdmin && !$isBuyer) {
             // the summary line and total cover this seller's part only
             $formatted['total'] = (float)array_sum(array_map(static fn(array $i): float => (float)$i['subtotal'], $items));

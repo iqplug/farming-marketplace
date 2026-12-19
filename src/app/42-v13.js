@@ -66,14 +66,29 @@ const QualityBox = ({ order, user }) => {
             return React.createElement("div", { key: it.id, style: { borderTop: "1px solid var(--line)", padding: "8px 0" } },
                 React.createElement("b", null, it.product_name), " · " + it.qty + " " + it.unit + " · ",
                 g ? React.createElement("span", { "data-grade": g.grade }, "Grade " + g.grade + (g.role === "inspector" ? " (inspector)" : " (seller)") + (g.disputed ? " · disputed" : "")) : React.createElement("span", { style: { color: "var(--muted)" } }, "not graded"),
-                g && g.photos && g.photos.length ? React.createElement("span", null, g.photos.map((p, k) => React.createElement("a", { key: k, href: "/" + p, target: "_blank", rel: "noopener", style: { marginLeft: 8 } }, "Photo " + (k + 1)))) : null,
+                // v15.6: the seller's photos on their own row as big thumbnails, well away from the dispute control
+                g && g.photos && g.photos.length ? React.createElement("div", { "data-grade-photos": "1", style: { display: "flex", gap: 10, flexWrap: "wrap", marginTop: 8 } },
+                    g.photos.map((p, k) => React.createElement("a", { key: k, href: "/" + p, target: "_blank", rel: "noopener", "aria-label": "Open grading photo " + (k + 1) + " of " + it.product_name,
+                        style: { display: "block", width: 88, height: 88, borderRadius: 10, overflow: "hidden", border: "1px solid var(--line)" } },
+                        React.createElement("img", { src: "/" + p, alt: "Grading photo " + (k + 1), loading: "lazy", style: { width: "100%", height: "100%", objectFit: "cover" } })))) : null,
                 Number(it.seller_id) === Number(user.id) && open ? React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6, alignItems: "center" } },
                     React.createElement("select", { "aria-label": "Grade for " + it.product_name, value: st.grade, onChange: (e) => set({ grade: e.target.value }), style: v13inp }, ["A", "B", "C"].map((x) => React.createElement("option", { key: x }, x))),
                     React.createElement("input", { type: "file", accept: "image/*", multiple: true, "aria-label": "Photos", onChange: (e) => set({ photos: Array.from(e.target.files).slice(0, 4) }) }),
                     React.createElement("button", { className: "btn btn-g btn-sm", onClick: async () => { const r = await v13post("api/quality.php", { action: "grade", order_item_id: it.id, grade: st.grade }, { "photos[]": st.photos }); setMsg(r.message || "Could not save."); if (r.success) load(); } }, "Save grade")) : null,
-                isBuyer && g && !g.disputed ? React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 6 } },
-                    React.createElement("input", { "aria-label": "What is wrong with the grade", placeholder: "What is wrong with the grade?", value: st.reason, onChange: (e) => set({ reason: e.target.value }), style: Object.assign({}, v13inp, { flex: 1 }) }),
-                    React.createElement("button", { className: "btn btn-sm", onClick: async () => { const r = await v13post("api/quality.php", { action: "dispute", order_item_id: it.id, reason: st.reason }); setMsg(r.message || "Could not send."); if (r.success) load(); } }, "Dispute grade")) : null); }),
+                // v15.6: disputing is a separate, deliberate step: a small link first, then the reason and a confirm
+                isBuyer && g && !g.disputed ? (!st.open
+                    ? React.createElement("div", { style: { textAlign: "right", marginTop: 14 } },
+                        React.createElement("button", { type: "button", "data-act": "open-dispute", onClick: () => set({ open: true }),
+                            style: { background: "none", border: 0, color: "var(--muted)", textDecoration: "underline", font: "inherit", fontSize: 14, cursor: "pointer", padding: "8px 0", minHeight: 44 } }, "Disagree with this grade?"))
+                    : React.createElement("div", { style: { marginTop: 12, padding: 12, borderRadius: 10, background: "var(--field)" } },
+                        React.createElement("label", { htmlFor: "gd-" + it.id, style: { display: "block", fontWeight: 600, marginBottom: 6 } }, "What is wrong with the grade? IQP staff will check it with the seller (once per item)."),
+                        React.createElement("input", { id: "gd-" + it.id, placeholder: "e.g. The peppers are soft, not grade A", value: st.reason, onChange: (e) => set({ reason: e.target.value }), style: Object.assign({}, v13inp, { width: "100%", boxSizing: "border-box" }) }),
+                        React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" } },
+                            React.createElement("button", { className: "btn btn-danger btn-sm", "data-act": "send-dispute", onClick: async () => {
+                                if ((st.reason || "").trim().length < 5) { setMsg("Say what is wrong with the grade first."); return; }
+                                if (!window.confirm("Send this grade dispute? You can dispute each item only once.")) return;
+                                const r = await v13post("api/quality.php", { action: "dispute", order_item_id: it.id, reason: st.reason }); setMsg(r.message || "Could not send."); if (r.success) load(); } }, "Send dispute"),
+                            React.createElement("button", { className: "btn btn-g btn-sm", onClick: () => set({ open: false }) }, "Cancel")))) : null); }),
         msg ? React.createElement("p", { role: "status", style: { fontWeight: 600, margin: "8px 0 0" } }, msg) : null);
 };
 

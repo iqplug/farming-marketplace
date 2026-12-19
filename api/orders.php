@@ -43,7 +43,7 @@ try {
         }
         if ($released > 0) {
             if (function_exists('createNotification')) {
-                createNotification($uid, 'order', 'Delivery confirmed', 'Thanks! Order ' . $o['order_ref'] . ' is complete. Escrow released to the seller.', '/?tab=order-detail&ref=' . rawurlencode($o['order_ref']));
+                createNotification($uid, 'order', 'Delivery confirmed', 'Thanks! Order ' . $o['order_ref'] . ' is complete. Escrow released to the seller.', '/orders/' . rawurlencode($o['order_ref']));
             }
             if (function_exists('notifyAdmin')) { notifyAdmin('Delivery confirmed', $o['order_ref'] . ' — escrow released (₦' . number_format($released, 2) . ')'); }
         }

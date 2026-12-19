@@ -28,6 +28,7 @@ final class RiderService
     private const MAX_TRIES = 5;
     private const PICKUP_HOURS = 2;
     private const SEE_RADIUS_KM = 40;
+    private const NUDGE = 'Set your rider pickup point';
 
     /** @return array{base_fee:float,per_km:float,max_km:float,road_factor:float,max_active:int} */
     public static function settings(): array
@@ -130,7 +131,14 @@ final class RiderService
         $q = self::quote($sellers, $lat, $lng, self::sellerLoads($buyerId));
         $names = $sellers ? array_column(\DB::fetchAll('SELECT id, name FROM users WHERE id IN (' . implode(',', array_fill(0, count($sellers), '?')) . ')', $sellers), 'name', 'id') : [];
         $out = [];
-        foreach ($q as $sid => $r) { unset($r['pickup']); $out[] = ['seller_id' => $sid, 'seller' => (string)($names[$sid] ?? ''), ...$r]; }
+        foreach ($q as $sid => $r) {
+            unset($r['pickup']); $out[] = ['seller_id' => $sid, 'seller' => (string)($names[$sid] ?? ''), ...$r];
+            // v15.6: a buyer wanted a rider but this seller has no pickup point: tell the seller (at most once a day)
+            if (!$r['available'] && str_contains((string)$r['why'], 'pickup point') && function_exists('createNotification')
+                && !\DB::fetch("SELECT id FROM notifications WHERE user_id=? AND title=? AND created_at > NOW() - INTERVAL 1 DAY", [$sid, self::NUDGE])) {
+                createNotification($sid, 'alert', self::NUDGE, 'A buyer wanted an IQP Rider to collect your goods, but your pickup point is not set, so riders cannot take your orders. Set it in Seller tools (one tap at your shop, or search it on the map).', '/dashboard#tools');
+            }
+        }
         return $out;
     }
 

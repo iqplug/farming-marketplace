@@ -105,8 +105,7 @@ def test_full_delivery_seller_buyer_rider(browser, fixture_ids):
     sp.goto(BASE + "/dashboard#tools", wait_until="networkidle")
     card = sp.locator("[data-rider=pickup]")
     card.get_by_label(re.compile("Where riders collect")).fill("Bodija Market, gate 2, shop 14")
-    card.get_by_role("button", name=re.compile("Use where I am now")).click()
-    card.get_by_role("button", name="Save pickup point").click()
+    card.get_by_role("button", name=re.compile("I am at the pickup point now")).click()   # v15.6: one tap saves it
     expect(card.get_by_role("status")).to_contain_text("Buyers near you can now choose IQP Rider")
 
     # 2. the buyer chooses a rider at checkout and pays from the wallet
