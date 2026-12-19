@@ -164,7 +164,7 @@ const DashboardPage = ({ user, setNav }) => {
             React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20,marginBottom:20},className:"gr2"},
                 React.createElement("div",{className:"card",style:{padding:24,textAlign:"center"}},
                     React.createElement("div",{style:{fontSize:40,marginBottom:8}},"💰"),
-                    React.createElement("div",{style:{fontSize:28,fontWeight:900,color:"var(--green)"}},walletNgn!=null?("₦"+walletNgn.toLocaleString("en-NG",{minimumFractionDigits:walletNgn%1?2:0,maximumFractionDigits:2})):"…"),
+                    React.createElement(FitNum,{max:28,value:walletNgn!=null?("₦"+walletNgn.toLocaleString("en-NG",{minimumFractionDigits:walletNgn%1?2:0,maximumFractionDigits:2})):"…"}),
                     React.createElement("div",{style:{color:"var(--muted)",fontSize: 14,marginBottom:16}},"NGN Balance"),
                     React.createElement("div",{style:{display:"flex",gap:8,justifyContent:"center"}},
                         (user && SELLER_ROLES.includes(user.role)) ? React.createElement("button", { className:"btn btn-p btn-sm", onClick: () => { setActiveTab("payouts"); window.location.hash = "payouts"; } }, "💸 Go to Payouts") : null

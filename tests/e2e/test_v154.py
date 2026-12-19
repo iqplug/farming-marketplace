@@ -17,7 +17,9 @@ def test_notifications_open_their_page_and_stay_read(page, fixture_ids):
     login_api(page, BUYER)
     page.goto(BASE + "/notifications", wait_until="networkidle")
     expect(page.get_by_text("2 unread")).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile(r"^Notifications 2 new"))).to_be_visible()
     page.get_by_text("Old style link").click()
+    expect(page.get_by_role("button", name=re.compile(r"^Notifications 1 new"))).to_be_visible(timeout=8000)   # v15.9: the bell follows
     page.wait_for_timeout(800)
     assert "Page not found" not in page.inner_text("body")
     assert re.search(r"/orders/?$", page.url), page.url

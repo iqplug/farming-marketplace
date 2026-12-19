@@ -201,8 +201,8 @@ const css = `
 .st-f{color:#8A220F;background:var(--pepper-tint)}.st-i{color:var(--info);background:var(--info-tint)}
 .st-s{color:#5B2C91;background:#F1EAFB}
 .sc{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:20px;position:relative;overflow:hidden}
-.sv{font-family:var(--display);font-size:30px;color:var(--ink);line-height:1.1;overflow-wrap:anywhere}.sv.sv-long{font-size:clamp(18px,5.4vw,26px)}.sc{min-width:0}
-.sl{font-size:14px;color:var(--muted);margin-top:6px}
+.sv{font-family:var(--display);font-size:30px;color:var(--ink);line-height:1.15;overflow-wrap:anywhere}.sc{min-width:0}@supports (container-type:inline-size){.sc{container-type:inline-size}.sv{font-size:min(30px,calc(96cqi / (var(--n,6) * .62)));overflow-wrap:normal;white-space:nowrap}}
+.sl{font-size:14px;color:var(--muted);margin-top:6px}.fitbox{min-width:0;max-width:100%}.fitnum{font-family:var(--display);font-size:var(--max,30px);line-height:1.15;overflow-wrap:anywhere}@supports (container-type:inline-size){.fitbox{container-type:inline-size}.fitnum{font-size:min(var(--max,30px),calc(96cqi / (var(--n,6) * .62)));white-space:nowrap;overflow-wrap:normal}}
 .tgl{position:relative;width:48px;height:28px;background:var(--edge);border-radius:14px;cursor:pointer;transition:background .2s;border:0;flex-shrink:0}
 .tgl.on{background:var(--green)}
 .tgl::after{content:'';position:absolute;top:4px;left:4px;width:20px;height:20px;background:#fff;border-radius:50%;transition:transform .2s}

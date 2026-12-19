@@ -54,7 +54,7 @@ return [
         [$i, $rid] = rider_fixture(); rx_reset();
         $tz = new \DateTimeZone('Africa/Lagos'); $d = (new \DateTimeImmutable('tomorrow', $tz))->setTime(10, 0)->format('Y-m-d H:i:s');
         X::book($rid, $d);
-        $s = X::slots($rid); $tom = $s['days'][1]['slots'];
+        $s = X::slots($rid); $tom = array_values(array_filter($s['days'], fn($x) => $x['date'] === substr($d, 0, 10)))[0]['slots'];   // late at night today has no slots left
         t_assert((bool)array_filter($tom, fn($x) => $x['start'] === $d && $x['mine'] && $x['booked'] === 1), 'booked and shown as mine');
         \DB::run("REPLACE INTO app_settings (setting_key, setting_value) VALUES ('rider_slot_cap','1')");
         $other = (int)\DB::fetch('SELECT id FROM users WHERE email=?', ['t-sellerA@test.local'])['id'] ?: (int)$i['sellerA'];

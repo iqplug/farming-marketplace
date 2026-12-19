@@ -322,9 +322,9 @@ const OrderRiderPanel = ({ orderRef, isBuyer }) => {
                 React.createElement("div", { style: { fontSize: 30, fontWeight: 900, letterSpacing: ".3em" } }, j.pickup_code),
                 React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, "Read it to the rider only when you hand over the goods. It marks your part dispatched.")),
             isBuyer && j.can_rate && React.createElement(RiderRate, { job: j, onDone: () => setN(n + 1) }),
-            j.rated && React.createElement("p", { style: { margin: "6px 0 0", fontSize: 15 } }, "You rated " + j.rider + " " + "★".repeat(j.rated) + "☆".repeat(5 - j.rated)),
+            j.rated && React.createElement("p", { style: { margin: "6px 0 0", fontSize: 15 } }, (isBuyer ? "You rated " : "The buyer rated ") + j.rider + " " + "★".repeat(j.rated) + "☆".repeat(5 - j.rated)),
             isBuyer && j.can_tip && React.createElement(RiderTip, { job: j, onDone: () => setN(n + 1) }),
-            j.tip > 0 && React.createElement("p", { style: { margin: "6px 0 0", fontSize: 15 } }, "🎉 You tipped " + j.rider + " " + riderNaira(j.tip) + ". Thank you!"))),
+            j.tip > 0 && React.createElement("p", { style: { margin: "6px 0 0", fontSize: 15 } }, isBuyer ? "🎉 You tipped " + j.rider + " " + riderNaira(j.tip) + ". Thank you!" : "🎉 The buyer tipped " + j.rider + " " + riderNaira(j.tip) + " (it goes to the rider)."))),
         isBuyer && jobs.some((j) => j.status === "picked_up") && React.createElement(RiderLiveMap, { orderRef }));
 };
 

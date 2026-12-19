@@ -142,3 +142,8 @@ header a,nav a,.bottom-bar a,a.btn{min-height:44px!important;display:inline-flex
 @keyframes iqp-ssr-hide { to { visibility: hidden; opacity: 0; } }
 @keyframes iqp-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #root:has(> .ssr-boot)::after { animation: iqp-ssr-hide 0s 8s forwards; } }
+
+/* v15.9: the header brand stays on one line on small phones (tagline hidden under 430px, shown again on wider screens) */
+@media (max-width:520px){.brand-sub{display:none!important}}
+@media (max-width:360px){.bottom-bar button{font-size:12.5px;letter-spacing:-.3px}}
+@media (max-width:380px){.brand-ltd{display:none}}

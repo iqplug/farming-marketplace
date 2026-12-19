@@ -180,6 +180,15 @@ function IQPBoxUltra() {
         })();
     }, [user, refreshCart]);
     useEffect(() => { const h = () => refreshCart(); window.addEventListener("iqp-cart-changed", h); return () => window.removeEventListener("iqp-cart-changed", h); }, [refreshCart]);
+    // v15.9: the bell count follows reality: after reading on the notifications page, when the page changes, and every minute
+    const refreshNotif = React.useCallback(async () => {
+        if (!user) return;
+        try { const n = await getJsonEndpoint("api/notifications.php", { action: "list" }); if (n && n.data && n.data.success) setNotifCount(n.data.unread || 0); } catch (_) {}
+    }, [user]);
+    useEffect(() => { const h = () => refreshNotif(); window.addEventListener("iqp-notifs-changed", h);
+        const t = setInterval(() => { if (!document.hidden) refreshNotif(); }, 60000);
+        return () => { window.removeEventListener("iqp-notifs-changed", h); clearInterval(t); }; }, [refreshNotif]);
+    useEffect(() => { refreshNotif(); }, [nav, refreshNotif]);
     const pages = {
         home: React.createElement(HomePage, { setNav, onAddCart: addToCart, products, setGlobalSearch }),
         shop: React.createElement(ShopPage, { onAddCart: addToCart, setNav, products, productsState, reloadProducts: loadProducts, globalSearch, initialCat: (navArg && window.__iqpData && window.__iqpData.category && window.__iqpData.category.slug === navArg) ? window.__iqpData.category.name : null }),

@@ -1,5 +1,16 @@
 # Changelog
 
+## v15.9 · Fonts that fit, a bell that follows, clear tip/rating wording (19 December 2026)
+
+- Big numbers (Total spent, Wallet balance, payouts balance, every stat card) shrink to fit their box at any size,
+  from ₦0 to hundreds of millions, on phones and desktops; product prices wrap instead of spilling out.
+- Header on phones: the name stays on one line ("IQP Farms" under 380 px), the tagline shows from 520 px; the cart
+  count no longer covers the word "Cart"; bottom-bar labels fit on 320 px phones.
+- The notification bell count updates when you read one, mark all read, change page, and every minute.
+- On the order page, sellers and staff now read "The buyer rated …" and "The buyer tipped … (it goes to the rider)"
+  instead of "You rated / You tipped"; the rider gets a notification when rated.
+- Tests: PHP 341 passed; browser 131 passed.
+
 ## v15.8 · Rider dispatch like Glovo; Farm World grand markets, billboards, real markets, city styles (19 December 2026)
 
 - **Dispatch** (migration 048, `RiderDispatchService`):

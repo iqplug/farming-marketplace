@@ -704,6 +704,9 @@ final class RiderService
             if ($e->getCode() === '23000') throw new \DomainException('You already rated this delivery.');
             throw $e;
         }
+        // v15.9: the rider sees the rating straight away (the buyer's name is not shown)
+        if (function_exists('createNotification')) createNotification((int)$j['rider_id'], 'info', 'A buyer rated you ' . str_repeat('★', $stars) . str_repeat('☆', 5 - $stars),
+            ($comment !== '' ? '"' . mb_substr($comment, 0, 140) . '" ' : '') . 'See your rating in IQP Rider → Profile.', riderUrl('?tab=me'));
         if ($stars <= 2 && function_exists('notifyAdmin')) notifyAdmin('Low rider rating', 'Delivery #' . $jobId . ' got ' . $stars . ' star(s)' . ($comment !== '' ? ': ' . mb_substr($comment, 0, 200) : '.'));
     }
 

@@ -82,6 +82,11 @@ def test_busy_areas_rush_bonus_and_buyer_tip(browser, fixture_ids):
     bp.once("dialog", lambda d: d.accept())
     tip.get_by_role("button", name="Tip ₦500").click()
     expect(bp.locator("[data-rider=order]")).to_contain_text("You tipped Ronke ₦500", timeout=10000)
+    # v15.9: the seller's view of the same order says the buyer tipped (not "you")
+    sc, sp = ctx(browser, SELLER_AT); login_api(sp, "t-sellera@test.local")
+    sp.goto(BASE + "/orders/" + ref, wait_until="networkidle")
+    expect(sp.locator("[data-rider=order]")).to_contain_text("The buyer tipped Ronke ₦500")
+    sc.close()
     rp.get_by_role("button", name="Earnings").click()
     expect(rp.locator(".list")).to_contain_text("+₦500 tip", timeout=10000)
     for p in (rp, bp): assert not p.errors, p.errors

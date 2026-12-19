@@ -287,10 +287,10 @@ const NotificationsInner = ({ user, setNav }) => {
     }, []);
     React.useEffect(() => { loadNotifs(); }, [loadNotifs]);
     const markAllRead = async () => {
-        try { await postJsonEndpoint("api/notifications.php", { action: "read_all" }); setNotifs(n => n.map(x => Object.assign({}, x, { read: true }))); window.__iqpToast("All marked as read"); } catch (_) {}
+        try { await postJsonEndpoint("api/notifications.php", { action: "read_all" }); setNotifs(n => n.map(x => Object.assign({}, x, { read: true }))); window.__iqpToast("All marked as read"); window.dispatchEvent(new Event("iqp-notifs-changed")); } catch (_) {}
     };
     const markRead = async (id) => {
-        try { await postJsonEndpoint("api/notifications.php", { action: "read", id }); setNotifs(n => n.map(x => x.id === id ? Object.assign({}, x, { read: true }) : x)); } catch (_) {}
+        try { await postJsonEndpoint("api/notifications.php", { action: "read", id }); setNotifs(n => n.map(x => x.id === id ? Object.assign({}, x, { read: true }) : x)); window.dispatchEvent(new Event("iqp-notifs-changed")); } catch (_) {}
     };
     const [filter, setFilter] = React.useState("all");
     const [readSet, setReadSet] = React.useState(new Set());
