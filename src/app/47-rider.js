@@ -239,6 +239,29 @@ const RiderRate = ({ job, onDone }) => {
         React.createElement("button", { type: "button", className: "btn btn-p btn-sm", style: { marginTop: 8 }, disabled: busy, onClick: send }, busy ? "Sending…" : "Send rating"));
 };
 
+// v15.7: the buyer tips the rider from the IQP wallet after delivery (all of it goes to the rider)
+const RiderTip = ({ job, onDone }) => {
+    const [amt, setAmt] = useState(0); const [other, setOther] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+    const value = amt || Number(other) || 0;
+    const send = async () => {
+        if (value < 100) { setErr("Choose a tip of at least ₦100."); return; }
+        if (!window.confirm("Tip " + job.rider + " " + riderNaira(value) + " from your IQP wallet?")) return;
+        setBusy(true); setErr("");
+        const { data } = await postJsonEndpoint("api/rider.php", { action: "tip", job: job.id, amount: value }).catch(() => ({ data: null }));
+        setBusy(false);
+        if (!data || !data.success) { setErr((data && data.message) || "Not sent. Try again."); return; }
+        window.__iqpToast && window.__iqpToast(data.message); onDone();
+    };
+    return React.createElement("div", { "data-rider": "tip", style: { marginTop: 10, padding: 12, borderRadius: 12, background: "var(--field, #F4F6F2)" } },
+        React.createElement("div", { style: { fontWeight: 700, marginBottom: 6 } }, "Tip " + job.rider + "? (optional, all of it goes to the rider)"),
+        React.createElement("div", { role: "radiogroup", "aria-label": "Tip amount", style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+            [200, 500, 1000].map((v) => React.createElement("button", { key: v, type: "button", role: "radio", "aria-checked": amt === v, className: "btn btn-sm " + (amt === v ? "btn-p" : "btn-g"), onClick: () => { setAmt(v); setOther(""); } }, riderNaira(v))),
+            React.createElement("input", { className: "fi", type: "number", min: 100, max: 20000, step: 50, inputMode: "numeric", value: other, onChange: (e) => { setOther(e.target.value); setAmt(0); },
+                placeholder: "Other", "aria-label": "Other tip amount in naira", style: { width: 110, margin: 0 } })),
+        err && React.createElement("p", { role: "alert", style: { color: "var(--pepper)", fontWeight: 600, margin: "6px 0 0" } }, err),
+        React.createElement("button", { type: "button", className: "btn btn-p btn-sm", style: { marginTop: 8 }, disabled: busy || !value, onClick: send }, busy ? "Sending…" : value ? "Tip " + riderNaira(value) : "Choose an amount"));
+};
+
 const RIDER_STATUS = { open: "Looking for a rider", accepted: "Rider on the way to the seller", picked_up: "Rider has the goods, on the way to the buyer",
     delivered: "Delivered", dropped: "Left with a photo; waiting for the buyer to confirm", cancelled: "Cancelled" };
 
@@ -265,7 +288,9 @@ const OrderRiderPanel = ({ orderRef, isBuyer }) => {
                 React.createElement("div", { style: { fontSize: 30, fontWeight: 900, letterSpacing: ".3em" } }, j.pickup_code),
                 React.createElement("div", { style: { fontSize: 14, color: "var(--muted)" } }, "Read it to the rider only when you hand over the goods. It marks your part dispatched.")),
             isBuyer && j.can_rate && React.createElement(RiderRate, { job: j, onDone: () => setN(n + 1) }),
-            j.rated && React.createElement("p", { style: { margin: "6px 0 0", fontSize: 15 } }, "You rated " + j.rider + " " + "★".repeat(j.rated) + "☆".repeat(5 - j.rated)))),
+            j.rated && React.createElement("p", { style: { margin: "6px 0 0", fontSize: 15 } }, "You rated " + j.rider + " " + "★".repeat(j.rated) + "☆".repeat(5 - j.rated)),
+            isBuyer && j.can_tip && React.createElement(RiderTip, { job: j, onDone: () => setN(n + 1) }),
+            j.tip > 0 && React.createElement("p", { style: { margin: "6px 0 0", fontSize: 15 } }, "🎉 You tipped " + j.rider + " " + riderNaira(j.tip) + ". Thank you!"))),
         isBuyer && jobs.some((j) => j.status === "picked_up") && React.createElement(RiderLiveMap, { orderRef }));
 };
 

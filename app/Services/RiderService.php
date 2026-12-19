@@ -272,7 +272,10 @@ final class RiderService
                 'state' => $r['state'], 'lga' => $r['lga'], 'online' => (bool)$r['online'], 'reason' => $r['reject_reason'], 'since' => $r['created_at']] : null,
             'phone' => (function () use ($userId) { $u = \DB::fetch('SELECT phone FROM users WHERE id=?', [$userId]); $p = (string)($u['phone'] ?? '');
                 return ['confirmed' => self::phoneConfirmed($userId), 'has' => $p !== '', 'masked' => $p !== '' ? \IqpBox\Support\Phone::mask($p) : null, 'texts' => \IqpBox\Services\PhoneCodeService::smsReady($p ?: null)]; })(),
-            'earned_total' => $earned, 'deliveries' => $done, 'vehicles' => self::VEHICLES, 'settings' => self::settings(), 'rating' => self::ratingOf($userId)];
+            'earned_total' => $earned, 'deliveries' => $done,
+            'extras' => dbColumnExists('rider_jobs', 'bonus') && $r ? (function () use ($userId) { $x = \DB::fetch('SELECT auto_accept, licence_expires FROM riders WHERE user_id=?', [$userId]);
+                return ['auto_accept' => (bool)($x['auto_accept'] ?? 0), 'licence_expires' => $x['licence_expires'] ?? null, 'level' => \IqpBox\Services\RiderExtrasService::level($userId), 'bonus' => \IqpBox\Services\RiderExtrasService::bonusSettings(),
+                    'rush_now' => \IqpBox\Services\RiderExtrasService::isRush(), 'help_unread' => (int)\DB::fetch('SELECT COUNT(*) n FROM rider_support WHERE rider_id=? AND from_staff=1 AND read_at IS NULL', [$userId])['n']]; })() : null, 'vehicles' => self::VEHICLES, 'settings' => self::settings(), 'rating' => self::ratingOf($userId)];
     }
 
     private static function requireApproved(int $riderId): array
@@ -309,6 +312,7 @@ final class RiderService
     {
         self::requireApproved($riderId);
         if ($online) self::requirePhone($riderId);
+        if ($online && dbColumnExists('riders', 'licence_expires') && \IqpBox\Services\RiderExtrasService::licenceExpired($riderId)) throw new \DomainException('Your driving licence has expired. Update its expiry date in Profile to go online again.');
         $ok = self::okLatLng($lat, $lng);
         \DB::run('UPDATE riders SET online=?, lat=?, lng=?, loc_at=IF(?, NOW(), loc_at) WHERE user_id=?',
             [$online ? 1 : 0, $ok ? round((float)$lat, 6) : null, $ok ? round((float)$lng, 6) : null, $ok ? 1 : 0, $riderId]);
@@ -338,6 +342,8 @@ final class RiderService
                                FROM rider_jobs j JOIN orders o ON o.id=j.order_id JOIN users u ON u.id=j.seller_id
                                WHERE j.status="open" AND ' . self::PAID_OPEN . ' ORDER BY j.id DESC LIMIT 200');
         $here = self::okLatLng($lat, $lng);
+        $wait = dbColumnExists('rider_jobs', 'bonus') ? \IqpBox\Services\RiderExtrasService::waitSeconds($riderId) : 0;   // v15.7 levels: better riders see new deliveries first
+        $rush = dbColumnExists('rider_jobs', 'bonus') && \IqpBox\Services\RiderExtrasService::isRush() ? \IqpBox\Services\RiderExtrasService::bonusSettings()['rush_pct'] : 0.0;
         $cap = self::CAPACITY_KG[(string)(\DB::fetch('SELECT vehicle FROM riders WHERE user_id=?', [$riderId])['vehicle'] ?? 'bike')] ?? 60;
         $out = [];
         foreach ($rows as $r) {
@@ -345,8 +351,10 @@ final class RiderService
             if ($kg > $cap) continue;   // too heavy for this rider's vehicle
             $to = $here ? round(self::straightKm((float)$lat, (float)$lng, (float)$r['pickup_lat'], (float)$r['pickup_lng']), 1) : null;
             if ($to !== null && $to > self::SEE_RADIUS_KM) continue;
+            if ($wait > 0 && strtotime((string)$r['created_at']) > time() - $wait) continue;
             $out[] = ['id' => (int)$r['id'], 'order_id' => (int)$r['order_id'], 'seller' => $r['seller'], 'fee' => (float)$r['fee'], 'trip_km' => (float)$r['km'],
-                'to_pickup_km' => $to, 'items' => self::items((int)$r['order_id'], (int)$r['seller_id']), 'kg' => $kg, 'posted' => $r['created_at']];
+                'to_pickup_km' => $to, 'items' => self::items((int)$r['order_id'], (int)$r['seller_id']), 'kg' => $kg, 'posted' => $r['created_at'],
+                'rush_bonus' => $rush > 0 ? round((float)$r['fee'] * $rush / 100, 2) : 0.0];
         }
         usort($out, fn($a, $b) => ($a['to_pickup_km'] ?? 1e9) <=> ($b['to_pickup_km'] ?? 1e9));
         return $out;
@@ -481,9 +489,11 @@ final class RiderService
     private static function earn(int $jobId): bool
     {
         $ok = \DB::run('UPDATE rider_jobs SET earned_at=NOW() WHERE id=? AND earned_at IS NULL AND rider_id IS NOT NULL', [$jobId]) === 1;
+        $bonus = [0.0, ''];
+        if ($ok && dbColumnExists('rider_jobs', 'bonus')) { try { $bonus = \IqpBox\Services\RiderExtrasService::applyBonus($jobId); } catch (\Throwable $e) { error_log('rider bonus: ' . $e->getMessage()); } }
         if ($ok && function_exists('createNotification')) {
             $j = \DB::fetch('SELECT rider_id, fee FROM rider_jobs WHERE id=?', [$jobId]);
-            createNotification((int)$j['rider_id'], 'payment', 'You earned ₦' . number_format((float)$j['fee'], 2), 'The delivery is confirmed. Withdraw your earnings to your bank in the IQP Rider app.', riderUrl());
+            createNotification((int)$j['rider_id'], 'payment', 'You earned ₦' . number_format((float)$j['fee'] + $bonus[0], 2), 'The delivery is confirmed' . ($bonus[0] > 0 ? ' (including a ₦' . number_format($bonus[0], 2) . ' IQP bonus: ' . $bonus[1] . ')' : '') . '. Withdraw your earnings to your bank in the IQP Rider app.', riderUrl());
         }
         return $ok;
     }
@@ -492,12 +502,17 @@ final class RiderService
     public static function earnedKobo(int $riderId): int
     {
         if (!dbTableExists('rider_jobs')) return 0;
-        return (int)round((float)(\DB::fetch('SELECT COALESCE(SUM(fee),0) f FROM rider_jobs WHERE rider_id=? AND earned_at IS NOT NULL', [$riderId])['f'] ?? 0) * 100);
+        // v15.7: fee and IQP bonus once earned, plus buyers' tips (a tip is the rider's as soon as it is given)
+        $x = dbColumnExists('rider_jobs', 'tip')
+            ? \DB::fetch('SELECT COALESCE(SUM(CASE WHEN earned_at IS NOT NULL THEN fee + bonus ELSE 0 END),0) + COALESCE(SUM(tip),0) f FROM rider_jobs WHERE rider_id=?', [$riderId])
+            : \DB::fetch('SELECT COALESCE(SUM(fee),0) f FROM rider_jobs WHERE rider_id=? AND earned_at IS NOT NULL', [$riderId]);
+        return (int)round((float)($x['f'] ?? 0) * 100);
     }
 
     public static function earnings(int $riderId, int $limit = 50): array
     {
-        return \DB::fetchAll('SELECT j.id, o.order_ref, j.fee, j.km, j.status, j.delivered_at, j.earned_at FROM rider_jobs j JOIN orders o ON o.id=j.order_id
+        $extra = dbColumnExists('rider_jobs', 'tip') ? ', j.tip, j.bonus, j.bonus_note' : '';
+        return \DB::fetchAll('SELECT j.id, o.order_ref, j.fee, j.km, j.status, j.delivered_at, j.earned_at' . $extra . ' FROM rider_jobs j JOIN orders o ON o.id=j.order_id
                               WHERE j.rider_id=? AND j.status IN ("delivered","dropped") ORDER BY j.delivered_at DESC LIMIT ' . max(1, min(200, $limit)), [$riderId]);
     }
 
@@ -640,6 +655,7 @@ final class RiderService
         if (!dbTableExists('rider_jobs')) return 0;
         $n = 0;
         foreach (\DB::fetchAll("SELECT id, pickup_lat, pickup_lng, fee, km FROM rider_jobs WHERE order_id=? AND status='open'", [$orderId]) as $j) {
+            if (dbColumnExists('riders', 'auto_accept') && \IqpBox\Services\RiderExtrasService::autoAssign((int)$j['id'])) { $n++; continue; }   // v15.7 automatic accept
             $near = [];
             foreach (\DB::fetchAll("SELECT user_id, lat, lng FROM riders WHERE status='approved' AND online=1 AND lat IS NOT NULL AND loc_at > NOW() - INTERVAL 30 MINUTE") as $r) {
                 $d = self::straightKm((float)$r['lat'], (float)$r['lng'], (float)$j['pickup_lat'], (float)$j['pickup_lng']);
@@ -689,10 +705,11 @@ final class RiderService
     {
         if (!dbTableExists('rider_jobs')) return [];
         $rated = dbTableExists('rider_ratings') ? 'rt.stars' : 'NULL';
-        $rows = \DB::fetchAll('SELECT j.id, j.seller_id, j.rider_id, j.status, j.fee, j.km, j.accepted_at, j.picked_up_at, j.delivered_at, r.vehicle, r.plate, ru.name AS rider_name, ru.phone AS rider_phone, su.name AS seller, ' . $rated . ' AS rated
+        $tipCol = dbColumnExists('rider_jobs', 'tip') ? 'j.tip' : '0';
+        $rows = \DB::fetchAll('SELECT j.id, j.seller_id, j.rider_id, j.status, j.fee, j.km, j.accepted_at, j.picked_up_at, j.delivered_at, ' . $tipCol . ' AS tip, r.vehicle, r.plate, ru.name AS rider_name, ru.phone AS rider_phone, su.name AS seller, ' . $rated . ' AS rated
                                FROM rider_jobs j JOIN users su ON su.id=j.seller_id LEFT JOIN riders r ON r.user_id=j.rider_id LEFT JOIN users ru ON ru.id=j.rider_id'
                                . ($rated !== 'NULL' ? ' LEFT JOIN rider_ratings rt ON rt.job_id=j.id' : '') . ' WHERE j.order_id=? ORDER BY j.id', [$orderId]);
-        return array_map(function ($r) use ($viewerId, $isStaff) {
+        return array_map(function ($r) use ($viewerId, $isStaff, $tipCol) {
             $isSeller = (int)$r['seller_id'] === $viewerId;
             $hasRider = $r['rider_id'] !== null;
             return ['id' => (int)$r['id'], 'seller_id' => (int)$r['seller_id'], 'seller' => $r['seller'], 'status' => $r['status'], 'fee' => (float)$r['fee'], 'km' => (float)$r['km'],
@@ -703,6 +720,8 @@ final class RiderService
                 'pickup_code' => ($isSeller || $isStaff) && $r['status'] === 'accepted' ? self::pickupCode((int)$r['id']) : null,
                 'accepted_at' => $r['accepted_at'], 'picked_up_at' => $r['picked_up_at'], 'delivered_at' => $r['delivered_at'],
                 'rated' => $r['rated'] !== null ? (int)$r['rated'] : null,
+                'tip' => (float)$r['tip'],
+                'can_tip' => $tipCol !== '0' && (float)$r['tip'] <= 0 && $hasRider && in_array($r['status'], ['delivered', 'dropped'], true) && $r['delivered_at'] && strtotime((string)$r['delivered_at']) > time() - 7 * 86400,
                 'can_rate' => $r['rated'] === null && $hasRider && in_array($r['status'], ['delivered', 'dropped'], true) && $r['delivered_at'] && strtotime((string)$r['delivered_at']) > time() - 14 * 86400];
         }, $rows);
     }
@@ -719,7 +738,7 @@ final class RiderService
 
     public static function adminJobs(int $limit = 100): array
     {
-        return \DB::fetchAll('SELECT j.id, o.order_ref, j.status, j.fee, j.km, j.created_at, j.accepted_at, j.picked_up_at, j.delivered_at, j.earned_at, su.name AS seller, ru.name AS rider
+        return \DB::fetchAll('SELECT j.id, o.order_ref, j.status, j.fee, j.km, j.created_at, j.accepted_at, j.picked_up_at, j.delivered_at, j.earned_at, su.name AS seller, ru.name AS rider' . (dbColumnExists('rider_jobs', 'tip') ? ', j.tip, j.bonus' : '') . '
                               FROM rider_jobs j JOIN orders o ON o.id=j.order_id JOIN users su ON su.id=j.seller_id LEFT JOIN users ru ON ru.id=j.rider_id ORDER BY j.id DESC LIMIT ' . max(1, min(500, $limit)));
     }
 

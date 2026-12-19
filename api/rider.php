@@ -24,6 +24,7 @@
 // GET  action=admin&status                applications / riders (staff); action=admin_jobs (staff)
 require_once dirname(__DIR__) . '/config/helpers.php';
 use IqpBox\Services\RiderService as R;
+use IqpBox\Services\RiderExtrasService as X;
 use IqpBox\Security\RateLimiter;
 header('Content-Type: application/json'); header('Cache-Control: no-store');
 $out = function (array $a, int $code = 200) { http_response_code($code); echo json_encode($a); exit; };
@@ -64,6 +65,18 @@ try {
                 $opts = [];
                 foreach ($sids as $sid) { $pp = R::pickupPoint($sid); $opts[] = ['seller_id' => $sid, 'seller' => (string)(\DB::fetch('SELECT name FROM users WHERE id=?', [$sid])['name'] ?? ''), 'can' => (bool)$pp]; }
                 $out(['success' => true, 'sellers' => $opts]);
+            case 'heat':      // v15.7 busy areas for the rider's map
+                $out(['success' => true, 'cells' => X::heat()]);
+            case 'slots':     // v15.7 shifts
+                $out(['success' => true] + X::slots($uid));
+            case 'help':      // v15.7 the rider's help chat with IQP
+                $out(['success' => true, 'messages' => X::supportThread($uid)]);
+            case 'help_inbox':
+                if (!$staff) $out(['success' => false, 'message' => 'Staff only.'], 403);
+                $out(['success' => true, 'threads' => X::supportInbox()]);
+            case 'help_thread':
+                if (!$staff) $out(['success' => false, 'message' => 'Staff only.'], 403);
+                $out(['success' => true, 'messages' => X::staffRead((int)($_GET['rider'] ?? 0))]);
             case 'geocode':   // v15.6: address search for the delivery-place and pickup-point maps
                 if (!RateLimiter::hit('rider:geocode', (string)$uid, 40, 600)) $out(['success' => false, 'message' => 'Too many searches. Wait a few minutes or tap the map.'], 429);
                 $out(['success' => true, 'results' => \IqpBox\Services\GeocodeService::search((string)($_GET['q'] ?? ''))]);
@@ -81,7 +94,7 @@ try {
                 if (!$staff) $out(['success' => false, 'message' => 'Staff only.'], 403);
                 $list = R::adminList((string)($_GET['status'] ?? 'applied'));
                 if (!empty($_GET['nin']) && ($id = (int)$_GET['nin'])) $out(['success' => true, 'nin' => R::ninFor($id)]);
-                $out(['success' => true, 'riders' => $list, 'settings' => R::settings(), 'vehicles' => R::VEHICLES]);
+                $out(['success' => true, 'riders' => $list, 'settings' => R::settings(), 'vehicles' => R::VEHICLES, 'bonus' => X::bonusSettings()]);
             case 'admin_jobs':
                 if (!$staff) $out(['success' => false, 'message' => 'Staff only.'], 403);
                 $out(['success' => true, 'jobs' => R::adminJobs()]);
@@ -113,6 +126,24 @@ try {
             R::ping($uid, $num('lat'), $num('lng'), $num('accuracy')); $out(['success' => true]);
         case 'rate':
             R::rate($uid, $job, (int)($_POST['stars'] ?? 0), (string)($_POST['comment'] ?? '')); $out(['success' => true, 'message' => 'Thank you for rating your rider.']);
+        case 'tip':       // v15.7 the buyer tips the rider from their wallet
+            $out(['success' => true, 'message' => 'Thank you! Your tip went to the rider.'] + X::tip($uid, $job, (float)($_POST['amount'] ?? 0)));
+        case 'book':
+            X::book($uid, (string)($_POST['start'] ?? '')); $out(['success' => true, 'message' => 'Shift booked. Go online at the start; riders on shift see new deliveries sooner.'] + X::slots($uid));
+        case 'unbook':
+            X::unbook($uid, (string)($_POST['start'] ?? '')); $out(['success' => true, 'message' => 'Shift cancelled.'] + X::slots($uid));
+        case 'auto':
+            X::setAuto($uid, ($_POST['on'] ?? '0') === '1'); $out(['success' => true, 'message' => ($_POST['on'] ?? '0') === '1' ? 'Automatic accept is on: deliveries within 5 km are taken for you while you are online.' : 'Automatic accept is off.']);
+        case 'licence':
+            X::setLicence($uid, trim((string)($_POST['expires'] ?? ''))); $out(['success' => true, 'message' => 'Licence date saved.']);
+        case 'help_send':
+            X::supportSend($uid, (string)($_POST['body'] ?? ''), (int)($_POST['job'] ?? 0) ?: null); $out(['success' => true, 'messages' => X::supportThread($uid)]);
+        case 'help_reply':
+            if (!$staff) $out(['success' => false, 'message' => 'Staff only.'], 403);
+            $rid = (int)($_POST['rider'] ?? 0); X::supportSend($rid, (string)($_POST['body'] ?? ''), null, $uid); $out(['success' => true, 'messages' => X::staffRead($rid)]);
+        case 'bonus_settings':
+            if (!$staff) $out(['success' => false, 'message' => 'Staff only.'], 403);
+            $out(['success' => true, 'bonus' => X::saveBonusSettings($_POST, $uid), 'message' => 'Bonus settings saved.']);
         case 'accept':
             R::accept($uid, $job); $out(['success' => true, 'message' => 'It is yours. Go to the pickup point.', 'jobs' => R::active($uid)]);
         case 'release':

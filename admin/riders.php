@@ -5,6 +5,7 @@ require_once __DIR__ . '/../config/helpers.php';
 require_once __DIR__ . '/../config/database.php';
 requireAdmin('/admin/login.php');
 use IqpBox\Services\RiderService as R;
+use IqpBox\Services\RiderExtrasService as X;
 $me = auth();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -15,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif ($act === 'reject') { R::review((int)$me['id'], $id, false, (string)($_POST['reason'] ?? '')); flash('success', 'Sent back with your reason.'); }
         elseif ($act === 'phone_ok') { R::staffConfirmPhone((int)$me['id'], $id); flash('success', 'Phone marked as confirmed. The rider was notified.'); }
         elseif ($act === 'suspend') { R::suspend((int)$me['id'], $id, (string)($_POST['reason'] ?? '')); flash('success', 'Suspended.'); }
+        elseif ($act === 'bonus') { X::saveBonusSettings($_POST, (int)$me['id']); flash('success', 'Bonus and shift settings saved.'); }
+        elseif ($act === 'help_reply') { X::supportSend($id, (string)($_POST['body'] ?? ''), null, (int)$me['id']); flash('success', 'Reply sent. The rider gets a notification.'); redirect('/admin/riders.php?help=' . $id . '#help'); }
         elseif ($act === 'rates') { R::saveSettings($_POST, (int)$me['id']); \DB::run("INSERT INTO app_settings (setting_key, setting_value) VALUES ('rider_rates_reviewed','1') ON DUPLICATE KEY UPDATE setting_value='1'"); flash('success', 'Rates saved.'); }
     } catch (\DomainException $e) { flash('error', $e->getMessage()); }
     catch (\Throwable $e) { error_log('admin riders: ' . $e->getMessage()); flash('error', 'Could not save. Nothing changed.'); }
@@ -26,6 +29,11 @@ $list = R::adminList($status);
 $s = R::settings();
 $reviewed = (\DB::fetch("SELECT setting_value v FROM app_settings WHERE setting_key='rider_rates_reviewed'")['v'] ?? '') === '1';
 $jobs = R::adminJobs(60);
+$extras = dbColumnExists('rider_jobs', 'bonus');
+$b = $extras ? X::bonusSettings() : null;
+$inbox = $extras ? X::supportInbox() : [];
+$helpId = (int)($_GET['help'] ?? 0);
+$thread = $extras && $helpId ? X::staffRead($helpId) : [];
 $showNin = (int)($_GET['nin'] ?? 0);
 $flashes = getFlash();
 $tok = h(csrfToken());
@@ -65,6 +73,30 @@ table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}td,th{p
 <br><button class="btn">Save rates</button></form>
 <p class="s">Example: a 6 km trip costs ₦<?= number_format($s['base_fee'] + $s['per_km'] * 6, 2) ?> today.</p>
 
+<?php if ($extras): ?>
+<h2>Bonuses and shifts</h2>
+<p class="s">IQP pays these on top of the delivery fee, out of IQP's own income. 0 means off. Lagos time.</p>
+<form method="post" class="rates"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="bonus">
+<label>Rush-hour bonus (% of the fee) <input type="number" name="rush_pct" min="0" max="200" step="1" value="<?= h((string)$b['rush_pct']) ?>"></label>
+<label>Rush hours (e.g. 07-10,16-19) <input type="text" name="rush_hours" maxlength="60" value="<?= h($b['rush_hours_text']) ?>"></label>
+<label>Daily target (deliveries) <input type="number" name="daily_target" min="0" max="100" step="1" value="<?= h((string)$b['daily_target']) ?>"></label>
+<label>Daily target bonus (₦) <input type="number" name="daily_bonus" min="0" step="50" value="<?= h((string)$b['daily_bonus']) ?>"></label>
+<label>Riders per 2-hour shift (0 = no limit) <input type="number" name="slot_cap" min="0" max="1000" step="1" value="<?= h((string)$b['slot_cap']) ?>"></label>
+<br><button class="btn">Save bonuses and shifts</button></form>
+
+<h2 id="help">Rider help messages</h2>
+<?php if (!$inbox): ?><p class="s">No messages from riders yet.</p><?php else: ?>
+<table><tr><th>Rider</th><th>Last message</th><th>When</th><th>Unread</th><th></th></tr>
+<?php foreach ($inbox as $t): ?><tr><td><?= h($t['name']) ?></td><td><?= h(mb_substr((string)$t['last_body'], 0, 90)) ?></td><td><?= h((string)$t['last_at']) ?></td><td><?= (int)$t['unread'] ? '<b>' . (int)$t['unread'] . '</b>' : '0' ?></td><td><a href="?help=<?= (int)$t['rider_id'] ?>#help">Open</a></td></tr><?php endforeach; ?></table>
+<?php endif; ?>
+<?php if ($helpId): ?>
+<div class="c" style="display:block"><b>Conversation</b>
+<?php foreach (array_reverse($thread) as $m): ?><p style="margin:6px 0;<?= $m['mine'] ? '' : 'text-align:right' ?>"><span class="s"><?= $m['mine'] ? 'Rider' : 'IQP' ?> · <?= h((string)$m['at']) ?><?= $m['job_id'] ? ' · delivery #' . (int)$m['job_id'] : '' ?></span><br><?= nl2br(h($m['body'])) ?></p><?php endforeach; ?>
+<form method="post"><input type="hidden" name="csrf_token" value="<?= $tok ?>"><input type="hidden" name="act" value="help_reply"><input type="hidden" name="id" value="<?= $helpId ?>">
+<label>Reply <textarea name="body" rows="3" maxlength="1000" required style="width:100%"></textarea></label><button class="btn">Send reply</button></form></div>
+<?php endif; ?>
+<?php endif; ?>
+
 <h2>Riders</h2>
 <p class="tabs"><?php foreach (['applied' => 'Waiting', 'approved' => 'Approved', 'rejected' => 'Sent back', 'suspended' => 'Suspended', 'all' => 'All'] as $k => $l): ?>
 <a href="?status=<?= $k ?>" class="<?= $status === $k ? 'on' : '' ?>"><?= $l ?><?= $k !== 'all' ? ' (' . (int)($counts[$k] ?? 0) . ')' : '' ?></a><?php endforeach; ?></p>
@@ -89,8 +121,8 @@ table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}td,th{p
 <?php endforeach; if (!$list) echo '<p class="s">Nobody here.</p>'; ?>
 
 <h2>Recent deliveries</h2>
-<table><tr><th>#</th><th>Order</th><th>Seller</th><th>Rider</th><th>Status</th><th>Fee</th><th>km</th><th>Accepted</th><th>Picked up</th><th>Delivered</th><th>Earned</th></tr>
+<table><tr><th>#</th><th>Order</th><th>Seller</th><th>Rider</th><th>Status</th><th>Fee</th><th>Bonus</th><th>Tip</th><th>km</th><th>Accepted</th><th>Picked up</th><th>Delivered</th><th>Earned</th></tr>
 <?php foreach ($jobs as $j): ?><tr><td><?= (int)$j['id'] ?></td><td><?= h($j['order_ref']) ?></td><td><?= h($j['seller']) ?></td><td><?= h((string)$j['rider']) ?></td><td><?= h($j['status']) ?></td>
-<td>₦<?= number_format((float)$j['fee'], 2) ?></td><td><?= h((string)$j['km']) ?></td><td><?= h((string)$j['accepted_at']) ?></td><td><?= h((string)$j['picked_up_at']) ?></td><td><?= h((string)$j['delivered_at']) ?></td><td><?= h((string)$j['earned_at']) ?></td></tr><?php endforeach; ?>
-<?php if (!$jobs) echo '<tr><td colspan="11">No deliveries yet.</td></tr>'; ?></table>
+<td>₦<?= number_format((float)$j['fee'], 2) ?></td><td><?= isset($j['bonus']) && (float)$j['bonus'] ? '₦' . number_format((float)$j['bonus'], 2) : '–' ?></td><td><?= isset($j['tip']) && (float)$j['tip'] ? '₦' . number_format((float)$j['tip'], 2) : '–' ?></td><td><?= h((string)$j['km']) ?></td><td><?= h((string)$j['accepted_at']) ?></td><td><?= h((string)$j['picked_up_at']) ?></td><td><?= h((string)$j['delivered_at']) ?></td><td><?= h((string)$j['earned_at']) ?></td></tr><?php endforeach; ?>
+<?php if (!$jobs) echo '<tr><td colspan="13">No deliveries yet.</td></tr>'; ?></table>
 </div></body></html>

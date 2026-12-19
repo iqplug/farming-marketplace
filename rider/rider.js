@@ -9,7 +9,9 @@
     'FCT (Abuja)', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo',
     'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'];
   const S = { me: null, csrf: '', tab: new URLSearchParams(location.search).get('tab') || 'jobs', pos: null, jobs: [], active: [], trip: null, timer: 0, watch: null, lastSent: 0, confirm: {}, login: {}, earn: null, map: null };
-  if (!['jobs', 'active', 'earn', 'me'].includes(S.tab)) S.tab = 'jobs';
+  if (!['jobs', 'active', 'earn', 'shifts', 'me'].includes(S.tab)) S.tab = 'jobs';
+  S.helpOpen = new URLSearchParams(location.search).get('help') === '1';   // v15.7: a staff reply notification opens the help chat
+  try { S.heatOn = localStorage.getItem('iqp_heat') !== '0'; } catch (_) { S.heatOn = true; }
   try { S.phoneLater = localStorage.getItem('iqp_phone_later') === '1'; } catch (_) {}
   const SITE = location.hostname.startsWith('rider.') ? location.protocol + '//' + location.host.replace(/^rider\./, '') : '';
   const $app = document.getElementById('app'), $tabs = document.getElementById('tabs'), $online = document.getElementById('online'), $toast = document.getElementById('toast');
@@ -148,6 +150,9 @@
         L.marker([st.lat, st.lng], { icon: L.divIcon({ className: '', html: '<div class="stop-pin ' + st.kind + '"><span>' + (st.n || (st.kind === 'pick' ? 'P' : 'D')) + '</span></div>', iconSize: [34, 34], iconAnchor: [17, 34] }), keyboard: false, title: st.kind === 'pick' ? 'Pickup' : 'Drop-off' }).addTo(m);
         pts.push([st.lat, st.lng]);
       }
+      if (opts && opts.heat && S.heatOn) for (const c of opts.heat) {   // v15.7 busy areas (real deliveries, last 14 days)
+        L.circle([c.lat, c.lng], { radius: 350 + 650 * c.w, color: c.open ? '#e8590c' : '#f59f00', weight: 1, fillOpacity: 0.12 + 0.3 * c.w, interactive: false }).addTo(m);
+      }
       if (pts.length > 1) m.fitBounds(L.latLngBounds(pts).pad(0.25), { maxZoom: 16 }); else if (pts.length) m.setView(pts[0], 15); else m.setView([7.3775, 3.947], 12);   // Ibadan until we know where you are
       if (opts && opts.recenter) opts.recenter.onclick = () => { if (S.pos) m.setView([S.pos.lat, S.pos.lng], 16); else here().then((p) => { if (p) { S.pos = p; m.setView([p.lat, p.lng], 16); moveMe(); } }); };
     }).catch(() => { el.textContent = ''; el.append(h('p', { class: 'muted pad' }, 'The map could not load. Deliveries still work below.')); });
@@ -160,7 +165,7 @@
   function sums() {
     const e = S.earn; if (!e) return null;
     const today = dayKey(new Date()), weekAgo = Date.now() - 6 * 864e5; let t = 0, tn = 0, w = 0;
-    for (const j of e.jobs || []) { const d = String(j.delivered_at || '').slice(0, 10); if (!d) continue; if (d === today) { t += +j.fee; tn++; } if (new Date(d).getTime() >= weekAgo - 864e5) w += +j.fee; }
+    for (const j of e.jobs || []) { const d = String(j.delivered_at || '').slice(0, 10); if (!d) continue; const v = +j.fee + (+j.bonus || 0) + (+j.tip || 0); if (d === today) { t += v; tn++; } if (new Date(d).getTime() >= weekAgo - 864e5) w += v; }
     return { today: t, todayN: tn, week: w, balance: e.balance };
   }
   function todayStrip() {
@@ -186,20 +191,21 @@
     if (r.status === 'applied') {   // v15.4: the whole app while the documents are checked; only going online waits
       $online.append(h('span', { class: 'status' }, h('span', { class: 'dot' }), 'Being checked'));
       renderTabs();
-      return $app.append(S.tab === 'earn' ? earnView() : S.tab === 'me' ? profileView() : S.tab === 'active' ? activeView() : jobsView());
+      return $app.append(S.tab === 'earn' ? earnView() : S.tab === 'shifts' ? shiftsView() : S.tab === 'me' ? profileView() : S.tab === 'active' ? activeView() : jobsView());
     }
     if (r.status === 'suspended') { $tabs.hidden = true; return $app.append(padded(h('div', { class: 'card' }, h('h1', null, 'Your rider account is suspended'), h('p', null, r.reason ? 'Reason: ' + r.reason : ''), h('p', { class: 'muted' }, 'Contact the IQP team from the Help page on iqpbox.com.')), outBtn())); }
     const sw = h('button', { class: 'status' + (r.online ? ' on' : ''), 'aria-pressed': r.online ? 'true' : 'false', 'aria-label': 'Status: ' + (r.online ? 'online' : 'offline') + ' (tap to switch)' }, h('span', { class: 'dot' }), r.online ? 'Online' : 'Offline');
     sw.addEventListener('click', busy(sw, null, () => setOnline(!r.online)));
     $online.append(sw);
     renderTabs();
-    $app.append(S.tab === 'active' ? activeView() : S.tab === 'earn' ? earnView() : S.tab === 'me' ? profileView() : jobsView());
+    $app.append(S.tab === 'active' ? activeView() : S.tab === 'earn' ? earnView() : S.tab === 'shifts' ? shiftsView() : S.tab === 'me' ? profileView() : jobsView());
   }
 
   function renderTabs() {
     $tabs.hidden = false; $tabs.textContent = '';
-    for (const [id, i, l] of [['jobs', '🗺️', 'Home'], ['active', '📦', 'My orders'], ['earn', '💰', 'Earnings'], ['me', '👤', 'Profile']]) {
-      const b = h('button', { 'aria-current': S.tab === id ? 'page' : null }, h('span', { class: 'i', 'aria-hidden': 'true' }, i), h('span', null, l, id === 'active' && S.active.length ? h('span', { class: 'n' }, S.active.length) : null));
+    const unread = (S.me && S.me.extras && S.me.extras.help_unread) || 0;
+    for (const [id, i, l] of [['jobs', '🗺️', 'Home'], ['active', '📦', 'Orders'], ['earn', '💰', 'Earnings'], ['shifts', '📅', 'Shifts'], ['me', '👤', 'Profile']]) {
+      const b = h('button', { 'aria-current': S.tab === id ? 'page' : null }, h('span', { class: 'i', 'aria-hidden': 'true' }, i), h('span', null, l, id === 'active' && S.active.length ? h('span', { class: 'n' }, S.active.length) : id === 'me' && unread ? h('span', { class: 'n', 'aria-label': unread + ' new help messages' }, unread) : null));
       b.addEventListener('click', () => { S.tab = id; render(); window.scrollTo(0, 0); });
       $tabs.append(b);
     }
@@ -414,7 +420,14 @@
     wrap.append(todayStrip());
     const mapEl = h('div', { class: 'map', role: 'img', 'aria-label': 'Map with your position' }), rc = h('button', { class: 'recenter', 'aria-label': 'Show where I am', type: 'button' }, '◎');
     wrap.append(h('div', { class: 'mapwrap' }, mapEl, h('div', { class: 'mapnote' }, r.online ? (S.jobs.length ? S.jobs.length + ' deliver' + (S.jobs.length === 1 ? 'y' : 'ies') + ' near you' : 'Looking for deliveries…') : 'You are offline'), rc));
-    drawMap(mapEl, S.active.map((j, i) => j.status === 'accepted' ? { lat: j.pickup_lat, lng: j.pickup_lng, kind: 'pick', n: i + 1 } : { lat: j.drop_lat, lng: j.drop_lng, kind: 'drop', n: i + 1 }), { recenter: rc });
+    const heatBtn = h('button', { class: 'heat-btn' + (S.heatOn ? ' on' : ''), type: 'button', 'aria-pressed': S.heatOn ? 'true' : 'false' }, '🔥 Busy areas');
+    heatBtn.addEventListener('click', () => { S.heatOn = !S.heatOn; try { localStorage.setItem('iqp_heat', S.heatOn ? '1' : '0'); } catch (_) {} render(); });
+    mapEl.parentNode.append(heatBtn);
+    const stops = S.active.map((j, i) => j.status === 'accepted' ? { lat: j.pickup_lat, lng: j.pickup_lng, kind: 'pick', n: i + 1 } : { lat: j.drop_lat, lng: j.drop_lng, kind: 'drop', n: i + 1 });
+    if (S.heatOn && r.status === 'approved') get('heat').then((d) => { S.heat = d.cells; if (mapEl.isConnected) drawMap(mapEl, stops, { recenter: rc, heat: S.heat }); }).catch(() => {});
+    drawMap(mapEl, stops, { recenter: rc, heat: S.heat });
+    const ex = S.me.extras;
+    if (ex && ex.rush_now && ex.bonus && ex.bonus.rush_pct > 0) wrap.append(h('div', { class: 'rush', role: 'status' }, '⚡ Rush hour: IQP adds ' + ex.bonus.rush_pct + '% to every delivery you finish now.'));
     const sheet = h('div', { class: 'sheet' }); wrap.append(sheet);
     if (r.status === 'applied') { sheet.append(waiting(r)); const n = phoneNote(); if (n) sheet.append(n); return wrap; }
     if (!r.online && !S.me.user.phone_ok) { sheet.append(phoneNote()); return wrap; }
@@ -431,7 +444,7 @@
       const $err = h('p', { class: 'err', role: 'alert' }), b = h('button', { class: 'btn' }, 'Accept delivery');
       b.addEventListener('click', busy(b, $err, async () => { const d = await act('accept', { job: j.id }); S.active = d.jobs; S.tab = 'active'; toast(d.message); render(); refresh(); }));
       sheet.append(h('article', { class: 'card order' },
-        h('div', { class: 'head' }, h('div', { class: 'fee' }, naira(j.fee), h('small', null, 'you earn')), h('span', { class: 'pill' }, 'NEW')),
+        h('div', { class: 'head' }, h('div', { class: 'fee' }, naira(+j.fee + (+j.rush_bonus || 0)), h('small', null, 'you earn' + (j.rush_bonus > 0 ? ' (incl. ' + naira(j.rush_bonus) + ' rush bonus)' : ''))), h('span', { class: 'pill' }, 'NEW')),
         h('div', { class: 'body' }, chips(j),
           h('ul', { class: 'route' }, h('li', null, h('b', null, j.seller), h('span', null, 'Pickup · exact place shown after you accept')), h('li', { class: 'drop' }, h('b', null, 'Buyer'), h('span', null, 'Drop-off · shown after you collect'))),
           h('ul', { class: 'items' }, j.items.map((t) => h('li', null, t))), $err, b)));
@@ -541,7 +554,7 @@
         }
         wrap.append(h('h2', null, 'Deliveries'), e.jobs.length ? h('ul', { class: 'list card' }, e.jobs.map((j) => h('li', null,
           h('span', null, j.order_ref, h('br'), h('span', { class: 'muted' }, String(j.delivered_at || '').slice(0, 16) + (j.earned_at ? '' : ' · waiting for buyer'))),
-          h('b', null, naira(j.fee))))) : h('p', { class: 'muted' }, 'Your deliveries appear here.'));
+          h('b', null, naira(+j.fee + (+j.bonus || 0) + (+j.tip || 0)), (+j.bonus || +j.tip) ? h('small', { class: 'muted', style: 'display:block;font-weight:400' }, [+j.bonus ? '+' + naira(j.bonus) + ' bonus' + (j.bonus_note ? ' (' + j.bonus_note + ')' : '') : '', +j.tip ? '+' + naira(j.tip) + ' tip 🎉' : ''].filter(Boolean).join(' · ')) : null)))) : h('p', { class: 'muted' }, 'Your deliveries appear here.'));
       } catch (err) { wrap.textContent = ''; wrap.append(h('p', { class: 'err' }, err.message)); }
     })();
     return wrap;
@@ -563,7 +576,66 @@
     };
     get('earnings').then((e) => { S.earn = e; drawRating(e.rating); }).catch(() => drawRating(S.me.rating));
     wrap.append(rateCard);
+    const ex = S.me.extras;
+    if (ex && r.status === 'approved') wrap.append(levelCard(ex), autoCard(ex));
+    if (ex) wrap.append(licenceCard(ex), helpCard());
     wrap.append(accountCard(), h('p', { class: 'muted' }, 'Sign-in security (email code or authenticator app) is in your account on ', h('a', { href: (SITE || '') + '/dashboard#account', target: '_blank', rel: 'noopener' }, SITE ? SITE.replace(/^https?:\/\//, '') : 'iqpbox.com'), '.'));
+    return wrap;
+  }
+
+  // ── v15.7: level, automatic accept, licence, help chat, shifts ──────
+  function levelCard(ex) {
+    const l = ex.level, medal = { bronze: '🥉', silver: '🥈', gold: '🥇' }[l.level];
+    return h('div', { class: 'card level ' + l.level }, h('h2', { style: 'margin-top:0' }, medal + ' ' + l.label + ' rider'),
+      h('p', null, l.level === 'gold' ? 'You see new deliveries the moment they are posted.' : 'When higher-level riders are online, they see a new delivery up to ' + l.early_seconds + ' seconds before you. ' + (l.on_shift ? 'You are on a booked shift now, which counts one level up.' : 'Booking a shift moves you up one level while it lasts.')),
+      l.next ? h('p', { class: 'muted' }, 'Next: ' + l.next.level + ' — ' + (l.next.deliveries ? l.next.deliveries + ' more deliveries' : 'deliveries done') + ' and a rating of ' + l.next.rating + '★ or more' + (l.rating ? ' (yours: ' + l.rating + '★)' : '') + '.') : null);
+  }
+  function autoCard(ex) {
+    const $err = h('p', { class: 'err', role: 'alert' });
+    const cb = h('input', { type: 'checkbox', id: 'auto', checked: ex.auto_accept ? true : null });
+    cb.addEventListener('change', async () => { $err.textContent = ''; try { const d = await act('auto', { on: cb.checked ? '1' : '0' }); ex.auto_accept = cb.checked; toast(d.message); } catch (e) { cb.checked = !cb.checked; $err.textContent = e.message; } });
+    return h('div', { class: 'card' }, h('label', { for: 'auto', class: 'switch-row' }, cb, h('span', null, h('b', null, 'Automatic accept'), h('br'), h('span', { class: 'muted' }, 'While you are online, a new delivery within 5 km that fits your vehicle is taken for you. You get a notification and it appears in Orders.'))), $err);
+  }
+  function licenceCard(ex) {
+    const $err = h('p', { class: 'err', role: 'alert' }), inp = h('input', { type: 'date', id: 'lic', value: ex.licence_expires || '' });
+    const b = h('button', { class: 'btn alt small', type: 'button' }, 'Save date');
+    b.addEventListener('click', busy(b, $err, async () => { const d = await act('licence', { expires: inp.value }); ex.licence_expires = inp.value || null; toast(d.message); }));
+    const days = ex.licence_expires ? Math.round((new Date(ex.licence_expires + 'T00:00:00') - new Date(new Date().toDateString())) / 864e5) : null;
+    return h('div', { class: 'card' }, h('h2', { style: 'margin-top:0' }, '🪪 Driving licence'),
+      days !== null ? h('p', { class: days < 0 ? 'err' : days <= 30 ? 'warn' : 'muted' }, days < 0 ? 'Expired. Renew it and save the new date to go online again.' : 'Expires in ' + days + ' day' + (days === 1 ? '' : 's') + '. IQP reminds you 30 and 7 days before.') : h('p', { class: 'muted' }, 'Add the expiry date on your licence; IQP reminds you before it runs out.'),
+      h('label', { for: 'lic' }, 'Expiry date'), inp, b, $err);
+  }
+  function helpCard() {
+    const box = h('div', { class: 'chat', role: 'log', 'aria-live': 'polite' }), $err = h('p', { class: 'err', role: 'alert' });
+    const ta = h('textarea', { id: 'helpmsg', rows: 2, maxlength: 1000, placeholder: 'e.g. The seller is not at the pickup point' });
+    const send = h('button', { class: 'btn small', type: 'button' }, 'Send to IQP');
+    const draw = (msgs) => { box.textContent = ''; if (!msgs.length) box.append(h('p', { class: 'muted' }, 'Ask the IQP team anything about a delivery, a payout or your account. Staff answer here.'));
+      for (const m of msgs.slice().reverse()) box.append(h('div', { class: 'msg' + (m.mine ? ' mine' : '') }, h('span', null, m.body), h('small', null, (m.mine ? 'You' : 'IQP') + ' · ' + String(m.at).slice(5, 16)))); box.scrollTop = 1e6; };
+    const card = h('div', { class: 'card', id: 'help' }, h('h2', { style: 'margin-top:0' }, '💬 Help from IQP'), box, h('label', { for: 'helpmsg' }, 'Your message'), ta, send, $err);
+    const job = S.active[0] ? S.active[0].id : '';
+    send.addEventListener('click', busy(send, $err, async () => { const d = await act('help_send', { body: ta.value, job }); ta.value = ''; draw(d.messages); }));
+    get('help').then((d) => { draw(d.messages); if (S.me.extras) S.me.extras.help_unread = 0; renderTabs(); if (S.helpOpen) { S.helpOpen = false; card.scrollIntoView(); } }).catch((e) => { $err.textContent = e.message; });
+    return card;
+  }
+  function shiftsView() {
+    const wrap = h('div', { class: 'pad' }, h('h1', null, 'Shifts'), h('p', { class: 'muted' }, 'Book 2-hour slots for the next 7 days. While a booked shift is on, you see new deliveries sooner (one level up). Cancel at least 1 hour before.'), h('p', { class: 'loading' }, 'Loading…'));
+    const $err = h('p', { class: 'err', role: 'alert' });
+    const draw = (d) => {
+      wrap.querySelectorAll('.day,.loading,.err').forEach((n) => n.remove());
+      if (d.on_shift) wrap.append(h('p', { class: 'rush day' }, '✅ You are on shift now.'));
+      wrap.append($err);
+      for (const day of d.days) {
+        const row = h('div', { class: 'slots' });
+        for (const sl of day.slots) {
+          const b = h('button', { type: 'button', class: 'slot' + (sl.mine ? ' mine' : '') + (sl.full ? ' full' : ''), disabled: sl.full ? true : null, 'aria-pressed': sl.mine ? 'true' : 'false',
+            'aria-label': day.label + ' ' + sl.label + (sl.mine ? ', booked by you' : sl.full ? ', full' : ', ' + sl.booked + ' riders booked') }, sl.label, h('small', null, sl.mine ? 'Booked ✓' : sl.full ? 'Full' : sl.booked + (d.cap ? '/' + d.cap : '') + ' riders'));
+          b.addEventListener('click', busy(b, $err, async () => { const x = await act(sl.mine ? 'unbook' : 'book', { start: sl.start }); toast(x.message); draw(x); }));
+          row.append(b);
+        }
+        wrap.append(h('div', { class: 'day' }, h('h2', null, day.label), row));
+      }
+    };
+    get('slots').then(draw).catch((e) => { wrap.querySelector('.loading').textContent = e.message; });
     return wrap;
   }
 

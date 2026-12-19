@@ -36,6 +36,10 @@ try {
     echo "[" . date('Y-m-d H:i:s') . "] IQPScore recomputed for {$n} sellers.\n";
 } catch (\Throwable $e) { error_log('cron iqpscore: ' . $e->getMessage()); }
 
+// ── v15.7 IQP Rider: licence expiry reminders (30 and 7 days before, and on the day) ──
+try { $n = \IqpBox\Services\RiderExtrasService::licenceReminders(); if ($n) echo "[" . date('Y-m-d H:i:s') . "] Rider licence reminders sent: {$n}.\n"; }
+catch (\Throwable $e) { error_log('cron rider licence: ' . $e->getMessage()); }
+
 // ── v15.5 Farm World: refresh live OpenStreetMap building detail for up to 3 cities a day (missing or 30+ days old) ──
 try {
     foreach (\IqpBox\Services\OsmDetailService::stale(3) as $slug) {

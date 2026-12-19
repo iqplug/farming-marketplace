@@ -149,3 +149,26 @@ input[type=file] { padding: 12px; min-height: 0; font-size: 15px; }
 .empty .i { font-size: 44px; display: block; margin-bottom: 6px; }
 .leaflet-container { font-family: inherit; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* v15.7: busy areas, rush hour, levels, automatic accept, licence, help chat, shifts */
+.heat-btn { position: absolute; left: 12px; bottom: 40px; z-index: 500; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 0; background: #fff; color: var(--text); font: 600 14px/1 inherit; box-shadow: 0 2px 8px rgba(0,0,0,.18); cursor: pointer; }
+.heat-btn.on { background: #fff3e6; color: #a5400a; }
+.rush { margin: 10px 14px 0; padding: 10px 14px; border-radius: 12px; background: #fff6db; color: #6b4b00; font-weight: 600; font-size: 15px; position: relative; z-index: 2; }
+.card.level.gold { border-left: 6px solid #d4a514; } .card.level.silver { border-left: 6px solid #9aa3a8; } .card.level.bronze { border-left: 6px solid #b07243; }
+.switch-row { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.switch-row input { width: 24px; height: 24px; margin-top: 2px; flex: none; accent-color: var(--go); }
+.warn { color: #8a5a00; font-weight: 600; }
+.chat { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.chat .msg { align-self: flex-start; max-width: 85%; background: var(--bg); border-radius: 14px 14px 14px 4px; padding: 8px 12px; }
+.chat .msg.mine { align-self: flex-end; background: #dff3e6; border-radius: 14px 14px 4px 14px; }
+.chat .msg small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.day h2 { font-size: 17px; margin: 18px 0 8px; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.slot { min-height: 56px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font: 600 15px/1.2 inherit; cursor: pointer; padding: 6px; }
+.slot small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.slot.mine { background: var(--go); color: #fff; border-color: var(--go); } .slot.mine small { color: #e6f7ec; }
+.slot.full { opacity: .5; cursor: not-allowed; }
+#tabs button { min-width: 0; }
+textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--text); resize: vertical; margin-bottom: 10px; }
+textarea:focus { outline: 3px solid var(--sun); outline-offset: 2px; }
+.switch-row .muted { font-weight: 400; }
+.switch-row input[type=checkbox] { min-height: 0; padding: 0; }

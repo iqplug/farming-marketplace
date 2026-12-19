@@ -1,5 +1,23 @@
 # Changelog
 
+## v15.7 · IQP Rider: tips, bonuses, shifts, busy areas, help chat, levels, automatic accept (19 December 2026)
+
+Features riders know from delivery apps such as Glovo, all on real data (migration 046):
+- **Tips**: after delivery the buyer can tip the rider from the IQP wallet (₦200 / ₦500 / ₦1,000 or any amount from
+  ₦100 to ₦20,000, once per delivery, within 7 days). All of it goes to what the rider can withdraw.
+- **IQP bonuses** (Admin → IQP Riders → Bonuses and shifts; 0 = off): a rush-hour % on the fee for chosen hours,
+  and a daily-target bonus. Job cards show the fee including the rush bonus; earnings show bonus and tip lines.
+- **Shifts** (new Shifts tab): book 2-hour slots for the next 7 days, optional cap per slot, cancel up to 1 hour before.
+- **Busy areas** on the rider map: where deliveries were posted in the last 14 days (open ones count more).
+- **Help from IQP**: a chat between the rider and IQP staff (Profile); staff reply in Admin → IQP Riders → Rider help
+  messages, and the rider gets a notification.
+- **Levels**: Bronze, Silver (10 deliveries, 4.2★) and Gold (50 deliveries, 4.6★). When a higher-level rider is
+  online, they see a new delivery up to 30–60 s earlier; a booked shift counts one level up; nobody waits otherwise.
+- **Automatic accept**: while online, a new delivery within 5 km that fits the vehicle is taken for the nearest rider
+  who switched it on.
+- **Licence expiry**: riders add the date; reminders 30 and 7 days before (daily cron); no going online once expired.
+- Tests: PHP 336 passed (new RiderExtrasTest); browser 129 passed (new `tests/e2e/test_v157.py`).
+
 ## v15.6 · Riders get the orders, address search, a tidy order page (19 December 2026)
 
 - **Why the rider did not get the order (owner's test, 19 Dec):** the seller account had no IQP Rider pickup point

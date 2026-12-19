@@ -506,6 +506,20 @@ function activeTab(string $t): string {
 }
 
 // ---- Schema guards for optional advanced modules ----
+/** v15.7: true when a column exists (cached 10 minutes, so a new migration is picked up soon after it runs). */
+function dbColumnExists(string $table, string $column): bool {
+    static $req = [];
+    $k = $table . '.' . $column;
+    if (isset($req[$k])) return $req[$k];
+    $cached = cache_get('schema_col_' . $k, 600);
+    if ($cached !== null) return $req[$k] = (bool)$cached;
+    try {
+        $row = \DB::fetch('SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', [$table, $column]);
+        $ok = ((int)($row['n'] ?? 0)) > 0;
+        if ($ok) cache_set('schema_col_' . $k, $ok, 600);   // only remember "yes", so a missing column is checked again next time
+        return $req[$k] = $ok;
+    } catch (\Throwable $e) { return $req[$k] = false; }
+}
 function dbTableExists(string $table): bool {
     static $requestCache = [];
     if (isset($requestCache[$table])) {
