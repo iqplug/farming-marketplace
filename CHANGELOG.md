@@ -1,5 +1,12 @@
 # Changelog
 
+## v15.15 · Business totals for the owner's IQP voice assistant (29 December 2026)
+
+- Partner API keys can now be given a third permission, **business totals**, for the owner's IQP voice assistant only:
+  `GET /api/v1/partner.php?resource=business&topic=orders|rider-jobs|payouts|disputes[&period=today|week|month]`.
+  It returns whole-number counts and naira sums (paid orders and their value, orders still to deliver, rider jobs by
+  status, payouts paid, open disputes) and nothing personal: no names, contacts, order references or account numbers.
+  Never ticked by default; creating such a key needs the CEO's approval like any key. Admin → Partners.
 ## v15.14 · Animation on every page; clearer header and bottom bar (22 December 2026)
 
 - Home: the headline arrives word by word; the plantain sign is tinted glass with a slow light sweep; the price board

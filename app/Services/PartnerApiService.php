@@ -7,10 +7,15 @@ namespace IqpBox\Services;
  * Admin → Partners. The key is shown once; only its SHA-256 hash is kept (the existing api_keys table). Each key may
  * read "products" (live listings: name, price, unit, stock, category, page link) and/or "prices" (checked market prices
  * with source and date, never estimates). No buyer, seller contact or order data is exposed. 600 requests an hour a key.
+ * v15.15: a key may also read "business": whole-number totals for the owner's IQP voice assistant (orders paid and their
+ * value, rider jobs by status, payouts paid, open disputes). Counts and sums only: no names, contacts, refs or accounts.
+ * Staff tick it only for the owner's own assistant key; it is never ticked by default.
  */
 final class PartnerApiService
 {
-    public const SCOPES = ['products', 'prices'];
+    public const SCOPES = ['products', 'prices', 'business'];
+    public const BUSINESS_TOPICS = ['orders', 'rider-jobs', 'payouts', 'disputes'];
+    public const PERIODS = ['today', 'week', 'month'];
 
     /** @return array{0:int,1:string} [id, plain key] */
     public static function createKey(string $name, array $scopes, int $adminId): array
@@ -65,5 +70,40 @@ final class PartnerApiService
         return array_map(fn($r) => ['product' => $r['name'], 'price' => (float)$r['market_price'], 'currency' => 'NGN', 'unit' => $r['unit'],
             'confidence' => $r['confidence'], 'basis' => $r['basis'], 'region' => $r['region'], 'source' => $r['source_title'], 'source_url' => $r['source_url'], 'source_date' => $r['source_date']],
             PriceRecordService::latest(false));
+    }
+
+    /**
+     * Totals for the IQP assistant. $period: today (since midnight), week (the last 7 days including today) or month
+     * (since the 1st). Uses the site's time zone (the DB session follows PHP's, see config/database.php).
+     * @return array<string,int>
+     */
+    public static function business(string $topic, string $period = 'today'): array
+    {
+        if (!in_array($topic, self::BUSINESS_TOPICS, true)) throw new \DomainException('topic must be orders, rider-jobs, payouts or disputes.');
+        if (!in_array($period, self::PERIODS, true)) throw new \DomainException('period must be today, week or month.');
+        $since = match ($period) {
+            'today' => date('Y-m-d 00:00:00'),
+            'week' => date('Y-m-d 00:00:00', strtotime('-6 days')),
+            'month' => date('Y-m-01 00:00:00'),
+        };
+        $int = fn($v) => (int)round((float)($v ?? 0));
+        switch ($topic) {
+            case 'orders':
+                $r = \DB::fetch("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS v FROM orders WHERE payment_status='paid' AND created_at >= ?", [$since]);
+                $p = \DB::fetch("SELECT COUNT(*) AS n FROM orders WHERE payment_status='paid' AND status NOT IN ('delivered','completed','cancelled','refunded')");
+                return ['count' => $int($r['n'] ?? 0), 'value_ngn' => $int($r['v'] ?? 0), 'pending' => $int($p['n'] ?? 0)];
+            case 'rider-jobs':
+                $rows = \DB::fetchAll("SELECT status, COUNT(*) AS n FROM rider_jobs WHERE status IN ('open','accepted','picked_up') GROUP BY status");
+                $by = array_column($rows, 'n', 'status');
+                $d = \DB::fetch("SELECT COUNT(*) AS n FROM rider_jobs WHERE status='delivered' AND delivered_at >= ?", [date('Y-m-d 00:00:00')]);
+                return ['open' => $int($by['open'] ?? 0), 'accepted' => $int($by['accepted'] ?? 0), 'picked_up' => $int($by['picked_up'] ?? 0),
+                    'delivered_today' => $int($d['n'] ?? 0)];
+            case 'payouts':
+                $r = \DB::fetch("SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS v FROM seller_payouts WHERE status='paid' AND processed_at >= ?", [$since]);
+                return ['count' => $int($r['n'] ?? 0), 'total_ngn' => $int($r['v'] ?? 0)];
+            default: // disputes
+                $r = \DB::fetch("SELECT COUNT(*) AS n FROM disputes WHERE status IN ('open','in_review')");
+                return ['pending' => $int($r['n'] ?? 0)];
+        }
     }
 }
