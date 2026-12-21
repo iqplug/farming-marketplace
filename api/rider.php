@@ -11,7 +11,7 @@
 // GET  action=track&ref                   the rider's live position on an order (its buyer, while the rider has the goods)
 // GET  action=trip&lat&lng                the rider's stops in order, with one multi-stop directions link
 // GET  action=doc&rider&which             a rider's ID photo or selfie (that rider or staff)
-// POST action=apply                       nin, vehicle, plate, state, lga, id_photo (file), selfie (file)
+// POST action=apply                       id_type (nin, passport, drivers_licence, voters_card, national_id), id_number (or nin), vehicle, plate, state, lga, id_photo (file), selfie (file)
 // POST action=online                      online 0|1, lat, lng
 // POST action=ping                        lat, lng, accuracy (every ~15 s while the app is open)
 // POST action=rate                        job, stars 1-5, comment (the buyer, after delivery)

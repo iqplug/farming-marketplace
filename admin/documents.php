@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config/helpers.php';
 require_once __DIR__ . '/../config/database.php';
 
 requireAdmin('/admin/login.php');
+\IqpBox\Security\StaffAccess::guardPage('documents');
 
 $hasDocuments = dbTableExists('documents');
 $searchQuery = sanitize($_GET['q'] ?? '');

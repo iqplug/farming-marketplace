@@ -13,7 +13,7 @@ $idRows = dbTableExists('identity_checks') ? \DB::fetchAll('SELECT c.*, u.name, 
   <?php foreach (\IqpBox\Services\PartnerService::KINDS as $k => $label): ?>
     <span class="badge <?= isset($pOn[$k]) ? 'badge-green' : 'badge-gray' ?>" style="margin-right:6px"><?= h($label) ?>: <?= isset($pOn[$k]) ? h($pOn[$k]) : 'off (PARTNER_' . strtoupper($k) . '_NAME / _EMAIL)' ?></span>
   <?php endforeach; ?>
-  <span class="badge <?= \IqpBox\Services\IdentityService::enabled() ? 'badge-green' : 'badge-gray' ?>">NIN checks: <?= \IqpBox\Services\IdentityService::enabled() ? 'Dojah' : 'off (DOJAH_APP_ID / DOJAH_SECRET_KEY)' ?></span>
+  <span class="badge <?= \IqpBox\Services\IdentityService::enabled() ? 'badge-green' : 'badge-gray' ?>">ID checks (NIN, BVN, passport, licence, voter's card): <?= \IqpBox\Services\IdentityService::enabled() ? 'Dojah' : 'off (DOJAH_APP_ID / DOJAH_SECRET_KEY)' ?></span>
 </div>
 <div class="card" style="padding:0;overflow-x:auto;margin-bottom:16px">
   <table>
@@ -48,7 +48,7 @@ $idRows = dbTableExists('identity_checks') ? \DB::fetchAll('SELECT c.*, u.name, 
     <?php if (!$idRows): ?><tr><td colspan="5" style="color:#5E655C">No identity checks yet.</td></tr><?php endif; ?>
     <?php foreach ($idRows as $c): ?>
       <tr><td style="font-size:12px"><?= h($c['created_at']) ?></td><td><?= h($c['name']) ?> <span style="font-size:13px;color:#5E655C"><?= h($c['email']) ?></span></td>
-        <td><?= h(strtoupper($c['id_type'])) ?> …<?= h($c['id_last4']) ?></td>
+        <td><?= h(\IqpBox\Support\IdTypes::short($c['id_type'])) ?> …<?= h($c['id_last4']) ?></td>
         <td><span class="badge <?= $c['result'] === 'match' ? 'badge-green' : ($c['result'] === 'no_match' ? 'badge-red' : 'badge-gray') ?>"><?= h(str_replace('_', ' ', $c['result'])) ?></span></td>
         <td><?= $c['name_score'] !== null ? (int)$c['name_score'] . '%' : '' ?></td></tr>
     <?php endforeach; ?>

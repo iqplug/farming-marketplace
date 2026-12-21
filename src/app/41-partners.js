@@ -33,6 +33,8 @@ const PartnerServices = ({ user }) => {
     const [ca, setCa] = React.useState({ amount: "", purpose: "", consent: false });
     const [st, setSt] = React.useState({ product_id: "", qty: "", weeks: "4", location: "", consent: false });
     const [nin, setNin] = React.useState("");
+    const [idType, setIdType] = React.useState("nin");
+    const [surname, setSurname] = React.useState("");
     const seller = SELLER_ROLES.includes(user.role);
     const load = async () => {
         const { data } = await getJsonEndpoint("api/partners.php", { action: "mine" }); setD(data && data.success ? data : null);
@@ -48,11 +50,22 @@ const PartnerServices = ({ user }) => {
     return React.createElement("div", { style: { display: "grid", gap: 16 } },
         React.createElement("p", { style: { margin: 0, fontSize: 14, color: "var(--muted)" } }, "These services come from partner companies. IQP passes on your request only with your agreement; the partner decides and deals with you directly."),
         msg ? React.createElement("p", { role: "status", style: { fontWeight: 600, margin: 0 } }, msg) : null,
-        d.identity ? card("🪪 Check your NIN", [
-            d.id_check ? React.createElement("p", { key: "l", style: { margin: 0 } }, "Last check: NIN ending " + d.id_check.id_last4 + " · " + (d.id_check.result === "match" ? "name matches" : d.id_check.result === "no_match" ? "name did not match" : "could not be checked")) : null,
-            React.createElement("p", { key: "p", style: { margin: 0, fontSize: 14 } }, "We compare the name on your NIN with your account name. We keep only the last 4 digits."),
-            lab("NIN (11 digits)", React.createElement("input", { key: "n", value: nin, inputMode: "numeric", maxLength: 11, onChange: (e) => setNin(e.target.value.replace(/\D/g, "")), style: inp })),
-            React.createElement("button", { key: "b", className: "btn btn-p", disabled: nin.length !== 11, onClick: async () => { if (await post({ action: "id_check", nin })) setNin(""); } }, "Check")], "NIN check") : null,
+        d.identity ? (() => {
+            // v15.11: NIN, BVN, international passport, driver's licence or voter's card (list from /api/settings.php)
+            const types = (((window.__iqpSettings || {}).id_types) || [{ id: "nin", label: "NIN (National Identity Number)", hint: "11 digits", auto: true }]).filter((t) => t.auto);
+            const t = types.find((x) => x.id === idType) || types[0];
+            const num = nin.toUpperCase().replace(/[^A-Z0-9]/g, "");
+            const okLen = { nin: [11, 11], bvn: [11, 11], passport: [6, 9], drivers_licence: [8, 15], voters_card: [16, 24] }[t.id] || [5, 24];
+            const ready = num.length >= okLen[0] && num.length <= okLen[1] && (t.id !== "passport" || surname.trim().length >= 2);
+            const names = { nin: "NIN", bvn: "BVN", passport: "passport", drivers_licence: "driver's licence", voters_card: "voter's card" };
+            return card("🪪 Check your ID", [
+                d.id_check ? React.createElement("p", { key: "l", style: { margin: 0 } }, "Last check: " + (names[d.id_check.id_type] || "ID") + " ending " + d.id_check.id_last4 + " · " + (d.id_check.result === "match" ? "name matches" : d.id_check.result === "no_match" ? "name did not match" : "could not be checked")) : null,
+                React.createElement("p", { key: "p", style: { margin: 0, fontSize: 14 } }, "We compare the name on your ID with your account name. We keep only the last 4 characters of the number."),
+                lab("Type of ID", React.createElement("select", { key: "t", value: t.id, onChange: (e) => { setIdType(e.target.value); setNin(""); }, style: inp }, types.map((x) => React.createElement("option", { key: x.id, value: x.id }, x.label)))),
+                lab((names[t.id] ? names[t.id].charAt(0).toUpperCase() + names[t.id].slice(1) : "ID") + " number (" + t.hint + ")", React.createElement("input", { key: "n", value: nin, inputMode: /^\d/.test(t.hint) ? "numeric" : "text", maxLength: 30, autoComplete: "off", onChange: (e) => setNin(e.target.value), style: inp })),
+                t.id === "passport" ? lab("Surname, as on the passport", React.createElement("input", { key: "s", value: surname, maxLength: 60, autoComplete: "family-name", onChange: (e) => setSurname(e.target.value), style: inp })) : null,
+                React.createElement("button", { key: "b", className: "btn btn-p", disabled: !ready, onClick: async () => { if (await post({ action: "id_check", id_type: t.id, id_number: num, surname })) { setNin(""); setSurname(""); } } }, "Check")], "ID check");
+        })() : null,
         seller && on.cash_advance ? card("💵 Cash advance from " + on.cash_advance, [
             React.createElement("p", { key: "p", style: { margin: 0, fontSize: 14 } }, d.advance_limit >= 1000 ? "You can ask for up to ₦" + Number(d.advance_limit).toLocaleString() + " (half of the escrow released to you in the last 90 days)." : "Available once escrow has released money to you in the last 90 days."),
             lab("Amount (₦)", React.createElement("input", { key: "a", value: ca.amount, inputMode: "decimal", onChange: (e) => setCa(Object.assign({}, ca, { amount: e.target.value })), style: inp })),

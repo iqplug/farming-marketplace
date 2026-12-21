@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/helpers.php';
 requireAdmin('/admin/login.php');
+\IqpBox\Security\StaffAccess::guardPage('kpi');
 
 $hasKpi = dbTableExists('kpi_metrics');
 $metrics = [];

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/helpers.php';
 requireAdmin('/admin/login.php');
+\IqpBox\Security\StaffAccess::guardPage('operations');
 
 $hasOps = dbTableExists('ops_tasks');
 $hasShipments = dbTableExists('ops_shipments');

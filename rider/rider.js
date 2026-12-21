@@ -193,14 +193,28 @@
     if (r.status === 'applied') {   // v15.4: the whole app while the documents are checked; only going online waits
       $online.append(h('span', { class: 'status' }, h('span', { class: 'dot' }), 'Being checked'));
       renderTabs();
-      return $app.append(S.tab === 'earn' ? earnView() : S.tab === 'shifts' ? shiftsView() : S.tab === 'me' ? profileView() : S.tab === 'active' ? activeView() : jobsView());
+      return $app.append(...[backBar()].filter(Boolean), S.tab === 'earn' ? earnView() : S.tab === 'shifts' ? shiftsView() : S.tab === 'me' ? profileView() : S.tab === 'active' ? activeView() : jobsView());
     }
     if (r.status === 'suspended') { $tabs.hidden = true; return $app.append(padded(h('div', { class: 'card' }, h('h1', null, 'Your rider account is suspended'), h('p', null, r.reason ? 'Reason: ' + r.reason : ''), h('p', { class: 'muted' }, 'Contact the IQP team from the Help page on iqpbox.com.')), outBtn())); }
     const sw = h('button', { class: 'status' + (r.online ? ' on' : ''), 'aria-pressed': r.online ? 'true' : 'false', 'aria-label': 'Status: ' + (r.online ? 'online' : 'offline') + ' (tap to switch)' }, h('span', { class: 'dot' }), r.online ? 'Online' : 'Offline');
     sw.addEventListener('click', busy(sw, null, () => setOnline(!r.online)));
     $online.append(sw);
     renderTabs();
-    $app.append(S.tab === 'active' ? activeView() : S.tab === 'earn' ? earnView() : S.tab === 'shifts' ? shiftsView() : S.tab === 'me' ? profileView() : jobsView());
+    $app.append(...[backBar()].filter(Boolean), S.tab === 'active' ? activeView() : S.tab === 'earn' ? earnView() : S.tab === 'shifts' ? shiftsView() : S.tab === 'me' ? profileView() : jobsView());
+  }
+
+  // v15.11 Back: a button at the top of every tab except Home, and the phone's own back gesture, go to the tab before.
+  S.hist = [];
+  function go(tab) {
+    if (tab !== S.tab) { S.hist.push(S.tab); try { history.pushState({ riderTab: tab }, ''); } catch (_) {} }
+    S.tab = tab; render(); window.scrollTo(0, 0);
+  }
+  window.addEventListener('popstate', () => { if (!S.hist.length) return; S.tab = S.hist.pop(); render(); window.scrollTo(0, 0); });
+  function backBar() {
+    if (S.tab === 'jobs') return null;
+    const b = h('button', { class: 'backbtn', type: 'button', 'aria-label': S.hist.length ? 'Back to the previous screen' : 'Back to Home' }, '← ', S.hist.length ? 'Back' : 'Home');
+    b.addEventListener('click', () => { if (S.hist.length) history.back(); else go('jobs'); });
+    return b;
   }
 
   function renderTabs() {
@@ -208,7 +222,7 @@
     const unread = (S.me && S.me.extras && S.me.extras.help_unread) || 0;
     for (const [id, i, l] of [['jobs', '🗺️', 'Home'], ['active', '📦', 'Orders'], ['earn', '💰', 'Earnings'], ['shifts', '📅', 'Shifts'], ['me', '👤', 'Profile']]) {
       const b = h('button', { 'aria-current': S.tab === id ? 'page' : null }, h('span', { class: 'i', 'aria-hidden': 'true' }, i), h('span', null, l, id === 'active' && S.active.length ? h('span', { class: 'n' }, S.active.length) : id === 'me' && unread ? h('span', { class: 'n', 'aria-label': unread + ' new help messages' }, unread) : null));
-      b.addEventListener('click', () => { S.tab = id; render(); window.scrollTo(0, 0); });
+      b.addEventListener('click', () => go(id));
       $tabs.append(b);
     }
   }
@@ -378,7 +392,16 @@
   function applyForm(r) {
     const me = S.me, $err = h('p', { class: 'err', role: 'alert', tabindex: '-1' });
     if (!me.user.phone_ok && !S.phoneLater) return phoneCard(true);
-    const nin = h('input', { id: 'nin', inputmode: 'numeric', autocomplete: 'off', maxlength: '11', pattern: '[0-9]{11}', required: true });
+    // v15.11: the rider chooses which ID they show (same list and rules as app/Support/IdTypes.php)
+    const IDS = [['nin', 'NIN (National Identity Number)', '11 digits', /^\d{11}$/], ['passport', 'International passport', 'For example A12345678', /^[A-Z0-9]{6,9}$/],
+      ['drivers_licence', "Driver's licence", 'For example ABC12345AA67', /^[A-Z0-9]{8,15}$/], ['voters_card', "Voter's card (PVC)", 'The VIN printed on the card', /^[A-Z0-9]{16,24}$/],
+      ['national_id', 'National ID card from another country', 'The number on the card', /^[A-Z0-9]{5,20}$/]];
+    const idt = h('select', { id: 'idt', required: true }, IDS.map(([k, l]) => h('option', { value: k }, l)));
+    const nin = h('input', { id: 'nin', autocomplete: 'off', maxlength: '30', required: true, inputmode: 'numeric', 'aria-describedby': 'ninhint' });
+    const ninLab = h('label', { for: 'nin' }, 'NIN number'), ninHint = h('p', { class: 'hint', id: 'ninhint' }, '11 digits');
+    const cur = () => IDS.find((x) => x[0] === idt.value) || IDS[0];
+    idt.addEventListener('change', () => { const c = cur(); ninLab.textContent = (c[0] === 'nin' ? 'NIN' : c[1]) + ' number'; ninHint.textContent = c[2]; nin.inputMode = /^\d/.test(c[2]) ? 'numeric' : 'text'; nin.value = ''; });
+    const clean = () => nin.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const veh = h('select', { id: 'veh', required: true }, h('option', { value: '' }, 'Choose…'), Object.entries(me.vehicles).map(([k, v]) => h('option', { value: k }, v)));
     const plate = h('input', { id: 'plate', autocomplete: 'off', maxlength: '16', placeholder: 'e.g. ABC-123XY' });
     const st = h('select', { id: 'st', required: true }, h('option', { value: '' }, 'Choose…'), STATES.map((s) => h('option', { value: s }, s)));
@@ -391,21 +414,22 @@
       r && r.status === 'rejected' ? h('p', { class: 'err', style: 'display:block' }, 'Your last application needs a fix: ' + (r.reason || '') + '. Please apply again.') : null,
       h('h1', null, 'Become an IQP Rider'),
       h('p', { class: 'muted' }, 'Hi ' + (me.user.name || '').split(' ')[0] + '. This takes about 3 minutes.'),
-      h('label', { for: 'nin' }, 'NIN (11 digits)'), nin,
+      h('label', { for: 'idt' }, 'ID you will show'), idt,
+      ninLab, nin, ninHint,
       h('label', { for: 'veh' }, 'Your vehicle'), veh,
       h('label', { for: 'plate' }, 'Plate number (if it has one)'), plate,
       h('label', { for: 'st' }, 'State you ride in'), st,
       h('label', { for: 'lga' }, 'Local government area'), lga,
-      h('label', { for: 'idp' }, 'Photo of your ID'), idp, h('p', { class: 'hint' }, 'NIN slip, driver\'s licence, voter\'s card or international passport. All four corners in the picture.'),
+      h('label', { for: 'idp' }, 'Photo of your ID'), idp, h('p', { class: 'hint' }, 'A photo of the same ID you chose above (for a passport, the page with your photo). All four corners in the picture.'),
       h('label', { for: 'selbtn' }, 'Selfie'), selfie.el, h('p', { class: 'hint' }, 'Taken now with your front camera: your face only, in good light, no cap or sunglasses.'),
-      h('label', { class: 'check', for: 'ok' }, ok, h('span', null, 'I agree that IQP checks my NIN, ID and selfie to keep buyers and sellers safe. Only IQP staff can see them. I have read the ',
+      h('label', { class: 'check', for: 'ok' }, ok, h('span', null, 'I agree that IQP checks my ID and selfie to keep buyers and sellers safe. Only IQP staff can see them. I have read the ',
         h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, 'Terms'), ' and ', h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, 'Privacy Policy'), '.')),
       $err, btn);
     form.addEventListener('submit', busy(btn, $err, async () => {
-      const miss = [[!/^\d{11}$/.test(nin.value.replace(/\D/g, '')), nin, 'Enter your 11-digit NIN.'], [!veh.value, veh, 'Choose your vehicle.'], [!st.value, st, 'Choose your state.'],
+      const miss = [[!cur()[3].test(clean()), nin, 'Check your ' + (cur()[0] === 'nin' ? 'NIN' : cur()[1]) + ' number (' + cur()[2] + ').'], [!veh.value, veh, 'Choose your vehicle.'], [!st.value, st, 'Choose your state.'],
         [!idp.files[0], idp, 'Add a photo of your ID.'], [!selfie.file(), selfie.focusEl(), 'Take your selfie.'], [!ok.checked, ok, 'Tick the box to agree.']].find((m) => m[0]);
       if (miss) { miss[1].focus(); throw new Error(miss[2]); }
-      const d = await post('/api/rider.php', { action: 'apply', nin: nin.value, vehicle: veh.value, plate: plate.value, state: st.value, lga: lga.value, id_photo: idp.files[0], selfie: selfie.file() });
+      const d = await post('/api/rider.php', { action: 'apply', id_type: idt.value, id_number: clean(), vehicle: veh.value, plate: plate.value, state: st.value, lga: lga.value, id_photo: idp.files[0], selfie: selfie.file() });
       toast(d.message); await load();
     }));
     return form;
@@ -445,7 +469,7 @@
     for (const j of S.jobs) {
       if (j.offer) { sheet.append(offerCard(j)); continue; }
       const $err = h('p', { class: 'err', role: 'alert' }), b = h('button', { class: 'btn' }, 'Accept delivery');
-      b.addEventListener('click', busy(b, $err, async () => { const d = await act('accept', { job: j.id }); S.active = d.jobs; S.tab = 'active'; toast(d.message); render(); refresh(); }));
+      b.addEventListener('click', busy(b, $err, async () => { const d = await act('accept', { job: j.id }); S.active = d.jobs; toast(d.message); go('active'); refresh(); }));
       sheet.append(h('article', { class: 'card order' },
         h('div', { class: 'head' }, h('div', { class: 'fee' }, naira(+j.fee + (+j.rush_bonus || 0)), h('small', null, 'you earn' + (j.rush_bonus > 0 ? ' (incl. ' + naira(j.rush_bonus) + ' rush bonus)' : ''))), h('span', { class: 'pill' }, 'NEW')),
         h('div', { class: 'body' }, chips(j),
@@ -509,7 +533,7 @@
       if (!withCode && !photo.files[0]) { photo.focus(); throw new Error('Take a photo of the goods where you left them.'); }
       const p = await here();
       const d = await act('deliver', { job: j.id, code: withCode ? code.value : '', photo: photo.files[0] || null, lat: p ? p.lat : '', lng: p ? p.lng : '', accuracy: p ? p.acc : '' });
-      toast(d.message); S.tab = 'earn'; loadEarn(); await refresh(); render();
+      toast(d.message); loadEarn(); await refresh(); go('earn');
     };
     const b = h('button', { class: 'btn' }, 'Delivered'), drop = h('button', { class: 'btn alt small' }, 'Buyer not there? Leave with a photo');
     b.addEventListener('click', busy(b, $err, () => finish(true)));
@@ -531,7 +555,7 @@
     const left = h('b', { class: 'count', 'aria-live': 'off' }, String(j.offer_left)), until = Date.now() + j.offer_left * 1000;
     const bar = h('div', { class: 'offer-bar' }, h('i', { style: 'animation-duration:' + j.offer_left + 's' }));
     const t = setInterval(() => { const s = Math.max(0, Math.round((until - Date.now()) / 1000)); if (!left.isConnected) return clearInterval(t); left.textContent = String(s); if (!s) { clearInterval(t); refresh(); } }, 500);
-    ok.addEventListener('click', busy(ok, $err, async () => { const d = await act('accept', { job: j.id }); S.active = d.jobs; S.tab = 'active'; toast(d.message); render(); refresh(); }));
+    ok.addEventListener('click', busy(ok, $err, async () => { const d = await act('accept', { job: j.id }); S.active = d.jobs; toast(d.message); go('active'); refresh(); }));
     no.addEventListener('click', busy(no, $err, async () => { const d = await act('decline', { job: j.id }); toast(d.message); S.jobs = S.jobs.filter((x) => x.id !== j.id); render(); }));
     return h('article', { class: 'card order offer', 'aria-label': 'Delivery offered to you' },
       h('div', { class: 'head' }, h('div', { class: 'fee' }, naira(+j.fee + (+j.rush_bonus || 0)), h('small', null, 'you earn' + (j.boost > 0 ? ' (incl. ' + naira(j.boost) + ' IQP boost)' : '') + (j.rush_bonus > 0 ? ' (incl. ' + naira(j.rush_bonus) + ' rush bonus)' : ''))),

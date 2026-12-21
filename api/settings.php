@@ -38,6 +38,7 @@ try {
     $out['mobile_money'] = \IqpBox\Services\CurrencyService::momoCurrencies();
     $out['partners'] = (object)\IqpBox\Services\PartnerService::enabled();
     $out['identity'] = \IqpBox\Services\IdentityService::enabled();
+    $out['id_types'] = \IqpBox\Support\IdTypes::forApps();
 } catch (\Throwable $e) { error_log('settings currencies: ' . $e->getMessage()); }
 try {
     if (function_exists('dbTableExists') && dbTableExists('app_settings')) {

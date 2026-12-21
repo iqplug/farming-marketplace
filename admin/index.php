@@ -34,9 +34,12 @@ $moneyStep = function (string $entity, string $from, string $to, string $back): 
 };
 
 // ── Admin POST actions ──
+$gatePage = 'index';
+include __DIR__ . '/partials/approval_replay.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    verifyCsrf();
+    if (empty($__replaying)) verifyCsrf();
     $act = sanitize($_POST['act'] ?? '');
+    include __DIR__ . '/partials/approval_gate.php';
     $advancedActs = [
         'quote_status',
         'offer_status',
@@ -407,6 +410,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=orders');
     }
 
+    if ($act === 'staff_role') {
+        if (!\IqpBox\Security\Permission::can('admins.manage')) { flash('error', 'Only the CEO sets staff roles.'); redirect('/admin/?section=dashboard'); }
+        $uid = (int)($_POST['uid'] ?? 0);
+        $r = (string)($_POST['staff_role'] ?? '');
+        if ($r !== '' && !isset(\IqpBox\Security\StaffAccess::ROLES[$r])) $r = '';
+        $t = \DB::fetch("SELECT id, staff_role FROM users WHERE id=? AND role='admin'", [$uid]);
+        if (!$t) { flash('error', 'Only staff admin accounts have a role.'); redirect('/admin/?section=approvals'); }
+        \DB::run('UPDATE users SET staff_role=? WHERE id=?', [$r !== '' ? $r : null, $uid]);
+        audit('staff.role', 'user', $uid, ['staff_role' => $t['staff_role']], ['staff_role' => $r ?: null]);
+        flash('success', 'Role saved. It applies on their next page.');
+        redirect('/admin/?section=approvals');
+    }
+
     if ($act === 'user_status') {
         $uid    = (int)($_POST['uid'] ?? '');
         $status = ($_POST['status'] ?? '')==='suspended' ? 'suspended' : 'active';
@@ -733,6 +749,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // ── Current section ──
 $section = preg_replace('/[^a-z]/', '', $_GET['section'] ?? 'dashboard');
+$canSee = fn(string $sec): bool => \IqpBox\Security\StaffAccess::canSection(auth(), $sec);
+if (!$canSee($section)) { flash('error', 'That page is not part of your role. Ask the CEO if you need it.'); redirect('/admin/?section=dashboard'); }
+$approvalsPending = \IqpBox\Security\StaffAccess::isCeo(auth()) ? \IqpBox\Services\AdminApprovalService::pendingCount() : 0;
 $flashes = getFlash();
 $advancedSections = ['rfqs','offers','disputes','escrow','verifications','payouts'];
 if (in_array($section, $advancedSections, true) && !$advancedReady) {
@@ -809,6 +828,7 @@ $adminNav = [
     'ai'         => ['🤖', 'AI'],
     'settings'   => ['⚙️', 'Settings'],
     'logs'       => ['📋',  'Audit Trail'],
+    'approvals'  => ['🛡️', 'Approvals' . ($approvalsPending > 0 ? ' (' . $approvalsPending . ')' : '')],
 ];
 ?>
 <!DOCTYPE html>
@@ -850,10 +870,11 @@ $adminNav = [
 
 <nav class="admin-mobile-nav" aria-label="Admin navigation">
   <a href="?section=dashboard" class="<?=$section==='dashboard'?'active':''?>">📊 Dashboard</a>
-  <a href="?section=products" class="<?=$section==='products'?'active':''?>">🌿 Products</a>
-  <a href="?section=orders" class="<?=$section==='orders'?'active':''?>">📦 Orders</a>
-  <a href="?section=users" class="<?=$section==='users'?'active':''?>">👥 Users</a>
-  <a href="crm.php">🤝 CRM</a>
+  <?php if ($canSee('products')): ?><a href="?section=products" class="<?=$section==='products'?'active':''?>">🌿 Products</a><?php endif; ?>
+  <?php if ($canSee('orders')): ?><a href="?section=orders" class="<?=$section==='orders'?'active':''?>">📦 Orders</a><?php endif; ?>
+  <?php if ($canSee('users')): ?><a href="?section=users" class="<?=$section==='users'?'active':''?>">👥 Users</a><?php endif; ?>
+  <?php if ($canSee('crm')): ?><a href="crm.php">🤝 CRM</a><?php endif; ?>
+  <a href="?section=approvals">🛡️ Approvals<?= $approvalsPending ? ' (' . $approvalsPending . ')' : '' ?></a>
   <?php if ((auth()['role'] ?? '') === 'superadmin'): ?><a href="finance.php">💰 Finance</a><?php endif; ?>
   <?php if ((auth()['role'] ?? '') === 'superadmin'): ?><a href="business.php">🧠 Business OS</a><?php endif; ?>
 </nav>
@@ -866,29 +887,31 @@ $adminNav = [
       <div class="sub">Admin Dashboard</div>
     </div>
     <div class="nav-section">Main</div>
-    <?php foreach(['dashboard','products','orders','users'] as $id): ?>
+    <a href="?section=approvals" class="nav-item <?=$section==='approvals'?'active':''?>"><?=$adminNav['approvals'][0]?> <?=$adminNav['approvals'][1]?></a>
+    <?php foreach(array_filter(['dashboard','products','orders','users'], $canSee) as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Content</div>
-    <?php foreach(['categories','market','blog'] as $id): ?>
+    <?php foreach(array_filter(['categories','market','blog'], $canSee) as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Marketing</div>
-    <?php foreach(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','crypto','partners','agents','quality','worldresults','languages','coops','harvest','exportdocs','exportrules','marketdays','disputes','escrow','verifications','payouts','enquiries'] as $id): ?>
+    <?php foreach(array_filter(['newsletter','alerts','rfqs','offers','reviews','prices','currencies','crypto','partners','agents','quality','worldresults','languages','coops','harvest','exportdocs','exportrules','marketdays','disputes','escrow','verifications','payouts','enquiries'], $canSee) as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">System</div>
-    <?php foreach(['golive','worldperf','logs'] as $id): ?>
+    <?php foreach(array_filter(['golive','worldperf','logs'], $canSee) as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Business OS</div>
-    <?php foreach(['inventory','crm','finance','kpi','ai','reports','settings'] as $id): ?>
+    <?php foreach(array_filter(['inventory','crm','finance','kpi','ai','reports','settings'], $canSee) as $id): ?>
       <a href="?section=<?=$id?>" class="nav-item <?=$section===$id?'active':''?>"><?=$adminNav[$id][0]?> <?=$adminNav[$id][1]?></a>
     <?php endforeach; ?>
     <div class="nav-section">Business Links</div>
       <?php if ((auth()['role'] ?? '') === 'superadmin'): ?><a href="business.php" class="nav-item">🧠 Business OS</a><?php endif; ?>
+      <?php if ($canSee('riders')): ?><a href="riders.php" class="nav-item">🛵 Riders</a><?php endif; ?>
       <a href="documents.php" class="nav-item">📁 Documents</a>
-      <a href="world.php" class="nav-item">🌍 Farm World</a>
+      <?php if ($canSee('world')): ?><a href="world.php" class="nav-item">🌍 Farm World</a><?php endif; ?>
       <a href="sop-library.php" class="nav-item">📚 SOP Library</a>
       <a href="../import-services.php" class="nav-item">📄 Import / Export</a>
   </div>
@@ -1034,7 +1057,9 @@ $adminNav = [
     // ACTIVITY LOG
     // ═══════════════════════════════════════════════
     elseif ($section === 'logs'):
-      include __DIR__ . '/sections/logs.php'; ?>
+      include __DIR__ . '/sections/logs.php';
+    elseif ($section === 'approvals'):
+      include __DIR__ . '/sections/approvals.php'; ?>
     <?php endif; ?>
 
   </div><!-- /main -->

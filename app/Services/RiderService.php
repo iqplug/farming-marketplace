@@ -216,25 +216,28 @@ final class RiderService
         $cur = \DB::fetch('SELECT status FROM riders WHERE user_id=?', [$userId]);
         if ($cur && in_array($cur['status'], ['applied', 'approved'], true)) throw new \DomainException($cur['status'] === 'approved' ? 'You are already an IQP Rider.' : 'Your application is being checked.');
         if ($cur && $cur['status'] === 'suspended') throw new \DomainException('Your rider account is suspended. Contact the IQP team.');
-        $nin = preg_replace('/\D/', '', (string)($in['nin'] ?? ''));
-        if (strlen($nin) !== 11) throw new \DomainException('Enter your 11-digit NIN.');
+        // v15.11: NIN, international passport, driver's licence, voter's card or another country's national ID.
+        // Older copies of the app send only "nin": that is a NIN.
+        $idType = (string)($in['id_type'] ?? 'nin');
+        if (!(\IqpBox\Support\IdTypes::TYPES[$idType]['rider'] ?? false)) throw new \DomainException('Choose the type of ID you will show.');
+        $nin = \IqpBox\Support\IdTypes::validate($idType, (string)($in['id_number'] ?? $in['nin'] ?? ''));
         $vehicle = (string)($in['vehicle'] ?? '');
         if (!isset(self::VEHICLES[$vehicle])) throw new \DomainException('Choose your vehicle.');
         $plate = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', (string)($in['plate'] ?? '')));
         $state = trim(strip_tags((string)($in['state'] ?? '')));
         if (mb_strlen($state) < 2) throw new \DomainException('Choose the state you ride in.');
         $lga = trim(strip_tags((string)($in['lga'] ?? '')));
-        if (!$idTmp) throw new \DomainException('Add a photo of your ID card (NIN slip, driver\'s licence, voter\'s card or passport).');
+        if (!$idTmp) throw new \DomainException('Add a photo of your ' . \IqpBox\Support\IdTypes::short($idType) . ' (the page or card with your photo on it).');
         if (!$selfieTmp) throw new \DomainException('Add a selfie: a clear photo of your face.');
         $key = self::key();
         $idPhoto = self::photo($idTmp, 'ID card'); $selfie = self::photo($selfieTmp, 'selfie');
         $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         $enc = $nonce . sodium_crypto_secretbox($nin, $nonce, $key);
         if ($cur) foreach (['id_photo', 'selfie'] as $c) { $old = \DB::fetch("SELECT $c f FROM riders WHERE user_id=?", [$userId])['f'] ?? null; if ($p = PrivatePhoto::path('rider', $old)) @unlink($p); }
-        \DB::run('INSERT INTO riders (user_id, status, nin_enc, nin_last4, id_photo, selfie, vehicle, plate, state, lga) VALUES (?,"applied",?,?,?,?,?,?,?,?)
-                  ON DUPLICATE KEY UPDATE status="applied", nin_enc=VALUES(nin_enc), nin_last4=VALUES(nin_last4), id_photo=VALUES(id_photo), selfie=VALUES(selfie),
+        \DB::run('INSERT INTO riders (user_id, status, id_type, nin_enc, nin_last4, id_photo, selfie, vehicle, plate, state, lga) VALUES (?,"applied",?,?,?,?,?,?,?,?,?)
+                  ON DUPLICATE KEY UPDATE status="applied", id_type=VALUES(id_type), nin_enc=VALUES(nin_enc), nin_last4=VALUES(nin_last4), id_photo=VALUES(id_photo), selfie=VALUES(selfie),
                   vehicle=VALUES(vehicle), plate=VALUES(plate), state=VALUES(state), lga=VALUES(lga), reject_reason=NULL, reviewed_by=NULL, reviewed_at=NULL',
-            [$userId, $enc, substr($nin, -4), $idPhoto, $selfie, $vehicle, mb_substr($plate, 0, 16) ?: null, mb_substr($state, 0, 64), mb_substr($lga, 0, 64) ?: null]);
+            [$userId, $idType, $enc, substr($nin, -4), $idPhoto, $selfie, $vehicle, mb_substr($plate, 0, 16) ?: null, mb_substr($state, 0, 64), mb_substr($lga, 0, 64) ?: null]);
         if (function_exists('notifyAdmin')) notifyAdmin('New IQP Rider application', 'A rider applied. Check their ID and selfie in Admin → Riders.');
         return self::me($userId);
     }
@@ -756,7 +759,7 @@ final class RiderService
     public static function adminList(string $status = 'applied'): array
     {
         $where = $status === 'all' ? '1' : 'r.status=?';
-        return \DB::fetchAll('SELECT r.user_id, r.status, r.nin_last4, r.vehicle, r.plate, r.state, r.lga, r.online, r.reject_reason, r.created_at, r.reviewed_at, u.name, u.email, u.phone, u.phone_verified_at,
+        return \DB::fetchAll('SELECT r.user_id, r.status, r.id_type, r.nin_last4, r.vehicle, r.plate, r.state, r.lga, r.online, r.reject_reason, r.created_at, r.reviewed_at, u.name, u.email, u.phone, u.phone_verified_at,
                                 (SELECT COUNT(*) FROM rider_jobs j WHERE j.rider_id=r.user_id AND j.status IN ("delivered","dropped")) AS deliveries,
                                 (SELECT ROUND(AVG(stars),1) FROM rider_ratings rr WHERE rr.rider_id=r.user_id) AS rating,
                                 (SELECT COUNT(*) FROM rider_ratings rr WHERE rr.rider_id=r.user_id) AS ratings

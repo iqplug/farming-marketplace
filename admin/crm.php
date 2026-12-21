@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/helpers.php';
 
 requireAdmin('/admin/login.php');
+\IqpBox\Security\StaffAccess::guardPage('crm');
 $crmAllowed = \IqpBox\Security\Permission::can('crm.access');
 
 $typeLabels = [

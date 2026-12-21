@@ -4,13 +4,17 @@
 require_once __DIR__ . '/../config/helpers.php';
 require_once __DIR__ . '/../config/database.php';
 requireAdmin('/admin/login.php');
+\IqpBox\Security\StaffAccess::guardPage('riders');
 use IqpBox\Services\RiderService as R;
 use IqpBox\Services\RiderExtrasService as X;
 $me = auth();
 
+$gatePage = 'riders';
+include __DIR__ . '/partials/approval_replay.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    verifyCsrf();
+    if (empty($__replaying)) verifyCsrf();
     $act = (string)($_POST['act'] ?? ''); $id = (int)($_POST['id'] ?? 0);
+    include __DIR__ . '/partials/approval_gate.php';
     try {
         if ($act === 'approve') { R::review((int)$me['id'], $id, true); flash('success', 'Approved. The rider was notified.'); }
         elseif ($act === 'reject') { R::review((int)$me['id'], $id, false, (string)($_POST['reason'] ?? '')); flash('success', 'Sent back with your reason.'); }
@@ -107,7 +111,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}td,th{p
   <a href="/api/rider.php?action=doc&amp;rider=<?= $uid ?>&amp;which=selfie" target="_blank" rel="noopener"><img src="/api/rider.php?action=doc&amp;rider=<?= $uid ?>&amp;which=selfie" alt="Selfie of <?= h($r['name']) ?>" loading="lazy"></a>
   <div class="t"><b><?= h($r['name']) ?></b> · <?= h($r['status']) ?><br>
     <?= h($r['email']) ?> · <?= h((string)$r['phone']) ?> · <?= $r['phone_verified_at'] ? 'phone confirmed' : '<b>phone not confirmed</b>' ?><br>
-    NIN ending <?= h($r['nin_last4']) ?> · <?php if ($showNin === $uid): $n = R::ninFor($uid); ?><b><?= h($n ?? 'cannot be read (APP_KEY changed?)') ?></b><?php else: ?><a href="?status=<?= h($status) ?>&amp;nin=<?= $uid ?>">show full NIN</a><?php endif; ?><br>
+    <?php $idName = \IqpBox\Support\IdTypes::short($r['id_type'] ?? 'nin'); ?><?= h($idName) ?> ending <?= h($r['nin_last4']) ?> · <?php if ($showNin === $uid): $n = R::ninFor($uid); ?><b><?= h($n ?? 'cannot be read (APP_KEY changed?)') ?></b><?php else: ?><a href="?status=<?= h($status) ?>&amp;nin=<?= $uid ?>">show full number</a><?php endif; ?><br>
     <?= h(R::VEHICLES[$r['vehicle']] ?? $r['vehicle']) ?><?= $r['plate'] ? ' · ' . h($r['plate']) : '' ?> · <?= h($r['state']) ?><?= $r['lga'] ? ', ' . h($r['lga']) : '' ?><br>
     Applied <?= h($r['created_at']) ?> · <?= (int)$r['deliveries'] ?> deliveries<?= $r['reject_reason'] ? '<br>Reason: ' . h($r['reject_reason']) : '' ?>
     <p>

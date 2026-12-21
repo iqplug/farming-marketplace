@@ -3,7 +3,8 @@
 namespace IqpBox\Services;
 
 /**
- * Identity checks (v12 Later phase) through Dojah's NIN lookup. OFF until DOJAH_APP_ID and DOJAH_SECRET_KEY are set
+ * Identity checks (v12 Later phase; v15.11 more ID types) through Dojah's government lookups: NIN, BVN, international
+ * passport (number + surname), driver's licence and voter's card (VIN). Endpoints from Dojah's documentation. OFF until DOJAH_APP_ID and DOJAH_SECRET_KEY are set
  * (DOJAH_BASE_URL defaults to https://api.dojah.io; use https://sandbox.dojah.io with sandbox keys). The user types their
  * NIN; IQP asks Dojah for the name on it and compares it with the account name. Only the last 4 digits and the result
  * are kept. A match is shown to staff in Admin → Verifications; it does not by itself give the verified badge.
@@ -19,27 +20,49 @@ final class IdentityService
         return trim((string)getenv('DOJAH_APP_ID')) !== '' && trim((string)getenv('DOJAH_SECRET_KEY')) !== '';
     }
 
-    public static function check(int $uid, string $type, string $number): array
+    /** Dojah endpoint and query for each ID type. */
+    private const LOOKUP = [
+        'nin' => ['/api/v1/kyc/nin', 'nin'],
+        'bvn' => ['/api/v1/kyc/bvn/full', 'bvn'],
+        'passport' => ['/api/v1/kyc/passport', 'passport_number'],
+        'drivers_licence' => ['/api/v1/kyc/dl', 'license_number'],
+        'voters_card' => ['/api/v1/kyc/vin', 'vin'],
+    ];
+
+    public static function check(int $uid, string $type, string $number, string $surname = ''): array
     {
         if (!self::enabled()) throw new \DomainException('Identity checks are not switched on.');
-        if ($type !== 'nin') throw new \DomainException('Only NIN checks are available.');
-        $number = preg_replace('/\D/', '', $number);
-        if (strlen($number) !== 11) throw new \DomainException('A NIN has 11 digits.');
+        if (!isset(self::LOOKUP[$type])) throw new \DomainException('Choose NIN, BVN, international passport, driver\'s licence or voter\'s card.');
+        $number = \IqpBox\Support\IdTypes::validate($type, $number);
+        $surname = trim(strip_tags($surname));
+        if ($type === 'passport' && mb_strlen($surname) < 2) throw new \DomainException('Enter your surname as it is on the passport.');
         $recent = (int)\DB::fetch('SELECT COUNT(*) n FROM identity_checks WHERE user_id=? AND created_at > NOW() - INTERVAL 1 DAY', [$uid])['n'];
         if ($recent >= 3) throw new \DomainException('You have tried 3 times today. Try again tomorrow or contact support.');
         $u = \DB::fetch('SELECT name FROM users WHERE id=?', [$uid]);
         $base = rtrim(trim((string)getenv('DOJAH_BASE_URL')) ?: 'https://api.dojah.io', '/');
-        [$code, $res] = self::get($base . '/api/v1/kyc/nin?nin=' . $number, ['AppId: ' . trim((string)getenv('DOJAH_APP_ID')), 'Authorization: ' . trim((string)getenv('DOJAH_SECRET_KEY'))]);
+        [$path, $param] = self::LOOKUP[$type];
+        $q = [$param => $number] + ($type === 'passport' ? ['surname' => $surname] : []);
+        [$code, $res] = self::get($base . $path . '?' . http_build_query($q), ['AppId: ' . trim((string)getenv('DOJAH_APP_ID')), 'Authorization: ' . trim((string)getenv('DOJAH_SECRET_KEY'))]);
         $e = is_array($res['entity'] ?? null) ? $res['entity'] : null;
         if ($code !== 200 || !$e) {
             $result = 'error'; $score = null;
         } else {
-            $score = self::nameScore((string)$u['name'], [(string)($e['first_name'] ?? ''), (string)($e['middle_name'] ?? ''), (string)($e['last_name'] ?? '')]);
+            $score = self::nameScore((string)$u['name'], self::namesFrom($e));
             $result = $score >= 80 ? 'match' : 'no_match';
         }
-        \DB::insert('INSERT INTO identity_checks (user_id,id_type,id_last4,result,name_score,provider) VALUES (?,?,?,?,?,?)', [$uid, 'nin', substr($number, -4), $result, $score, 'dojah']);
+        \DB::insert('INSERT INTO identity_checks (user_id,id_type,id_last4,result,name_score,provider) VALUES (?,?,?,?,?,?)', [$uid, $type, substr($number, -4), $result, $score, 'dojah']);
         if ($result === 'error') throw new \DomainException('The check could not be completed. Please try again later.');
         return ['result' => $result, 'score' => $score];
+    }
+
+    /** The names on the record; each Dojah lookup spells its fields its own way. */
+    private static function namesFrom(array $e): array
+    {
+        $out = [];
+        foreach (['first_name', 'middle_name', 'last_name', 'surname', 'other_names', 'firstName', 'middleName', 'lastName', 'full_name'] as $k) {
+            if (!empty($e[$k]) && is_string($e[$k])) $out[] = $e[$k];
+        }
+        return $out;
     }
 
     /** Percentage of the account's name words found among the names on the ID (first + last must both be there). */

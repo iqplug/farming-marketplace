@@ -158,3 +158,8 @@ body.cinema .lbox{height:max(0px,calc((100vh - 100vw / 2.39) / 2))}
 .lbox-exit:hover,.lbox-exit:focus-visible{opacity:1}
 body.cinema .lbox-exit{display:block}
 body.cinema #top,body.cinema #chat,body.cinema #mini,body.cinema #where,body.cinema #prompt,body.cinema #goto,body.cinema #menu,body.cinema #attrib{display:none!important}
+
+/* v15.11 Back to the marketplace, always visible at the top left */
+#bBack{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;margin-right:2px;border-radius:999px;background:rgba(255,255,255,.14);color:inherit;font-size:20px;font-weight:700;text-decoration:none}
+#bBack:hover{background:rgba(255,255,255,.26)}
+#bBack:focus-visible{outline:3px solid #F2B53A;outline-offset:2px}

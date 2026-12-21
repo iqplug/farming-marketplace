@@ -22,7 +22,7 @@ const FEATURE_GROUPS = [
         ["Batched trips", "A rider can carry several deliveries in one trip when the orders are on the way."],
         ["Collect it yourself", "Choose to collect from the seller's pickup point for free. Tap Start my trip and the seller sees you coming, on the order page and in Farm World."],
         ["Rider ratings", "Rate your rider after delivery; riders build a public rating."],
-        ["Become a rider", "Apply at rider.iqpbox.com with your NIN, an ID photo and a selfie. IQP staff check each rider before they can take deliveries."],
+        ["Become a rider", "Apply at rider.iqpbox.com with your NIN, international passport, driver's licence, voter's card or national ID, a photo of it and a selfie. IQP staff check each rider before they can take deliveries."],
         ["Haulage board", "Post a load and get quotes from haulers, or find loads to carry. IQP connects you; haulage is agreed directly.", "haulage"],
     ] },
     { icon: "🌍", title: "Farm World (3D)", items: [

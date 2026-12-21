@@ -86,9 +86,15 @@ def test_signing_in_on_the_rider_app_and_applying(browser, fixture_ids):
         pg.reload(wait_until="networkidle")
     expect(form).to_be_visible(timeout=10000)
     # the form says what is missing instead of sending a half-filled application
-    pg.get_by_label("NIN (11 digits)").fill("123")
+    pg.get_by_label("NIN number").fill("123")
     pg.get_by_role("button", name="Send my application").click()
-    expect(pg.get_by_role("alert")).to_contain_text("11-digit NIN")
+    expect(pg.get_by_role("alert")).to_contain_text("NIN number (11 digits)")
+    # v15.11: an international passport (or licence, voter's card, another country's ID) instead
+    pg.get_by_label("ID you will show").select_option("passport")
+    expect(pg.get_by_label("International passport number")).to_be_visible()
+    pg.get_by_label("International passport number").fill("A1")
+    pg.get_by_role("button", name="Send my application").click()
+    expect(pg.get_by_role("alert")).to_contain_text("International passport number (For example A12345678)")
     c.close()
 
 

@@ -2,7 +2,7 @@
 // Partner services and identity checks (v12, app/Services/PartnerService.php, IdentityService.php). Signed in only.
 // GET  ?action=mine                       your requests, cash-advance limit, latest ID check, what is switched on
 // POST action=request kind=pay_later|cash_advance|storage|inspection consent=1 (+ order | amount,purpose | product_id,qty,weeks,location)
-// POST action=id_check nin=...
+// POST action=id_check id_type=nin|bvn|passport|drivers_licence|voters_card id_number=... (surname= for a passport)
 require_once dirname(__DIR__) . '/config/helpers.php';
 use IqpBox\Services\PartnerService as PS;
 use IqpBox\Services\IdentityService as ID;
@@ -26,8 +26,9 @@ try {
         $out(['success' => true, 'message' => 'Sent to ' . (PS::enabled()[$kind] ?? 'the partner') . ' (request #' . $id . '). They will contact you; the answer also shows in Dashboard → Partner services.']);
     }
     if ($action === 'id_check') {
-        $r = ID::check($uid, 'nin', (string)($_POST['nin'] ?? ''));
-        $out(['success' => true, 'result' => $r['result'], 'message' => $r['result'] === 'match' ? 'Checked: the name on your NIN matches your account.' : 'The name on that NIN does not match your account name. Check your account name in Account settings, or contact support.']);
+        // v15.11: id_type nin, bvn, passport (with surname), drivers_licence or voters_card; older apps send only nin
+        $r = ID::check($uid, (string)($_POST['id_type'] ?? 'nin'), (string)($_POST['id_number'] ?? $_POST['nin'] ?? ''), (string)($_POST['surname'] ?? ''));
+        $out(['success' => true, 'result' => $r['result'], 'message' => $r['result'] === 'match' ? 'Checked: the name on your ' . \IqpBox\Support\IdTypes::short($_POST['id_type'] ?? 'nin') . ' matches your account.' : 'The name on that ' . \IqpBox\Support\IdTypes::short($_POST['id_type'] ?? 'nin') . ' does not match your account name. Check your account name in Account settings, or contact support.']);
     }
     $out(['success' => false, 'message' => 'Unknown action.'], 400);
 } catch (\DomainException $e) { $out(['success' => false, 'message' => $e->getMessage()], 422); }

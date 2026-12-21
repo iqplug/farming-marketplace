@@ -1,5 +1,21 @@
 # Changelog
 
+## v15.11 · CEO approvals, staff roles, more ID types, Back buttons (21 December 2026)
+
+- Two-person approvals: when a staff admin pays out, releases or refunds escrow, decides a money dispute, marks a
+  payment by hand, refunds an order, changes a user's role, an exchange rate, a crypto payment, a partner API key or
+  rider pay, nothing happens yet: the CEO gets a notification and approves (it is then carried out as the CEO, with every
+  normal check) or declines with a reason. Admin → Approvals. The CEO acts at once.
+- Staff roles: Support, Operations, Content, Finance officer. A role limits which admin pages and actions a staff member
+  has; no role = all staff work, as before. Settings, Go-live, Audit trail, AI, Business OS, Finance and HR are CEO-only.
+  The CEO sets roles in Admin → Approvals → Admin team.
+- Riders may apply with a NIN, international passport, driver's licence, voter's card or another country's national ID.
+- Seller ID check (Dojah, when switched on): NIN, BVN, international passport (with surname), driver's licence or
+  voter's card. Not yet tried against Dojah's live service.
+- A Back button at the top of every page of the marketplace, on every Rider app tab except Home (the phone's back
+  gesture works too), and in Farm World.
+- Database: migration 049 (users.staff_role, admin_approvals, riders.id_type, identity_checks.id_type wider).
+
 ## v15.10 · Admin money pages tell the truth; Business OS tidy (19 December 2026)
 
 - Business OS and Finance count IQP's real income: the commission (and what is still to come from escrow), less

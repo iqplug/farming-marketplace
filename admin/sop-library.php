@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config/helpers.php';
 require_once __DIR__ . '/../config/database.php';
 
 requireAdmin('/admin/login.php');
+\IqpBox\Security\StaffAccess::guardPage('sop');
 
 $hasSop = dbTableExists('sop_documents');
 $sopCategories = ['Crop Production','Livestock','Inventory','Export','Procurement','Staff','Finance','Marketplace Operations'];

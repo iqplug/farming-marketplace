@@ -144,7 +144,7 @@ return [
         [$i, $rid] = rider_fixture(); \DB::run('DELETE FROM riders WHERE user_id=?', [$rid]);
         $img = function () { $im = imagecreatetruecolor(300, 200); imagefill($im, 0, 0, imagecolorallocate($im, 90, 120, 160)); $f = tempnam(sys_get_temp_dir(), 'rid') . '.jpg'; imagejpeg($im, $f); return $f; };
         $bad = tempnam(sys_get_temp_dir(), 'rbad'); file_put_contents($bad, '<?php echo 1;');
-        v13_throws(fn() => R::apply($rid, ['nin' => '123', 'vehicle' => 'bike', 'state' => 'Oyo'], $img(), $img()), '11-digit');
+        v13_throws(fn() => R::apply($rid, ['nin' => '123', 'vehicle' => 'bike', 'state' => 'Oyo'], $img(), $img()), '11 digits');
         v13_throws(fn() => R::apply($rid, ['nin' => '12345678901', 'vehicle' => 'bike', 'state' => 'Oyo'], $bad, $img()), 'not a photo');
         R::apply($rid, ['nin' => '12345678901', 'vehicle' => 'tricycle', 'plate' => 'abc-123xy', 'state' => 'Oyo', 'lga' => 'Ibadan North'], $img(), $img());
         $row = \DB::fetch('SELECT * FROM riders WHERE user_id=?', [$rid]);
@@ -158,6 +158,13 @@ return [
         R::apply($rid, ['nin' => '12345678901', 'vehicle' => 'bike', 'state' => 'Oyo'], $img(), $img());
         R::review((int)$i['admin'], $rid, true);
         t_equal(R::me($rid)['rider']['status'], 'approved', 'approved after reapplying');
+        // v15.11: an international passport (or licence, voter's card, another country's ID) instead of a NIN
+        R::review((int)$i['admin'], $rid, false, 'Show your passport instead');
+        v13_throws(fn() => R::apply($rid, ['id_type' => 'bvn', 'id_number' => '12345678901', 'vehicle' => 'bike', 'state' => 'Oyo'], $img(), $img()), 'type of ID');
+        v13_throws(fn() => R::apply($rid, ['id_type' => 'passport', 'id_number' => 'A1', 'vehicle' => 'bike', 'state' => 'Oyo'], $img(), $img()), 'Passport number');
+        R::apply($rid, ['id_type' => 'passport', 'id_number' => 'a 1234 5678', 'vehicle' => 'bike', 'state' => 'Oyo'], $img(), $img());
+        $row = \DB::fetch('SELECT id_type, nin_last4 FROM riders WHERE user_id=?', [$rid]);
+        t_equal([$row['id_type'], $row['nin_last4'], R::ninFor($rid)], ['passport', '5678', 'A12345678'], 'passport saved, cleaned and encrypted');
     },
     'refunding an order before pickup refunds the rider fee too; after pickup staff decide' => function () {
         [$i, $rid] = rider_fixture(); [$oid] = rider_order($i);

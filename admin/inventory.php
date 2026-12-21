@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/helpers.php';
 requireAdmin('/admin/login.php');
+\IqpBox\Security\StaffAccess::guardPage('inventory');
 
 $hasInventory = dbTableExists('inventory_adjustments');
 $recentAdjustments = [];

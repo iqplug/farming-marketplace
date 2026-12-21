@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/helpers.php';
 
 requireAdmin('/admin/login.php');
+\IqpBox\Security\StaffAccess::guardPage('whatsapp');
 
 $leads = [];
 if (dbTableExists('whatsapp_leads')) {

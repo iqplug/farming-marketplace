@@ -147,3 +147,8 @@ header a,nav a,.bottom-bar a,a.btn{min-height:44px!important;display:inline-flex
 @media (max-width:520px){.brand-sub{display:none!important}}
 @media (max-width:360px){.bottom-bar button{font-size:12.5px;letter-spacing:-.3px}}
 @media (max-width:380px){.brand-ltd{display:none}}
+
+/* v15.11 Back button at the top of every page (src/app/90-app.js BackButton) */
+.back-btn{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:8px 14px 8px 10px;margin:0 0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card,#fff);color:var(--ink);font:600 15px/1 inherit;font-family:inherit;cursor:pointer}
+.back-btn:hover{border-color:var(--green,#12633A);color:var(--green,#12633A)}
+.back-btn:focus-visible{outline:3px solid var(--green,#12633A);outline-offset:2px}

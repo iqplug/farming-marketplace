@@ -180,3 +180,7 @@ textarea:focus { outline: 3px solid var(--sun); outline-offset: 2px; }
 @keyframes offer-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .two { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 @media (prefers-reduced-motion: reduce) { .offer-bar i { animation: none; } }
+
+/* v15.11 Back button at the top of every tab except Home */
+.backbtn{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:12px 16px 0;padding:8px 14px 8px 10px;border:1px solid var(--line,#E2E6DF);border-radius:999px;background:var(--card,#fff);color:inherit;font:600 15px/1 inherit;font-family:inherit;cursor:pointer}
+.backbtn:focus-visible{outline:3px solid var(--green,#12633A);outline-offset:2px}

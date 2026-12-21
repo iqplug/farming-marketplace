@@ -37,6 +37,20 @@ function isAppPath(p) {
     return routeFromPath(p).tab !== "notfound";
 }
 
+// ── v15.11: a Back button at the top of every page except the home page ──────────────────
+// Goes back one step when the person came from another IQP page; otherwise (opened from a link or a bookmark) it goes to
+// the page above this one. Product, order and blog-post pages keep their own back link, so they do not get a second one.
+const BACK_PARENT = { product: ["shop", "Shop"], "order-detail": ["dashboard", "My dashboard"], blog: ["blog", "All posts"], tracking: ["dashboard", "My dashboard"],
+    messages: ["dashboard", "My dashboard"], notifications: ["dashboard", "My dashboard"], cart: ["shop", "Shop"], reset: ["login", "Sign in"] };
+function BackButton({ nav, navArg, setNav, steps }) {
+    if (nav === "home" || nav === "product" || nav === "order-detail" || (nav === "blog" && navArg)) return null;
+    const parent = BACK_PARENT[nav] || ["home", "Home"];
+    const sameSiteReferrer = (() => { try { return !!document.referrer && new URL(document.referrer).origin === window.location.origin; } catch (_) { return false; } })();
+    const canGoBack = steps.current > 0 || (sameSiteReferrer && window.history.length > 1);
+    return React.createElement("button", { type: "button", className: "back-btn", onClick: () => { if (canGoBack) window.history.back(); else setNav(parent[0]); },
+        "aria-label": canGoBack ? "Back to the previous page" : "Back to " + parent[1] }, "← ", canGoBack ? "Back" : parent[1]);
+}
+
 // ── MAIN APP ───────────────────────────────────────────────
 function IQPBoxUltra() {
     const [route, setRoute] = useState(() => {
@@ -46,6 +60,7 @@ function IQPBoxUltra() {
         return { tab: r.tab || "home", arg: r.arg || null };
     });
     const nav = route.tab, navArg = route.arg;
+    const inAppSteps = useRef(0);   // v15.11: pages moved through inside the app, so "Back" knows it can go back
     const setNav = useCallback((tab, arg) => {
         if (tab === "admin") { window.location.href = "/admin/"; return; }
         // The FAQ and category pages take their content from the server page, so open them as a full page load
@@ -54,13 +69,13 @@ function IQPBoxUltra() {
         setRoute(next);
         try {
             const path = pathForRoute(next.tab, next.arg);
-            if (path !== window.location.pathname) window.history.pushState(next, "", path);
+            if (path !== window.location.pathname) { window.history.pushState(next, "", path); inAppSteps.current += 1; }
             window.scrollTo(0, 0);
             if (PAGE_TITLES[tab]) document.title = PAGE_TITLES[tab] + " | IQP Farms";
         } catch (_) {}
     }, []);
     useEffect(() => {
-        const onPop = () => setRoute(routeFromPath(window.location.pathname));
+        const onPop = () => { inAppSteps.current = Math.max(0, inAppSteps.current - 1); setRoute(routeFromPath(window.location.pathname)); };
         // Same-site links (/shop, /product/x, /blog/y ...) move inside the app instead of reloading the page.
         const onClick = (e) => {
             if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -230,7 +245,7 @@ function IQPBoxUltra() {
     const isAdmin = nav === "admin";
     const featureOff = ["insurance","lend"].includes(nav) && !partnersOn();   // loans and insurance exist only through partners
     const content = (!featureOff && pages[nav]) || pages.notfound;
-    return React.createElement(React.Fragment, null, React.createElement("style", null, css), React.createElement("div", { style: { minHeight: "100vh", background: "var(--paper)" } }, React.createElement(Header, { nav, setNav, cart, user, setUser, notifCount, globalSearch, setGlobalSearch }), React.createElement("main", { id: "main", tabIndex: -1, className: "wrapx", style: { paddingTop: 24, paddingBottom: 60 } }, content), React.createElement(Footer, { setNav }), React.createElement(HelpButton, { setNav }), React.createElement(AgentPanel, { user, setNav, nav }), React.createElement(BottomBar, { nav, setNav, user })));
+    return React.createElement(React.Fragment, null, React.createElement("style", null, css), React.createElement("div", { style: { minHeight: "100vh", background: "var(--paper)" } }, React.createElement(Header, { nav, setNav, cart, user, setUser, notifCount, globalSearch, setGlobalSearch }), React.createElement("main", { id: "main", tabIndex: -1, className: "wrapx", style: { paddingTop: 24, paddingBottom: 60 } }, React.createElement(BackButton, { nav, navArg, setNav, steps: inAppSteps }), content), React.createElement(Footer, { setNav }), React.createElement(HelpButton, { setNav }), React.createElement(AgentPanel, { user, setNav, nav }), React.createElement(BottomBar, { nav, setNav, user })));
 }
 // Mount
 (function () {
