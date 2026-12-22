@@ -66,7 +66,9 @@ function IQPBoxUltra() {
         // The FAQ and category pages take their content from the server page, so open them as a full page load
         if (tab === "faq" || tab === "prices" || tab === "bag" || (tab === "shop" && arg)) { window.location.href = pathForRoute(tab, arg == null ? null : String(arg)); return; }
         const next = { tab, arg: arg == null ? null : String(arg) };
-        setRoute(next);
+        // glide only when the page really changes (a dashboard tab or a re-render asking for the same page does not)
+        if (pathForRoute(next.tab, next.arg) === window.location.pathname) setRoute(next);
+        else Motion.navigate(() => setRoute(next), "forward");
         try {
             const path = pathForRoute(next.tab, next.arg);
             if (path !== window.location.pathname) { window.history.pushState(next, "", path); inAppSteps.current += 1; }
@@ -75,7 +77,7 @@ function IQPBoxUltra() {
         } catch (_) {}
     }, []);
     useEffect(() => {
-        const onPop = () => { inAppSteps.current = Math.max(0, inAppSteps.current - 1); setRoute(routeFromPath(window.location.pathname)); };
+        const onPop = () => { inAppSteps.current = Math.max(0, inAppSteps.current - 1); const r = routeFromPath(window.location.pathname); Motion.navigate(() => setRoute(r), "back"); };
         // Same-site links (/shop, /product/x, /blog/y ...) move inside the app instead of reloading the page.
         const onClick = (e) => {
             if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -245,7 +247,7 @@ function IQPBoxUltra() {
     const isAdmin = nav === "admin";
     const featureOff = ["insurance","lend"].includes(nav) && !partnersOn();   // loans and insurance exist only through partners
     const content = (!featureOff && pages[nav]) || pages.notfound;
-    return React.createElement(React.Fragment, null, React.createElement("style", null, css), React.createElement("div", { style: { minHeight: "100vh", background: "var(--paper)" } }, React.createElement(Header, { nav, setNav, cart, user, setUser, notifCount, globalSearch, setGlobalSearch }), React.createElement("main", { id: "main", tabIndex: -1, className: "wrapx", style: { paddingTop: 24, paddingBottom: 60 } }, React.createElement(BackButton, { nav, navArg, setNav, steps: inAppSteps }), content), React.createElement(Footer, { setNav }), React.createElement(HelpButton, { setNav }), React.createElement(AgentPanel, { user, setNav, nav }), React.createElement(BottomBar, { nav, setNav, user })));
+    return React.createElement(React.Fragment, null, React.createElement("style", null, css), React.createElement("div", { className: "app-shell", style: { minHeight: "100vh" } }, React.createElement(Header, { nav, setNav, cart, user, setUser, notifCount, globalSearch, setGlobalSearch }), React.createElement("main", { id: "main", tabIndex: -1, className: "wrapx", style: { paddingTop: 24, paddingBottom: 60 } }, React.createElement(BackButton, { nav, navArg, setNav, steps: inAppSteps }), content), React.createElement(Footer, { setNav }), React.createElement(HelpButton, { setNav }), React.createElement(AgentPanel, { user, setNav, nav }), React.createElement(BottomBar, { nav, setNav, user })));
 }
 // Mount
 (function () {

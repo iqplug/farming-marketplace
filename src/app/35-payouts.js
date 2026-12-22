@@ -24,7 +24,7 @@ const SellerPayouts = () => {
         const { data } = await postJsonEndpoint("api/payouts.php", { action: "request", amount: amount });
         setBusy(false); setMsg({ a: "", r: (data && data.message) || "Could not request the payout." }); if (data && data.success) { setAmount(""); load(); }
     };
-    if (!s) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!s) return React.createElement(Skeleton, null);
     if (s.error) return React.createElement("div", { className: "card", style: { padding: 22 } }, s.error);
     const lbl = { display: "grid", gap: 4, fontSize: 14, fontWeight: 600 };
     const inp = { padding: "10px 12px", fontSize: 16, border: "1px solid var(--line)", borderRadius: 8 };

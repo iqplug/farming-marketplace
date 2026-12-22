@@ -73,7 +73,7 @@ const MyFarmJourney = ({ user }) => {
         const { data } = await postJsonEndpoint("api/farm.php", body).catch(() => ({ data: null })); setBusy(false);
         if (data && data.success) { take(data.journey); setMsg(data.message); if (after) after(); } else setErr((data && data.message) || "Not saved. Try again.");
     };
-    if (!j) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!j) return React.createElement(Skeleton, null);
     return React.createElement("div", { "data-dashboard": "journey" },
         React.createElement("div", { className: "card", style: { padding: 22, marginBottom: 16 } },
             React.createElement("h2", { style: { fontSize: 20, marginBottom: 6 } }, "🎬 Your farm journey"),

@@ -60,7 +60,7 @@ const SellerBags = () => {
         setMsg((data && data.message) || "Could not make the code."); if (data && data.success) { setF(Object.assign({}, f, { quantity: "", batch_label: "", notes: "" })); load(); }
     };
     const post = async (body) => { const { data } = await postJsonEndpoint("api/bags.php", body); setMsg((data && data.message) || "Could not save."); if (data && data.success) load(); };
-    if (!d) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!d) return React.createElement(Skeleton, null);
     const inp = { padding: "10px 12px", fontSize: 16, border: "1px solid var(--line)", borderRadius: 8 };
     const field = (k, label, props) => React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14, fontWeight: 600 } }, label,
         React.createElement("input", Object.assign({ value: f[k], onChange: (e) => setF(Object.assign({}, f, { [k]: e.target.value })), style: inp }, props || {})));
@@ -102,7 +102,7 @@ const SellerMarketDays = () => {
     const load = async () => { const { data } = await getJsonEndpoint("api/market_days.php", { action: "mine" }); setDays((data && data.days) || []); };
     React.useEffect(() => { load(); }, []);
     const act = async (body) => { const { data } = await postJsonEndpoint("api/market_days.php", body); setMsg((data && data.message) || "Could not save."); if (data && data.success) load(); };
-    if (!days) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!days) return React.createElement(Skeleton, null);
     return React.createElement("div", { className: "card", style: { padding: 22 } },
         React.createElement("h3", { style: { marginTop: 0 } }, "Market days in Farm World"),
         React.createElement("p", { style: { fontSize: 14, color: "var(--muted)" } }, "Visitors to that city in Farm World see the market day, the sellers taking part and their offers. If you have a stall in that market, they can walk to it."),
@@ -149,7 +149,7 @@ const SellerGroupBuys = () => {
     };
     React.useEffect(() => { load(); }, []);
     const act = async (body) => { const { data } = await postJsonEndpoint("api/group_buys.php", body); setMsg((data && data.message) || "Could not save."); if (data && data.success) load(); };
-    if (!list) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!list) return React.createElement(Skeleton, null);
     const inp = { padding: "10px 12px", fontSize: 16, border: "1px solid var(--line)", borderRadius: 8 };
     const field = (k, label, props) => React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14, fontWeight: 600 } }, label,
         React.createElement("input", Object.assign({ value: f[k], onChange: (e) => setF(Object.assign({}, f, { [k]: e.target.value })), style: inp, required: true }, props || {})));

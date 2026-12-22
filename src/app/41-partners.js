@@ -42,7 +42,7 @@ const PartnerServices = ({ user }) => {
     };
     React.useEffect(() => { load(); }, []);
     const post = async (body) => { const { data } = await postJsonEndpoint("api/partners.php", body); setMsg((data && data.message) || "Could not send."); if (data && data.success) load(); return data && data.success; };
-    if (!d) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!d) return React.createElement(Skeleton, null);
     const on = d.enabled || {};
     const inp = { padding: "10px 12px", fontSize: 16, border: "1px solid var(--line)", borderRadius: 8 };
     const lab = (label, el) => React.createElement("label", { style: { display: "grid", gap: 4, fontSize: 14, fontWeight: 600 } }, label, el);

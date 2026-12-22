@@ -10,7 +10,7 @@ const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 10);
 
 const jsSrc = readdirSync(SRC).filter(f => /^\d\d-.*\.js$/.test(f)).sort().map(f => `// ${f}\n` + readFileSync(SRC + f, 'utf8')).join('\n');
 const js = (await transform(jsSrc, { loader: 'js', minify: true, target: 'es2018', legalComments: 'none' })).code;
-const cssFiles = ['tokens.css', 'page.css'].filter(f => existsSync(SRC + f));
+const cssFiles = ['tokens.css', 'page.css', 'motion.css'].filter(f => existsSync(SRC + f));
 const css = (await transform(cssFiles.map(f => readFileSync(SRC + f, 'utf8')).join('\n'), { loader: 'css', minify: true })).code;
 
 for (const f of readdirSync(OUT)) if (/^app\.[0-9a-f]{10}\.(js|css)$/.test(f)) unlinkSync(OUT + f);

@@ -127,7 +127,7 @@ const AccountPhone = () => {
         if (data && data.success) { setSt(data.phone); setCountry(data.phone.country || ""); }
     };
     useEffect(() => { load(); }, []);
-    if (!st) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!st) return React.createElement(Skeleton, null);
     const change = async (e) => {
         e.preventDefault(); setErr(""); setMsg("");
         const { data } = await postJsonEndpoint("api/auth.php", { action: "phone_change", country, phone });

@@ -239,3 +239,58 @@ code,pre,.url{white-space:pre-wrap;word-break:break-all}
 .stats-grid .stat-value, .card-grid .stat, .stat-card .value { white-space: nowrap; font-size: min(36px, calc(96cqi / (var(--n, 6) * .62))); }
 .stat-card { container-type: inline-size; min-width: 0; }
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ── v15.12 Glass and motion for the admin (assets/js/admin-motion.js does the ripple and tilt) ── */
+:root{--mist:#EEF4EE;--glass:rgba(255,255,255,.64);--glass-strong:rgba(255,255,255,.82);--glass-line:rgba(13,77,44,.12);
+  --glass-blur:saturate(160%) blur(16px);--lift-1:0 1px 2px rgba(13,77,44,.06),0 4px 12px rgba(13,77,44,.06);
+  --lift-2:0 2px 6px rgba(13,77,44,.08),0 18px 40px rgba(13,77,44,.14);--ease-out:cubic-bezier(.2,.8,.2,1);--ease-spring:cubic-bezier(.34,1.56,.64,1)}
+html,body{background:var(--mist)}
+body::before{content:"";position:fixed;inset:-10vmax;z-index:-1;pointer-events:none;
+  background:radial-gradient(40vmax 30vmax at 6% 0%,rgba(242,194,48,.18),transparent 70%),radial-gradient(46vmax 36vmax at 100% 8%,rgba(79,174,99,.18),transparent 70%),
+  radial-gradient(60vmax 40vmax at 50% 110%,rgba(18,99,58,.12),transparent 70%),var(--mist)}
+.topbar,.sidebar{background:var(--glass)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+.topbar{border-bottom:1px solid var(--glass-line)!important}
+/* the brand bar stays dark: smoked glass */
+.admin-top{background:rgba(22,34,26,.86)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 8px 24px rgba(13,30,20,.18)}
+.stat-card .stat-val{white-space:nowrap;font-size:min(24px,calc(96cqi / (var(--n,6) * .62)))}
+.sidebar{border-right:1px solid var(--glass-line)!important}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.topbar,.sidebar{background:rgba(255,255,255,.96)!important}.admin-top{background:var(--board)!important}}
+.card,.stat-card{background:var(--glass-strong);border-color:rgba(255,255,255,.9);box-shadow:var(--lift-1);transition:transform .35s var(--ease-out),box-shadow .35s var(--ease-out),border-color .2s}
+.stat-card:hover,.stats-grid .card:hover{box-shadow:var(--lift-2)}
+td{border-bottom-color:rgba(13,77,44,.07)}
+/* sidebar: the active page has a pill that slides in */
+.nav-item{position:relative;border-left:0!important;margin:1px 10px;border-radius:10px;padding:9px 12px;transition:background .2s,color .2s,transform .18s var(--ease-spring)}
+.nav-item.active{background:rgba(18,99,58,.12);color:#0D4D2C;font-weight:700}
+.nav-item.active::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:#12633A;animation:pill .4s var(--ease-spring)}
+@keyframes pill{from{transform:scaleY(0)}}
+.nav-item:hover{background:rgba(18,99,58,.07)}
+/* presses */
+.btn,button,.nav-item,.stat-card{transition:transform .18s var(--ease-spring),opacity .2s,box-shadow .2s,background .2s}
+.btn:active:not(:disabled),button:active:not(:disabled),.nav-item:active,.stat-card:active{transform:scale(.96)}
+.btn:hover{opacity:1;filter:brightness(1.04)}
+.btn-green{box-shadow:0 6px 16px rgba(18,99,58,.22)}
+.rpl-host{position:relative}
+.rpl-box{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.rpl{position:absolute;border-radius:50%;pointer-events:none;background:currentColor;opacity:.18;transform:scale(0);animation:rpl .62s var(--ease-out) forwards}
+.btn-green .rpl,.btn-blue .rpl{background:#fff;opacity:.32}
+@keyframes rpl{to{transform:scale(1);opacity:0}}
+/* 3D tilt on figures (mouse only) */
+@media (hover:hover) and (pointer:fine){
+  .stat-card,.stats-grid .card,.card-grid .card{position:relative;transform-style:preserve-3d}
+  .stat-card.tilting,.stats-grid .card.tilting,.card-grid .card.tilting{transform:perspective(800px) rotateX(var(--rx,0)) rotateY(var(--ry,0)) translateY(-3px);transition:transform .08s linear}
+  .stat-card::after,.stats-grid .card::after,.card-grid .card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;
+    background:radial-gradient(360px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.5),transparent 45%)}
+  .tilting::after{opacity:1}
+}
+/* the page rises in once; leaving fades out */
+.main,.admin-main,main{animation:adm-in .42s var(--ease-out) backwards}
+@keyframes adm-in{from{opacity:0;transform:translateY(10px)}}
+.stat-grid > *,.stats-grid > *,.card-grid > *{animation:adm-in .5s var(--ease-out) backwards}
+.stat-grid > *:nth-child(2),.stats-grid > *:nth-child(2),.card-grid > *:nth-child(2){animation-delay:.04s}
+.stat-grid > *:nth-child(3),.stats-grid > *:nth-child(3),.card-grid > *:nth-child(3){animation-delay:.08s}
+.stat-grid > *:nth-child(4),.stats-grid > *:nth-child(4),.card-grid > *:nth-child(4){animation-delay:.12s}
+.stat-grid > *:nth-child(n+5),.stats-grid > *:nth-child(n+5),.card-grid > *:nth-child(n+5){animation-delay:.16s}
+html.leaving .main,html.leaving main{opacity:0;transform:translateY(-6px);transition:opacity .16s,transform .16s}
+input,select,textarea{transition:border-color .15s,box-shadow .25s var(--ease-out)}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(18,99,58,.14)}
+@media (prefers-reduced-motion: reduce){.tilting{transform:none!important}.main,main,.stat-grid > *,.stats-grid > *,.card-grid > *{animation:none}html.leaving .main,html.leaving main{opacity:1;transform:none}}

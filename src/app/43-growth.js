@@ -6,7 +6,7 @@ const FarmTab = ({ user }) => {
     const [f, setF] = React.useState(null); const [msg, setMsg] = React.useState(""); const [ph, setPh] = React.useState(null); const [cap, setCap] = React.useState("");
     const me = user;
     React.useEffect(() => { if (me) getJsonEndpoint("api/farm.php", { seller_id: me.id }).then(({ data }) => setF((data && data.farm) || { state: "", lga: "", crops: "", about: "", harvest_months: [], photos: [] })); }, [me && me.id]);
-    if (!f || !me) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!f || !me) return React.createElement(Skeleton, null);
     const set = (k) => (e) => setF(Object.assign({}, f, { [k]: e.target.value }));
     const tog = (m) => setF(Object.assign({}, f, { harvest_months: f.harvest_months.includes(m) ? f.harvest_months.filter((x) => x !== m) : f.harvest_months.concat([m]) }));
     const save = async () => { const r = await v13post("api/farm.php", { action: "save", state: f.state, lga: f.lga, crops: f.crops, about: f.about || "", harvest_months: f.harvest_months.join(",") }); setMsg(r.message || "Could not save."); if (r.farm) setF(r.farm); };
@@ -36,7 +36,7 @@ const CoopTab = () => {
     const load = async () => { const { data } = await getJsonEndpoint("api/coops.php", { action: "mine" }); setD(data && data.success ? data : { coop: null, list: [] }); };
     React.useEffect(() => { load(); }, []);
     const act = async (b) => { const r = await v13post("api/coops.php", b); setMsg(r.message || "Could not save."); if (r.success) load(); };
-    if (!d) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!d) return React.createElement(Skeleton, null);
     const note = msg ? React.createElement("p", { role: "status", style: { fontWeight: 600, margin: 0 } }, msg) : null;
     const c = d.coop;
     if (!c) return React.createElement("div", { style: { display: "grid", gap: 16 } }, note,
@@ -68,7 +68,7 @@ const ExportTab = () => {
     const [f, setF] = React.useState({ product_id: "", destination: "EU", doc_type: "phytosanitary", expires_on: "" }); const [file, setFile] = React.useState(null);
     const load = async () => { const a = await getJsonEndpoint("api/export.php", { action: "mine" }); setD(a.data || null); const b = await getJsonEndpoint("api/seller_products.php", { action: "mine" }); setProds((b.data && b.data.products) || []); };
     React.useEffect(() => { load(); }, []);
-    if (!d) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!d) return React.createElement(Skeleton, null);
     const set = (k) => (e) => setF(Object.assign({}, f, { [k]: e.target.value }));
     return React.createElement("div", { style: { display: "grid", gap: 16 } },
         React.createElement("div", { className: "card", style: { padding: 22, display: "grid", gap: 10, maxWidth: 560 }, "aria-label": "Export documents" },

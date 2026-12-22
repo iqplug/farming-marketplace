@@ -1,0 +1,150 @@
+/* v15.12 Glass and motion layer for the marketplace (loaded after tokens.css and page.css).
+   Glass: the page sits on a soft field of light (mist, leaf and sun); the header, bottom bar, menus and the sign-in card
+   are frosted glass over it. Cards are clear white panes without blur, so long lists stay fast on cheap phones.
+   Motion: presses ripple from the finger, buttons sink a little, pages glide, product cards tilt toward the mouse.
+   Everything that moves stops under prefers-reduced-motion (see the end of this file and tokens.css). */
+
+:root{
+  --mist:#EEF4EE; --leaf:#4FAE63; --forest:#0D4D2C;
+  --glass:rgba(255,255,255,.62); --glass-strong:rgba(255,255,255,.80); --glass-edge:rgba(255,255,255,.75);
+  --glass-line:rgba(13,77,44,.12); --glass-blur:saturate(160%) blur(16px);
+  --lift-1:0 1px 2px rgba(13,77,44,.06),0 4px 12px rgba(13,77,44,.06);
+  --lift-2:0 2px 6px rgba(13,77,44,.08),0 18px 40px rgba(13,77,44,.14);
+  --ease-out:cubic-bezier(.2,.8,.2,1); --ease-spring:cubic-bezier(.34,1.56,.64,1);
+}
+
+/* The field of light behind everything */
+html,body{background:var(--mist)}
+body::before{content:"";position:fixed;inset:-10vmax;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(42vmax 32vmax at 8% 4%,rgba(242,194,48,.20),transparent 70%),
+    radial-gradient(48vmax 38vmax at 96% 10%,rgba(79,174,99,.20),transparent 70%),
+    radial-gradient(60vmax 40vmax at 50% 108%,rgba(18,99,58,.14),transparent 70%),
+    var(--mist)}
+
+/* Frosted glass surfaces */
+.glass,.site-hdr,.bottom-bar{background:var(--glass)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+.site-hdr{border-bottom:1px solid var(--glass-line);box-shadow:0 1px 0 var(--glass-edge) inset}
+@media (max-width:768px){.bottom-bar{border-top:1px solid var(--glass-line)!important;box-shadow:0 -6px 24px rgba(13,77,44,.08)}}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  .glass,.site-hdr,.bottom-bar{background:rgba(255,255,255,.96)!important}
+}
+
+/* Clear panes: cards keep their place, gain depth */
+.card{background:var(--glass-strong);border-color:rgba(255,255,255,.9);box-shadow:var(--lift-1);
+  transition:transform .35s var(--ease-out),box-shadow .35s var(--ease-out),border-color .2s}
+.card-h:hover{box-shadow:var(--lift-2);border-color:rgba(18,99,58,.22)}
+
+/* 3D tilt (desktop pointer only; Motion in 02-motion.js sets --rx/--ry and the light position) */
+@media (hover:hover) and (pointer:fine){
+  .card-h,.tilt{transform-style:preserve-3d;will-change:transform}
+  .card-h.tilting,.tilt.tilting{transform:perspective(900px) rotateX(var(--rx,0)) rotateY(var(--ry,0)) translateY(-4px);transition:transform .08s linear,box-shadow .35s}
+  .card-h::after,.tilt::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;
+    background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.45),transparent 45%)}
+  .card-h.tilting::after,.tilt.tilting::after{opacity:1}
+  .card-h,.tilt{position:relative}
+}
+
+/* Every press answers: buttons sink, then spring back; a ripple grows from the touch point */
+.btn,button,[role=button],.bottom-bar button{transition:transform .18s var(--ease-spring),background .15s,border-color .15s,box-shadow .2s,color .15s}
+.btn:active:not(:disabled),[role=button]:active,.bottom-bar button:active,.back-btn:active,.card-h:active{transform:scale(.96)}
+.btn-p{box-shadow:0 6px 16px rgba(18,99,58,.22)}
+.btn-p:hover{box-shadow:0 10px 24px rgba(18,99,58,.28)}
+.rpl-host{position:relative}
+.rpl-box{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.rpl{position:absolute;border-radius:50%;pointer-events:none;background:currentColor;opacity:.18;transform:scale(0);animation:rpl .62s var(--ease-out) forwards}
+.btn-p .rpl,.btn-cr .rpl{background:#fff;opacity:.32}
+@keyframes rpl{to{transform:scale(1);opacity:0}}
+
+/* Bottom bar: the current page's icon lifts */
+.bottom-bar button .ic{transition:transform .3s var(--ease-spring)}
+.bottom-bar button[aria-current="page"] .ic{transform:translateY(-2px) scale(1.12)}
+
+/* Pages glide: View Transitions (Chrome, Edge, Android, Safari 18+) */
+@view-transition{navigation:none}
+::view-transition-old(root){animation:vt-out .22s var(--ease-out) both}
+::view-transition-new(root){animation:vt-in .34s var(--ease-out) both}
+html[data-nav-dir="back"]::view-transition-old(root){animation-name:vt-out-back}
+html[data-nav-dir="back"]::view-transition-new(root){animation-name:vt-in-back}
+@keyframes vt-out{to{opacity:0;transform:translateX(-24px) scale(.985)}}
+@keyframes vt-in{from{opacity:0;transform:translateX(32px) scale(.985)}}
+@keyframes vt-out-back{to{opacity:0;transform:translateX(24px) scale(.985)}}
+@keyframes vt-in-back{from{opacity:0;transform:translateX(-32px) scale(.985)}}
+.site-hdr{view-transition-name:site-hdr}
+.bottom-bar{view-transition-name:bottom-bar}
+::view-transition-group(site-hdr),::view-transition-group(bottom-bar){animation:none}
+/* without View Transitions: a short rise */
+.page-in{animation:page-in .34s var(--ease-out)}
+@keyframes page-in{from{opacity:0;transform:translateY(10px)}}
+
+/* ── Sign in / create account: the rolling-fields card ── */
+.auth-wrap{margin:8px auto 0}
+.auth-card{border-radius:24px;overflow:hidden;border:1px solid var(--glass-edge);box-shadow:var(--lift-2);
+  view-transition-name:auth-card;animation:auth-in .55s var(--ease-out) backwards}
+@keyframes auth-in{from{opacity:0;transform:perspective(1100px) rotateX(10deg) translateY(24px) scale(.97)}}
+.auth-head{position:relative;color:#fff}
+.field-band{position:relative;overflow:hidden;view-transition-name:field-band}
+.fb-svg{display:block;width:100%;height:100%}
+.fb-svg path{transition:d .7s var(--ease-out)}
+.fb-l1{animation:drift 14s ease-in-out infinite alternate}
+.fb-l2{animation:drift 11s ease-in-out infinite alternate-reverse}
+.fb-l3{animation:drift 17s ease-in-out infinite alternate}
+.fb-sun{animation:sun 9s ease-in-out infinite alternate;transform-origin:578px -46px}
+@keyframes drift{from{transform:translateX(0)}to{transform:translateX(-18px)}}
+@keyframes sun{from{transform:translateY(0) scale(1)}to{transform:translateY(6px) scale(1.06)}}
+.auth-title{position:absolute;left:24px;right:84px;top:24px;view-transition-name:auth-title}
+.auth-title h1{font-family:var(--display);font-size:clamp(24px,6vw,30px);line-height:1.1;letter-spacing:-.4px;margin:0;color:#fff;text-shadow:0 2px 10px rgba(13,77,44,.45)}
+.auth-title p{margin:6px 0 0;font-size:15px;color:#F2F5F0;max-width:34ch;text-shadow:0 1px 6px rgba(13,77,44,.5)}
+.auth-body{padding:22px 24px 26px;background:var(--glass-strong)}
+::view-transition-group(field-band),::view-transition-group(auth-card){animation-duration:.6s;animation-timing-function:var(--ease-out)}
+::view-transition-old(auth-title){animation:vt-title-out .25s ease both}
+::view-transition-new(auth-title){animation:vt-title-in .45s var(--ease-out) both}
+@keyframes vt-title-out{to{opacity:0;transform:translateY(-12px)}}
+@keyframes vt-title-in{from{opacity:0;transform:translateY(14px)}}
+
+/* Form rows arrive one after another */
+.stagger > * > *,.stagger form > *{animation:rise .45s var(--ease-out) backwards}
+.stagger [role=dialog],.stagger [class*=backdrop],.stagger form > [class*=backdrop]{animation:none}
+.stagger form > *:nth-child(1){animation-delay:.05s}.stagger form > *:nth-child(2){animation-delay:.09s}
+.stagger form > *:nth-child(3){animation-delay:.13s}.stagger form > *:nth-child(4){animation-delay:.17s}
+.stagger form > *:nth-child(5){animation-delay:.21s}.stagger form > *:nth-child(6){animation-delay:.25s}
+.stagger form > *:nth-child(7){animation-delay:.29s}.stagger form > *:nth-child(8){animation-delay:.33s}
+.stagger form > *:nth-child(n+9){animation-delay:.37s}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+
+/* Inputs: the field lifts and glows while you type in it */
+.fi{background:rgba(255,255,255,.9);transition:border-color .15s,box-shadow .25s var(--ease-out),transform .25s var(--ease-out)}
+.fi:focus{box-shadow:0 0 0 4px rgba(18,99,58,.14),0 6px 16px rgba(13,77,44,.08)}
+
+/* Dialogs and menus open with depth */
+[role=dialog] > .card,.modal .card,[role=menu]{animation:pop .32s var(--ease-spring) backwards}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.96)}}
+
+@media (prefers-reduced-motion: reduce){
+  .card-h.tilting,.tilt.tilting{transform:none}
+  .fb-svg path,.fb-sun{animation:none}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
+
+/* Sign in / Create account switch: the pill slides to the chosen side */
+.auth-switch{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;margin:0 0 18px;border-radius:999px;background:rgba(18,99,58,.08);view-transition-name:auth-switch}
+.auth-switch button{position:relative;z-index:1;min-height:42px;border:0;background:none;border-radius:999px;font:700 15px var(--body);color:var(--muted);cursor:pointer}
+.auth-switch button[aria-pressed=true]{color:#fff}
+.auth-pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:999px;background:linear-gradient(135deg,#12633A,#0D4D2C);box-shadow:0 6px 16px rgba(18,99,58,.3);transition:transform .5s var(--ease-spring)}
+.auth-switch[data-active=signup] .auth-pill{transform:translateX(100%)}
+.auth-switch[data-active=signup] .auth-pill{animation:pill-r .5s var(--ease-spring)}
+.auth-switch[data-active=signin] .auth-pill{animation:pill-l .5s var(--ease-spring)}
+@keyframes pill-r{from{transform:translateX(0)}}
+@keyframes pill-l{from{transform:translateX(100%)}}
+
+/* Loading placeholders that shimmer */
+.skel-card{padding:22px}
+.skel{height:12px;border-radius:8px;margin:10px 0;background:linear-gradient(90deg,rgba(18,99,58,.07) 25%,rgba(18,99,58,.15) 37%,rgba(18,99,58,.07) 63%);background-size:400% 100%;animation:shimmer 1.3s ease infinite}
+.skel-h{height:20px;width:45%;margin-top:0}
+@keyframes shimmer{from{background-position:100% 50%}to{background-position:0 50%}}
+
+/* Add to cart: the flying picture, and the cart button that catches it */
+.fly-ghost{position:fixed;z-index:3000;pointer-events:none;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:40px;background:#fff;box-shadow:0 12px 30px rgba(13,77,44,.3)}
+.cart-bump{animation:bump .6s var(--ease-spring) .55s}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.25) rotate(-6deg)}70%{transform:scale(.94)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){.skel{animation:none}.cart-bump{animation:none}}

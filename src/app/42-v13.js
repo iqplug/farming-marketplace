@@ -108,7 +108,7 @@ const BasketsTab = () => {
     const load = async () => { const a = await getJsonEndpoint("api/baskets.php", { action: "mine" }); setD((a.data && a.data.baskets) || []); const b = await getJsonEndpoint("api/baskets.php", { action: "spend", months: 6 }); setSpend((b.data && b.data.spend) || []); };
     React.useEffect(() => { load(); }, []);
     const act = async (body) => { const r = await v13post("api/baskets.php", body); setMsg(r.message || "Could not save."); if (r.success) load(); };
-    if (!d) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!d) return React.createElement(Skeleton, null);
     return React.createElement("div", { style: { display: "grid", gap: 16 } },
         msg ? React.createElement("p", { role: "status", style: { fontWeight: 600, margin: 0 } }, msg) : null,
         React.createElement("div", { className: "card", style: { padding: 22 } },
@@ -141,7 +141,7 @@ const AgentTab = () => {
     React.useEffect(() => { load(); }, []);
     React.useEffect(() => { if (sel) getJsonEndpoint("api/agents.php", { action: "orders", farmer_id: sel.id }).then(({ data }) => setOrders((data && data.orders) || [])); }, [sel && sel.id]);
     const act = async (body, files) => { const r = await v13post("api/agents.php", body, files); setMsg(r.message || "Could not save."); if (r.success) load(); return r; };
-    if (!d) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!d) return React.createElement(Skeleton, null);
     const set = (o, s) => (k) => (e) => s(Object.assign({}, o, { [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
     const note = msg ? React.createElement("p", { role: "status", style: { fontWeight: 600, margin: 0 } }, msg) : null;
     if (!d.agent) return React.createElement("div", { className: "card", style: { padding: 22, display: "grid", gap: 10, maxWidth: 520 }, "aria-label": "Become an agent" }, note,
@@ -202,7 +202,7 @@ const SellerTools = () => {
     const [d, setD] = React.useState(null); const [prods, setProds] = React.useState([]); const [lv, setLv] = React.useState({}); const [hints, setHints] = React.useState({}); const [msg, setMsg] = React.useState("");
     const load = async () => { const a = await getJsonEndpoint("api/seller_tools.php", { action: "stats" }); setD(a.data || null); const b = await getJsonEndpoint("api/seller_products.php", { action: "mine" }); setProds((b.data && b.data.products) || []); };
     React.useEffect(() => { load(); }, []);
-    if (!d) return React.createElement("div", { className: "card", style: { padding: 22 } }, "Loading…");
+    if (!d) return React.createElement(Skeleton, null);
     const s = d.stats || {};
     return React.createElement("div", { style: { display: "grid", gap: 16 } },
         React.createElement("div", { className: "card", style: { padding: 22 } }, React.createElement("h3", { style: { marginTop: 0 } }, "Last 14 days"),

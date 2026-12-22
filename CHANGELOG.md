@@ -1,5 +1,16 @@
 # Changelog
 
+## v15.12 · Glass look and motion on every press (22 December 2026)
+
+- Marketplace: frosted-glass header and bottom bar over a soft field of light; cards as clear panes with depth.
+- Every press answers: buttons sink and spring back, a ripple grows from the finger, Android phones give a tiny tap.
+- Pages glide in and out (forward and back), product cards tilt in 3D toward the mouse with a soft light.
+- Sign in / Create account: a glass card with rolling hills (forest, leaf, gold) that change shape between the two,
+  a sliding switch, and form rows that arrive one after another.
+- Add to cart: the product picture flies into the cart, which bounces. Loading screens shimmer instead of "Loading…".
+- Admin: glass sidebar and top bars, a sliding pill on the current page, ripples, 3D tilt on figure cards, page fade.
+- All motion stops for people who ask their phone or computer for less motion.
+
 ## v15.11 · CEO approvals, staff roles, more ID types, Back buttons (21 December 2026)
 
 - Two-person approvals: when a staff admin pays out, releases or refunds escrow, decides a money dispute, marks a
