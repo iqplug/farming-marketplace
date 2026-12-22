@@ -16,3 +16,4 @@ $__u = function_exists('auth') ? auth() : null;
 </header>
 <script src="/assets/js/admin-fit.js?v=2" defer></script>
 <script src="/assets/js/admin-motion.js?v=1" defer></script>
+<script src="/assets/js/admin-ui.js?v=1" defer></script>

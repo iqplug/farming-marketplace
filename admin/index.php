@@ -688,12 +688,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$p) { flash('error', 'Payout request not found.'); redirect('/admin/?section=payouts'); }
         $moneyStep('payout', (string)$p['status'], $status, '/admin/?section=payouts');
         $inTx(function () use ($pid, $p, $status, $ref) {
-            \DB::run(
-                'UPDATE seller_payouts SET status=?, reference=?, processed_by=?, processed_at=NOW() WHERE id=?',
-                [$status, $ref ?: ($p['reference'] ?? null), auth()['id'], $pid]
+            // v15.13: only if nobody changed it since it was read (two admins, or a double click)
+            $n = \DB::run(
+                'UPDATE seller_payouts SET status=?, reference=?, processed_by=?, processed_at=NOW() WHERE id=? AND status=?',
+                [$status, $ref ?: ($p['reference'] ?? null), auth()['id'], $pid, $p['status']]
             );
+            if ($n !== 1) throw new \DomainException('This payout was changed by someone else a moment ago. Check it again.');
             audit('payout.update', 'payout', $pid, ['status' => $p['status'], 'reference' => $p['reference'] ?? null], ['status' => $status, 'reference' => $ref ?: ($p['reference'] ?? null)]);
-        });
+        }, '/admin/?section=payouts');
         flash('success', 'Payout request updated.');
         redirect('/admin/?section=payouts');
     }
@@ -847,8 +849,8 @@ $adminNav = [
 <body>
 <?php include __DIR__ . '/partials/top.php'; ?>
 <?php if (!\IqpBox\Security\TwoFactor::available()): ?><div role="alert" style="background:#FBEAE6;color:#0D4D2C;padding:10px 16px;font-size:14px">Two-step sign-in is off because <code>APP_KEY</code> is missing from your .env. Add it (see docs/GO_LIVE_IQPBOX.md) so admin accounts are protected.</div><?php endif; ?>
-<button id="admBurger" aria-label="Menu" onclick="document.body.classList.toggle('adm-drawer-open')" style="display:none;position:fixed;top:12px;left:12px;z-index:9600;width:44px;height:44px;border-radius:10px;background:#FFFFFF;border:1px solid #12633A;color:#12633A;font-size:20px;cursor:pointer">☰</button>
-<div id="admOverlay" onclick="document.body.classList.remove('adm-drawer-open')" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9400"></div>
+<button id="admBurger" aria-label="Menu" data-drawer="toggle" style="display:none;position:fixed;top:12px;left:12px;z-index:9600;width:44px;height:44px;border-radius:10px;background:#FFFFFF;border:1px solid #12633A;color:#12633A;font-size:20px;cursor:pointer">☰</button>
+<div id="admOverlay" data-drawer="close" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9400"></div>
 
 
 <!-- Topbar -->
@@ -864,7 +866,7 @@ $adminNav = [
   </div>
   <div style="display:flex;gap:8px;align-items:center">
     <span style="color:#5E655C;font-size:13px"><?= h(auth()['name']) ?></span><?php $__r = auth()['role'] ?? ''; if ($__r === 'superadmin'): ?><span style="background:linear-gradient(135deg,#7A5A00,#7A5A00);color:#F3F5F1;padding:2px 9px;border-radius:20px;font-size:13px;font-weight:900;letter-spacing:.5px">★ CEO</span><?php else: ?><span style="background:rgba(18,99,58,.15);color:#12633A;border:1px solid #E2E6DF;padding:2px 9px;border-radius:20px;font-size:13px;font-weight:800">ADMIN</span><?php endif; ?>
-    <form method="POST" action="/admin/logout.php" style="display:inline;margin:0"><?=csrfField()?><button class="btn btn-red btn-sm" onclick="return confirm('Sign out?')">🚪 Sign Out</button></form>
+    <form method="POST" action="/admin/logout.php" style="display:inline;margin:0"><?=csrfField()?><button class="btn btn-red btn-sm" data-confirm="Sign out?">🚪 Sign Out</button></form>
   </div>
 </div>
 
@@ -1067,36 +1069,7 @@ $adminNav = [
 
 
 
-<script>
-function iqpUploadPhoto(inp, id) {
-  var f = inp.files && inp.files[0];
-  if (!f) return;
-  if (f.size > 5 * 1024 * 1024) { alert('Max 5MB — choose a smaller image.'); inp.value = ''; return; }
-  var img = document.getElementById('pimg' + id), em = document.getElementById('pemoji' + id), lbl = document.getElementById('plbl' + id);
-  var r = new FileReader();
-  r.onload = function (e) { img.src = e.target.result; img.style.display = 'block'; if (em) em.style.display = 'none'; };
-  r.readAsDataURL(f);
-  lbl.firstChild.textContent = '⏳ Uploading… ';
-  var fd = new FormData();
-  fd.append('csrf_token', (document.querySelector('meta[name=csrf]')||{}).content || (document.querySelector('input[name=csrf_token]')||{}).value || '');
-  fd.append('product_id', id);
-  fd.append('image_file', f);
-  fetch('/admin/product_image.php', { method: 'POST', body: fd, credentials: 'same-origin' })
-    .then(function (res) { return res.json(); })
-    .then(function (j) {
-      if (j && j.success) {
-        img.src = j.url + '?v=' + Date.now();
-        lbl.firstChild.textContent = '✅ Photo ';
-        setTimeout(function () { lbl.firstChild.textContent = '📷 Photo '; }, 2500);
-      } else {
-        alert((j && j.message) || 'Upload failed.');
-        lbl.firstChild.textContent = '📷 Photo ';
-      }
-    })
-    .catch(function () { alert('Network error during upload — try again.'); lbl.firstChild.textContent = '📷 Photo '; });
-  inp.value = '';
-}
-</script>
+<!-- v15.13: the product photo upload lives in assets/js/admin-ui.js (data-upload-photo) -->
 </body>
 </html>
 }

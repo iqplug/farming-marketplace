@@ -71,8 +71,9 @@
       if (action === 'generate_listing' && listingForm) {
         payload = Object.fromEntries(new FormData(listingForm));
       }
-      if (action === 'market_brief' && typeof window.IQPMarketData !== 'undefined') {
-        payload.market = JSON.stringify(window.IQPMarketData);
+      var md = document.getElementById('iqp-market-data');
+      if (action === 'market_brief' && md) {
+        payload.market = md.textContent;
       }
 
       postAction(action, payload).then(function(res){

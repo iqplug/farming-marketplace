@@ -79,6 +79,8 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
         if (gift.on && (!gift.recipient_name || !gift.recipient_phone || !gift.recipient_address)) { setMsg("Enter the gift recipient's name, phone and address."); return; }
         if (!shipping.name || !shipping.email || (!shipping.address && !gift.on)) { setMsg("Please complete shipping details."); return; }
         if (method === "momo" && !momoCur) { setMsg("Choose the currency of your mobile money account."); return; }
+        if (window.__iqpPlacing) return;   // v15.13: a second tap while the first is sending does nothing
+        window.__iqpPlacing = true;
         setPaying(true); setMsg("");
         try {
             const { data } = await postJsonEndpoint("api/marketplace.php", Object.assign({ action: "checkout", gateway: method || "wallet" }, shipping, gift.on && !shipping.address ? { address: gift.recipient_address } : {},
@@ -105,7 +107,7 @@ const CartPage = ({ gateways, user, setNav, setOrderId, refreshCart }) => {
                 setMsg((data && data.message) || "Checkout failed.");
             }
         } catch (_) { setMsg("Checkout failed. Please try again."); }
-        finally { setPaying(false); }
+        finally { window.__iqpPlacing = false; setPaying(false); }
     };
     if (!user) return React.createElement(GuestCartView, { setNav, refreshCart });
 

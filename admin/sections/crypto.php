@@ -30,7 +30,7 @@ $flBadge = ['paid' => 'badge-green', 'pending' => 'badge-blue', 'partial' => 'ba
           <?php if ($r['status'] === 'late_review'): ?>
           <form method="POST" style="margin:0;display:flex;gap:4px"><?= csrfField() ?>
             <input type="hidden" name="act" value="crypto_resolve"/><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"/>
-            <button class="btn btn-green btn-sm" name="do" value="accept" onclick="return confirm('Mark the order paid with this crypto payment?')">Accept</button>
+            <button class="btn btn-green btn-sm" name="do" value="accept" data-confirm="Mark the order paid with this crypto payment?">Accept</button>
             <button class="btn btn-gray btn-sm" name="do" value="returned">Returned</button>
           </form>
           <?php endif; ?>

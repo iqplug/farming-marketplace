@@ -290,7 +290,7 @@ img{max-width:100%;height:auto}
       </thead>
       <tbody>
         <?php foreach ($contacts as $contact): ?>
-        <tr onclick="window.location='crm.php?id=<?= $contact['id'] ?>'" style="cursor:pointer;">
+        <tr data-href="crm.php?id=<?= (int)$contact['id'] ?>" style="cursor:pointer;">
           <td><?= h($contact['name']) ?><?php if ($contact['company']): ?> <span style="color:#5E655C;font-size:12px;display:block;"><?= h($contact['company']) ?></span><?php endif; ?></td>
           <td><?= h($typeLabels[$contact['type']] ?? ucfirst($contact['type'])) ?></td>
           <td><?= h($stageLabels[$contact['pipeline_stage']] ?? ucfirst($contact['pipeline_stage'])) ?></td>

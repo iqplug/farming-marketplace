@@ -28,7 +28,7 @@
           <?=csrfField()?><input type="hidden" name="act" value="send_newsletter"/>
           <label class="form-label">Subject *</label><input aria-label="Subject" class="form-input" name="subject" placeholder="Weekly Market Prices — IQP Farms" required/>
           <label class="form-label">Body *</label><textarea aria-label="Body" class="form-input" name="body" rows="8" placeholder="Write your newsletter content here…" required></textarea>
-          <button class="btn btn-green" style="width:100%;padding:12px" onclick="return confirm('Send to <?=$stats['subscribers']?> subscribers?')">Send Newsletter →</button>
+          <button class="btn btn-green" style="width:100%;padding:12px" data-confirm="Send to <?= (int)$stats['subscribers'] ?> subscribers?">Send Newsletter →</button>
         </form>
       </div>
     </div>

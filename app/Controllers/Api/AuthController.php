@@ -49,6 +49,15 @@ final class AuthController
                 'reset', 'reset_password' => $this->reset(),
                 'me' => $this->me(),
                 'contact' => $this->contact(),
+                // v15.13 Face ID / fingerprint (passkeys)
+                'passkey_login_options' => JsonResponse::success(['options' => \IqpBox\Services\PasskeyService::loginOptions()]),
+                'passkey_login' => $this->passkeyLogin(),
+                'passkey_register_options' => JsonResponse::success(['options' => \IqpBox\Services\PasskeyService::registerOptions($this->signedIn())]),
+                'passkey_register' => JsonResponse::success(['passkeys' => \IqpBox\Services\PasskeyService::register($this->signedIn(), $_POST), 'message' => 'Passkey added. Next time, sign in with your face or finger.']),
+                'passkey_list' => JsonResponse::success(['passkeys' => \IqpBox\Services\PasskeyService::list((int)$this->signedIn()['id']), 'ready' => \IqpBox\Services\PasskeyService::ready()]),
+                'passkey_remove' => JsonResponse::success(['passkeys' => \IqpBox\Services\PasskeyService::remove((int)$this->signedIn()['id'], (int)($_POST['id'] ?? 0)), 'message' => 'Passkey removed.']),
+                'social_providers' => JsonResponse::success(['providers' => \IqpBox\Services\SocialLoginService::providers()]),
+                'social_connected' => JsonResponse::success(['connected' => \IqpBox\Services\SocialLoginService::connected((int)$this->signedIn()['id'])]),
                 default => JsonResponse::failure('Unknown action.', 400, [], ApiErrorCode::UNKNOWN_ACTION),
             };
         } catch (\IqpBox\Services\NeedsCodeException $e) {
@@ -82,6 +91,12 @@ final class AuthController
     private function login(): void
     {
         $session = $this->auth->login($_POST);
+        JsonResponse::success(['user' => $session->toArray(), 'phone' => $this->auth->phoneState($session->id), 'csrf_token' => csrfToken()]);
+    }
+
+    private function passkeyLogin(): void
+    {
+        $session = $this->auth->loginWithPasskey($_POST);
         JsonResponse::success(['user' => $session->toArray(), 'phone' => $this->auth->phoneState($session->id), 'csrf_token' => csrfToken()]);
     }
 

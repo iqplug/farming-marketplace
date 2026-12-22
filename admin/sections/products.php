@@ -72,7 +72,7 @@
                 <?php endif; ?>
                 <label class="btn btn-gray btn-sm" style="padding:2px 8px;font-size:13px;cursor:pointer;margin-top:3px;display:inline-block" id="plbl<?=$p['id']?>">📷 Photo
                   <input type="file" accept="image/jpeg,image/png,image/webp" style="display:none"
-                    onchange="iqpUploadPhoto(this, <?=$p['id']?>)"/>
+                    data-upload-photo="<?=(int)$p['id']?>"/>
                 </label>
               </div>
             </div>
@@ -114,7 +114,7 @@
                 <input type="text" name="badge" aria-label="Badge for product #<?= (int)$p['id'] ?>" placeholder="Badge…" value="<?=h($p['badge']??'')?>" style="background:#F3F5F1;border:1px solid #E2E6DF;border-radius:7px;color:#1B1D1A;padding:4px 7px;font-size:13px;width:80px"/>
                 <button class="btn btn-purple btn-sm">★</button>
               </form>
-              <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="delete_product"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><button class="btn btn-red btn-sm" onclick="return confirm('Delete this product?')">🗑</button></form>
+              <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="delete_product"/><input type="hidden" name="pid" value="<?=$p['id']?>"/><button class="btn btn-red btn-sm" data-confirm="Delete this product?">🗑</button></form>
             </div>
           </td>
         </tr>

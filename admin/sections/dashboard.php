@@ -46,16 +46,16 @@
       <div class="card" style="padding:20px"><h3 style="color:#1B1D1A;font-weight:700;margin-bottom:14px;font-size:15px">📦 Orders by Status</h3><?php if (!empty($chStatusData)): ?><canvas id="chStatus" height="150"></canvas><?php else: ?><p class="empty">No orders yet.</p><?php endif; ?></div>
     </div>
     <div class="card" style="padding:20px;margin-bottom:24px"><h3 style="color:#1B1D1A;font-weight:700;margin-bottom:14px;font-size:15px">🏆 Top 5 Products by Units Sold</h3><?php if (array_sum($chTopData ?? []) > 0): ?><canvas id="chTop" height="70"></canvas><?php else: ?><p class="empty">No products sold yet.</p><?php endif; ?></div>
-    <script>
-    window.addEventListener('load', function(){
-      if (typeof Chart === 'undefined') return;
-      Chart.defaults.color='#0D4D2C'; Chart.defaults.borderColor='rgba(22,101,52,.25)'; Chart.defaults.font.family='inherit';
-      var mk=function(id,cfg){var el=document.getElementById(id); if(el) new Chart(el,cfg);};
-      mk('chRevenue',{type:'line',data:{labels:<?= json_encode($chRevLabels ?: ['No data'], JSON_HEX_TAG | JSON_HEX_AMP) ?>,datasets:[{label:'Revenue',data:<?= json_encode($chRevData ?: [0], JSON_HEX_TAG | JSON_HEX_AMP) ?>,borderColor:'#12633A',backgroundColor:'rgba(18,99,58,.12)',fill:true,tension:.35,borderWidth:2,pointRadius:3}]},options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{callback:v=>'₦'+Number(v).toLocaleString()}}}}});
-      mk('chStatus',{type:'doughnut',data:{labels:<?= json_encode($chStatusLabels ?: ['No orders'], JSON_HEX_TAG | JSON_HEX_AMP) ?>,datasets:[{data:<?= json_encode($chStatusData ?: [1], JSON_HEX_TAG | JSON_HEX_AMP) ?>,backgroundColor:['#12633A','#1F5FA8','#7A5A00','#5B2C91','#C8341C','#1F5FA8','#C8341C'],borderWidth:0}]},options:{plugins:{legend:{position:'bottom',labels:{padding:12,font:{size:11}}}},cutout:'62%'}});
-      mk('chTop',{type:'bar',data:{labels:<?= json_encode($chTopLabels ?: ['No sales'], JSON_HEX_TAG | JSON_HEX_AMP) ?>,datasets:[{label:'Units sold',data:<?= json_encode($chTopData ?: [0], JSON_HEX_TAG | JSON_HEX_AMP) ?>,backgroundColor:'#12633A',borderRadius:6,barThickness:34}]},options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});
-    });
-    </script>
+    <?php // v15.13: chart data only (no inline script); assets/js/admin-ui.js draws the charts
+    $__charts = [
+      'chRevenue' => ['type' => 'line', 'data' => ['labels' => $chRevLabels ?: ['No data'], 'datasets' => [['label' => 'Revenue', 'data' => $chRevData ?: [0], 'borderColor' => '#12633A', 'backgroundColor' => 'rgba(18,99,58,.12)', 'fill' => true, 'tension' => .35, 'borderWidth' => 2, 'pointRadius' => 3]]],
+                      'options' => ['plugins' => ['legend' => ['display' => false]], 'scales' => ['y' => ['beginAtZero' => true, 'ticks' => ['naira' => true]]]]],
+      'chStatus' => ['type' => 'doughnut', 'data' => ['labels' => $chStatusLabels ?: ['No orders'], 'datasets' => [['data' => $chStatusData ?: [1], 'backgroundColor' => ['#12633A', '#1F5FA8', '#7A5A00', '#5B2C91', '#C8341C', '#1F5FA8', '#C8341C'], 'borderWidth' => 0]]],
+                     'options' => ['plugins' => ['legend' => ['position' => 'bottom', 'labels' => ['padding' => 12, 'font' => ['size' => 11]]]], 'cutout' => '62%']],
+      'chTop' => ['type' => 'bar', 'data' => ['labels' => $chTopLabels ?: ['No sales'], 'datasets' => [['label' => 'Units sold', 'data' => $chTopData ?: [0], 'backgroundColor' => '#12633A', 'borderRadius' => 6, 'barThickness' => 34]]],
+                  'options' => ['indexAxis' => 'y', 'plugins' => ['legend' => ['display' => false]], 'scales' => ['x' => ['beginAtZero' => true]]]],
+    ]; ?>
+    <script type="application/json" id="adm-charts"><?= json_encode($__charts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 
 
     <div class="card" style="padding:18px;margin-bottom:20px;background:#F3F5F1;border:1px solid #E2E6DF">

@@ -38,10 +38,8 @@ final class ImageOptimizer
         $newW = (int)max(1, round($width * $scale));
         $newH = (int)max(1, round($height * $scale));
 
-        if ($scale >= 1.0 && $type !== IMAGETYPE_JPEG) {
-            imagedestroy($src);
-            return true;
-        }
+        // v15.13: always save a fresh copy, even when the size is fine, so hidden photo data (GPS place, phone model,
+        // time) never stays in a picture that others can download.
 
         $dst = imagecreatetruecolor($newW, $newH);
         if ($type === IMAGETYPE_PNG) {

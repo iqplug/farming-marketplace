@@ -26,7 +26,7 @@
               <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="mark_enquiry_read"/><input type="hidden" name="eid" value="<?=$e['id']?>"/><button class="btn btn-blue btn-sm">Read</button></form>
               <?php endif; ?>
               <a href="mailto:<?=h($e['email'])?>?subject=Re: <?=urlencode($e['subject']??'Your Enquiry')?>" class="btn btn-green btn-sm">Reply</a>
-              <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="delete_enquiry"/><input type="hidden" name="eid" value="<?=$e['id']?>"/><button class="btn btn-red btn-sm" onclick="return confirm('Delete?')">🗑</button></form>
+              <form method="POST" style="margin:0"><?=csrfField()?><input type="hidden" name="act" value="delete_enquiry"/><input type="hidden" name="eid" value="<?=$e['id']?>"/><button class="btn btn-red btn-sm" data-confirm="Delete?">🗑</button></form>
             </div>
           </td>
         </tr>

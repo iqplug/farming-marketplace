@@ -148,3 +148,22 @@ html[data-nav-dir="back"]::view-transition-new(root){animation-name:vt-in-back}
 .cart-bump{animation:bump .6s var(--ease-spring) .55s}
 @keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.25) rotate(-6deg)}70%{transform:scale(.94)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion: reduce){.skel{animation:none}.cart-bump{animation:none}}
+
+/* v15.13 Quick sign-in: Face ID / fingerprint and the providers */
+.quick-signin{margin-top:16px}
+.or-line{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px;margin:4px 0 14px}
+.or-line::before,.or-line::after{content:"";flex:1;height:1px;background:var(--line)}
+.quick-btn{width:100%;gap:10px;background:rgba(255,255,255,.9);border:1.5px solid var(--edge);color:var(--ink);margin-bottom:10px}
+.quick-btn:hover{border-color:var(--green);box-shadow:0 6px 16px rgba(13,77,44,.1)}
+.qb-ic{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--field);font-weight:800;font-size:15px}
+.passkey-btn .qb-ic{background:linear-gradient(135deg,#12633A,#4FAE63);color:#fff;animation:pk-glow 2.6s ease-in-out infinite}
+@keyframes pk-glow{0%,100%{box-shadow:0 0 0 0 rgba(79,174,99,.0)}50%{box-shadow:0 0 0 6px rgba(79,174,99,.18)}}
+.social-grid{display:grid;grid-template-columns:repeat(var(--cols,1),1fr);gap:0 10px}
+.social-grid .quick-btn{font-size:14px;padding-left:10px;padding-right:10px}
+.quick-note{font-size:13px;color:var(--muted);text-align:center;margin:2px 0 0}
+.quick-note a{color:var(--green);font-weight:700}
+.quick-err{color:var(--pepper);font-size:14px;margin:-4px 0 10px}
+.pk-list{list-style:none;padding:0;margin:0 0 12px}
+.pk-list li,.pk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pk-list small{display:block;color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion: reduce){.passkey-btn .qb-ic{animation:none}}

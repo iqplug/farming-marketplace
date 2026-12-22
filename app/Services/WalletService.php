@@ -15,13 +15,18 @@ final class WalletService
     public static function credit(int $userId, float $amount, string $kind, string $reference, string $note = ''): bool
     {
         if ($amount <= 0) return false;
+        // v15.13: the ledger row and the balance change together or not at all
+        $pdo = \DB::conn(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();
         try {
-            \DB::run('INSERT INTO wallet_transactions (user_id,amount,kind,reference,note) VALUES (?,?,?,?,?)', [$userId, round($amount, 2), $kind, $reference, mb_substr($note, 0, 255) ?: null]);
-        } catch (\PDOException $e) {
-            if ((int)($e->errorInfo[1] ?? 0) === 1062) return false;
-            throw $e;
-        }
-        \DB::run('INSERT INTO user_wallets (user_id,balance,currency,status) VALUES (?,?,"NGN","active") ON DUPLICATE KEY UPDATE balance=balance+VALUES(balance), updated_at=NOW()', [$userId, round($amount, 2)]);
+            try {
+                \DB::run('INSERT INTO wallet_transactions (user_id,amount,kind,reference,note) VALUES (?,?,?,?,?)', [$userId, round($amount, 2), $kind, $reference, mb_substr($note, 0, 255) ?: null]);
+            } catch (\PDOException $e) {
+                if ((int)($e->errorInfo[1] ?? 0) === 1062) { if ($own) $pdo->rollBack(); return false; }
+                throw $e;
+            }
+            \DB::run('INSERT INTO user_wallets (user_id,balance,currency,status) VALUES (?,?,"NGN","active") ON DUPLICATE KEY UPDATE balance=balance+VALUES(balance), updated_at=NOW()', [$userId, round($amount, 2)]);
+            if ($own) $pdo->commit();
+        } catch (\Throwable $e) { if ($own && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
         return true;
     }
 

@@ -128,7 +128,23 @@ final class MarketplaceService
     public function checkout(int $userId, array $shipping, string $gateway = 'wallet'): array
     {
         // v15.3: a phone is optional for buyers (owner, 18 Dec 2026)
-        $result = $this->orders->createFromCart($userId, $shipping, $gateway);
+        // v15.13: one checkout per buyer at a time. A double tap waits for the first, then finds the cart empty,
+        // so it can never make a second order or hold the stock twice.
+        $lock = 'iqp_checkout_' . $userId;
+        if ((int)(\DB::fetch('SELECT GET_LOCK(?, 15) l', [$lock])['l'] ?? 0) !== 1) {
+            throw new \InvalidArgumentException('Your order is still being placed. Wait a moment, then look in My orders.');
+        }
+        try {
+            $result = $this->orders->createFromCart($userId, $shipping, $gateway);
+        } catch (\InvalidArgumentException $e) {
+            if ($e->getMessage() === 'Your cart is empty.') {
+                $recent = \DB::fetch("SELECT order_ref FROM orders WHERE buyer_id=? AND created_at > NOW() - INTERVAL 2 MINUTE ORDER BY id DESC LIMIT 1", [$userId]);
+                if ($recent) throw new \InvalidArgumentException('Your order ' . $recent['order_ref'] . ' was already placed. Look in My orders.');
+            }
+            throw $e;
+        } finally {
+            \DB::fetch('SELECT RELEASE_LOCK(?) r', [$lock]);
+        }
         \IqpBox\Services\LoggerService::get()->purchase((string)$result['order_ref'], [
             'order_id' => $result['order_id'],
             'buyer_id' => $userId,

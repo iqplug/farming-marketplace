@@ -23,7 +23,7 @@ $post = $editId ? \DB::fetch('SELECT * FROM blog_posts WHERE id = ?', [$editId])
       <div class="row"><button class="btn btn-green">Save</button> <a class="btn btn-outline" href="?section=blog">Cancel</a></div>
     </form>
     <?php if ($post): ?>
-    <form method="POST" onsubmit="return confirm('Delete this post?')" style="margin-top:12px">
+    <form method="POST" data-confirm="Delete this post?" style="margin-top:12px">
       <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>"><input type="hidden" name="act" value="blog_delete"><input type="hidden" name="blog_id" value="<?= (int)$post['id'] ?>">
       <button class="btn btn-danger btn-sm">Delete post</button>
     </form>

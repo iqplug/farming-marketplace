@@ -113,6 +113,22 @@ final class AuthService
         return ['channel' => $c['method'], 'to' => $c['to']];
     }
 
+    /** v15.13 A passkey (Face ID, fingerprint) proved the person: no password and no emailed code needed. */
+    public function loginWithPasskey(array $in): UserSession
+    {
+        $user = PasskeyService::login($in);
+        LoginThrottle::clearFailures((string)$user['email']);
+        return $this->finishLogin($user);
+    }
+
+    /** v15.13 Google, Facebook, Apple or TikTok proved the person (SocialLoginService checked the answer). */
+    public function loginWithSocial(array $user): UserSession
+    {
+        if (strtolower((string)$user['status']) !== 'active') throw new \DomainException('This account cannot sign in. Contact support.');
+        if (in_array($user['role'], ['admin', 'superadmin'], true)) throw new \DomainException('Admin accounts sign in with a password and a code.');
+        return $this->finishLogin($user);
+    }
+
     private function finishLogin(array $user): UserSession
     {
         $session = UserSession::fromRow($user);

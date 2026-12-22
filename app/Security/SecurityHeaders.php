@@ -59,12 +59,14 @@ final class SecurityHeaders
 
     /**
      * The marketplace and Farm World run no inline script, so injected script cannot run there (checkup F-04).
-     * The admin area and the older pages in pages/ still use inline scripts and onclick attributes, so they keep 'unsafe-inline'.
+     * Since v15.13 the admin area and pages/ run no inline script either.
      */
     private static function legacyInline(): bool
     {
         $script = (string)($_SERVER['SCRIPT_NAME'] ?? '');
-        return str_starts_with($script, '/admin/') || str_starts_with($script, '/pages/') || PHP_SAPI === 'cli';
+        // v15.13: the admin and pages/ no longer use inline scripts or onclick (assets/js/admin-ui.js), so only the
+        // command line keeps the old allowance.
+        return PHP_SAPI === 'cli';
     }
 
     private static function isHttps(): bool

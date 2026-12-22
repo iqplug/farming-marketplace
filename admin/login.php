@@ -119,7 +119,7 @@ $flashes = getFlash();
 <div class="shell">
   <div class="top">
     <img src="/assets/images/logo-160.webp" srcset="/assets/images/logo-160.webp 2x" alt="IQP Farms"
-         onerror="this.style.display='none'"/>
+         data-hide-broken/>
     <h1>IQP Farms Limited</h1>
     <p>Innovative Quality Productions · Admin</p>
   </div>
@@ -129,7 +129,7 @@ $flashes = getFlash();
     <?php endforeach; ?>
     <?php if($error): ?><div class="err">⚠️ <?=h($error)?></div><?php endif; ?>
 
-    <form method="POST" action="/admin/login.php" id="lf">
+    <form method="POST" action="/admin/login.php" id="lf" data-busy="Signing in…">
       <?=csrfField()?>
       <div class="field">
         <label for="email">Email Address</label>
@@ -145,7 +145,7 @@ $flashes = getFlash();
                  placeholder="••••••••"
                  required autocomplete="current-password"/>
           <button type="button" class="pw-eye"
-            onclick="var i=document.getElementById('pw');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'">👁</button>
+            data-toggle-pw="pw" aria-label="Show password">👁</button>
         </div>
       </div>
       <button type="submit" class="btn" id="sb">🔐 Sign In to Admin Panel</button>
@@ -153,11 +153,6 @@ $flashes = getFlash();
     <div class="sec">🔒 Session-protected · CSRF verified · Rate-limited</div>
   </div>
 </div>
-<script>
-document.getElementById('lf').addEventListener('submit',function(){
-  var b=document.getElementById('sb');
-  b.disabled=true;b.textContent='Signing in…';
-});
-</script>
+
 </body>
 </html>

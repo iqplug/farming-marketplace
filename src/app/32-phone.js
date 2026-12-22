@@ -159,7 +159,8 @@ const AccountPhone = () => {
                 if (data && data.success) { setMsg(data.message); setMode("verify"); } else setErr((data && data.message) || "Could not send a code."); } }, "Confirm number")),
         React.createElement("p", { style: { color: "var(--muted)", fontSize: 14, marginTop: 12 } }, "Your phone is optional. It is used for alerts and notifications, and for sign-in codes only if you choose text messages below."),
         React.createElement("hr", { style: { margin: "18px 0", border: 0, borderTop: "1px solid var(--line)" } }),
-        React.createElement(SignInSecurity, { smsOk: st.verified && st.sms_ready }));
+        React.createElement(SignInSecurity, { smsOk: st.verified && st.sms_ready }),
+        React.createElement(SignInOptions, null));
 };
 
 // ── v15.3 Dashboard → Account: how sign-in codes arrive, the authenticator app, remembered devices ──

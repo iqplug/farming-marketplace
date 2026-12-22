@@ -35,7 +35,7 @@ $badge = ['pending' => 'badge-gray', 'approved' => 'badge-green', 'declined' => 
               <input type="hidden" name="act" value="approval_decide"><input type="hidden" name="approval_id" value="<?= (int)$a['id'] ?>">
               <label class="sr-only" for="note<?= (int)$a['id'] ?>">Note</label>
               <input id="note<?= (int)$a['id'] ?>" name="note" placeholder="Note (needed to decline)" style="width:180px">
-              <button class="btn btn-green btn-sm" name="decision" value="approve" onclick="return confirm('Approve and carry this out now?')">Approve</button>
+              <button class="btn btn-green btn-sm" name="decision" value="approve" data-confirm="Approve and carry this out now?">Approve</button>
               <button class="btn btn-red btn-sm" name="decision" value="decline">Decline</button>
             </form>
           <?php elseif ($a['status'] === 'pending' && (int)$a['requested_by'] === (int)auth()['id']): ?>

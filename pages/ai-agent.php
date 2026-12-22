@@ -75,8 +75,6 @@ if (function_exists('dbTableExists') && dbTableExists('market_prices')) {
   </div>
 </main>
 <?php include dirname(__DIR__) . '/partials/floating_icons.php'; ?>
-<script>
-window.IQPMarketData = <?= json_encode($marketData, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT) ?>;
-</script>
+<script type="application/json" id="iqp-market-data"><?= json_encode($marketData, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT) ?></script>
 <script src="/assets/js/ai.js"></script>
 </body></html>

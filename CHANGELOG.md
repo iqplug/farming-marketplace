@@ -1,5 +1,18 @@
 # Changelog
 
+## v15.13 · Face ID and social sign-in; security checklist fixes (22 December 2026)
+
+- Sign in with Face ID, a fingerprint or the phone's screen lock (passkeys). Add it in Dashboard → Account; then
+  "Use Face ID or fingerprint" on the sign-in page. Works on iqpbox.com and rider.iqpbox.com. Admins keep password + code.
+- Continue with Google, Facebook, Apple or TikTok: each button appears once its keys are in .env (see .env.example).
+  Google and Apple join an existing account with the same confirmed email; Facebook and TikTok connect from Account.
+  Not yet tried against the providers' live services.
+- Security: a double tap on "Place order" can no longer make two orders; a wallet credit writes the ledger and the
+  balance together; a payout is changed only if nobody changed it a moment before; every uploaded photo is saved
+  again so hidden data (GPS place, phone model) is removed; the admin runs no inline script, so its
+  Content-Security-Policy no longer allows 'unsafe-inline' scripts.
+- Database: migration 050 (passkeys, social_logins).
+
 ## v15.12 · Glass look and motion on every press (22 December 2026)
 
 - Marketplace: frosted-glass header and bottom bar over a soft field of light; cards as clear panes with depth.
