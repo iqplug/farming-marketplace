@@ -23,7 +23,10 @@ body::before{content:"";position:fixed;inset:-10vmax;z-index:-1;pointer-events:n
     var(--mist)}
 
 /* Frosted glass surfaces */
-.glass,.site-hdr,.bottom-bar{background:var(--glass)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+:root{color-scheme:light only}
+.glass{background:var(--glass)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+/* header and bottom bar: nearly solid, so the logo, icons and labels stay clear (only a hint of glass) */
+.site-hdr,.bottom-bar{background:rgba(255,255,255,.95)!important;-webkit-backdrop-filter:saturate(140%) blur(6px);backdrop-filter:saturate(140%) blur(6px)}
 .site-hdr{border-bottom:1px solid var(--glass-line);box-shadow:0 1px 0 var(--glass-edge) inset}
 @media (max-width:768px){.bottom-bar{border-top:1px solid var(--glass-line)!important;box-shadow:0 -6px 24px rgba(13,77,44,.08)}}
 @supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
@@ -167,3 +170,49 @@ html[data-nav-dir="back"]::view-transition-new(root){animation-name:vt-in-back}
 .pk-list li,.pk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .pk-list small{display:block;color:var(--muted);font-size:13px}
 @media (prefers-reduced-motion: reduce){.passkey-btn .qb-ic{animation:none}}
+
+/* ── v15.14 Animation through every page ── */
+/* The field of light drifts slowly behind everything */
+body::before{animation:field-drift 38s ease-in-out infinite alternate}
+@keyframes field-drift{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-3vmax,2vmax,0) scale(1.06)}100%{transform:translate3d(2vmax,-1.5vmax,0) scale(1.03)}}
+
+/* Scroll reveal (02-motion.js adds .rv to what is below the screen, .rv-in when it arrives) */
+.rv{opacity:0;transform:translateY(26px) scale(.98)}
+.rv.rv-in{opacity:1;transform:none;transition:opacity .7s var(--ease-out) var(--rv-d,0ms),transform .8s var(--ease-out) var(--rv-d,0ms)}
+.pgrid > .rv{transform:translateY(30px) rotateX(8deg) scale(.96);transform-origin:50% 100%}
+
+/* Home: the headline arrives word by word */
+.hero-words .hw{display:inline-block;animation:hw-in .7s var(--ease-out) backwards;animation-delay:calc(var(--i) * 70ms + 120ms)}
+@keyframes hw-in{from{opacity:0;transform:translateY(.45em) rotateX(-40deg);filter:blur(4px)}}
+
+/* Home: the plantain sign as tinted glass, with a slow light sweep */
+.hero-sign{position:relative;overflow:hidden;isolation:isolate;
+  background:linear-gradient(140deg,rgba(246,205,72,.92),rgba(242,194,48,.86) 55%,rgba(233,178,30,.9));
+  -webkit-backdrop-filter:saturate(150%) blur(14px);backdrop-filter:saturate(150%) blur(14px);
+  border:1px solid rgba(255,255,255,.55);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 18px 40px rgba(199,154,22,.28);
+  animation:sign-in .8s var(--ease-out) backwards}
+.hero-sign::after{content:"";position:absolute;inset:-40% -60%;z-index:-1;pointer-events:none;
+  background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.38) 50%,transparent 58%);animation:sheen 7s ease-in-out 1.2s infinite}
+@keyframes sheen{0%{transform:translateX(-40%)}45%,100%{transform:translateX(40%)}}
+@keyframes sign-in{from{opacity:0;transform:perspective(1200px) rotateY(-8deg) translateX(-24px)}}
+
+/* Home: the price board as smoked glass; rows slide in */
+.price-board{position:relative;overflow:hidden;background:linear-gradient(160deg,rgba(22,34,26,.92),rgba(13,46,30,.88));
+  -webkit-backdrop-filter:saturate(140%) blur(14px);backdrop-filter:saturate(140%) blur(14px);
+  border:1px solid rgba(255,255,255,.08);box-shadow:0 18px 40px rgba(13,30,20,.28);animation:board-in .8s var(--ease-out) .12s backwards}
+.price-board::before{content:"";position:absolute;width:260px;height:260px;right:-80px;top:-90px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(242,194,48,.22),transparent 65%);animation:glow-float 9s ease-in-out infinite alternate}
+@keyframes board-in{from{opacity:0;transform:perspective(1200px) rotateY(8deg) translateX(24px)}}
+@keyframes glow-float{to{transform:translate(-40px,30px) scale(1.15)}}
+.pb-row{animation:row-in .5s var(--ease-out) backwards}
+.pb-row:nth-child(2){animation-delay:.47s}.pb-row:nth-child(3){animation-delay:.54s}.pb-row:nth-child(4){animation-delay:.61s}.pb-row:nth-child(5){animation-delay:.68s}.pb-row:nth-child(6){animation-delay:.75s}
+.pb-row:first-of-type{animation-delay:.4s}
+@keyframes row-in{from{opacity:0;transform:translateX(18px)}}
+
+/* Product tiles: picture zooms gently on hover; price chip pops */
+@media (hover:hover){.card-h img{transition:transform .6s var(--ease-out)}.card-h:hover img{transform:scale(1.06)}}
+
+@media (prefers-reduced-motion: reduce){
+  body::before,.hero-words .hw,.hero-sign,.hero-sign::after,.price-board,.price-board::before,.pb-row{animation:none}
+  .rv{opacity:1;transform:none}
+}

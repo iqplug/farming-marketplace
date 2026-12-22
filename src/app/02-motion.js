@@ -105,6 +105,59 @@ const Motion = (() => {
         setTimeout(() => ghost.remove(), 1200);
     }
 
+    // Things rise into view as you scroll: sections, cards, product tiles, headings. Only what is still below the
+    // screen waits; what is already on screen is never hidden. Grids arrive one tile after another.
+    const REVEAL = "#main section, #main .card, #main .pgrid > *, #main h2, #main .sc, #main table, #main .reveal";
+    let io = null;
+    function watch(root) {
+        if (!io) return;
+        (root.querySelectorAll ? root : document).querySelectorAll(REVEAL).forEach((el) => {
+            if (el.dataset.rv || el.closest(".auth-card, [role=dialog], .rv-skip")) return;
+            el.dataset.rv = "1";
+            const r = el.getBoundingClientRect();
+            if (r.top < window.innerHeight * 0.92) return;          // already on screen: leave it alone
+            const sib = el.parentElement ? Array.prototype.indexOf.call(el.parentElement.children, el) : 0;
+            el.style.setProperty("--rv-d", Math.min(sib % 8, 7) * 55 + "ms");
+            el.classList.add("rv");
+            io.observe(el);
+        });
+    }
+    function countUp(el) {
+        const txt = el.textContent || "", m = txt.match(/^([^0-9]*)([0-9][0-9,]*)(\.\d+)?(.*)$/);
+        if (!m || el.dataset.counted) return;
+        el.dataset.counted = "1";
+        const end = Number(m[2].replace(/,/g, "")), dec = m[3] ? m[3].length - 1 : 0;
+        if (!isFinite(end) || end < 10) return;
+        const t0 = performance.now(), dur = 900;
+        const step = (t) => {
+            const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+            if (el.textContent !== txt && k > 0 && !el.dataset.counting) return;   // React changed it: stop
+            el.dataset.counting = "1";
+            el.textContent = m[1] + (end * e).toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (m[4] || "");
+            if (k < 1) requestAnimationFrame(step); else { el.textContent = txt; delete el.dataset.counting; }
+        };
+        requestAnimationFrame(step);
+    }
+    if (typeof window !== "undefined" && "IntersectionObserver" in window && !reduce()) {
+        io = new IntersectionObserver((entries) => entries.forEach((en) => {
+            if (!en.isIntersecting) return;
+            const el = en.target;
+            el.classList.add("rv-in");
+            io.unobserve(el);
+            el.querySelectorAll && el.querySelectorAll(".sv, .count-up").forEach(countUp);
+            setTimeout(() => { el.classList.remove("rv", "rv-in"); el.style.removeProperty("--rv-d"); }, 1100);
+        }), { rootMargin: "0px 0px -6% 0px", threshold: 0.08 });
+        const start = () => {
+            const main = document.getElementById("main");
+            if (!main) return setTimeout(start, 300);
+            watch(main);
+            let queued = false;
+            new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; watch(main); }); })
+                .observe(main, { childList: true, subtree: true });
+        };
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+    }
+
     return { navigate, reduce, flyToCart };
 })();
 window.IQPMotion = Motion;

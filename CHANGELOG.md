@@ -1,5 +1,15 @@
 # Changelog
 
+## v15.14 · Animation on every page; clearer header and bottom bar (22 December 2026)
+
+- Home: the headline arrives word by word; the plantain sign is tinted glass with a slow light sweep; the price board
+  is smoked glass and its rows slide in; the background light drifts slowly.
+- Every page: sections, cards, product tiles and tables rise into view as you scroll (tiles one after another), and
+  figures count up when they appear. Nothing already on screen is hidden.
+- Header and bottom bar are nearly solid white again (only a hint of glass), so the logo, icons and labels stay clear.
+- The site tells browsers it is light-only, so automatic dark modes leave its colours alone.
+- Home headline punctuation fixed ("Fresh from the farm, paid through escrow.").
+
 ## v15.13 · Face ID and social sign-in; security checklist fixes (22 December 2026)
 
 - Sign in with Face ID, a fingerprint or the phone's screen lock (passkeys). Add it in Dashboard → Account; then
