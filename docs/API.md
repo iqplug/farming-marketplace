@@ -166,8 +166,13 @@ it is shown once and stored only as a SHA-256 hash. Send it in the `X-API-Key` h
 | `GET /api/v1/partner.php?resource=products[&limit=100&offset=0&category=<slug>&updated_since=2026-12-01]` | live listings: `id, name, price, currency, unit, stock, category, updated_at, url` |
 | `GET /api/v1/partner.php?resource=prices` | checked market prices (never estimates): `product, price, currency, unit, confidence, basis, region, source, source_url, source_date` |
 
-Errors: 401 missing or revoked key, 403 the key may not read that resource, 429 over the hourly limit.
-No buyer, seller contact or order data is available through this API.
+| `GET /api/v1/partner.php?resource=business&topic=orders[&period=today\|week\|month]` | v15.15, `business` scope only (the owner's IQP voice assistant): `{count, value_ngn, pending}`: paid orders placed in the period, their total, and paid orders not yet delivered/cancelled (all time) |
+| `GET /api/v1/partner.php?resource=business&topic=rider-jobs` | `{open, accepted, picked_up, delivered_today}` |
+| `GET /api/v1/partner.php?resource=business&topic=payouts[&period=…]` | `{count, total_ngn}`: seller and rider payouts paid in the period |
+| `GET /api/v1/partner.php?resource=business&topic=disputes` | `{pending}`: disputes open or in review |
+
+Errors: 401 missing or revoked key, 403 the key may not read that resource, 429 over the hourly limit, 400 a bad `topic` or `period`.
+No buyer, seller contact or order data is available through this API; `business` returns whole-number totals only.
 
 ## v14 endpoints
 - `GET /api/weather.php?action=cities` and `GET /api/weather.php?city=<id or slug>`: 7-day forecast (Open-Meteo) with farm reminders, cached 3 hours.

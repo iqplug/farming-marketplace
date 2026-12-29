@@ -27,4 +27,39 @@ return [
         foreach (PA::prices() as $p) t_assert($p['confidence'] !== 'estimate', json_encode($p));
         t_assert(true, 'ok');
     },
+    'business totals: needs its own scope, counts only, no personal data' => function () {
+        $i = t_db_reset_fixture();
+        [$id, $key] = PA::createKey('IQP assistant test', ['business'], 1);
+        t_equal(PA::auth($key)['scopes'] ?? [], ['business'], 'business scope kept');
+        [, $plain] = PA::createKey('Products only', ['products'], 1);
+        t_assert(!in_array('business', PA::auth($plain)['scopes'], true), 'products key cannot read business');
+        // a paid order today, an unpaid one (not counted), and a paid delivered one (not pending)
+        $ref = 't-biz-' . bin2hex(random_bytes(3));
+        $paid = (int)\DB::insert('INSERT INTO orders (order_ref,buyer_id,total,status,payment_status) VALUES (?,?,?,?,?)', [$ref . 'a', $i['buyer'], 12500, 'processing', 'paid']);
+        \DB::insert('INSERT INTO orders (order_ref,buyer_id,total,status,payment_status) VALUES (?,?,?,?,?)', [$ref . 'b', $i['buyer'], 99999, 'pending', 'unpaid']);
+        \DB::insert('INSERT INTO orders (order_ref,buyer_id,total,status,payment_status) VALUES (?,?,?,?,?)', [$ref . 'c', $i['buyer'], 7500, 'delivered', 'paid']);
+        $before = PA::business('orders', 'today');
+        foreach (['count', 'value_ngn', 'pending'] as $k) t_assert(is_int($before[$k]), "$k is a whole number");
+        \DB::insert('INSERT INTO orders (order_ref,buyer_id,total,status,payment_status) VALUES (?,?,?,?,?)', [$ref . 'd', $i['buyer'], 1000, 'shipped', 'paid']);
+        $after = PA::business('orders', 'today');
+        t_equal([$after['count'] - $before['count'], $after['value_ngn'] - $before['value_ngn'], $after['pending'] - $before['pending']], [1, 1000, 1], 'a new paid order counts');
+        t_assert(PA::business('orders', 'month')['count'] >= $after['count'], 'month includes today');
+        // rider jobs, payouts, disputes: whole numbers only
+        $j = PA::business('rider-jobs', 'today');
+        t_equal(array_keys($j), ['open', 'accepted', 'picked_up', 'delivered_today'], 'rider job fields');
+        $p = PA::business('payouts', 'week');
+        t_equal(array_keys($p), ['count', 'total_ngn'], 'payout fields');
+        $d = PA::business('disputes', 'today');
+        t_equal(array_keys($d), ['pending'], 'dispute fields');
+        foreach ([$j, $p, $d] as $r) foreach ($r as $k => $v) t_assert(is_int($v), "$k is a whole number");
+        // nothing personal in any reply
+        $all = json_encode([$after, $j, $p, $d]);
+        foreach (['Bola', 'test.local', 'account_number', 'phone', $ref] as $bad) t_assert(!str_contains($all, $bad), 'no ' . $bad);
+        // bad input
+        foreach ([['orders', 'year'], ['users', 'today']] as [$t, $per]) {
+            try { PA::business($t, $per); t_assert(false, "$t/$per should fail"); } catch (\DomainException $e) { t_assert(true, 'ok'); }
+        }
+        \DB::run('DELETE FROM orders WHERE order_ref LIKE ?', [$ref . '%']);
+        PA::revoke($id, 1);
+    },
 ];
