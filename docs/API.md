@@ -170,9 +170,11 @@ it is shown once and stored only as a SHA-256 hash. Send it in the `X-API-Key` h
 | `GET /api/v1/partner.php?resource=business&topic=rider-jobs` | `{open, accepted, picked_up, delivered_today}` |
 | `GET /api/v1/partner.php?resource=business&topic=payouts[&period=…]` | `{count, total_ngn}`: seller and rider payouts paid in the period |
 | `GET /api/v1/partner.php?resource=business&topic=disputes` | `{pending}`: disputes open or in review |
+| `GET /api/v1/partner.php?resource=business&topic=top-products[&period=…]` | v15.16: `{top: [{name, qty, value_ngn}], slow: [{name, stock, days_listed}]}`: the five best sellers by paid value in the period, and up to five live listings in stock with no paid sale in the period |
+| `GET /api/v1/partner.php?resource=support[&limit=20]` | v15.16, `support` scope only (the owner's IQP assistant): open and in-review disputes, newest first: `{id, order_ref, category, subject, description, status, opened_at, opened_by: {role, first_name}, against: {role, first_name}, order_total_ngn, items: [{name, qty}]}`. No emails, phones, addresses, surnames or account details |
 
 Errors: 401 missing or revoked key, 403 the key may not read that resource, 429 over the hourly limit, 400 a bad `topic` or `period`.
-No buyer, seller contact or order data is available through this API; `business` returns whole-number totals only.
+No buyer or seller contact data is available through this API. `business` returns totals and product names only; `support` returns open disputes with first names only, for the owner's assistant.
 
 ## v14 endpoints
 - `GET /api/weather.php?action=cities` and `GET /api/weather.php?city=<id or slug>`: 7-day forecast (Open-Meteo) with farm reminders, cached 3 hours.

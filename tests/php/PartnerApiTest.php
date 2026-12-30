@@ -62,4 +62,50 @@ return [
         \DB::run('DELETE FROM orders WHERE order_ref LIKE ?', [$ref . '%']);
         PA::revoke($id, 1);
     },
+    'business top products: best and slow sellers, names and totals only' => function () {
+        $i = t_db_reset_fixture();
+        $ref = 't-top-' . bin2hex(random_bytes(3));
+        [$sold, $other] = [$i['products']['sellerA'][0], $i['products']['sellerB'][1]];
+        $o = (int)\DB::insert('INSERT INTO orders (order_ref,buyer_id,total,status,payment_status) VALUES (?,?,?,?,?)', [$ref, $i['buyer'], 4550, 'processing', 'paid']);
+        \DB::insert('INSERT INTO order_items (order_id,product_id,seller_id,product_name,price,qty,subtotal) VALUES (?,?,?,?,?,?,?)', [$o, $sold, $i['sellerA'], 'Test sellerA item 0', 650, 7, 4550]);
+        $u = (int)\DB::insert('INSERT INTO orders (order_ref,buyer_id,total,status,payment_status) VALUES (?,?,?,?,?)', [$ref . 'u', $i['buyer'], 900, 'pending', 'unpaid']);
+        \DB::insert('INSERT INTO order_items (order_id,product_id,seller_id,product_name,price,qty,subtotal) VALUES (?,?,?,?,?,?,?)', [$u, $other, $i['sellerB'], 'Test sellerB item 1', 900, 1, 900]);
+        $t = PA::business('top-products', 'week');
+        t_equal(array_keys($t), ['top', 'slow'], 'top-products fields');
+        $hit = array_values(array_filter($t['top'], fn($r) => $r['name'] === 'Test sellerA item 0'))[0] ?? null;
+        t_assert($hit && $hit['qty'] >= 7 && $hit['value_ngn'] >= 4550, 'paid sale counted: ' . json_encode($hit));
+        foreach ($t['top'] as $r) t_equal(array_keys($r), ['name', 'qty', 'value_ngn'], 'top row fields');
+        foreach ($t['slow'] as $r) t_equal(array_keys($r), ['name', 'stock', 'days_listed'], 'slow row fields');
+        t_assert(!in_array('Test sellerA item 0', array_column($t['slow'], 'name'), true), 'a product that sold is not slow');
+        t_assert(count($t['top']) <= 5 && count($t['slow']) <= 5, 'five at most');
+        $all = json_encode($t);
+        foreach (['Bola', 'Amaka', 'test.local', $ref] as $bad) t_assert(!str_contains($all, $bad), 'no ' . $bad);
+        \DB::run('DELETE FROM orders WHERE order_ref LIKE ?', [$ref . '%']);
+    },
+    'support scope: open dispute details with first names only, no contacts' => function () {
+        $i = t_db_reset_fixture();
+        [$id, $key] = PA::createKey('IQP assistant support test', ['support'], 1);
+        t_equal(PA::auth($key)['scopes'] ?? [], ['support'], 'support scope kept');
+        $ref = 't-dsp-' . bin2hex(random_bytes(3));
+        $o = (int)\DB::insert('INSERT INTO orders (order_ref,buyer_id,total,status,payment_status,shipping_phone,shipping_addr) VALUES (?,?,?,?,?,?,?)',
+            [$ref, $i['buyer'], 6500, 'shipped', 'paid', '08031234567', '12 Secret Close']);
+        \DB::insert('INSERT INTO order_items (order_id,product_id,seller_id,product_name,price,qty,subtotal) VALUES (?,?,?,?,?,?,?)', [$o, $i['products']['sellerA'][0], $i['sellerA'], 'Test sellerA item 0', 650, 10, 6500]);
+        $open = (int)\DB::insert('INSERT INTO disputes (order_id,opened_by,against_user_id,category,subject,description,status) VALUES (?,?,?,?,?,?,?)',
+            [$o, $i['buyer'], $i['sellerA'], 'not_received', 'Tomatoes never came', 'Paid on Monday, nothing yet.', 'open']);
+        $done = (int)\DB::insert('INSERT INTO disputes (order_id,opened_by,against_user_id,category,subject,status) VALUES (?,?,?,?,?,?)',
+            [$o, $i['buyer'], $i['sellerA'], 'other', 'Old one', 'resolved']);
+        $list = PA::openDisputes();
+        $d = array_values(array_filter($list, fn($r) => $r['id'] === $open))[0] ?? null;
+        t_assert($d !== null, 'open dispute listed');
+        t_assert(!in_array($done, array_column($list, 'id'), true), 'resolved dispute left out');
+        t_equal(array_keys($d), ['id', 'order_ref', 'category', 'subject', 'description', 'status', 'opened_at', 'opened_by', 'against', 'order_total_ngn', 'items'], 'dispute fields');
+        t_equal($d['opened_by'], ['role' => 'buyer', 'first_name' => 'Bola'], 'buyer first name only');
+        t_equal($d['against'], ['role' => 'seller', 'first_name' => 'Amaka'], 'seller first name only');
+        t_equal($d['items'], [['name' => 'Test sellerA item 0', 'qty' => 10]], 'items');
+        t_equal([$d['order_ref'], $d['order_total_ngn'], $d['subject']], [$ref, 6500, 'Tomatoes never came'], 'order and report');
+        $all = json_encode($list);
+        foreach (['Buyer', 'SellerA', 'test.local', '0803', 'Secret Close'] as $bad) t_assert(!str_contains($all, $bad), 'no ' . $bad);
+        \DB::run('DELETE FROM orders WHERE order_ref LIKE ?', [$ref . '%']);
+        PA::revoke($id, 1);
+    },
 ];
