@@ -17,6 +17,11 @@ with sync_playwright() as p:
     t0 = time.time(); pg.goto(B + '/world/?hour=11&notour#lagos'); pg.wait_for_function(READY, timeout=300000); pg.wait_for_timeout(12000)   # the freeze came just after the loading screen
     longest = max(pg.evaluate('window.__lt') or [0])
     check('no single freeze over 3 s while the city builds (was about 6 s)', longest < 3000, f'longest task {longest:.0f} ms')
+    big = b.new_page(viewport={'width': 1280, 'height': 632})   # v15.21: Ibadan has ~13,700 real buildings: it froze for 5 s
+    big.add_init_script("window.__lt=[];new PerformanceObserver(l=>{for(const e of l.getEntries())window.__lt.push(e.duration)}).observe({type:'longtask',buffered:true});")
+    big.goto(B + '/world/?hour=11&notour#ibadan'); big.wait_for_function(READY, timeout=300000); big.wait_for_timeout(8000)
+    worst = max(big.evaluate('window.__lt') or [0]); big.close()
+    check('Ibadan (13,700 buildings) has no freeze over 3.5 s (was 5.2 s)', worst < 3500, f'longest task {worst:.0f} ms')
     pg.evaluate("document.getElementById('menu').hidden = false")
     m = pg.evaluate("""() => { const m = document.getElementById('menu'), r = m.getBoundingClientRect();
         return { sh: m.scrollHeight, ch: m.clientHeight, bottom: r.bottom, vh: innerHeight, ov: getComputedStyle(m).overflowY }; }""")
