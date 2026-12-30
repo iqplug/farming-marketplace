@@ -540,6 +540,7 @@ function grandMarket(W, GM, c) {
   const roofs = inst(unitBox, std({ roughness: 0.55, metalness: 0.35 }), sheds.length * 2), posts = inst(unitCyl, std({ color: 0x5a5148, metalness: 0.4 }), nPost);
   let iS = 0, iP = 0, iR = 0, iQ = 0;
   const ZINC = (LOOKOF(c).roofs) || [0x7b4a33, 0x8a5a3c, 0x77797a, 0x8a8c8d, 0x6e4330];
+  const slots = [];   // v15.18: stall number -> where it stands (numbers follow this build order; the server uses the same count)
   sheds.forEach((sh, k) => {
     const cx = (sh.x0 + sh.x1) / 2, zc = sh.zc, SH = sh.x1 - sh.x0, PER = sh.per, pad = (SH - PER * 6) / 2;
     put(backs, k, cx, 1.3, zc, SH, 2.6, 0.25);
@@ -549,6 +550,7 @@ function grandMarket(W, GM, c) {
       put(val, iS, x, 2.75, zc + side * 4.05, 5.7, 0.5, 0.06, 0, AWN[(k + i * 3 + (side > 0 ? 5 : 0)) % AWN.length]);
       put(crates, iS, x - 1.9, 0.25, zc + side * 3.25, 0.8, 0.5, 0.6, r() * 0.5);
       for (let q = 0; q < 4; q++) put(piles, iP++, x - 1.8 + q * 1.2, 1.13, z, 0.42, 0.26, 0.42, 0, cols2[q % cols2.length]);
+      slots.push({ x, zc, side, front: { x, z: zc + side * 5.3 } });
       iS++;
     }
     // gabled corrugated roof over both rows (eaves 3.2 m, ridge 4.6 m)
@@ -560,12 +562,112 @@ function grandMarket(W, GM, c) {
   for (const m of [counters, backs, val, piles, crates, roofs, posts]) { m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; W.add(m); }
   // entrance arch on the south side, with an honest sign
   const gm = std({ color: 0x5b3a1a, map: T.wood() }); for (const x of [-8, 8]) W.add(cyl(0.5, 9.5, gm, x, 0, GM.z1 + 1)); W.add(box(18, 1, 1.3, gm, 0, 9.5, GM.z1 + 1));
-  const gs = T.sign(c.name + ' Grand Market', nSt.toLocaleString() + ' stalls · scenery; sellers\u2019 stalls are in the squares', 3); B.texs.push(gs);
+  const G = c.grand && +c.grand.slots === nSt ? c.grand : null;   // v15.18: open to sellers (the server's count matches this layout)
+  const taken = G ? G.stalls.filter((st) => +st.slot < nSt) : [];
+  const gs = T.sign(c.name + ' Grand Market', G ? nSt.toLocaleString() + ' stalls · ' + taken.length.toLocaleString() + ' with sellers · open stalls can be claimed'
+    : nSt.toLocaleString() + ' stalls · scenery; sellers\u2019 stalls are in the squares', 3); B.texs.push(gs);
   const gsm = new THREE.MeshBasicMaterial({ map: gs, transparent: true }); B.mats.push(gsm);
   const gp = new THREE.Mesh(geo(new THREE.PlaneGeometry(14, 4.4)), gsm); gp.position.set(0, 12.1, GM.z1 + 1.05); W.add(gp); const gp2 = gp.clone(); gp2.rotation.y = Math.PI; gp2.position.z = GM.z1 + 0.95; W.add(gp2);
   S.solids.push({ cx: -8, cz: GM.z1 + 1, r: 0.55 }, { cx: 8, cz: GM.z1 + 1, r: 0.55 });
   B.grandStalls = sheds.map((sh) => sh);   // for tests: shed footprints
   B.grandCount = nSt;
+  B.grandSlots = slots;
+  grandGate(W, GM, c);
+  B.grandSellers = G ? grandSellers(W, G, slots, taken, piles, val) : null;   // (B.grand is the market's outline)
+}
+
+/* ───────────── v15.18 sellers in the Grand Market ─────────────
+   Claimed stalls get the seller's name board, their awning and produce in their colours, and cards for their newest
+   four products on the counter. One tap target moves to the stall you are standing at (like the doors in homes.js), so
+   a thousand stalls cost one pickable; an "Open stall · tap to claim" label shows on a free stall you are near. */
+function grandSellers(W, G, slots, taken, piles, val) {
+  const bySlot = new Map(taken.map((st) => [+st.slot, st])), cards = [];
+  for (const st of taken) {
+    const at = slots[+st.slot]; if (!at) continue;
+    const { x, zc, side } = at, theme = +st.theme || 0, first = (st.products && st.products[0]) || {};
+    const cols = B.produceColors(st.featured_name || first.name || '', +st.id);
+    for (let q = 0; q < 4; q++) piles.setColorAt(+st.slot * 4 + q, COL.set(cols[q % cols.length]));
+    val.setColorAt(+st.slot, COL.set(T.themeColor(theme)));
+    // name board hanging at the front of the awning, readable from the aisle
+    const sg = T.sign(st.title, st.tagline || (st.seller_name ? 'by ' + String(st.seller_name).split(' ')[0] : ''), theme); B.texs.push(sg);
+    const sm = new THREE.MeshBasicMaterial({ map: sg, transparent: true, side: THREE.DoubleSide }); B.mats.push(sm);
+    const board = new THREE.Mesh(geo(new THREE.PlaneGeometry(4.2, 1.31)), sm); board.position.set(x, 3.75, zc + side * 4.55); board.rotation.y = side > 0 ? 0 : Math.PI; W.add(board);
+    // the seller's real products, newest first, on the counter
+    (st.products || []).slice(0, 4).forEach((pr, q) => {
+      const card = productCard(pr); card.position.set(x - 1.95 + q * 1.3, 1.95, zc + side * 2.75); card.visible = false; W.add(card); cards.push(card);
+    });
+  }
+  piles.instanceColor.needsUpdate = true; if (val.instanceColor) val.instanceColor.needsUpdate = true;
+  // one tap target and one "open stall" label, moved to the stall you are at
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(5.8, 3.4, 3.6), new THREE.MeshBasicMaterial({ visible: false })); B.geos.push(hit.geometry); B.mats.push(hit.material);
+  hit.position.set(0, -50, 0); hit.userData.pick = { type: 'stall', marketId: +G.id, slot: -1, data: null, name: 'Open stall' }; hit.userData.wp = { x: 1e6, z: 1e6, cx: 1e6, cz: 1e6 };
+  W.add(hit); S.pickables.push(hit);
+  const open = T.labelSprite('Open stall', 'Sellers: tap to claim it', 0.5, { bg: 'rgba(20,83,45,.92)' }); open.visible = false; W.add(open);
+  return { G, bySlot, hit, open, cards, slots };
+}
+function productCard(pr) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 300; const g = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; B.texs.push(t);
+  const draw = (img) => {
+    g.clearRect(0, 0, 256, 300); g.fillStyle = 'rgba(255,253,245,.97)'; g.beginPath(); g.roundRect(4, 4, 248, 292, 18); g.fill();
+    if (img) { const k = Math.max(232 / img.width, 170 / img.height), w = img.width * k, h = img.height * k; g.save(); g.beginPath(); g.roundRect(12, 12, 232, 170, 12); g.clip(); g.drawImage(img, 128 - w / 2, 97 - h / 2, w, h); g.restore(); }
+    else { const cols = B.produceColors(pr.name, pr.id); cols.forEach((col, i) => { g.fillStyle = '#' + new THREE.Color(col).getHexString(); g.beginPath(); g.arc(70 + i * 58, 100, 34, 0, 7); g.fill(); }); }
+    g.fillStyle = '#14301f'; g.font = '700 26px system-ui'; let n = String(pr.name || ''); while (g.measureText(n).width > 228 && n.length > 3) n = n.slice(0, -2); g.fillText(n === pr.name ? n : n + '…', 14, 222);
+    g.fillStyle = '#b45309'; g.font = '800 30px system-ui'; g.fillText(FW.money(pr.price) + (pr.unit ? ' / ' + pr.unit : ''), 14, 268);
+    t.needsUpdate = true; };
+  draw(null);
+  if (pr.image_path) { const im = new Image(); im.onload = () => draw(im); im.src = FW.siteImg(pr.image_path); }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true })); B.mats.push(sp.material); sp.scale.set(1.15, 1.35, 1);
+  return sp;
+}
+/** Called every 15 frames: moves the tap target and the "open stall" label to the stall you are at; shows product cards near you. */
+B.grandUpdate = () => {
+  const R = B.grandSellers; if (!R) return;
+  const me = S.me, far = { x: 1e6, z: 1e6, cx: 1e6, cz: 1e6 };
+  if (FW.drive && FW.drive.on) { R.hit.userData.wp = far; R.open.visible = false; return; }
+  let best = -1, bd = 4.2;
+  if (B.inGrand && B.inGrand(me.x, me.z, 4)) R.slots.forEach((q, i) => { const d = Math.hypot(q.front.x - me.x, q.front.z - me.z); if (d < bd) { bd = d; best = i; } });
+  for (const cd of R.cards) cd.visible = Math.hypot(cd.position.x - me.x, cd.position.z - me.z) < 30;
+  if (best < 0) { R.hit.position.set(0, -50, 0); R.hit.userData.wp = far; R.open.visible = false; return; }
+  const q = R.slots[best], st = R.bySlot.get(best) || null;
+  R.hit.position.set(q.x, 1.7, q.zc + q.side * 2.6);
+  R.hit.userData.wp = { x: q.front.x, z: q.front.z, cx: q.x, cz: q.zc };
+  Object.assign(R.hit.userData.pick, { slot: best, data: st, name: st ? st.title : 'Open stall', at: q.front });
+  R.open.visible = !st; if (!st) R.open.position.set(q.x, 3.35, q.zc + q.side * 4.3);
+};
+B.grandStallPos = (slot) => { const q = B.grandSlots && B.grandSlots[+slot]; return q ? { x: q.front.x, z: q.front.z } : null; };
+
+/* ───────────── v15.18 at the Grand Market gate: today's prices and a ticker of real sales in this city ───────────── */
+function grandGate(W, GM, c) {
+  // prices board (checked prices from IQP's price records, the same ones the Farm Operations agent watches)
+  const pc = document.createElement('canvas'); pc.width = 640; pc.height = 760; const g = pc.getContext('2d'), pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; B.texs.push(pt);
+  g.fillStyle = '#10261a'; g.fillRect(0, 0, 640, 760); g.strokeStyle = '#d9a93f'; g.lineWidth = 8; g.strokeRect(8, 8, 624, 744);
+  g.fillStyle = '#f0c766'; g.font = '800 46px system-ui'; g.fillText('Today\u2019s market prices', 32, 72);
+  const rows = (c.prices || []).slice(0, 10);
+  g.font = '600 30px system-ui';
+  if (!rows.length) { g.fillStyle = '#f3ebd3'; g.fillText('Prices show here once IQP', 32, 150); g.fillText('has checked them.', 32, 190); }
+  rows.forEach((r, i) => { const y = 136 + i * 58;
+    g.fillStyle = i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.08)'; g.fillRect(22, y - 38, 596, 54);
+    g.fillStyle = '#f3ebd3'; let n = String(r.name); while (g.measureText(n).width > 300 && n.length > 3) n = n.slice(0, -2); g.fillText(n, 34, y);
+    g.fillStyle = '#7cd992'; g.textAlign = 'right'; g.fillText(FW.money(r.price) + (r.unit ? ' / ' + r.unit : ''), 606, y); g.textAlign = 'left'; });
+  g.fillStyle = 'rgba(243,235,211,.6)'; g.font = '500 22px system-ui'; g.fillText('Checked prices from IQP price records. Sources and dates in 📊 Prices.', 32, 730);
+  pt.needsUpdate = true;
+  const pm = new THREE.MeshBasicMaterial({ map: pt }); B.mats.push(pm);
+  const board = new THREE.Mesh(geo(new THREE.PlaneGeometry(5.6, 6.65)), pm); board.position.set(-17, 5.2, GM.z1 + 4); W.add(board);
+  const gm = std({ color: 0x3a2a14, map: T.wood() }); W.add(box(6.2, 7.3, 0.3, gm, -17, 1.55, GM.z1 + 3.8)); W.add(cyl(0.18, 1.6, gm, -19.6, 0, GM.z1 + 3.8)); W.add(cyl(0.18, 1.6, gm, -14.4, 0, GM.z1 + 3.8));
+  S.solids.push({ x0: -20, x1: -14, z0: GM.z1 + 3.4, z1: GM.z1 + 4.2 });
+  // the sales ticker under the gate sign: real paid orders at stalls in this city (buyers are never named)
+  const tc = document.createElement('canvas'); tc.width = 1024; tc.height = 96; const tg = tc.getContext('2d'), tt = new THREE.CanvasTexture(tc); tt.colorSpace = THREE.SRGBColorSpace; B.texs.push(tt);
+  const tm = new THREE.MeshBasicMaterial({ map: tt }); B.mats.push(tm);
+  const strip = new THREE.Mesh(geo(new THREE.PlaneGeometry(15, 1.4)), tm); strip.position.set(0, 8.3, GM.z1 + 1.7); W.add(strip);
+  const line = (s) => '🛒 ' + s.qty + ' ' + (s.unit || '') + ' ' + s.product_name + ' · ' + s.stall + ', ' + s.market;
+  const T2 = (B.ticker = { items: (c.sales || []).slice(0, 12).map(line), x: 0, last: 0 });
+  T2.push = (s) => { const l = line(s); if (T2.items.includes(l)) return; T2.items.unshift(l); T2.items = T2.items.slice(0, 12); };
+  B.anim.push((t) => {
+    if (t - T2.last < 0.05) return; T2.last = t;
+    const text = T2.items.length ? T2.items.join('      ') + '      ' : 'Real sales in ' + c.name + ' show here as they happen.      ';
+    tg.fillStyle = '#050b07'; tg.fillRect(0, 0, 1024, 96); tg.font = '700 46px ui-monospace, monospace'; tg.fillStyle = '#7cd992';
+    const w = tg.measureText(text).width; T2.x = (T2.x + 3) % Math.max(w, 1); tg.fillText(text, -T2.x, 64); tg.fillText(text, w - T2.x, 64);
+    tt.needsUpdate = true; });
 }
 
 /* ───────────── v15.6 ~100 roadside billboards per city (one instanced set) ─────────────
