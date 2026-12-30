@@ -1,5 +1,11 @@
 # Changelog
 
+## v15.21 · Farm World no longer freezes while a big city opens (30 December 2026)
+
+- The city's 3D shaders are compiled in the background before its first frame, with "Getting the city ready…" on
+  screen. Compiling them all on that frame froze big cities (Chrome's "Page Unresponsive" in Ibadan, owner's
+  report): the longest freeze in Ibadan went from 5.2 s to 2.1 s in testing. Script version 26.
+
 ## v15.20 · Farm World starts faster; the menu scrolls; migrations run every statement (30 December 2026)
 
 - **Menu:** on short phone screens the Farm World menu scrolls, so "Back to the marketplace" can always be reached.

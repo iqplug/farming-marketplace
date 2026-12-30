@@ -81,6 +81,13 @@ function disposeAvatar(g) { scene.remove(g); g.traverse((o) => { if (o.material 
 /** world/tiles/index.json lists the towns that have an OpenStreetMap tile (scripts/world/fetch_osm.py); no 404s for the rest. */
 let tileIx = null; const tileIndex = () => (tileIx = tileIx || fetch(FW.BASE + 'world/tiles/index.json', { cache: 'no-cache' }).then((x) => (x.ok ? x.json() : [])).then((j) => (Array.isArray(j) ? j : j.tiles || [])).catch(() => []));
 FW.loadCity = (...a) => loadCity(...a);   // v15.2: used by homes (after signing in) and tests
+async function warmShaders() {
+  if (!renderer.compileAsync) return;
+  const was = $('where') && $('where').innerHTML; if ($('where')) $('where').innerHTML = '<b>Getting the city ready…</b><small></small>';
+  camera.updateMatrixWorld();
+  try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 8000))]); } catch (_) { /* first frame compiles what is left */ }
+  if ($('where') && was != null) $('where').innerHTML = was;
+}
 async function loadCity(slug, keepPos, openStallId) {
   if (FW.drive) FW.drive.abandon();
   S.pause = true; while (S.busy) await new Promise((r) => setTimeout(r, 30));
@@ -96,6 +103,9 @@ async function loadCity(slug, keepPos, openStallId) {
     for (const p of S.peers.values()) disposeAvatar(p.g); S.peers.clear(); FW.build.buildCity(c); { const Bc = FW.build.core, G = FW.build.grand, Dg = FW.build.dgrid; if (Bc) { BOUND.x0 = Math.min(BOUND.x0, Bc.x0 - 20, Dg ? Dg.x0 - 40 : 0); BOUND.x1 = Math.max(BOUND.x1, Bc.x1 + 20, Dg ? Dg.x1 + 40 : 0); BOUND.z0 = Math.min(BOUND.z0, (G ? G.z0 : Bc.z0) - 30); } }   // v15.6: the bigger market area stays reachable
     if (FW.look) FW.look.city(); if (FW.live) FW.live.city(); if (FW.trade) FW.trade.city(); if (FW.homes) FW.homes.city(c, { spawn: !keepPos && !openStallId }); if (FW.build.safeSpot && !(FW.homes && FW.homes.inside)) { const f = FW.build.safeSpot(S.me.x, S.me.z); S.me.x = f.x; S.me.z = f.z; }   // v15.4: never start inside a building if (FW.movers) FW.movers.city(); $('where').dataset.ok = '';
     if (keepPos && old && old.slug === c.slug) { S.me.x = px; S.me.z = pz; }
+    // v15.21: compile the city's shaders in the background before its first frame; compiling them all at once on that
+    // frame froze the page for seconds (Chrome's "Page Unresponsive" on Windows, owner's report 30 Dec 2026)
+    await warmShaders();
     FW.closeSide(); UI.updateWhere(true); gotoChanged(); $('attrib').hidden = !tile; $('attrib').textContent = tile ? 'Streets & buildings © OpenStreetMap contributors' : '';
     { const hs = FW.build.heightStats; $('attrib').title = tile && hs ? 'Building outlines are real (OpenStreetMap' + (hs.detail ? ', updated ' + String(hs.at || '').slice(0, 10) : '') + '). Heights: ' + hs.measured + ' measured by mappers, ' + hs.estimated + ' estimated from each building\'s type and size.' : ''; }
     FW.sky.setWeather(null); if (!S.dataSaver) api(FW.API + '?action=weather&city_id=' + c.id).then((w) => { if (S.city === c) { FW.sky.setWeather(w.weather); if (FW.live) FW.live.setWeather(w.weather); } }).catch(() => {});
