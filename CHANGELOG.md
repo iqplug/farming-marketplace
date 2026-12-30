@@ -1,5 +1,20 @@
 # Changelog
 
+## v15.18 · Sellers in the Grand Market, and a busier Farm World (30 December 2026)
+
+- **Grand Market stalls for sellers:** the ~1,000 stalls in every city's Grand Market can now be claimed by sellers on
+  the same terms as the market squares (registered seller, at least one live product, one stall per market, stall
+  limit per seller). A claimed stall shows the seller's name board, their colours, and cards with their newest four
+  products and prices on the counter; tapping it opens the usual stall panel (products, chat, offers, directions).
+  Walking up to a free stall shows "Open stall · Sellers: tap to claim it". One moving tap target serves all of them.
+- **At the gate:** a board with today's checked market prices, and a ticker of real paid orders at stalls in the city
+  (buyers never named).
+- **Busier:** more shoppers (also in the Grand Market's aisles), more traffic, and delivery bikes with cargo boxes. All
+  of it is ambient scenery, as before; real IQP Riders are still the labelled vehicles.
+- **Fixed:** vehicles no longer start on top of each other after a junction; empty parts of the stall panel no longer
+  show the word "null".
+- Migration 051 (stall numbers past 127). Tests: GrandMarketTest, tests/world_v1518_ui.py.
+
 ## v15.17 · Social sign-up fix (30 December 2026)
 
 - **Fixed:** about one new Google, Facebook, Apple or TikTok sign-up in eight failed with "Bcrypt password must not
