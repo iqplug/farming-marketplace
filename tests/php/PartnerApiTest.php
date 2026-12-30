@@ -108,4 +108,26 @@ return [
         \DB::run('DELETE FROM orders WHERE order_ref LIKE ?', [$ref . '%']);
         PA::revoke($id, 1);
     },
+    'business escrow and people: whole-number totals only' => function () {
+        $i = t_db_reset_fixture();
+        $ref = 't-esc-' . bin2hex(random_bytes(3));
+        $e0 = PA::business('escrow', 'week');
+        t_equal(array_keys($e0), ['held_ngn', 'held_count', 'disputed_ngn', 'disputed_count', 'released_ngn'], 'escrow fields');
+        $mk = fn($sfx, $t) => (int)\DB::insert('INSERT INTO orders (order_ref,buyer_id,total,status,payment_status) VALUES (?,?,?,?,?)', [$ref . $sfx, $i['buyer'], $t, 'processing', 'paid']);
+        [$o1, $o2] = [$mk('a', 13000), $mk('b', 2500)];
+        \DB::insert('INSERT INTO escrow_wallets (order_id,buyer_id,seller_id,amount_total,amount_released,amount_held,status) VALUES (?,?,?,?,?,?,?)', [$o1, $i['buyer'], $i['sellerA'], 9000, 0, 9000, 'holding']);
+        \DB::insert('INSERT INTO escrow_wallets (order_id,buyer_id,seller_id,amount_total,amount_released,amount_held,status) VALUES (?,?,?,?,?,?,?)', [$o1, $i['buyer'], $i['sellerB'], 4000, 0, 4000, 'disputed']);
+        \DB::insert('INSERT INTO escrow_wallets (order_id,buyer_id,seller_id,amount_total,amount_released,amount_held,status,updated_at) VALUES (?,?,?,?,?,?,?,NOW())', [$o2, $i['buyer'], $i['sellerA'], 2500, 2500, 0, 'released']);
+        $e1 = PA::business('escrow', 'week');
+        t_equal([$e1['held_ngn'] - $e0['held_ngn'], $e1['held_count'] - $e0['held_count']], [13000, 2], 'holding and disputed money is held');
+        t_equal([$e1['disputed_ngn'] - $e0['disputed_ngn'], $e1['disputed_count'] - $e0['disputed_count']], [4000, 1], 'disputed part');
+        t_equal($e1['released_ngn'] - $e0['released_ngn'], 2500, 'released this week');
+        $pp = PA::business('people', 'month');
+        t_equal(array_keys($pp), ['new_buyers', 'new_sellers', 'active_sellers', 'riders_approved', 'riders_online'], 'people fields');
+        foreach (array_merge($e1, $pp) as $k => $v) t_assert(is_int($v), "$k is a whole number");
+        t_assert($pp['active_sellers'] >= 2, 'fixture sellers counted');
+        $all = json_encode([$e1, $pp]);
+        foreach (['Bola', 'Amaka', 'test.local', $ref] as $bad) t_assert(!str_contains($all, $bad), 'no ' . $bad);
+        \DB::run('DELETE FROM orders WHERE order_ref LIKE ?', [$ref . '%']);
+    },
 ];
