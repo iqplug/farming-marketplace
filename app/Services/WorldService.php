@@ -39,7 +39,7 @@ final class WorldService
         $ttl = self::PRESENCE_TTL;
         $rows = \DB::fetchAll(
             "SELECT c.id,c.slug,c.name,c.country,c.cc,c.lat,c.lng,c.tz,c.region_code,r.name AS region,
-                (SELECT COUNT(*) FROM world_markets m WHERE m.city_id=c.id AND m.active=1) AS markets,
+                (SELECT COUNT(*) FROM world_markets m WHERE m.city_id=c.id AND m.active=1 AND m.kind<>'grand') AS markets,
                 (SELECT COUNT(*) FROM world_stalls s JOIN world_markets m2 ON m2.id=s.market_id WHERE m2.city_id=c.id) AS stalls,
                 (SELECT COUNT(*) FROM world_presence p WHERE p.city_id=c.id AND p.updated_at > (NOW() - INTERVAL $ttl SECOND)) AS online
              FROM world_cities c LEFT JOIN world_regions r ON r.code=c.region_code WHERE c.active=1 ORDER BY c.country='Nigeria' DESC, c.country, c.sort_order, c.name"
@@ -82,7 +82,7 @@ final class WorldService
         $cc = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $cc), 0, 2));
         $states = \DB::fetchAll('SELECT code,name,type,lat,lng FROM world_regions WHERE cc=? ORDER BY name', [$cc]);
         $cities = \DB::fetchAll('SELECT c.slug,c.name,c.region_code,c.lat,c.lng FROM world_cities c WHERE c.cc=? AND c.active=1 ORDER BY c.name', [$cc]);
-        $mk = \DB::fetchAll('SELECT m.name,m.verified,c.slug FROM world_markets m JOIN world_cities c ON c.id=m.city_id WHERE c.cc=? AND m.active=1 ORDER BY m.name', [$cc]);
+        $mk = \DB::fetchAll("SELECT m.name,m.verified,c.slug FROM world_markets m JOIN world_cities c ON c.id=m.city_id WHERE c.cc=? AND m.active=1 AND m.kind<>'grand' ORDER BY m.name", [$cc]);
         foreach ($cities as &$c) $c['markets'] = array_values(array_map(fn($m) => ['name' => $m['name'], 'verified' => (int)$m['verified']], array_filter($mk, fn($m) => $m['slug'] === $c['slug'])));
         unset($c);
         return ['cc' => $cc, 'states' => $states, 'cities' => $cities];
@@ -93,7 +93,7 @@ final class WorldService
     {
         $q = trim(mb_substr($q, 0, 40)); if (mb_strlen($q) < 2) return [];
         $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $q) . '%';
-        return \DB::fetchAll("SELECT 'market' AS type, m.name, m.verified, c.slug, c.name AS city, c.country, r.name AS region FROM world_markets m JOIN world_cities c ON c.id=m.city_id AND c.active=1 LEFT JOIN world_regions r ON r.code=c.region_code WHERE m.active=1 AND m.name LIKE ?
+        return \DB::fetchAll("SELECT 'market' AS type, m.name, m.verified, c.slug, c.name AS city, c.country, r.name AS region FROM world_markets m JOIN world_cities c ON c.id=m.city_id AND c.active=1 LEFT JOIN world_regions r ON r.code=c.region_code WHERE m.active=1 AND m.kind<>'grand' AND m.name LIKE ?
             UNION ALL SELECT 'city', c.name, 1, c.slug, c.name, c.country, r.name FROM world_cities c LEFT JOIN world_regions r ON r.code=c.region_code WHERE c.active=1 AND (c.name LIKE ? OR r.name LIKE ? OR c.country LIKE ?)
             LIMIT 40", [$like, $like, $like, $like]);
     }
@@ -109,7 +109,7 @@ final class WorldService
         // north of the square and are built when a player comes near (world/js/build.js).
         $markets = \DB::fetchAll('SELECT m.id,m.slug,m.name,m.kind,m.market_days,m.blurb,m.slots,m.verified,m.source,m.osm_id,
                 (SELECT COUNT(*) FROM world_stalls s WHERE s.market_id=m.id) AS claimed
-            FROM world_markets m WHERE m.city_id=? AND m.active=1 ORDER BY claimed > 0 DESC, m.verified DESC, m.id LIMIT ' . self::MAX_MARKETS, [$c['id']]);
+            FROM world_markets m WHERE m.city_id=? AND m.active=1 AND m.kind<>\'grand\' ORDER BY claimed > 0 DESC, m.verified DESC, m.id LIMIT ' . self::MAX_MARKETS, [$c['id']]);
         foreach ($markets as $k => &$mm) { $mm['square'] = $k < 4 ? 1 : 0; $mm['claimed'] = (int)$mm['claimed']; } unset($mm);
         $ids = array_column($markets, 'id');
         $stalls = [];
@@ -137,6 +137,13 @@ final class WorldService
         $promo = AdService::liveForCity((int)$c['id']);
         foreach ($markets as &$m) foreach ($m['stalls'] as &$st) { $st['featured'] = isset($promo['featured'][(int)$st['id']]) ? $promo['featured'][(int)$st['id']] : 0; } unset($m, $st);
         $c['markets'] = $markets;
+        // v15.18: the Grand Market, where sellers can also open a stall (same rules as the squares)
+        try { $c['grand'] = $this->grandMarket($c); } catch (\Throwable $e) { error_log('grand market: ' . $e->getMessage()); $c['grand'] = null; }
+        // v15.18: today's market prices for the boards at the market gates (checked prices only, no estimates)
+        try {
+            $c['prices'] = array_map(fn($r) => ['name' => $r['name'], 'price' => (float)$r['market_price'], 'unit' => $r['unit'], 'region' => $r['region'], 'source_date' => $r['source_date']],
+                array_slice(PriceRecordService::latest(false), 0, 12));
+        } catch (\Throwable $e) { error_log('world prices: ' . $e->getMessage()); $c['prices'] = []; }
         $c['landmarks'] = \DB::fetchAll('SELECT id,slug,name,kind,blurb FROM world_landmarks WHERE city_id=? ORDER BY id', [$c['id']]);
         $c['sun'] = self::sun((float)$c['lat'], (float)$c['lng']);
         $c['sales'] = $this->recentSales((int)$c['id'], 0);
@@ -146,6 +153,64 @@ final class WorldService
         try { $c['auctions'] = dbTableExists('auctions') ? AuctionService::forCity((int)$c['id']) : []; $c['live_stalls'] = dbTableExists('stall_live') ? LiveStallService::forCity((int)$c['id']) : []; }
         catch (\Throwable $e) { error_log('world live: ' . $e->getMessage()); $c['auctions'] = []; $c['live_stalls'] = []; }
         return $c;
+    }
+
+    /** How many stalls the city's Grand Market has: the same number world/js/build.js draws for the city's layout. */
+    public static function grandSlots(int $cityId): int
+    {
+        return $cityId % 3 === 0 ? 1040 : 1092;   // four 60 m sheds a row (10 a side), else three 84 m or two 126 m (14 or 21 a side); 13 rows
+    }
+
+    /** The slot columns hold numbers past 127 only after migration 051; until then Grand Market stalls stay closed. */
+    public static function grandReady(): bool
+    {
+        static $ok = null;
+        if ($ok === null) {
+            try {
+                $t = \DB::fetch("SELECT DATA_TYPE t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='world_stalls' AND COLUMN_NAME='slot'");
+                $ok = $t && strtolower((string)$t['t']) !== 'tinyint';
+            } catch (\Throwable $e) { $ok = false; }
+        }
+        return $ok;
+    }
+
+    /** The city's Grand Market (created the first time it is needed) with its claimed stalls and each seller's newest four products. */
+    public function grandMarket(array $c): ?array
+    {
+        if (!self::grandReady()) return null;
+        $slug = mb_substr($c['slug'] . '-grand-market', 0, 80);
+        $slots = self::grandSlots((int)$c['id']);
+        $g = \DB::fetch('SELECT id,name,slots FROM world_markets WHERE slug=?', [$slug]);
+        if (!$g) {
+            try {
+                \DB::insert("INSERT INTO world_markets (city_id,slug,name,kind,market_days,blurb,slots,active,verified,source) VALUES (?,?,?,'grand','Daily',?,?,1,1,'iqp')",
+                    [(int)$c['id'], $slug, mb_substr($c['name'] . ' Grand Market', 0, 120), 'IQP Farm World covered market: sellers can open a stall here.', $slots]);
+            } catch (\PDOException $e) { if ((int)($e->errorInfo[1] ?? 0) !== 1062) throw $e; }   // another request made it first
+            $g = \DB::fetch('SELECT id,name,slots FROM world_markets WHERE slug=?', [$slug]);
+        } elseif ((int)$g['slots'] !== $slots) {
+            \DB::run('UPDATE world_markets SET slots=? WHERE id=?', [$slots, $g['id']]);
+        }
+        $stalls = \DB::fetchAll(
+            "SELECT s.id,s.market_id,s.slot,s.title,s.tagline,s.theme,s.seller_id,u.name AS seller_name,u.verified,
+                    fp.name AS featured_name,fp.price AS featured_price,fp.unit AS featured_unit
+             FROM world_stalls s JOIN users u ON u.id=s.seller_id AND u.status='active'
+             LEFT JOIN products fp ON fp.id=s.featured_product_id AND fp.seller_id=s.seller_id AND fp.status='active'
+             WHERE s.market_id=? AND s.slot < ? ORDER BY s.slot", [$g['id'], $slots]);
+        if ($stalls) {
+            $sellers = array_values(array_unique(array_map(fn($s) => (int)$s['seller_id'], $stalls)));
+            $in = implode(',', array_fill(0, count($sellers), '?'));
+            $rows = \DB::fetchAll("SELECT id,seller_id,name,price,unit,image_path FROM products WHERE status='active' AND seller_id IN ($in) ORDER BY seller_id, id DESC", $sellers);
+            $by = [];
+            foreach ($rows as $r) { $k = (int)$r['seller_id']; if (count($by[$k] ?? []) < 4) $by[$k][] = ['id' => (int)$r['id'], 'name' => $r['name'], 'price' => (float)$r['price'], 'unit' => $r['unit'], 'image_path' => $r['image_path']]; }
+            $promo = AdService::liveForCity((int)$c['id']);
+            foreach ($stalls as &$s) {
+                $s['products'] = $by[(int)$s['seller_id']] ?? [];
+                $s['product_count'] = count($s['products']);
+                $s['featured'] = $promo['featured'][(int)$s['id']] ?? 0;
+            }
+            unset($s);
+        }
+        return ['id' => (int)$g['id'], 'name' => $g['name'], 'slots' => $slots, 'stalls' => $stalls];
     }
 
     public function stall(int $id): ?array
@@ -225,8 +290,9 @@ final class WorldService
     public function claimStall(array $user, int $marketId, int $slot, string $title): array
     {
         if (!in_array((string)($user['role'] ?? ''), self::SELLER_ROLES, true)) throw new \InvalidArgumentException('Only registered sellers can open a stall.');
-        $m = \DB::fetch('SELECT id,slots FROM world_markets WHERE id=? AND active=1', [$marketId]);
+        $m = \DB::fetch('SELECT id,slots,kind FROM world_markets WHERE id=? AND active=1', [$marketId]);
         if (!$m) throw new \InvalidArgumentException('Unknown market.');
+        if ($m['kind'] === 'grand' && !self::grandReady()) throw new \InvalidArgumentException('Grand Market stalls open after the next update.');
         if ($slot < 0 || $slot >= (int)$m['slots']) throw new \InvalidArgumentException('Invalid stall slot.');
         $uid = (int)$user['id'];
         $has = (int)(\DB::fetch("SELECT COUNT(*) n FROM products WHERE seller_id=? AND status='active'", [$uid])['n'] ?? 0);
