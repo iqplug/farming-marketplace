@@ -171,6 +171,8 @@ it is shown once and stored only as a SHA-256 hash. Send it in the `X-API-Key` h
 | `GET /api/v1/partner.php?resource=business&topic=payouts[&period=…]` | `{count, total_ngn}`: seller and rider payouts paid in the period |
 | `GET /api/v1/partner.php?resource=business&topic=disputes` | `{pending}`: disputes open or in review |
 | `GET /api/v1/partner.php?resource=business&topic=top-products[&period=…]` | v15.16: `{top: [{name, qty, value_ngn}], slow: [{name, stock, days_listed}]}`: the five best sellers by paid value in the period, and up to five live listings in stock with no paid sale in the period |
+| `GET /api/v1/partner.php?resource=business&topic=escrow[&period=…]` | v15.16: `{held_ngn, held_count, disputed_ngn, disputed_count, released_ngn}`: buyers' money held now, the disputed part, and money released in the period |
+| `GET /api/v1/partner.php?resource=business&topic=people[&period=…]` | v15.16: `{new_buyers, new_sellers, active_sellers, riders_approved, riders_online}` |
 | `GET /api/v1/partner.php?resource=support[&limit=20]` | v15.16, `support` scope only (the owner's IQP assistant): open and in-review disputes, newest first: `{id, order_ref, category, subject, description, status, opened_at, opened_by: {role, first_name}, against: {role, first_name}, order_total_ngn, items: [{name, qty}]}`. No emails, phones, addresses, surnames or account details |
 
 Errors: 401 missing or revoked key, 403 the key may not read that resource, 429 over the hourly limit, 400 a bad `topic` or `period`.

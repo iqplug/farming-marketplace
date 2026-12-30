@@ -4,6 +4,8 @@
 
 - **Business totals** gain `topic=top-products`: the five best sellers by paid value in the period, and up to five live
   listings in stock that haven't sold, for IQP HQ's marketing agent (Amara). Product names and totals only.
+- **Business totals** also gain `topic=escrow` (money held for buyers, the disputed part, money released) and
+  `topic=people` (new buyers and sellers, active sellers, approved and online riders). Whole numbers only.
 - New key permission **open disputes** (`resource=support`), for IQP HQ's support agent (Tolu): open and in-review
   disputes with what was reported, the order and its items, and both sides by role and first name only. No emails,
   phones, addresses or surnames. Never ticked by default; Admin → Partners.

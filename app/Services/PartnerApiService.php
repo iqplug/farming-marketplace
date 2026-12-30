@@ -11,14 +11,15 @@ namespace IqpBox\Services;
  * value, rider jobs by status, payouts paid, open disputes). Counts and sums only: no names, contacts, refs or accounts.
  * Staff tick it only for the owner's own assistant key; it is never ticked by default.
  * v15.16: "business" adds topic top-products (best sellers and slow movers: product names, quantities and naira
- * totals). A separate "support" permission lists open disputes for the assistant's support agent to draft replies:
+ * totals), escrow (money held for buyers, the disputed part, and money released in the period) and people (new
+ * buyers and sellers in the period, active sellers, approved and online riders): whole numbers only. A separate "support" permission lists open disputes for the assistant's support agent to draft replies:
  * what was reported, the order and its items, and the two sides by role and first name only. Never emails, phones,
  * addresses, surnames or account details. Also never ticked by default.
  */
 final class PartnerApiService
 {
     public const SCOPES = ['products', 'prices', 'business', 'support'];
-    public const BUSINESS_TOPICS = ['orders', 'rider-jobs', 'payouts', 'disputes', 'top-products'];
+    public const BUSINESS_TOPICS = ['orders', 'rider-jobs', 'payouts', 'disputes', 'top-products', 'escrow', 'people'];
     public const PERIODS = ['today', 'week', 'month'];
 
     /** @return array{0:int,1:string} [id, plain key] */
@@ -83,7 +84,7 @@ final class PartnerApiService
      */
     public static function business(string $topic, string $period = 'today'): array
     {
-        if (!in_array($topic, self::BUSINESS_TOPICS, true)) throw new \DomainException('topic must be orders, rider-jobs, payouts, disputes or top-products.');
+        if (!in_array($topic, self::BUSINESS_TOPICS, true)) throw new \DomainException('topic must be orders, rider-jobs, payouts, disputes, top-products, escrow or people.');
         if (!in_array($period, self::PERIODS, true)) throw new \DomainException('period must be today, week or month.');
         $since = match ($period) {
             'today' => date('Y-m-d 00:00:00'),
@@ -118,6 +119,23 @@ final class PartnerApiService
                     'top' => array_map(fn($r) => ['name' => (string)$r['name'], 'qty' => $int($r['q']), 'value_ngn' => $int($r['v'])], $top),
                     'slow' => array_map(fn($r) => ['name' => (string)$r['name'], 'stock' => $int($r['stock']), 'days_listed' => max(0, $int($r['days']))], $slow),
                 ];
+            case 'escrow':
+                $h = \DB::fetch("SELECT COUNT(*) AS n, COALESCE(SUM(amount_held),0) AS v FROM escrow_wallets
+                    WHERE status IN ('holding','partial','partial_release','disputed') AND amount_held > 0");
+                $d = \DB::fetch("SELECT COUNT(*) AS n, COALESCE(SUM(amount_held),0) AS v FROM escrow_wallets WHERE status='disputed'");
+                $r = \DB::fetch("SELECT COALESCE(SUM(amount_released),0) AS v FROM escrow_wallets
+                    WHERE status IN ('released','partial','partial_release') AND COALESCE(updated_at, created_at) >= ?", [$since]);
+                return ['held_ngn' => $int($h['v'] ?? 0), 'held_count' => $int($h['n'] ?? 0), 'disputed_ngn' => $int($d['v'] ?? 0),
+                    'disputed_count' => $int($d['n'] ?? 0), 'released_ngn' => $int($r['v'] ?? 0)];
+            case 'people':
+                $sellers = "'farmer','wholesaler','seller'";
+                $nb = \DB::fetch("SELECT COUNT(*) AS n FROM users WHERE role='buyer' AND created_at >= ?", [$since]);
+                $ns = \DB::fetch("SELECT COUNT(*) AS n FROM users WHERE role IN ($sellers) AND created_at >= ?", [$since]);
+                $as = \DB::fetch("SELECT COUNT(DISTINCT u.id) AS n FROM users u JOIN products p ON p.seller_id=u.id AND p.status='active'
+                    WHERE u.role IN ($sellers) AND u.status='active'");
+                $ra = \DB::fetch("SELECT COUNT(*) AS n, COALESCE(SUM(online),0) AS o FROM riders WHERE status='approved'");
+                return ['new_buyers' => $int($nb['n'] ?? 0), 'new_sellers' => $int($ns['n'] ?? 0), 'active_sellers' => $int($as['n'] ?? 0),
+                    'riders_approved' => $int($ra['n'] ?? 0), 'riders_online' => $int($ra['o'] ?? 0)];
             default: // disputes
                 $r = \DB::fetch("SELECT COUNT(*) AS n FROM disputes WHERE status IN ('open','in_review')");
                 return ['pending' => $int($r['n'] ?? 0)];
