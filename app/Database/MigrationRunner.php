@@ -85,8 +85,14 @@ final class MigrationRunner
         $parts = preg_split('/;\s*\n/', $sql) ?: [];
         $out = [];
         foreach ($parts as $part) {
-            $part = trim($part);
-            if ($part === '' || str_starts_with($part, '--')) {
+            // v15.20: drop the comment lines at the top of a part, not the whole part (a file's comment header used to
+            // make the runner skip the first statement after it; 051 and 052 lost their first command that way)
+            $lines = preg_split('/\R/', trim($part)) ?: [];
+            while ($lines && (trim($lines[0]) === '' || str_starts_with(ltrim($lines[0]), '--'))) {
+                array_shift($lines);
+            }
+            $part = trim(implode("\n", $lines));
+            if ($part === '') {
                 continue;
             }
             $out[] = $part;
