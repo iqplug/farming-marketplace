@@ -61,7 +61,8 @@ $idRows = dbTableExists('identity_checks') ? \DB::fetchAll('SELECT c.*, u.name, 
   Read-only access to live listings and checked prices at <code>/api/v1/partner.php?resource=products</code> or <code>?resource=prices</code>,
   with the key in the <code>X-API-Key</code> header. No buyer, seller contact or order data. 600 requests an hour per key.
   <b>business totals</b> (<code>?resource=business&amp;topic=orders</code>) gives counts and naira sums only, for the owner's IQP voice
-  assistant; tick it only on that key.
+  assistant; tick it only on that key. <b>open disputes</b> (<code>?resource=support</code>) lets the assistant's support agent read open
+  disputes (what was reported, the order and items, both sides by first name only, no contacts) to draft replies the owner approves.
 </p>
 <?php if ($newKey): ?>
   <div class="card" style="border:2px solid #12633A;margin-bottom:12px">Copy this key now; it will not be shown again:<br><code style="font-size:15px;word-break:break-all" data-new-key><?= h($newKey) ?></code></div>
@@ -72,6 +73,7 @@ $idRows = dbTableExists('identity_checks') ? \DB::fetchAll('SELECT c.*, u.name, 
   <label><input type="checkbox" name="scopes[]" value="products" checked/> products</label>
   <label><input type="checkbox" name="scopes[]" value="prices" checked/> prices</label>
   <label title="Totals only, for the owner's IQP voice assistant: orders paid and their value, rider jobs, payouts paid, open disputes. No names or contacts."><input type="checkbox" name="scopes[]" value="business"/> business totals (IQP assistant only)</label>
+  <label title="Open disputes for the IQP assistant's support agent: what was reported, the order and items, and both sides by role and first name only. No emails, phones, addresses or surnames."><input type="checkbox" name="scopes[]" value="support"/> open disputes (IQP assistant only)</label>
   <button class="btn btn-green btn-sm">Create key</button>
 </form>
 <div class="card" style="padding:0;overflow-x:auto">

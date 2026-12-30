@@ -10,11 +10,15 @@ namespace IqpBox\Services;
  * v15.15: a key may also read "business": whole-number totals for the owner's IQP voice assistant (orders paid and their
  * value, rider jobs by status, payouts paid, open disputes). Counts and sums only: no names, contacts, refs or accounts.
  * Staff tick it only for the owner's own assistant key; it is never ticked by default.
+ * v15.16: "business" adds topic top-products (best sellers and slow movers: product names, quantities and naira
+ * totals). A separate "support" permission lists open disputes for the assistant's support agent to draft replies:
+ * what was reported, the order and its items, and the two sides by role and first name only. Never emails, phones,
+ * addresses, surnames or account details. Also never ticked by default.
  */
 final class PartnerApiService
 {
-    public const SCOPES = ['products', 'prices', 'business'];
-    public const BUSINESS_TOPICS = ['orders', 'rider-jobs', 'payouts', 'disputes'];
+    public const SCOPES = ['products', 'prices', 'business', 'support'];
+    public const BUSINESS_TOPICS = ['orders', 'rider-jobs', 'payouts', 'disputes', 'top-products'];
     public const PERIODS = ['today', 'week', 'month'];
 
     /** @return array{0:int,1:string} [id, plain key] */
@@ -79,7 +83,7 @@ final class PartnerApiService
      */
     public static function business(string $topic, string $period = 'today'): array
     {
-        if (!in_array($topic, self::BUSINESS_TOPICS, true)) throw new \DomainException('topic must be orders, rider-jobs, payouts or disputes.');
+        if (!in_array($topic, self::BUSINESS_TOPICS, true)) throw new \DomainException('topic must be orders, rider-jobs, payouts, disputes or top-products.');
         if (!in_array($period, self::PERIODS, true)) throw new \DomainException('period must be today, week or month.');
         $since = match ($period) {
             'today' => date('Y-m-d 00:00:00'),
@@ -101,9 +105,53 @@ final class PartnerApiService
             case 'payouts':
                 $r = \DB::fetch("SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS v FROM seller_payouts WHERE status='paid' AND processed_at >= ?", [$since]);
                 return ['count' => $int($r['n'] ?? 0), 'total_ngn' => $int($r['v'] ?? 0)];
+            case 'top-products':
+                $top = \DB::fetchAll("SELECT COALESCE(p.name, oi.product_name) AS name, SUM(oi.qty) AS q, SUM(oi.subtotal) AS v
+                    FROM order_items oi JOIN orders o ON o.id=oi.order_id LEFT JOIN products p ON p.id=oi.product_id
+                    WHERE o.payment_status='paid' AND o.created_at >= ? GROUP BY COALESCE(p.name, oi.product_name) ORDER BY v DESC LIMIT 5", [$since]);
+                $slow = \DB::fetchAll("SELECT p.name, p.stock, DATEDIFF(NOW(), p.created_at) AS days FROM products p
+                    JOIN users u ON u.id=p.seller_id AND u.status='active'
+                    WHERE p.status='active' AND p.stock > 0 AND p.created_at < ? AND NOT EXISTS (SELECT 1 FROM order_items oi
+                        JOIN orders o ON o.id=oi.order_id WHERE oi.product_id=p.id AND o.payment_status='paid' AND o.created_at >= ?)
+                    ORDER BY p.stock DESC, p.id LIMIT 5", [$since, $since]);
+                return [
+                    'top' => array_map(fn($r) => ['name' => (string)$r['name'], 'qty' => $int($r['q']), 'value_ngn' => $int($r['v'])], $top),
+                    'slow' => array_map(fn($r) => ['name' => (string)$r['name'], 'stock' => $int($r['stock']), 'days_listed' => max(0, $int($r['days']))], $slow),
+                ];
             default: // disputes
                 $r = \DB::fetch("SELECT COUNT(*) AS n FROM disputes WHERE status IN ('open','in_review')");
                 return ['pending' => $int($r['n'] ?? 0)];
         }
+    }
+
+    /**
+     * v15.16 "support": open and in-review disputes, newest first, for the IQP assistant's support agent to draft
+     * replies the owner approves. The two sides appear by role and first name only.
+     * @return list<array<string,mixed>>
+     */
+    public static function openDisputes(int $limit = 20): array
+    {
+        $limit = max(1, min(50, $limit));
+        $rows = \DB::fetchAll("SELECT d.id, d.category, d.subject, d.description, d.status, d.created_at, o.order_ref, o.total, o.buyer_id,
+                d.opened_by, d.order_id, ob.name AS opener, ag.name AS against_name, d.against_user_id
+            FROM disputes d JOIN orders o ON o.id=d.order_id JOIN users ob ON ob.id=d.opened_by JOIN users ag ON ag.id=d.against_user_id
+            WHERE d.status IN ('open','in_review') ORDER BY d.created_at DESC, d.id DESC LIMIT $limit");
+        $first = fn($name) => (string)(preg_split('/\s+/', trim((string)$name))[0] ?? '');
+        $role = fn($uid, $buyer) => (int)$uid === (int)$buyer ? 'buyer' : 'seller';
+        $out = [];
+        foreach ($rows as $r) {
+            $items = \DB::fetchAll('SELECT COALESCE(p.name, oi.product_name) AS name, oi.qty FROM order_items oi
+                LEFT JOIN products p ON p.id=oi.product_id WHERE oi.order_id=? ORDER BY oi.id LIMIT 20', [(int)$r['order_id']]);
+            $out[] = [
+                'id' => (int)$r['id'], 'order_ref' => (string)$r['order_ref'], 'category' => (string)$r['category'],
+                'subject' => (string)($r['subject'] ?? ''), 'description' => mb_substr((string)($r['description'] ?? ''), 0, 2000),
+                'status' => (string)$r['status'], 'opened_at' => (string)$r['created_at'],
+                'opened_by' => ['role' => $role($r['opened_by'], $r['buyer_id']), 'first_name' => $first($r['opener'])],
+                'against' => ['role' => $role($r['against_user_id'], $r['buyer_id']), 'first_name' => $first($r['against_name'])],
+                'order_total_ngn' => (int)round((float)$r['total']),
+                'items' => array_map(fn($i) => ['name' => (string)$i['name'], 'qty' => (int)$i['qty']], $items),
+            ];
+        }
+        return $out;
     }
 }

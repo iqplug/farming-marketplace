@@ -1,5 +1,13 @@
 # Changelog
 
+## v15.16 · Support and marketing data for the owner's IQP assistant (30 December 2026)
+
+- **Business totals** gain `topic=top-products`: the five best sellers by paid value in the period, and up to five live
+  listings in stock that haven't sold, for IQP HQ's marketing agent (Amara). Product names and totals only.
+- New key permission **open disputes** (`resource=support`), for IQP HQ's support agent (Tolu): open and in-review
+  disputes with what was reported, the order and its items, and both sides by role and first name only. No emails,
+  phones, addresses or surnames. Never ticked by default; Admin → Partners.
+
 ## v15.15 · Business totals for the owner's IQP voice assistant (29 December 2026)
 
 - Partner API keys can now be given a third permission, **business totals**, for the owner's IQP voice assistant only:
