@@ -185,6 +185,21 @@
       <?php endif; ?>
     </div>
     <?php endif; ?>
+    <?php $otpPaused = \IqpBox\Security\OtpGuard::paused(); $otpHour = \IqpBox\Security\OtpGuard::lastHour(); $otpCap = \IqpBox\Security\OtpGuard::hourlyCap(); ?>
+    <div class="card" style="padding:22px;margin-top:18px<?= $otpPaused ? ';border:2px solid #A12B1F' : '' ?>">
+      <h3 style="color:#1B1D1A;font-weight:700;margin-bottom:12px;font-size:15px">🔐 One-time codes</h3>
+      <?php if ($otpPaused): ?>
+        <p style="color:#A12B1F;font-weight:700;font-size:14px">Sending is paused since <?= h($otpPaused['since'] ?? '') ?>: <?= (int)($otpPaused['count'] ?? 0) ?> codes were requested in an hour, over the limit of <?= (int)($otpPaused['cap'] ?? $otpCap) ?>.</p>
+        <p style="color:#0D4D2C;font-size:13px;line-height:1.6">No sign-in, verification or password-reset codes go out (staff can still sign in). Check Logs for where the requests came from, then resume.</p>
+        <?php if (\IqpBox\Security\Permission::can('settings.edit')): ?>
+        <form method="POST" style="margin-top:10px"><?= csrfField() ?><input type="hidden" name="act" value="otp_resume"/>
+          <button class="btn btn-green btn-sm" type="submit" data-confirm="Start sending codes again?">▶ Resume sending codes</button></form>
+        <?php endif; ?>
+      <?php else: ?>
+        <p style="color:#12633A;font-size:14px">✅ Sending normally: <?= $otpHour ?> code<?= $otpHour === 1 ? '' : 's' ?> in the last hour (limit <?= $otpCap ?>).</p>
+      <?php endif; ?>
+      <p style="color:#5E655C;font-size:12px;margin-top:8px">Each phone number or email gets at most 3 codes an hour, whatever IP asks. Above <?= $otpCap ?> codes an hour for the whole site, sending pauses and you get an email and a text. Change the limit with OTP_HOURLY_CAP in .env.</p>
+    </div>
     <div class="card" style="padding:22px;margin-top:18px">
       <h3 style="color:#1B1D1A;font-weight:700;margin-bottom:12px;font-size:15px">ℹ️ System Information</h3>
       <p style="color:#0D4D2C;line-height:1.7;font-size:14px">Database: <strong><?= h($dbName) ?></strong> · <?= h($dbSize) ?> MB · <?= h($serverSoftware) ?></p>

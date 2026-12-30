@@ -15,6 +15,7 @@ if (!function_exists('lv_user')) {
         \DB::run("REPLACE INTO app_settings (setting_key, setting_value) VALUES ('login_verify','1')");
         \IqpBox\Security\LoginThrottle::clearFailures((string)\DB::fetch('SELECT email FROM users WHERE id=?', [$id])['email']);
         \DB::run("DELETE FROM rate_limits WHERE 1") ;
+        if (dbTableExists('otp_sends')) \DB::run('DELETE FROM otp_sends');  // v15.19: each test starts with no codes sent this hour
         unset($_COOKIE[LV::COOKIE]); $_SESSION = [];
         return [$id, (string)\DB::fetch('SELECT email FROM users WHERE id=?', [$id])['email']];
     }

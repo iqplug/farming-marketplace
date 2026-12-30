@@ -54,6 +54,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=dashboard');
     }
 
+    if ($act === 'otp_resume') {   // v15.19: start sending one-time codes again after the site-wide cap paused it
+        if (!\IqpBox\Security\Permission::can('settings.edit')) { flash('error', 'Only the CEO account can resume code sending.'); redirect('/admin/?section=settings'); }
+        \IqpBox\Security\OtpGuard::resume();
+        flash('success', 'Codes are being sent again.');
+        redirect('/admin/?section=settings');
+    }
     if ($act === 'save_settings') {
         if (!\IqpBox\Security\Permission::can('settings.edit')) {
             flash('error', 'Only the CEO account can change settings.');

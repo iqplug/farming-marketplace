@@ -45,6 +45,12 @@ final class HealthService
         $errs = self::logErrorsLastHour($root . '/logs/php_error.log') + self::n("SELECT COUNT(*) FROM api_logs WHERE level IN ('error','critical') AND created_at >= NOW() - INTERVAL 1 HOUR");
         $c[] = ['errors', $errs >= 50 ? 'fail' : ($errs >= 10 ? 'warn' : 'ok'), $errs . ' server error(s) in the last hour.'];
 
+        // v15.19: one-time codes paused by the site-wide cap (OtpGuard), or close to it
+        try {
+            $otp = \IqpBox\Security\OtpGuard::paused(); $n = \IqpBox\Security\OtpGuard::lastHour(); $cap = \IqpBox\Security\OtpGuard::hourlyCap();
+            $c[] = ['codes', $otp ? 'fail' : ($n >= $cap * 0.8 ? 'warn' : 'ok'), $otp ? 'Code sending is paused since ' . $otp['since'] . ' (resume in Admin → Settings).' : $n . ' one-time code(s) in the last hour (limit ' . $cap . ').'];
+        } catch (\Throwable $e) { /* the table arrives with migration 052 */ }
+
         // Backups
         $latest = 0;
         foreach (glob(dirname($root) . '/iqp-backups/*', GLOB_ONLYDIR) ?: [] as $d) $latest = max($latest, (int)@filemtime($d));

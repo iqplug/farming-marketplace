@@ -280,17 +280,23 @@ final class AuthService
         if (!LoginThrottle::attempt('forgot', 5, 3600) || !\IqpBox\Security\RateLimiter::hit('forgot_email', $email, 3, 3600)) {
             throw new \RuntimeException('Too many reset requests. Try again in an hour.');
         }
+        // v15.19: while code sending is paused, or past 3 an hour for this email (any IP), no email goes out, and the
+        // answer is the same as for any other request, so it never tells anyone whether the email has an account.
+        if (\IqpBox\Security\OtpGuard::paused()) return;
         $user = $this->users->findByEmail($email);
         if ($user && dbTableExists('password_resets')) {
+            try { $slot = \IqpBox\Security\OtpGuard::reserve('reset', 'email', $email); }
+            catch (\DomainException $e) { error_log('password reset not sent: ' . $e->getMessage()); return; }
             $token = bin2hex(random_bytes(24));
             $this->resets->deleteForUser((int)$user['id']);
             $this->resets->create((int)$user['id'], $token, 3600);
             $resetUrl = rtrim(SITE_URL, '/') . '/?reset_token=' . rawurlencode($token);
-            sendEmail(
+            $sent = sendEmail(
                 $user['email'],
                 'Reset your IQP Farms password',
                 "Hello {$user['name']},\n\nClick to reset your password:\n\n{$resetUrl}\n\nExpires in 1 hour.\n\n— IQP Farms Limited"
             );
+            if (!$sent) \IqpBox\Security\OtpGuard::release($slot);
         }
     }
 
