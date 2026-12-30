@@ -11,6 +11,8 @@ const geo = (g) => { B.geos.push(g); return g; };
 const shadow = (m, cast = true, recv = true) => { m.castShadow = cast; m.receiveShadow = recv; return m; };
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), E = new THREE.Euler(), COL = new THREE.Color();
 const unitBox = new THREE.BoxGeometry(1, 1, 1), unitCyl = new THREE.CylinderGeometry(1, 1, 1, 10), unitSph = new THREE.SphereGeometry(1, 10, 8);
+// v15.20: a simple ball for the Grand Market's ~4,000 produce heaps (72 triangles, not 140): they were two thirds of every frame
+const unitPile = new THREE.SphereGeometry(1, 9, 5);
 function put(im, i, x, y, z, sx, sy, sz, ry = 0, color) { E.set(0, ry, 0); Q.setFromEuler(E); M4.compose(V.set(x, y, z), Q, SC.set(sx, sy, sz)); im.setMatrixAt(i, M4); if (color !== undefined) im.setColorAt(i, COL.set(color)); }
 function inst(geom, mat, n) { const im = new THREE.InstancedMesh(geom, mat, n); im.frustumCulled = false; return im; }
 function box(w, h, d, mat, x = 0, y = 0, z = 0) { const m = shadow(new THREE.Mesh(unitBox, mat)); m.scale.set(w, h, d); m.position.set(x, y + h / 2, z); return m; }
@@ -258,6 +260,25 @@ B.safeSpot = (x, z, pad = 0.8) => {
   return { x, z };
 };
 
+// v15.20: street segments by 24 m grid square, rebuilt whenever B.realRoads is replaced or grows
+const SEG_CELL = 24, SEG_PAD = 3;   // SEG_PAD covers the largest pad any caller passes (0.6), with room to spare
+let segIdx = null, segFor = null, segLen = -1;
+function nearSegs(x, z) {
+  const rr = B.realRoads || [];
+  if (!rr.length) return [];
+  if (segFor !== rr || segLen !== rr.length) {
+    segIdx = new Map(); segFor = rr; segLen = rr.length;
+    for (const r of rr) for (let i = 0; i < r.p.length - 1; i++) {
+      const [x0, z0] = r.p[i], [x1, z1] = r.p[i + 1], reach = r.w / 2 + 2, m = reach + SEG_PAD, g = { x0, z0, x1, z1, reach };
+      for (let cx = Math.floor((Math.min(x0, x1) - m) / SEG_CELL); cx <= Math.floor((Math.max(x0, x1) + m) / SEG_CELL); cx++)
+        for (let cz = Math.floor((Math.min(z0, z1) - m) / SEG_CELL); cz <= Math.floor((Math.max(z0, z1) + m) / SEG_CELL); cz++) {
+          const k = cx * 100003 + cz; let a = segIdx.get(k); if (!a) segIdx.set(k, (a = [])); a.push(g);
+        }
+    }
+  }
+  return segIdx.get(Math.floor(x / SEG_CELL) * 100003 + Math.floor(z / SEG_CELL)) || [];
+}
+
 function realLayer(W, tile, ox, oz, core) {
   B.realRoads = [];
   // v15.2: real GPS → world metres on this tile (same projection as tools/fetch_osm), for live riders and pickup trips
@@ -501,9 +522,11 @@ B.buildCity = (c) => {
   const onRoad = (x, z) => roads.some((q) => (q.axis === 'x' ? Math.abs(z - q.c) < q.width / 2 + 1.5 && x > q.from && x < q.to : Math.abs(x - q.c) < q.width / 2 + 1.5 && z > q.from && z < q.to));
   const inMarket = (x, z) => S.markets.some((q) => x > q.x0 - 3 && x < q.x1 + 3 && z > q.z0 - 3 && z < q.z1 + 6) || parks.some((q) => x > q.x0 - 1 && x < q.x1 + 1 && z > q.z0 - 1 && z < q.z1 + 1) || Math.hypot(x, z - ZM) < 8;
   // v15.2: one test for "is this point on a road or its pavement" (generated strips and real OSM streets)
+  // v15.20: real streets are indexed by 24 m squares once, so each check looks at the few segments nearby instead of
+  // every segment in the city (this check runs thousands of times while the city is built; it was the slowest part)
   B.onRoad = (x, z, pad = 0) => roads.some((q) => (q.axis === 'x' ? Math.abs(z - q.c) < q.half + pad && x > q.from - pad && x < q.to + pad : Math.abs(x - q.c) < q.half + pad && z > q.from - pad && z < q.to + pad))
-    || (B.realRoads || []).some((r) => { for (let i = 0; i < r.p.length - 1; i++) { const [x0, z0] = r.p[i], [x1, z1] = r.p[i + 1], dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2));
-        if (Math.hypot(x - (x0 + t * dx), z - (z0 + t * dz)) < r.w / 2 + 2 + pad) return true; } return false; });
+    || nearSegs(x, z).some((g) => { const dx = g.x1 - g.x0, dz = g.z1 - g.z0, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - g.x0) * dx + (z - g.z0) * dz) / L2));
+        return Math.hypot(x - (g.x0 + t * dx), z - (g.z0 + t * dz)) < g.reach + pad; });
   // v15.6: about 100 billboards along the city's roads (one instanced set), facing the traffic
   adBoards(W, c, roads, inBuilding);
   // v14.9: keep a clear view of every billboard: no tree in a 18 m wide strip in front of it (the road side) or just behind it
@@ -536,7 +559,7 @@ function grandMarket(W, GM, c) {
   const pv = T.paving('#b3a487').clone(); pv.repeat.set((GM.x1 - GM.x0) / 4, (GM.z1 - GM.z0) / 4); pv.needsUpdate = true; B.texs.push(pv);
   const fl = new THREE.Mesh(geo(new THREE.PlaneGeometry(GM.x1 - GM.x0, GM.z1 - GM.z0)), std({ map: pv, roughness: 1 })); fl.rotation.x = -Math.PI / 2; fl.position.set((GM.x0 + GM.x1) / 2, 0.045, (GM.z0 + GM.z1) / 2); fl.receiveShadow = true; W.add(fl);
   const counters = inst(unitBox, std({ map: T.wood(), color: 0xd2b48c }), nSt), backs = inst(unitBox, std({ map: T.wood(), color: 0xa98a63 }), sheds.length);
-  const val = inst(unitBox, std({ map: T.fabric(1, [2, 1]), roughness: 0.95 }), nSt), piles = inst(unitSph, std({ roughness: 0.6 }), nSt * 4), crates = inst(unitBox, std({ map: T.wood(), color: 0xc8a878 }), nSt);
+  const val = inst(unitBox, std({ map: T.fabric(1, [2, 1]), roughness: 0.95 }), nSt), piles = inst(unitPile, std({ roughness: 0.6 }), nSt * 4), crates = inst(unitBox, std({ map: T.wood(), color: 0xc8a878 }), nSt);
   const roofs = inst(unitBox, std({ roughness: 0.55, metalness: 0.35 }), sheds.length * 2), posts = inst(unitCyl, std({ color: 0x5a5148, metalness: 0.4 }), nPost);
   let iS = 0, iP = 0, iR = 0, iQ = 0;
   const ZINC = (LOOKOF(c).roofs) || [0x7b4a33, 0x8a5a3c, 0x77797a, 0x8a8c8d, 0x6e4330];
