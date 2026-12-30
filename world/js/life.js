@@ -159,10 +159,24 @@ L.build = (c, lay, W) => {
         if (inside && sIn === null) sIn = s2; if (inside) sOut = s2; } if (sIn !== null) ln.cross.push([sIn, sOut, bi]); }); }
   L.lanes = lanes;
   const mix = ['danfo', 'danfo', 'keke', 'okada', 'okada', 'car', 'car', 'danfo', 'keke', 'lorry', 'okada', 'car'];
-  const per = [9, 9, 4, 4]; lanes.forEach((ln, li) => { const n = li < 4 ? per[li] : 2; for (let i = 0; i < n; i++) { const kind = li >= 4 ? (i % 2 ? 'okada' : 'keke') : mix[(i * 5 + li * 3) % mix.length], v = makeVehicle(kind, Math.floor(r() * 10));
+  // v15.18 busier: more traffic on every lane, and delivery bikes (okadas with a cargo box) among it. All of it is
+  // ambient scenery like the rest of this file: real IQP Riders are the labelled vehicles from movers.js.
+  const per = [13, 13, 7, 7]; lanes.forEach((ln, li) => { const n = li < 4 ? per[li] : 2; for (let i = 0; i < n; i++) { const kind = li >= 4 ? (i % 2 ? 'okada' : 'keke') : mix[(i * 5 + li * 3) % mix.length], v = makeVehicle(kind, Math.floor(r() * 10));
+    if (kind === 'okada' && (i + li) % 2 === 0) { const bx = new THREE.Mesh(BOX, cargoMat()); bx.scale.set(0.55, 0.5, 0.55); bx.position.set(-0.6, 1.2, 0); v.add(bx); }
     v.userData.vehicle = true; W.add(v); L.cars.push({ g: v, ln, s: (i / n) * ln.len + r() * 8, sp: kind === 'okada' ? 9 + r() * 4 : kind === 'keke' ? 6 + r() * 2 : 7 + r() * 4, base: 0, pos: { x: 0, z: 0 }, ahead: { x: 0, z: 0 }, kind }); } });
   // v15.6: nobody starts inside a junction
   for (const q of L.cars) for (let k = 0; k < 20; k++) { q.ln.at(q.s, tmpP); if (!L.boxes.some((bx) => tmpP.x > bx.x0 - 3 && tmpP.x < bx.x1 + 3 && tmpP.z > bx.z0 - 3 && tmpP.z < bx.z1 + 3)) break; q.s = (q.s + 3) % q.ln.len; }
+  // v15.18: ...and nobody starts on top of another: in each lane, every vehicle starts at least 3 m behind the one ahead
+  // (nudging out of a junction used to pile several up just past it)
+  const inBox = (ln, s2) => { ln.at(s2, tmpP); return L.boxes.some((bx) => tmpP.x > bx.x0 - 3 && tmpP.x < bx.x1 + 3 && tmpP.z > bx.z0 - 3 && tmpP.z < bx.z1 + 3); };
+  for (const ln of lanes) {
+    const qs = L.cars.filter((q) => q.ln === ln).sort((a, b) => a.s - b.s); let prev = null;
+    for (const q of qs) { const half = (q.g.userData.len || 4) / 2;
+      if (prev) { q.s = Math.max(q.s, prev.s + prev.half + half + 3); for (let k = 0; k < 40 && inBox(ln, q.s); k++) q.s += 1.5; }
+      q.half = half; prev = q; }
+    const over = qs.filter((q) => q.s > ln.len - 2);   // past the end of the lane: those are left out rather than doubled up
+    for (const q of over) { q.g.visible = false; q.parked = true; L.cars.splice(L.cars.indexOf(q), 1); q.g.parent && q.g.parent.remove(q.g); }
+  }
   // parked: motor park (danfo rows) and okada/keke park
   for (const p of lay.parks) { L.newPark(); const w = p.x1 - p.x0, d = p.z1 - p.z0;
     if (p.kind === 'motor') { const cols = Math.max(1, Math.floor(w / 2.8)), rowsN = Math.max(1, Math.floor(d / 6.5)); for (let rr = 0; rr < rowsN; rr++) for (let k = 0; k < cols; k++) { if (r() < 0.25) continue;
@@ -175,12 +189,18 @@ L.build = (c, lay, W) => {
   const PX = Math.min(160, lay.XE - 10); paths.push(seg(-PX, ZM - 10.8, PX, ZM - 10.8, 2), seg(-PX, ZM + 10.8, PX, ZM + 10.8, 2), seg(lay.streetsX[0], lay.zFore + 6.2, lay.streetsX.at(-1), lay.zFore + 6.2, 1.6));
   for (const q of lay.markets) { paths.push(seg(q.mx - 4.9, q.z0 + 2, q.mx - 4.9, q.z1 + 4, 1.4), seg(q.mx + 4.9, q.z0 + 2, q.mx + 4.9, q.z1 + 4, 1.4), seg(q.mx, q.z1 + 4, q.mx, ZM - 11, 2.4));
     for (let row = 0; row < q.rows - 1; row++) { const z = q.mz + (row - (q.rows - 1) / 2) * 13 + 6.5 - 1; paths.push(seg(q.x0 + 2, z, q.x1 - 2, z, 2.2)); } }
-  L.crowd = buildCrowd(W, paths, 90, c.id * 5 + 3);
+  // v15.18: shoppers in the Grand Market's central avenue and aisles too
+  const GM = FW.build.grand, sheds = FW.build.grandStalls || [];
+  if (GM) { paths.push(seg(0, GM.z1 - 2, 0, GM.z0 + 2, 5));
+    for (const zc of [...new Set(sheds.map((sh) => sh.zc))]) for (const off of [-6.4, 6.4]) paths.push(seg(-125, zc + off, 125, zc + off, 3)); }
+  L.crowd = buildCrowd(W, paths, GM ? 240 : 140, c.id * 5 + 3);
   // night lights on vehicles
   if (lightMat) FW.sky.emissive.push(lightMat);
   L.applyDensity();
 };
 L.makeVehicle = makeVehicle;
+let cargo = null;
+function cargoMat() { if (!cargo) { cargo = new THREE.MeshStandardMaterial({ color: 0x1f7a4d, roughness: 0.6 }); cargo.userData.keep = true; } return cargo; }
 /* v4: one car, danfo, keke and okada in each motor park can be driven. They are kept out of the static batcher
    (userData.dynamic) so they can move; the rest stay merged for speed and are scenery. */
 let parkKinds = new Set();

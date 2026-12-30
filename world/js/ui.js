@@ -48,7 +48,7 @@ UI.openAvatar = () => {
 };
 
 /* ───────────── stalls ───────────── */
-const mkOf = (id) => S.city.markets.find((m) => m.id == id);
+const mkOf = (id) => S.city.markets.find((m) => m.id == id) || (S.city.grand && S.city.grand.id == id ? S.city.grand : undefined);   // v15.18: the Grand Market too
 UI.addToCart = async (p, qty) => { if (!S.user) return UI.openLogin('Sign in to add items to your cart.');
   try { const r = await api(FW.MKT, { action: 'cart_add', product_id: p.id, qty }); if (r.cart) UI.setCart(r.cart.count); toast('Added to cart ✓'); if (FW.track) FW.track('add_to_cart', p.id); FW.sky.pop(); } catch (e) { if (e.status === 401) UI.openLogin(); else toast(e.message, 4000); } };
 UI.setCart = (n) => { S.cart = n || 0; $('cartN').textContent = S.cart ? S.cart : ''; };
@@ -501,7 +501,7 @@ UI.openDm = (uid, name, stallId, keep) => { if (!S.user) return UI.openLogin('Si
 /* sellers who are in the world now: "Live" marker on their stall + "Ask seller" */
 S.liveStalls = new Set();
 UI.setLive = (ids) => { const next = new Set(ids.map(Number)); for (const id of next) if (!S.liveStalls.has(id)) FW.build.setLive && FW.build.setLive(id, true); for (const id of S.liveStalls) if (!next.has(id)) FW.build.setLive && FW.build.setLive(id, false); S.liveStalls = next; };
-UI.sale = (s) => UI.logLine('', '🛒 Someone bought ' + s.qty + ' ' + (s.unit || '') + ' ' + s.product_name + ' at ' + s.stall + ' (' + s.market + ')', 'sale', 'live');
+UI.sale = (s) => (FW.build.ticker && FW.build.ticker.push(s), UI.logLine('', '🛒 Someone bought ' + s.qty + ' ' + (s.unit || '') + ' ' + s.product_name + ' at ' + s.stall + ' (' + s.market + ')', 'sale', 'live'));
 UI.setTab = (t) => { $('tabChat').classList.toggle('on', t === 'chat'); $('tabLive').classList.toggle('on', t === 'live'); $('tabLive').classList.remove('dot'); $('log').style.display = t === 'chat' ? '' : 'none'; $('feed').style.display = t === 'live' ? '' : 'none'; $('chatForm').style.display = t === 'chat' ? '' : 'none'; };
 UI.updateWhere = (force) => {
   if (FW.homes && FW.homes.inside) { const w = $('where'); if (!force) return; w.textContent = ''; w.append(h('b', null, FW.homes.where()), h('small', null, 'Walk to the door and press F (or tap) to go out.')); w.classList.add('on'); clearTimeout(UI.whereT); UI.whereT = setTimeout(() => w.classList.remove('on'), 7000); return; }
