@@ -37,7 +37,7 @@ return [
         for ($k = 0; $k < 7; $k++) \DB::run("INSERT INTO world_markets (city_id, slug, name, kind, market_days, slots, active, verified, source) VALUES (?,?,?,'open_market','Daily',12,1,0,'test')", [$c['id'], 'v14-grid-' . $k, 'Grid Test Market ' . $k]);
         try {
             $city = (new \IqpBox\Services\WorldService())->city('ibadan');
-            $n = (int)\DB::fetch('SELECT COUNT(*) n FROM world_markets WHERE city_id=? AND active=1', [$c['id']])['n'];
+            $n = (int)\DB::fetch("SELECT COUNT(*) n FROM world_markets WHERE city_id=? AND active=1 AND kind <> 'grand'", [$c['id']])['n'];  // the Grand Market is shown on its own (v15.18)
             t_equal(count($city['markets']), min($n, \IqpBox\Services\WorldService::MAX_MARKETS), 'all active markets');
             t_equal(array_sum(array_column($city['markets'], 'square')), 4, 'four in the square');
             t_assert((int)$city['markets'][0]['claimed'] >= (int)end($city['markets'])['claimed'], 'markets with stalls come first');
