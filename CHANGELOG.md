@@ -1,5 +1,12 @@
 # Changelog
 
+## v15.22 · Security signals for IQP HQ's Cyber Watch floor (30 December 2026)
+
+- The partner API's business topic `security` (same "business totals" permission) gives IQP HQ counts only: one-time
+  codes sent in the last hour against the cap and whether sending is paused (and since when), failed sign-ins in the
+  last day and how many accounts and addresses they came from, and which health checks are failing. Never emails,
+  phones or addresses. Tests: SecurityTopicTest.
+
 ## v15.21 · Farm World no longer freezes while a big city opens (30 December 2026)
 
 - The city's 3D shaders are compiled in the background before its first frame, with "Getting the city ready…" on
