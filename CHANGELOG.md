@@ -1,5 +1,17 @@
 # Changelog
 
+## v15.20 · Farm World starts faster; the menu scrolls; migrations run every statement (30 December 2026)
+
+- **Menu:** on short phone screens the Farm World menu scrolls, so "Back to the marketplace" can always be reached.
+- **Faster start:** the "is this on a road?" check, run thousands of times while a city is built, now looks only at
+  nearby street segments (same answers, about 290× faster); the longest freeze at start went from about 2.0 s to 1.4 s
+  in testing. The Grand Market's ~4,000 produce heaps use a simpler ball: a third fewer triangles every frame.
+- **Fresh files:** the Farm World script and style versions are raised (v15.18 forgot), so browsers and the site cache
+  fetch the new files instead of keeping week-old copies.
+- **Migrations:** `scripts/migrate.php` no longer skips the first statement after a file's comment header (separate
+  pull request; on the live site 051 and 052 were completed by hand on 30 December).
+- Tests: tests/world_v1520_ui.py.
+
 ## v15.19 · Limits on one-time codes (30 December 2026)
 
 - **Security:** sign-in codes (text or email), phone verification codes and password-reset emails now go through one
