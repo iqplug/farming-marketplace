@@ -54,7 +54,7 @@ return [
         $w = \DB::fetch('SELECT id FROM escrow_wallets WHERE order_id=?', [$oid]); E::releaseWallet((int)$w['id'], 1);
         $k = (int)\DB::fetch("SELECT COALESCE(SUM(amount_kobo),0) k FROM wallet_ledger WHERE entry_type='COMMISSION'")['k'];
         $s = (new \IqpBox\Repositories\DashboardStatsRepository())->get()['stats'];
-        t_equal(round($s['commission'], 2), $k / 100, 'IQP commission = all COMMISSION entries');
+        t_equal(round((float)$s['commission'], 2), round($k / 100, 2), 'IQP commission = all COMMISSION entries'); // both as money with 2 decimals (26 and 26.0 are the same amount)
         t_assert($s['commission'] > 0 && isset($s['commission_due']), 'shown with what is still to come');
     },
 ];

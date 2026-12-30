@@ -1,5 +1,13 @@
 # Changelog
 
+## v15.17 · Social sign-up fix (30 December 2026)
+
+- **Fixed:** about one new Google, Facebook, Apple or TikTok sign-up in eight failed with "Bcrypt password must not
+  contain null character". New social accounts get a random hidden password, which was made from raw random bytes;
+  it is now made from text, which bcrypt always accepts.
+- Tests: a new HiddenPasswordTest guards against raw bytes being hashed again, and CommissionTest now compares money
+  as money (26 and 26.0 are the same amount).
+
 ## v15.16 · Support and marketing data for the owner's IQP assistant (30 December 2026)
 
 - **Business totals** gain `topic=top-products`: the five best sellers by paid value in the period, and up to five live

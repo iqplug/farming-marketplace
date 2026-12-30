@@ -119,7 +119,7 @@ final class SocialLoginService
         // a new buyer account; continuing accepted the Terms and Privacy Policy shown under the buttons
         $name = trim(strip_tags((string)$id['name'])) ?: ucfirst(strtok($email, '@'));
         $uid = (int)\DB::insert('INSERT INTO users (name,email,password,role,avatar,verified,status) VALUES (?,?,?,?,?,0,"active")',
-            [mb_substr($name, 0, 100), $email, password_hash(random_bytes(32), PASSWORD_DEFAULT), 'buyer', '👤']);
+            [mb_substr($name, 0, 100), $email, password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT), 'buyer', '👤']);
         \DB::run('UPDATE users SET terms_version=?, terms_accepted_at=NOW() WHERE id=?', [\IqpBox\Support\Legal::VERSION, $uid]);
         \DB::insert('INSERT INTO social_logins (user_id, provider, subject, email) VALUES (?,?,?,?)', [$uid, $p, $id['sub'], $email]);
         if (function_exists('audit')) audit('social.signup', 'user', $uid, null, ['provider' => $p]);
