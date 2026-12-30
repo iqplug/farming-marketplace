@@ -3,6 +3,7 @@
 namespace IqpBox\Services;
 
 use IqpBox\Security\ClientIp;
+use IqpBox\Security\OtpGuard;
 use IqpBox\Security\RateLimiter;
 use IqpBox\Support\Phone;
 
@@ -11,8 +12,8 @@ use IqpBox\Support\Phone;
  *   verify  confirm the phone number on an account
  *   login   the second step of signing in, for accounts that have it switched on
  * Only an HMAC of each code is stored. A code lasts 10 minutes and allows 5 tries; a new code replaces the old one.
- * Sending is limited per account (3 in 15 minutes), per phone number (5 an hour) and per visitor (10 an hour),
- * because every text costs money.
+ * Sending is limited per account (3 in 15 minutes), per phone (5 an hour) and per visitor (10 an hour), and by OtpGuard: 3 an hour per phone
+ * number or email whatever IP asks, with a site-wide cap that pauses sending and alerts the owner (v15.19).
  */
 final class PhoneCodeService
 {
@@ -38,7 +39,7 @@ final class PhoneCodeService
      */
     public static function issue(int $userId, string $purpose, string $channel = 'sms'): array
     {
-        $u = \DB::fetch('SELECT id, name, email, phone FROM users WHERE id=?', [$userId]);
+        $u = \DB::fetch('SELECT id, name, email, phone, role FROM users WHERE id=?', [$userId]);
         if (!$u) throw new \DomainException('Account not found.');
         $phone = (string)($u['phone'] ?? '');
         if ($channel === 'sms') {
@@ -52,6 +53,9 @@ final class PhoneCodeService
             || !RateLimiter::hit('code_ip', ClientIp::get(), 10, 3600)) {
             throw new \DomainException('Too many codes requested. Wait 15 minutes and try again.');
         }
+        // v15.19: 3 an hour per phone number or email from any IP, and the site-wide cap (staff sign-in codes still go out when paused)
+        $staff = $purpose === 'login' && in_array((string)($u['role'] ?? ''), ['admin', 'superadmin'], true);
+        $slot = OtpGuard::reserve($purpose, $channel, $channel === 'sms' ? $phone : (string)$u['email'], $staff);
         $code = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         \DB::run('DELETE FROM phone_codes WHERE user_id=? AND purpose=?', [$userId, $purpose]);
         \DB::insert('INSERT INTO phone_codes (user_id, phone, purpose, channel, code_hash, expires_at) VALUES (?,?,?,?,?, NOW() + INTERVAL ? SECOND)',
@@ -60,6 +64,7 @@ final class PhoneCodeService
         if ($channel === 'sms') {
             if (!sendSms($phone, "IQP Farms $what code: $code. It expires in 10 minutes. Never share this code.")) {
                 \DB::run('DELETE FROM phone_codes WHERE user_id=? AND purpose=?', [$userId, $purpose]);
+                OtpGuard::release($slot);
                 throw new \DomainException('The text could not be sent. Check the number, or try again in a minute.');
             }
             return ['channel' => 'sms', 'to' => Phone::mask($phone)];
@@ -69,6 +74,7 @@ final class PhoneCodeService
             . "If you did not try to sign in, change your password now.\n\n— IQP Farms Limited");
         if (!$ok) {
             \DB::run('DELETE FROM phone_codes WHERE user_id=? AND purpose=?', [$userId, $purpose]);
+            OtpGuard::release($slot);
             throw new \DomainException('The email could not be sent. Try the text message instead.');
         }
         return ['channel' => 'email', 'to' => self::maskEmail((string)$u['email'])];

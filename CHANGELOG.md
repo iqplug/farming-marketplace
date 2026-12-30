@@ -1,5 +1,16 @@
 # Changelog
 
+## v15.19 · Limits on one-time codes (30 December 2026)
+
+- **Security:** sign-in codes (text or email), phone verification codes and password-reset emails now go through one
+  guard: at most **3 per phone number or email in any hour**, whatever IP the requests come from or what they are for.
+- **Site-wide cap:** above `OTP_HOURLY_CAP` codes an hour (default 300), sending pauses for everyone and the owner gets
+  an email and a text, once. It stays paused until the CEO presses **Resume** in Admin → Settings. Staff can still get
+  their own sign-in codes, so the owner is never locked out (the 3-an-hour limit still applies to them).
+- Password reset never tells anyone whether an email has an account: a refused request gets the usual answer.
+- Health watch shows code sending (paused, or near the cap). Only a keyed hash of each phone or email is stored; rows
+  are deleted after two days. Migration 052. Tests: OtpGuardTest.
+
 ## v15.17 · Social sign-up fix (30 December 2026)
 
 - **Fixed:** about one new Google, Facebook, Apple or TikTok sign-up in eight failed with "Bcrypt password must not
