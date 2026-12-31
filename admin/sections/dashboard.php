@@ -2,7 +2,81 @@
 // Admin section: dashboard (included by admin/index.php; shares its variables)
     ?>
     <div class="page-title">📊 Dashboard</div>
+    <?php
+      // v15.24: the glass layout. Four KPI tiles (30 days, change on the 30 before, a small trend line), the sales
+      // chart (Sales or Orders, by day), and Today (sales against an average day, the figures, sales by hour).
+      $tr = (new \IqpBox\Repositories\DashboardStatsRepository())->trend(30);
+      $naira = static fn($v) => '₦' . number_format((float)$v, 0);
+      $spark = static function (array $v, string $color): string {
+          $n = count($v); if ($n < 2) return '';
+          $max = max($v) ?: 1; $pts = [];
+          foreach ($v as $i => $x) $pts[] = round($i / ($n - 1) * 96, 1) . ',' . round(36 - $x / $max * 32, 1);
+          return '<svg class="gk-spark" viewBox="0 0 96 38" aria-hidden="true"><polyline fill="none" stroke="' . $color . '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' . implode(' ', $pts) . '"/></svg>';
+      };
+      $delta = static function ($c): string {
+          if ($c === null) return '<span class="gk-delta gk-new">new</span>';
+          $up = $c >= 0;
+          return '<span class="gk-delta ' . ($up ? 'gk-up' : 'gk-down') . '">' . ($up ? '▲ ' : '▼ ') . h(rtrim(rtrim(number_format(abs($c), 1), '0'), '.')) . '%</span>';
+      };
+      $tiles = [
+          ['Sales (paid)', $naira($tr['sales']['total']), $tr['sales'], '🧾', '#12633A'],
+          ['Orders', number_format($tr['orders']['total']), $tr['orders'], '📦', '#1F5FA8'],
+          ['New sign-ups', number_format($tr['signups']['total']), $tr['signups'], '👥', '#7A5A00'],
+          ['Product views', number_format($tr['views']['total']), $tr['views'], '👁', '#5B2C91'],
+      ];
+      $todaySales = (float)end($tr['sales']['series']); $avgDay = $tr['sales']['total'] / 30;
+      $share = $avgDay > 0 ? min(1.5, $todaySales / $avgDay) : 0;
+      $hours = $tr['hours']; $hMax = max($hours) ?: 1;
+    ?>
+    <div class="gk-tiles">
+      <?php foreach ($tiles as [$lbl, $val, $t, $icon, $color]): ?>
+      <div class="gk-card gk-tile">
+        <div class="gk-row"><span class="gk-ico" style="--c:<?= $color ?>"><?= $icon ?></span><span class="gk-label"><?= h($lbl) ?></span><?= $delta($t['change']) ?></div>
+        <div class="gk-row gk-bottom">
+          <div><div class="gk-num"><?= h($val) ?></div><div class="gk-note">last 30 days, against the 30 before</div></div>
+          <?= $spark($t['series'], $color) ?>
+        </div>
+      </div>
+      <?php endforeach; ?>
+    </div>
 
+    <div class="gk-pair">
+      <div class="gk-card">
+        <div class="gk-head">
+          <div><div class="gk-title" id="gkTrendTitle">Sales</div><div class="gk-note">Last 30 days · by day</div></div>
+          <div class="gk-seg" role="group" aria-label="Show">
+            <button type="button" class="on" data-gk-trend="0" aria-pressed="true">Sales</button>
+            <button type="button" data-gk-trend="1" aria-pressed="false">Orders</button>
+          </div>
+        </div>
+        <?php if ($tr['sales']['total'] > 0 || $tr['orders']['total'] > 0): ?>
+          <canvas id="chTrend" height="120" aria-label="Sales and orders by day, last 30 days"></canvas>
+        <?php else: ?><p class="empty">No orders in the last 30 days yet. This chart fills in as orders come in.</p><?php endif; ?>
+      </div>
+      <div class="gk-card gk-today">
+        <div class="gk-head"><div><div class="gk-title">Today</div><div class="gk-note"><?= h(date('l, j F')) ?></div></div><span class="gk-live"><i></i>Live</span></div>
+        <div class="gk-row gk-today-row">
+          <div class="gk-ring" style="--p:<?= round(min(1, $share) * 100) ?>" role="img" aria-label="<?= round($share * 100) ?>% of an average day's sales">
+            <div><b><?= round($share * 100) ?>%</b><span>of an average day</span></div>
+          </div>
+          <div class="gk-figs">
+            <div><span><i style="background:#12633A"></i>Sales</span><b><?= h($naira($todaySales)) ?></b></div>
+            <div><span><i style="background:#1F5FA8"></i>Orders</span><b><?= h(number_format((float)end($tr['orders']['series']))) ?></b></div>
+            <div><span><i style="background:#7A5A00"></i>Sign-ups</span><b><?= h(number_format((float)end($tr['signups']['series']))) ?></b></div>
+            <div><span><i style="background:#5B2C91"></i>Views</span><b><?= h(number_format((float)end($tr['views']['series']))) ?></b></div>
+          </div>
+        </div>
+        <div class="gk-row gk-hours-head"><span class="gk-note">Sales by hour</span><span class="gk-note">00:00 – now</span></div>
+        <div class="gk-hours" aria-hidden="true">
+          <?php for ($i = 0; $i < 24; $i++): $past = $i <= $tr['hour_now']; ?>
+            <span class="<?= $past ? ($i === $tr['hour_now'] ? 'now' : 'past') : '' ?>" style="height:<?= $past ? max(8, round($hours[$i] / $hMax * 100)) : 12 ?>%" title="<?= sprintf('%02d:00', $i) ?> · <?= h($naira($hours[$i])) ?>"></span>
+          <?php endfor; ?>
+        </div>
+      </div>
+    </div>
+
+    <details class="gk-more">
+      <summary>More figures: users, farmers, listings, commission, subscribers</summary>
     <!-- KPI Stats -->
     <div class="stat-grid">
       <?php foreach([
@@ -25,6 +99,7 @@
       <?php endforeach; ?>
     </div>
 
+    </details>
     <?php
       // Charts — each query independently guarded so schema drift can't 500 the dashboard.
       $chRevLabels=[]; $chRevData=[]; $chStatusLabels=[]; $chStatusData=[]; $chTopLabels=[]; $chTopData=[];
@@ -54,6 +129,10 @@
                      'options' => ['plugins' => ['legend' => ['position' => 'bottom', 'labels' => ['padding' => 12, 'font' => ['size' => 11]]]], 'cutout' => '62%']],
       'chTop' => ['type' => 'bar', 'data' => ['labels' => $chTopLabels ?: ['No sales'], 'datasets' => [['label' => 'Units sold', 'data' => $chTopData ?: [0], 'backgroundColor' => '#12633A', 'borderRadius' => 6, 'barThickness' => 34]]],
                   'options' => ['indexAxis' => 'y', 'plugins' => ['legend' => ['display' => false]], 'scales' => ['x' => ['beginAtZero' => true]]]],
+      'chTrend' => ['type' => 'line', 'data' => ['labels' => $tr['labels'], 'datasets' => [
+                      ['label' => 'Sales', 'data' => $tr['sales']['series'], 'borderColor' => '#12633A', 'backgroundColor' => 'rgba(18,99,58,.12)', 'fill' => true, 'tension' => .35, 'borderWidth' => 2, 'pointRadius' => 0, 'pointHoverRadius' => 4],
+                      ['label' => 'Orders', 'data' => $tr['orders']['series'], 'borderColor' => '#1F5FA8', 'backgroundColor' => 'rgba(31,95,168,.12)', 'fill' => true, 'tension' => .35, 'borderWidth' => 2, 'pointRadius' => 0, 'pointHoverRadius' => 4, 'hidden' => true]]],
+                    'options' => ['interaction' => ['mode' => 'index', 'intersect' => false], 'plugins' => ['legend' => ['display' => false]], 'scales' => ['x' => ['grid' => ['display' => false], 'ticks' => ['maxTicksLimit' => 6]], 'y' => ['beginAtZero' => true, 'ticks' => ['naira' => true]]]]],
     ]; ?>
     <script type="application/json" id="adm-charts"><?= json_encode($__charts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 

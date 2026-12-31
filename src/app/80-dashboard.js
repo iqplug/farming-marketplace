@@ -315,8 +315,8 @@ const EditListing = ({ p, cats, onDone, onCancel }) => {
         const photo = fd.get("photo"); if (photo && !photo.name) fd.delete("photo");
         setBusy(true); setMsg(null);
         try {
-            const res = await fetch("api/seller_products.php", { method: "POST", body: fd, credentials: "same-origin" });
-            const j = await res.json().catch(() => ({ success: false, message: "Something went wrong. Please try again." }));
+            const r = await sendUpload("api/seller_products.php", fd, { label: "photo" });
+            const j = r.data || { success: false, message: "Something went wrong. Please try again." };
             setMsg({ ok: !!j.success, text: j.message });
             if (j.success) onDone(j.message);
         } catch (_) { setMsg({ ok: false, text: "No connection. Check your internet and try again." }); }
@@ -363,8 +363,8 @@ const SellerProducts = ({ user }) => {
         const fd = new FormData(formRef.current); fd.append("action", "create"); fd.append("csrf_token", getCsrfToken());
         setBusy(true); setMsg(null);
         try {
-            const res = await fetch("api/seller_products.php", { method: "POST", body: fd, credentials: "same-origin" });
-            const j = await res.json().catch(() => ({ success: false, message: "Something went wrong. Please try again." }));
+            const r = await sendUpload("api/seller_products.php", fd, { label: "photo" });
+            const j = r.data || { success: false, message: "Something went wrong. Please try again." };
             setMsg({ ok: !!j.success, text: j.message });
             if (j.success) { formRef.current.reset(); setPreview(null); load(); }
         } catch (_) { setMsg({ ok: false, text: "No connection. Check your internet and try again." }); }

@@ -53,8 +53,7 @@ const MarketplacePage = ({ user, setNav }) => {
             fd.append("action", "quote"); fd.append("rfq_id", quoteFor); fd.append("csrf_token", getCsrfToken());
             Object.keys(quoteForm).forEach(k => fd.append(k, quoteForm[k]));
             if (quoteSample) fd.append("sample", quoteSample);
-            const res = await fetch("/api/rfq.php", { method: "POST", body: fd, credentials: "same-origin" });
-            const data = await res.json();
+            const data = (await sendUpload("/api/rfq.php", fd, { label: "sample photo" })).data;
             if (data && data.success) { window.__iqpToast("✅ " + data.message); setQuoteFor(null); setQuoteForm({ unit_price: "", qty_offer: "", lead_time_days: 7, message: "" }); setQuoteSample(null); loadRfqs(); }
             else window.__iqpToast((data && data.message) || "Could not submit quote", "warn");
         } catch (_) { window.__iqpToast("Network error. Try again.", "warn"); }

@@ -7,7 +7,7 @@ const v13post = async (url, body, files) => {
     const fd = new FormData(); Object.keys(body).forEach((k) => fd.append(k, body[k]));
     Object.keys(files).forEach((k) => [].concat(files[k] || []).forEach((f) => f && fd.append(k, f)));
     const tok = getCsrfToken(); if (tok) fd.append("csrf_token", tok);
-    const r = await fetch(url, { method: "POST", body: fd, credentials: "same-origin" }); try { return await r.json(); } catch (_) { return { success: false, message: "Something went wrong." }; }
+    const r = await sendUpload(url, fd, { label: "photo" }); return r.data || { success: false, message: "Something went wrong." };
 };
 const v13money = (n) => "₦" + Number(n || 0).toLocaleString();
 

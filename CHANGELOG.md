@@ -1,5 +1,21 @@
 # Changelog
 
+## v15.24 · Password strength, faster photo uploads, add-to-cart feedback, a new admin dashboard (31 December 2026)
+
+- **Passwords:** a live strength meter under the password box on sign-up and password reset (Too weak → Strong), with
+  the rules ticked off and "Suggest one" (three words and a number, from the browser's secure random source). The
+  server now refuses the most-guessed passwords (password1, qwerty2024, Lagos2026, 12345678a…), whatever digits or
+  symbols are added to the ends. The app and the server share one list. Tests: PasswordCommonTest.
+- **Photo uploads:** photos are shrunk on the phone before sending (1600 px, WebP or JPEG), often 5–10 times smaller,
+  so camera photos over the 5 MB limit no longer fail. A real progress bar shows at the bottom of the screen. If the
+  connection drops, the upload tries again by itself (3 tries), then offers "Try again". Used for new and edited
+  listings, review photos, order handover photos, message photos and videos, and quote samples.
+- **Add to cart:** the pressed button reads "Added ✓" for a moment and the cart count pops; the flying picture stays.
+- **Admin dashboard,** in a glass layout: four KPI tiles (paid sales, orders, new sign-ups, product views for the last
+  30 days, each with the change on the 30 days before and a small trend line); a 30-day chart that switches between
+  Sales and Orders; and Today: sales against an average day, today's figures, and sales by hour. The older figures
+  are under "More figures". `admin-ui.js` is now versioned by its file date, so browsers pick up changes.
+
 ## v15.23 · Farm World gets IQP HQ's controls; security audit fixes (31 December 2026)
 
 - Quick-jump buttons along the bottom of Farm World, like IQP HQ's floor list: Start, the Grand Market, every market

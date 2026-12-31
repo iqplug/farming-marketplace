@@ -294,3 +294,44 @@ html.leaving .main,html.leaving main{opacity:0;transform:translateY(-6px);transi
 input,select,textarea{transition:border-color .15s,box-shadow .25s var(--ease-out)}
 input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(18,99,58,.14)}
 @media (prefers-reduced-motion: reduce){.tilting{transform:none!important}.main,main,.stat-grid > *,.stats-grid > *,.card-grid > *{animation:none}html.leaving .main,html.leaving main{opacity:1;transform:none}}
+
+/* v15.24 dashboard, in the glass layout: KPI tiles, the 30-day chart, Today */
+.gk-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.gk-card{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.78));border:1px solid rgba(18,99,58,.14);border-radius:18px;padding:18px;box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 10px 30px -18px rgba(13,77,44,.35);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;flex-direction:column;min-width:0}
+.gk-row{display:flex;align-items:center;gap:9px}
+.gk-tile{min-height:148px}
+.gk-tile .gk-bottom{margin-top:auto;justify-content:space-between;align-items:flex-end;padding-top:14px}
+.gk-ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:color-mix(in srgb,var(--c) 13%,transparent)}
+.gk-label{font-size:13px;font-weight:600;color:#3a4a3f}
+.gk-delta{margin-left:auto;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.gk-up{color:#12633A;background:rgba(18,99,58,.1)}.gk-down{color:#C8341C;background:#FBEAE6}.gk-new{color:#7A5A00;background:#FFF4D6}
+.gk-num{font-size:28px;font-weight:700;letter-spacing:-.02em;color:#1B1D1A;font-variant-numeric:tabular-nums;line-height:1.05}
+.gk-note{font-size:12px;color:#66756b;margin-top:4px}
+.gk-spark{width:96px;height:38px;flex:none}
+.gk-pair{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px}
+.gk-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.gk-title{font-size:16px;font-weight:700;color:#1B1D1A}
+.gk-seg{display:inline-flex;background:rgba(18,99,58,.08);border-radius:99px;padding:3px}
+.gk-seg button{border:0;background:none;padding:6px 14px;border-radius:99px;font:inherit;font-size:13px;font-weight:600;color:#3a4a3f;cursor:pointer}
+.gk-seg button.on{background:#fff;color:#12633A;box-shadow:0 1px 4px rgba(13,77,44,.18)}
+.gk-seg button:focus-visible{outline:2px solid #12633A;outline-offset:1px}
+.gk-live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#12633A;background:rgba(18,99,58,.1);padding:4px 10px;border-radius:99px}
+.gk-live i{width:7px;height:7px;border-radius:50%;background:#12633A;animation:gkPulse 1.8s ease-in-out infinite}
+@keyframes gkPulse{50%{opacity:.35}}
+.gk-today-row{gap:18px;align-items:center}
+.gk-ring{--p:0;width:116px;height:116px;flex:none;border-radius:50%;background:conic-gradient(#12633A calc(var(--p)*1%),rgba(18,99,58,.12) 0);display:grid;place-items:center}
+.gk-ring>div{width:92px;height:92px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.gk-ring b{font-size:22px;color:#1B1D1A;font-variant-numeric:tabular-nums}.gk-ring span{font-size:10.5px;color:#66756b;line-height:1.2;padding:0 8px}
+.gk-figs{flex:1;display:flex;flex-direction:column;gap:9px;min-width:0}
+.gk-figs div{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.gk-figs span{display:flex;align-items:center;gap:7px;color:#3a4a3f}.gk-figs i{width:8px;height:8px;border-radius:50%}
+.gk-figs b{font-variant-numeric:tabular-nums;color:#1B1D1A}
+.gk-hours-head{justify-content:space-between;margin-top:auto;padding-top:14px}
+.gk-hours{display:flex;gap:3px;align-items:flex-end;height:52px;margin-top:6px}
+.gk-hours span{flex:1;border-radius:3px;background:rgba(18,99,58,.1)}
+.gk-hours span.past{background:rgba(18,99,58,.5)}.gk-hours span.now{background:#12633A}
+.gk-more{margin-bottom:20px}
+.gk-more>summary{cursor:pointer;font-weight:600;color:#12633A;padding:6px 0 12px}
+@media (max-width:1100px){.gk-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.gk-pair{grid-template-columns:1fr}}
+@media (max-width:560px){.gk-tiles{grid-template-columns:1fr}.gk-num{font-size:24px}}
+@media (prefers-reduced-motion:reduce){.gk-live i{animation:none}}
