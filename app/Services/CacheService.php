@@ -38,7 +38,7 @@ final class CacheService
             if ($raw === false) {
                 return null;
             }
-            return unserialize($raw);
+            return unserialize($raw, ['allowed_classes' => false]); // the cache only holds arrays and scalars
         }
 
         $file = $this->filePath($key);
@@ -53,7 +53,7 @@ final class CacheService
         if ($raw === false) {
             return null;
         }
-        return unserialize($raw);
+        return unserialize($raw, ['allowed_classes' => false]); // the cache only holds arrays and scalars
     }
 
     public function set(string $key, mixed $value, int $ttl = 300): void

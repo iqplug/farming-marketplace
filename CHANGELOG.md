@@ -1,5 +1,17 @@
 # Changelog
 
+## v15.23 · Farm World gets IQP HQ's controls; security audit fixes (31 December 2026)
+
+- Quick-jump buttons along the bottom of Farm World, like IQP HQ's floor list: Start, the Grand Market, every market
+  and landmark in the city. One tap takes you there, facing it; the place you are nearest is highlighted.
+- On phones, IQP HQ's walking pad (hold ▲ ◀ ▶ ▼) replaces the round joystick while on foot; the joystick returns
+  while driving. Chat sits just above the quick-jump buttons.
+- Touch: a pinch only zooms (it no longer spins the view or walks you to where the fingers lifted); taps allow a
+  little finger movement and ignore long presses.
+- Phones render without antialiasing and at up to 1.25× pixels on Medium, as IQP HQ does, so the world stays smooth.
+- Security audit: the PHP version no longer shows in response headers on blocked paths; cached data is read back
+  without allowing objects; the service workers (sw.js) are always checked for a new version.
+
 ## v15.22 · Security signals for IQP HQ's Cyber Watch floor (30 December 2026)
 
 - The partner API's business topic `security` (same "business totals" permission) gives IQP HQ counts only: one-time

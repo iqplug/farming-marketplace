@@ -539,7 +539,7 @@ B.buildCity = (c) => {
   if (FW.life) FW.life.build(c, B.layout, W);
   { const dyn = []; W.traverse((o) => { if (o.userData.dynamic || o.userData.vehicle) dyn.push(o); }); B.batch(W, dyn); }
   // v14 spawn: on open ground in front of the most central market's gate, facing it (no pole or monument in the view)
-  { const q = mks.slice().sort((a, b) => Math.abs(a.mx) - Math.abs(b.mx))[0]; S.me.x = q ? q.mx : 0; S.me.z = zFore + 2.5; S.me.ry = Math.PI; FW.cam.yaw = Math.PI; }
+  { const q = mks.slice().sort((a, b) => Math.abs(a.mx) - Math.abs(b.mx))[0]; S.me.x = q ? q.mx : 0; S.me.z = zFore + 2.5; S.me.ry = Math.PI; FW.cam.yaw = Math.PI; B.spawn = { x: S.me.x, z: S.me.z }; }
   FW.fade.patch(W);
 };
 /* ───────────── v14 district grid: every other market in the city, built when you come near ───────────── */

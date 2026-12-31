@@ -6,7 +6,7 @@ const FW = window.FW, S = FW.S, $ = FW.$, h = FW.h, api = FW.api, toast = FW.toa
 const TOUCH = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && Math.min(innerWidth, innerHeight) < 820);
 if (typeof THREE === 'undefined') { $('nogl').style.display = 'grid'; return; }
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('nogl').style.display = 'grid'; return; }
+try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH /* v15.23: as IQP HQ, no antialias on phones */, powerPreference: 'high-performance' }); } catch (e) { $('nogl').style.display = 'grid'; return; }
 FW.renderer = renderer;
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -52,7 +52,7 @@ function tier() { return S.quality === 'auto' ? (S.autoLow ? 'low' : S.autoTier 
 function setQuality(q) {
   S.quality = q; try { localStorage.setItem('fw.q', q); } catch (_) {}
   const t = tier(), low = t === 'low', high = t === 'high'; S.tier = t;
-  dpr = low ? 1 : Math.min(devicePixelRatio || 1, high ? 2 : 1.5); renderer.setPixelRatio(dpr); resize();
+  dpr = low ? 1 : Math.min(devicePixelRatio || 1, high ? 2 : TOUCH ? 1.25 : 1.5); renderer.setPixelRatio(dpr); resize();
   renderer.shadowMap.enabled = !low; FW.sky.sun.castShadow = !low; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   const sz = high ? 2048 : 1024; if (FW.sky.sun.shadow.mapSize.x !== sz) { FW.sky.sun.shadow.mapSize.set(sz, sz); if (FW.sky.sun.shadow.map) { FW.sky.sun.shadow.map.dispose(); FW.sky.sun.shadow.map = null; } }
   camera.far = low ? 420 : 900; camera.updateProjectionMatrix(); FW.sky.drawScale = low ? 0.75 : 1;
@@ -208,9 +208,12 @@ addEventListener('keydown', (e) => {
   else if (/^Digit[1-6]$/.test(e.code)) emote(+e.code.slice(5)); else if (e.code === 'KeyB') UI.openSearch(); else if (e.code === 'KeyH') toggleHud(); else if (e.code === 'KeyT') UI.setTab(S.tab = S.tab === 'live' ? 'chat' : 'live'); });
 addEventListener('keyup', (e) => (S.keys[e.code] = false)); addEventListener('blur', () => (S.keys = {}));
 const cv = $('c'); let drag = null, hover = null, lastHover = 0;
-cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId, b: e.button }; cv.setPointerCapture(e.pointerId); });
-cv.addEventListener('pointermove', (e) => { if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; cam.yaw -= dx * 0.006; cam.pitch = FW.clamp(cam.pitch + dy * 0.004, cam.first ? -1.2 : 0.08, cam.first ? 1.2 : 1.25); } else hoverAt(e.clientX, e.clientY); });
-cv.addEventListener('pointerup', (e) => { const click = drag && drag.moved < 6 && drag.b !== 2; drag = null; if (click) clickAt(e.clientX, e.clientY); });
+// v15.23 (as IQP HQ): a second finger makes it a pinch, which only zooms: it never spins the view and never walks you
+const fingers = new Set(); let pinched = false;
+cv.addEventListener('pointerdown', (e) => { fingers.add(e.pointerId); if (fingers.size > 1) { pinched = true; drag = null; return; } pinched = false; drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId, b: e.button, t: performance.now(), touch: e.pointerType === 'touch' }; cv.setPointerCapture(e.pointerId); });
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, (e) => { fingers.delete(e.pointerId); }, true);
+cv.addEventListener('pointermove', (e) => { if (drag && drag.id === e.pointerId && !pinched) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; cam.yaw -= dx * 0.006; cam.pitch = FW.clamp(cam.pitch + dy * 0.004, cam.first ? -1.2 : 0.08, cam.first ? 1.2 : 1.25); } else hoverAt(e.clientX, e.clientY); });
+cv.addEventListener('pointerup', (e) => { const click = drag && !pinched && drag.id === e.pointerId && drag.moved < (drag.touch ? 12 : 6) && drag.b !== 2 && performance.now() - drag.t < 600; drag = null; if (fingers.size === 0) pinched = false; if (click) clickAt(e.clientX, e.clientY); });
 cv.addEventListener('pointerleave', () => { hover = null; $('tip').classList.remove('on'); hoverRing.visible = false; });
 cv.addEventListener('wheel', (e) => { cam.dist = FW.clamp(cam.dist + e.deltaY * 0.012, 3.5, 60); e.preventDefault(); }, { passive: false });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());

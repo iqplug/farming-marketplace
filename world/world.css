@@ -163,3 +163,22 @@ body.cinema #top,body.cinema #chat,body.cinema #mini,body.cinema #where,body.cin
 #bBack{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;margin-right:2px;border-radius:999px;background:rgba(255,255,255,.14);color:inherit;font-size:20px;font-weight:700;text-decoration:none}
 #bBack:hover{background:rgba(255,255,255,.26)}
 #bBack:focus-visible{outline:3px solid #F2B53A;outline-offset:2px}
+
+/* v15.23: IQP HQ's controls. Quick-jump buttons along the bottom; on a phone, the walking pad while on foot. */
+#places{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:6px;padding:5px;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;border-radius:999px;touch-action:pan-x;overscroll-behavior:contain;-webkit-user-select:none;user-select:none}
+#places::-webkit-scrollbar{display:none}
+#places button{flex:none;border:1px solid var(--line);background:rgba(7,19,13,.55);color:inherit;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+#places button.on{background:var(--acc);color:#10210f;border-color:transparent;font-weight:600}
+#places[hidden]{display:none}
+#walkpad{position:fixed;left:12px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:4px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#walkpad button{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(7,19,13,.5);color:var(--acc);font-size:18px;touch-action:none;padding:0}
+#walkpad button:active{background:var(--acc);color:#10210f}
+#walkpad .kf{grid-column:2;grid-row:1}#walkpad .kl{grid-column:1;grid-row:2}#walkpad .kr{grid-column:3;grid-row:2}#walkpad .kb{grid-column:2;grid-row:3}
+body.haspad:not(.driving) #joy{display:none!important}
+body.driving #walkpad{display:none}
+body.nohud #places,body.nohud #walkpad{display:none!important}
+/* the quick-jump buttons take the bottom edge: chat sits just above them, the pad above chat */
+#chat{bottom:calc(60px + env(safe-area-inset-bottom))}
+#walkpad{bottom:calc(122px + env(safe-area-inset-bottom))}
+body.chatopen #walkpad{bottom:300px}
+@media (max-width:640px){#touchBtns{bottom:250px}}
