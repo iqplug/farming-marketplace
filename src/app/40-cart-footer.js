@@ -242,7 +242,7 @@ const LiveMarketTicker = () => {
     const fmt = (n) => "₦" + Number(n).toLocaleString();
     const doubled = rows.concat(rows); // seamless loop
     const dotClass = meta.fresh ? "mkt-live" : "mkt-delayed";
-    const label = meta.fresh ? "TODAY" : (meta.stale ? "DELAYED" : "RECENT");   // v15.27: monthly figures checked daily are not "live"
+    const label = meta.fresh ? "UP TO DATE" : (meta.stale ? "DELAYED" : "RECENT");   // monthly figures, checked daily: not "live"
     const when = meta.newest_at ? new Date(meta.newest_at).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
     return React.createElement("div", null,
         React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, padding: "6px 20px 0", fontSize: 14, color: "var(--muted)" } },

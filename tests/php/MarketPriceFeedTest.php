@@ -119,4 +119,32 @@ return [
             t_assert(!isset($partner['Yam']) || $partner['Yam']['source'] !== 'World Bank monthly food price estimates', 'a staff price is not passed off as an import');
         } finally { $clean(); }
     },
+    'v15.28: a monthly price stays current until its month is old; a staff price for 7 days' => function () {
+        $now = strtotime('2027-01-20'); $wb = 'World Bank RTFP · Dec 2026 · national average, 73 markets';
+        t_assert(!F::isStale($wb, '2027-01-01 02:00:00', $now), 'unchanged for 19 days is still the December figure');
+        t_assert(F::isStale($wb, '2027-01-01 02:00:00', strtotime('2027-04-01')), 'December is too old in April');
+        t_assert(F::isStale('Bodija market, staff visit', '2027-01-01 02:00:00', $now), 'a staff price after 19 days');
+        t_assert(!F::isStale('Bodija market, staff visit', '2027-01-18 02:00:00', $now), 'a staff price after 2 days');
+    },
+    'v15.28: a refused price is not asked about again every day, a revised one is' => function () use ($clean) {
+        $clean(); $src = 'World Bank RTFP · Feb 2027 · national average, 73 markets';
+        try {
+            F::publish('Beans', 900.0, null, 'World Bank RTFP · Jan 2027 · national average, 73 markets');
+            t_equal(F::apply(['Beans' => ['price' => 2000.0, 'source' => $src]])['held'], 1, 'held');
+            F::decide((int)\DB::fetch("SELECT id FROM market_price_held WHERE crop='Beans'")['id'], false, 1);
+            t_equal(F::apply(['Beans' => ['price' => 2000.0, 'source' => $src]])['held'], 0, 'the same price stays refused');
+            t_equal(F::apply(['Beans' => ['price' => 1500.0, 'source' => $src]])['held'], 1, 'a revised price is asked about');
+        } finally { $clean(); }
+    },
+    'v15.28: a failed WFP download is reported and tried again' => function () use ($clean, $wfpMeta, $wfpCsv) {
+        $clean();
+        try {
+            F::$http = fn($u) => str_contains($u, 'package_show') ? $wfpMeta : null;
+            t_assert(in_array('WFP did not answer', F::run()['errors'], true), 'reported');
+            t_equal(F::lastChecked(), null, 'not counted as a check');
+            F::$http = fn($u) => str_contains($u, 'package_show') ? $wfpMeta : (str_contains($u, 'wfp.csv') ? $wfpCsv : null);
+            t_equal(F::run()['wfp'], 2, 'the next run reads the file');
+            t_assert(!in_array('WFP did not answer', F::run()['errors'], true), 'an unchanged file is not an error');
+        } finally { F::$http = null; $clean(); }
+    },
 ];

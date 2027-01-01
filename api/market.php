@@ -32,19 +32,23 @@ if ($action === 'latest') {
                 'recorded_at' => $r['recorded_at'],
                 'age_hours' => $ts ? round((time() - $ts) / 3600, 1) : null,
                 'source'    => $r['source'] ?? null,                       // where the admin got this price
-                'stale'     => $ts ? (time() - $ts) > 7 * 86400 : true,     // older than 7 days
+                'stale'     => \IqpBox\Services\MarketPriceFeed::isStale($r['source'] ?? null, $r['recorded_at']),   // v15.28: by month for imports
                 'per'       => \IqpBox\Services\MarketPriceFeed::per((string)$r['crop']),   // kg, crate or litre
                 'iqp_now'   => $iqpNow[$r['crop']] ?? null,                 // median of 3+ live IQP listings by the kg
             ];
         }
+        // v15.28: a monthly price that hasn't changed is still current; what counts is when it was last checked
+        $checked = \IqpBox\Services\MarketPriceFeed::lastChecked();
+        if ($out && $checked && $checked > $newest) { $newest = $checked; }
         $ageHours = $newest ? (time() - $newest) / 3600 : null;
+        $current = array_filter($out, fn($r) => !$r['stale']);
         echo json_encode([
             'success'   => true,
             'data'      => $out,
             'count'     => count($out),
             'newest_at' => $newest ? date('c', $newest) : null,
-            'fresh'     => $ageHours !== null && $ageHours < 0.25,   // < 15 min
-            'stale'     => $ageHours !== null && $ageHours > 24,     // > 24 h
+            'fresh'     => $current && $ageHours !== null && $ageHours < 30,   // checked in the last day (the job runs daily)
+            'stale'     => $out && !$current,     // every price is too old
             'source'    => 'per price',   // v15.27: each row names its own source (World Bank, WFP or IQP staff)
         ]);
     } catch (\Throwable $e) {

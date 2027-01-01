@@ -39,10 +39,9 @@ final class MarketReadRepository
              ORDER BY m1.crop ASC
              LIMIT 120'
         );
-        // Every price says where it came from and when; older than 7 days is marked stale.
-        $cut = time() - 7 * 86400;
+        // Every price says where it came from and when; MarketPriceFeed::isStale decides which are too old.
         foreach ($rows as &$r) {
-            $r['stale'] = strtotime((string)$r['recorded_at']) < $cut;
+            $r['stale'] = \IqpBox\Services\MarketPriceFeed::isStale($r['source'] ?? null, (string)$r['recorded_at']);
             // v15.26: what the crop sells for on IQP right now (median of 3+ live listings sold by the kg), beside the market price
             $r['iqp_now'] = \IqpBox\Services\MarketPriceFeed::listingMedian((string)$r['crop']);
             $r['per'] = \IqpBox\Services\MarketPriceFeed::per((string)$r['crop']);
