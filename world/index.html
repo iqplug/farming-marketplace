@@ -8,10 +8,26 @@
 <link rel="canonical" href="https://iqpbox.com/farm-world">
 <meta property="og:title" content="IQP Farm World – Africa's shared 3D produce market">
 <meta property="og:url" content="https://iqpbox.com/farm-world">
-<meta property="og:image" content="https://iqpbox.com/assets/images/og-card.jpg">
+<meta property="og:image" content="https://iqpbox.com/assets/images/og-world.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:description" content="Walk a shared 3D map of African cities and market squares, meet other buyers and sellers, and buy real farm produce.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Walk a shared 3D map of African cities and market squares. Meet other buyers and sellers, browse branded shops and billboards, and buy real agricultural produce.">
 <meta name="theme-color" content="#07130d">
 <link rel="stylesheet" href="world.css?v=10">
+<link rel="modulepreload" href="vendor/three-r187.min.js">
+<link rel="modulepreload" href="vendor/gltf-r187.module.js">
+<link rel="preload" as="script" href="js/core.js?v=28">
+<link rel="preload" as="script" href="js/assets.js?v=28">
+<link rel="preload" as="script" href="js/tex.js?v=28">
+<link rel="preload" as="script" href="js/sky.js?v=28">
+<link rel="preload" as="script" href="js/bldg.js?v=28">
+<link rel="preload" as="script" href="js/build.js?v=28">
+<link rel="preload" as="script" href="js/life.js?v=28">
+<link rel="preload" as="script" href="js/ui.js?v=28">
 </head>
 <body>
 <canvas id="c" aria-label="3D market world" tabindex="0"></canvas>
@@ -77,7 +93,7 @@
 <div id="nogl"><div class="panel" style="padding:20px;max-width:420px"><h3>3D is unavailable here</h3><p>Your browser or device could not start WebGL. You can still shop the normal marketplace.</p><a href="../">Open the marketplace</a></div></div>
 <div id="loading"><div><div class="spin"></div><b>Opening the market…</b><small>Building the city from real coordinates, local time and sun position</small></div></div>
 
-<script type="module" src="js/boot.js?v=7"></script>
+<script type="module" src="js/boot.js?v=8"></script>
 <script nomodule src="js/nomodule.js"></script>
 </body>
 </html>

@@ -1,5 +1,23 @@
 # Changelog
 
+## v15.30 · Farm World runs cool and opens faster; link previews
+
+- **Farm World drew far more than it needed** (owner's report, 1 Jan 2027: slow to load, laptop laggy, phone hot).
+  - Phones draw 30 pictures a second and computers up to 60, instead of as many as the screen allows (60 to 144); after
+    6 s with no touch it is 15 and 24, back to full on the first touch.
+  - The phone view went from 1.3 million to about 0.5 million triangles a picture: Grand Market fruit and crates are
+    split into squares and only the near ones drawn, fewer things cast shadows, fewer lifelike people up close.
+  - Shadows are redrawn 10 times a second, not with every picture.
+  - Nobody is started on High graphics any more (ordinary laptops with Radeon or Iris chips were); it stays in
+    Menu → Graphics. The browser is no longer asked for the laptop's gaming chip.
+- **Faster opening.** The 23 scripts download side by side instead of one after another, the city map starts straight
+  away, the city no longer waits for the 1.3 MB of lifelike people, and the sky's light loads before the materials are
+  prepared (each was prepared twice). A graphics change no longer rebuilds every material.
+- **Link previews** (WhatsApp, Facebook, Snapchat, X): new pictures for the shop (`og-home.jpg`) and Farm World
+  (`og-world.jpg`), and every page now gives the picture's size, type and description, which apps need to show it on
+  the first share.
+- Tests: `tests/world_pace.py`; `tests/php/LinkPreviewTest.php`.
+
 ## v15.28 · Monthly prices stay current until the next month is out
 
 - **Price age.** The price strip and board went by the day a price last changed, so correct monthly prices would have

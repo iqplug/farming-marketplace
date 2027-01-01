@@ -12,9 +12,22 @@ const shadow = (m, cast = true, recv = true) => { m.castShadow = cast; m.receive
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), E = new THREE.Euler(), COL = new THREE.Color();
 const unitBox = new THREE.BoxGeometry(1, 1, 1), unitCyl = new THREE.CylinderGeometry(1, 1, 1, 10), unitSph = new THREE.SphereGeometry(1, 10, 8);
 // v15.20: a simple ball for the Grand Market's ~4,000 produce heaps (72 triangles, not 140): they were two thirds of every frame
-const unitPile = new THREE.SphereGeometry(1, 9, 5);
+const unitPile = new THREE.SphereGeometry(1, 9, 5), unitPost = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);   // v15.30 posts: 16 cm wide, no lids
 function put(im, i, x, y, z, sx, sy, sz, ry = 0, color) { E.set(0, ry, 0); Q.setFromEuler(E); M4.compose(V.set(x, y, z), Q, SC.set(sx, sy, sz)); im.setMatrixAt(i, M4); if (color !== undefined) im.setColorAt(i, COL.set(color)); }
 function inst(geom, mat, n) { const im = new THREE.InstancedMesh(geom, mat, n); im.frustumCulled = false; return im; }
+/** v15.30: splits a city-wide set of small things into squares, so the ones behind you or far away are not drawn.
+    B.nearUpdate hides the squares further than `far` metres. */
+function squares(W, im, cell, far) {
+  const by = new Map(), col = new THREE.Color();
+  for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, M4); const k = Math.floor(M4.elements[12] / cell) + ',' + Math.floor(M4.elements[14] / cell); if (!by.has(k)) by.set(k, []); by.get(k).push(i); }
+  for (const ids of by.values()) { const q = new THREE.InstancedMesh(im.geometry, im.material, ids.length);
+    ids.forEach((id, j) => { im.getMatrixAt(id, M4); q.setMatrixAt(j, M4); if (im.instanceColor) { im.getColorAt(id, col); q.setColorAt(j, col); } });
+    q.castShadow = im.castShadow; q.receiveShadow = im.receiveShadow; q.computeBoundingSphere(); q.userData.noBatch = true; W.add(q);
+    B.near.push({ m: q, x: q.boundingSphere.center.x, z: q.boundingSphere.center.z, far: far + q.boundingSphere.radius }); }
+  im.removeFromParent(); im.dispose();
+}
+B.near = [];
+B.nearUpdate = () => { const me = S.me; for (const q of B.near) q.m.visible = Math.hypot(q.x - me.x, q.z - me.z) < q.far; };
 function box(w, h, d, mat, x = 0, y = 0, z = 0) { const m = shadow(new THREE.Mesh(unitBox, mat)); m.scale.set(w, h, d); m.position.set(x, y + h / 2, z); return m; }
 function cyl(r, h, mat, x = 0, y = 0, z = 0, r2) { const m = shadow(new THREE.Mesh(geo(new THREE.CylinderGeometry(r2 === undefined ? r : r2, r, h, 14)), mat)); m.position.set(x, y + h / 2, z); return m; }
 
@@ -400,7 +413,7 @@ B.setLive = (id, on) => { const g = S.stallObjs && S.stallObjs[id]; if (!g) retu
   if (on && !g.userData.live) { const sp = T.labelSprite('● LIVE · seller here', null, 0.45, { bg: 'rgba(22,163,74,.95)', fg: '#ffffff' }); B.badge(g, 'live', sp); g.userData.live = sp; }
   else if (!on && g.userData.live) { B.badge(g, 'live', null); g.userData.live = null; } };
 B.dispose = () => { if (B.world) { FW.scene.remove(B.world); B.world.traverse((o) => { if (o.material && o.material.dispose && !o.material.userData.keep) o.material.dispose(); }); }
-  B.geos.forEach((g) => g.dispose()); B.texs.forEach((t) => t.dispose()); B.mats.forEach((m) => m.dispose()); B.geos = []; B.texs = []; B.mats = []; B.anim = []; B.matCache = new Map(); B.named = []; B.places = []; B.heightStats = null; FW.sky.emissive = []; FW.sky.lamps = []; };
+  B.geos.forEach((g) => g.dispose()); B.texs.forEach((t) => t.dispose()); B.mats.forEach((m) => m.dispose()); B.geos = []; B.near = []; B.texs = []; B.mats = []; B.anim = []; B.matCache = new Map(); B.named = []; B.places = []; B.heightStats = null; FW.sky.emissive = []; FW.sky.lamps = []; };
 B.buildCity = (c) => {
   if (FW.stream) FW.stream.reset();
   B.dispose(); const scene = FW.scene, W = (B.world = new THREE.Group()); scene.add(W);
@@ -560,7 +573,7 @@ function grandMarket(W, GM, c) {
   const fl = new THREE.Mesh(geo(new THREE.PlaneGeometry(GM.x1 - GM.x0, GM.z1 - GM.z0)), std({ map: pv, roughness: 1 })); fl.rotation.x = -Math.PI / 2; fl.position.set((GM.x0 + GM.x1) / 2, 0.045, (GM.z0 + GM.z1) / 2); fl.receiveShadow = true; W.add(fl);
   const counters = inst(unitBox, std({ map: T.wood(), color: 0xd2b48c }), nSt), backs = inst(unitBox, std({ map: T.wood(), color: 0xa98a63 }), sheds.length);
   const val = inst(unitBox, std({ map: T.fabric(1, [2, 1]), roughness: 0.95 }), nSt), piles = inst(unitPile, std({ roughness: 0.6 }), nSt * 4), crates = inst(unitBox, std({ map: T.wood(), color: 0xc8a878 }), nSt);
-  const roofs = inst(unitBox, std({ roughness: 0.55, metalness: 0.35 }), sheds.length * 2), posts = inst(unitCyl, std({ color: 0x5a5148, metalness: 0.4 }), nPost);
+  const roofs = inst(unitBox, std({ roughness: 0.55, metalness: 0.35 }), sheds.length * 2), posts = inst(unitPost, std({ color: 0x5a5148, metalness: 0.4 }), nPost);
   let iS = 0, iP = 0, iR = 0, iQ = 0;
   const ZINC = (LOOKOF(c).roofs) || [0x7b4a33, 0x8a5a3c, 0x77797a, 0x8a8c8d, 0x6e4330];
   const slots = [];   // v15.18: stall number -> where it stands (numbers follow this build order; the server uses the same count)
@@ -582,7 +595,8 @@ function grandMarket(W, GM, c) {
     for (let i = 0; i <= PER; i++) for (const side of [-1, 1]) put(posts, iQ++, sh.x0 + pad + i * 6, 1.6, zc + side * 4.3, 0.08, 3.2, 0.08);
     S.solids.push({ x0: sh.x0 - 0.3, x1: sh.x1 + 0.3, z0: zc - 2.9, z1: zc + 2.9 });   // counters and back wall: walk the aisles
   });
-  for (const m of [counters, backs, val, piles, crates, roofs, posts]) { m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; W.add(m); }
+  for (const m of [counters, backs, val, piles, crates, roofs, posts]) { m.castShadow = m === roofs;   // v15.30: what stands under a roof has no shadow of its own to see
+    m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; W.add(m); }
   // entrance arch on the south side, with an honest sign
   const gm = std({ color: 0x5b3a1a, map: T.wood() }); for (const x of [-8, 8]) W.add(cyl(0.5, 9.5, gm, x, 0, GM.z1 + 1)); W.add(box(18, 1, 1.3, gm, 0, 9.5, GM.z1 + 1));
   const G = c.grand && +c.grand.slots === nSt ? c.grand : null;   // v15.18: open to sellers (the server's count matches this layout)
@@ -597,6 +611,7 @@ function grandMarket(W, GM, c) {
   B.grandSlots = slots;
   grandGate(W, GM, c);
   B.grandSellers = G ? grandSellers(W, G, slots, taken, piles, val) : null;   // (B.grand is the market's outline)
+  squares(W, piles, 32, 60); squares(W, crates, 32, 80);   // v15.30: after the sellers' colours are in
 }
 
 /* ───────────── v15.18 sellers in the Grand Market ─────────────
