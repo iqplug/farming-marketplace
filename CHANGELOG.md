@@ -1,5 +1,10 @@
 # Changelog
 
+## v15.29 · Meta API version for WhatsApp and Facebook sign-in
+
+- WhatsApp order updates called Meta's Graph API v21.0, which Meta removes on 21 January 2027, and Facebook sign-in
+  called v19.0, already retired. Both now use v25.0, which Meta lists as available until July 2028.
+
 ## v15.28 · Monthly prices stay current until the next month is out
 
 - **Price age.** The price strip and board went by the day a price last changed, so correct monthly prices would have
