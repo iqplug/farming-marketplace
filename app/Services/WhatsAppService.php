@@ -44,7 +44,7 @@ final class WhatsAppService
             'components' => [['type' => 'body', 'parameters' => [['type' => 'text', 'text' => mb_substr($orderRef, 0, 40)], ['type' => 'text', 'text' => mb_substr($text, 0, 500)]]]],
         ]];
         try {
-            [$code, $j] = self::post('https://graph.facebook.com/v21.0/' . getenv('WHATSAPP_PHONE_ID') . '/messages', $payload);
+            [$code, $j] = self::post('https://graph.facebook.com/v25.0/' . getenv('WHATSAPP_PHONE_ID') . '/messages', $payload);
             if ($code >= 200 && $code < 300 && !empty($j['messages'][0]['id'])) return self::log($userId, $to, 'sent', null, $tpl);
             return self::log($userId, $to, 'failed', (string)($j['error']['message'] ?? ('HTTP ' . $code)), $tpl);
         } catch (\Throwable $e) {
