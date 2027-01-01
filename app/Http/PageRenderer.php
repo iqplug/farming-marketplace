@@ -366,7 +366,10 @@ final class PageRenderer
     public function render(array $page, string $shell): string
     {
         $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $image = $page['image'] ? $this->siteUrl . $page['image'] : $this->siteUrl . '/assets/images/og-card.jpg';
+        // v15.30: WhatsApp, Facebook, Snapchat and others show the big picture on the first share only when its size is given
+        $imgPath = $page['image'] ?: '/assets/images/og-home.jpg';
+        $image = $this->siteUrl . $imgPath;
+        $size = @getimagesize(dirname(__DIR__, 2) . parse_url($imgPath, PHP_URL_PATH));
         $head = '<title>' . $e($page['title']) . "</title>\n"
             . '  <meta name="description" content="' . $e($page['description']) . "\"/>\n"
             . (!empty($page['canonical']) ? '  <link rel="canonical" href="' . $e($this->siteUrl . ($page['canonical'] === '/' ? '/' : $page['canonical'])) . "\"/>\n" : '')
@@ -378,6 +381,11 @@ final class PageRenderer
             . '  <meta property="og:description" content="' . $e($page['description']) . "\"/>\n"
             . (!empty($page['canonical']) ? '  <meta property="og:url" content="' . $e($this->siteUrl . $page['canonical']) . "\"/>\n" : '')
             . '  <meta property="og:image" content="' . $e($image) . "\"/>\n"
+            . '  <meta property="og:image:secure_url" content="' . $e($image) . "\"/>\n"
+            . ($size ? '  <meta property="og:image:type" content="' . $e($size['mime']) . "\"/>\n  <meta property=\"og:image:width\" content=\"" . (int)$size[0] . "\"/>\n  <meta property=\"og:image:height\" content=\"" . (int)$size[1] . "\"/>\n" : '')
+            . '  <meta property="og:image:alt" content="' . $e($page['title']) . "\"/>\n"
+            . '  <meta property="og:locale" content="en_NG"/>' . "\n"
+            . '  <meta name="twitter:image" content="' . $e($image) . "\"/>\n"
             . "  <meta name=\"twitter:card\" content=\"summary_large_image\"/>\n";
         if (!empty($page['jsonld'])) {
             $blocks = array_is_list($page['jsonld']) ? $page['jsonld'] : [$page['jsonld']];

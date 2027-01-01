@@ -10,13 +10,13 @@ const pickEnv = (h) => (h >= 5 && h < 7.5 ? 'dawn' : h >= 7.5 && h < 17 ? 'sky' 
 let pmrem = null, loading = false;
 function setEnv(name) {
   if (loading || LK.envName === name || !THREE.EXRLoader || !FW.renderer) return;
-  loading = true;
+  loading = true; let got; LK.envReady = new Promise((ok) => (got = ok));   // v15.30: main.js waits for it before preparing the materials
   new THREE.EXRLoader().load(FW.BASE + 'world/env/' + name + '.exr', (tex) => {
     pmrem = pmrem || new THREE.PMREMGenerator(FW.renderer);
     const rt = pmrem.fromEquirectangular(tex); tex.dispose();
     if (LK.env) LK.env.dispose();
-    LK.env = rt; LK.envName = name; FW.scene.environment = rt.texture; loading = false;
-  }, undefined, () => { loading = false; LK.envName = name; });   // missing file: keep the plain light, do not retry
+    LK.env = rt; LK.envName = name; FW.scene.environment = rt.texture; loading = false; got();
+  }, undefined, () => { loading = false; LK.envName = name; got(); });   // missing file: keep the plain light, do not retry
 }
 function clearEnv() { if (LK.env) { LK.env.dispose(); LK.env = null; } FW.scene.environment = null; LK.envName = ''; }
 

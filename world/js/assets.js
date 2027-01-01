@@ -14,7 +14,7 @@ const SIZE = {
   cone: { h: 0.7 }, streetlight: { h: 6.5 }, tree1: { h: 7 }, tree2: { h: 8 }, tree3: { h: 6 }, bush: { h: 1.2 },
   crate: { h: 0.6 }, cow: { len: 2.3 }, sheep: { len: 1.2 }, silo: { h: 9 }, well: { h: 2.4 }, watertower: { h: 10 },
 };
-const A = (FW.assets = { manifest: null, cache: new Map(), failed: new Set(), ready: null, stats: { loaded: 0, failed: 0, bytes: 0 } });
+const A = (FW.assets = { manifest: null, cache: new Map(), failed: new Set(), hold: new Set(), ready: null, stats: { loaded: 0, failed: 0, bytes: 0 } });
 
 /** Device tier for preloading, before main.js sets S.tier: the saved choice, else a cautious guess. */
 function preTier() {
@@ -67,12 +67,12 @@ A.load = function load(name) {
 /** A new placeable copy of a loaded model (skinned models are cloned with their skeleton), or null. */
 A.get = function get(name) {
   const e = A.done && A.done[name];
-  if (!e) return null;
+  if (!e || A.hold.has(name)) return null;
   const obj = e.skinned && THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(e.wrap) : e.wrap.clone(true);
   obj.userData.model = name; obj.userData.clips = e.clips; obj.userData.len = e.len;
   return obj;
 };
-A.has = (name) => !!(A.done && A.done[name]);
+A.has = (name) => !!(A.done && A.done[name]) && !A.hold.has(name);
 
 /** Animation mixer with named actions (Idle, Walk, Run, Sit, Clap) for a skinned copy from get(). */
 A.animate = function animate(obj) {
@@ -91,7 +91,15 @@ A.preload = function preload(tier) {
   const man = A.manifest ? A.manifest.models : [];
   // only_low: the small v4 people, used on Low instead of the v14.9 lifelike ones (which Medium/High load instead).
   const want = man.filter((m) => m.file.endsWith('.glb') && (tier !== 'low' ? !m.only_low : m.tier === 'low'));
-  return Promise.all(want.map((m) => A.load(m.name).then((e) => { if (e) A.stats.bytes += m.bytes; })));
+  const one = (m) => A.load(m.name).then((e) => { if (e) A.stats.bytes += m.bytes; });
+  // v15.30: the two lifelike people are 1.3 MB, two thirds of all models. The city opens without them (simple figures
+  // stand in) and they step in when they have arrived.
+  const big = want.filter((m) => /^human_/.test(m.name)), rest = want.filter((m) => !big.includes(m));
+  return Promise.all(rest.map(one)).then(() => { big.forEach((m) => A.hold.add(m.name));
+    A.people = Promise.all(big.map(one)).then(async () => {   // materials first, in the background, so nobody's arrival makes the picture jump
+      for (let k = 0; k < 100 && !(FW.scene && FW.scene.environment !== undefined && FW.hooks && FW.hooks.warm && S.city && !S.pause); k++) await new Promise((r) => setTimeout(r, 200));
+      for (const m of big) { const e = A.done && A.done[m.name]; if (e && FW.hooks && FW.hooks.warm) await Promise.race([FW.hooks.warm(e.wrap), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}); A.hold.delete(m.name); }
+      if (big.length && FW.hooks && FW.hooks.rebuildMe) FW.hooks.rebuildMe(); }); });
 };
 
 A.ready = (async () => {

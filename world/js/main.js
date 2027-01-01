@@ -6,10 +6,11 @@ const FW = window.FW, S = FW.S, $ = FW.$, h = FW.h, api = FW.api, toast = FW.toa
 const TOUCH = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && Math.min(innerWidth, innerHeight) < 820);
 if (typeof THREE === 'undefined') { $('nogl').style.display = 'grid'; return; }
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH /* v15.23: as IQP HQ, no antialias on phones */, powerPreference: 'high-performance' }); } catch (e) { $('nogl').style.display = 'grid'; return; }
+try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH /* v15.23: as IQP HQ, no antialias on phones */, powerPreference: 'default' /* v15.30: not the laptop's hot gaming chip */ }); } catch (e) { $('nogl').style.display = 'grid'; return; }
 FW.renderer = renderer;
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // v15.30: redrawn about 10 times a second (see frame), not with every frame
 const scene = (FW.scene = new THREE.Scene()), camera = (FW.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 900));
 const cam = (FW.cam = { yaw: Math.PI, pitch: 0.3, dist: 8.5, first: false, pos: new THREE.Vector3(), look: new THREE.Vector3() });   // v15.6: closer and lower by default, so the street fills the screen
 const REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -52,8 +53,10 @@ function tier() { return S.quality === 'auto' ? (S.autoLow ? 'low' : S.autoTier 
 function setQuality(q) {
   S.quality = q; try { localStorage.setItem('fw.q', q); } catch (_) {}
   const t = tier(), low = t === 'low', high = t === 'high'; S.tier = t;
-  dpr = low ? 1 : Math.min(devicePixelRatio || 1, high ? 2 : TOUCH ? 1.25 : 1.5); renderer.setPixelRatio(dpr); resize();
-  renderer.shadowMap.enabled = !low; FW.sky.sun.castShadow = !low; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  dpr = (low ? 1 : Math.min(devicePixelRatio || 1, high ? 2 : 1.25)) * (q === 'auto' && S.resK || 1); renderer.setPixelRatio(dpr); resize();
+  // v15.30: rebuild the shaders only when shadows really go on or off (it froze the page for seconds on every change)
+  if (renderer.shadowMap.enabled === low) { renderer.shadowMap.enabled = !low; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
+  FW.sky.sun.castShadow = !low; renderer.shadowMap.needsUpdate = true;
   const sz = high ? 2048 : 1024; if (FW.sky.sun.shadow.mapSize.x !== sz) { FW.sky.sun.shadow.mapSize.set(sz, sz); if (FW.sky.sun.shadow.map) { FW.sky.sun.shadow.map.dispose(); FW.sky.sun.shadow.map = null; } }
   camera.far = low ? 420 : 900; camera.updateProjectionMatrix(); FW.sky.drawScale = low ? 0.75 : 1;
   if (high) buildPost(); else disposePost();
@@ -63,12 +66,12 @@ function setQuality(q) {
 }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (post.composer) { post.composer.setPixelRatio(dpr); post.composer.setSize(innerWidth, innerHeight); } }
 addEventListener('resize', resize);
-/** First-run tier guess: desktop GPUs start on High, phones/small screens on Medium, very weak devices on Low. */
+/** First-run tier guess: Medium, or Low on very weak devices. v15.30: nobody starts on High any more: ordinary laptops
+    (Radeon, Iris) did, and its film effects made them hot and slow. It is one tap away in Menu → Graphics. */
 function guessTier() {
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '').toLowerCase();
-  const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4, small = Math.min(innerWidth, innerHeight) < 600, coarse = matchMedia('(pointer:coarse)').matches;
+  const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
   if (/swiftshader|llvmpipe|software/.test(gpu) || mem <= 2 || cores <= 2) return 'low';
-  if (!small && !coarse && (/nvidia|radeon|geforce|rtx|apple m\d|intel\(r\) (iris|arc)/.test(gpu)) && mem >= 8) return 'high';
   return 'medium';
 }
 /* ───────────── me + peers ───────────── */
@@ -79,11 +82,16 @@ function disposeAvatar(g) { scene.remove(g); g.traverse((o) => { if (o.material 
 
 /* ───────────── city loading ───────────── */
 /** world/tiles/index.json lists the towns that have an OpenStreetMap tile (scripts/world/fetch_osm.py); no 404s for the rest. */
+/** The first city's map, if boot.js already started it (used once). */
+const early = (slug) => { const e = window.__fwTile; window.__fwTile = null; return e && e.slug === slug ? e.p : null; };
 let tileIx = null; const tileIndex = () => (tileIx = tileIx || fetch(FW.BASE + 'world/tiles/index.json', { cache: 'no-cache' }).then((x) => (x.ok ? x.json() : [])).then((j) => (Array.isArray(j) ? j : j.tiles || [])).catch(() => []));
 FW.loadCity = (...a) => loadCity(...a);   // v15.2: used by homes (after signing in) and tests
 async function warmShaders() {
   if (!renderer.compileAsync) return;
   const was = $('where') && $('where').innerHTML; if ($('where')) $('where').innerHTML = '<b>Getting the city ready…</b><small></small>';
+  // v15.30: the sun, the shadows and the sky's light go in first. They used to arrive after the warm-up, and every
+  // material in the city was then built a second time, in the middle of the first pictures.
+  try { FW.sky.update(0, S.me); if (FW.look) FW.look.update(0); if (FW.look && FW.look.envReady) await Promise.race([FW.look.envReady, new Promise((r) => setTimeout(r, 3000))]); } catch (_) {}
   camera.updateMatrixWorld();
   try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 8000))]); } catch (_) { /* first frame compiles what is left */ }
   if ($('where') && was != null) $('where').innerHTML = was;
@@ -95,7 +103,7 @@ async function loadCity(slug, keepPos, openStallId) {
     // v15.5: live OpenStreetMap building detail (types, storeys, roofs, names), saved on the server; the city opens without it after 7 s
     const detailP = tileIndex().then((ix) => (ix.includes(slug) && !S.dataSaver ? Promise.race([api(FW.API + '?action=osm_detail&slug=' + encodeURIComponent(slug))
       .then((st) => (st && st.ready ? fetch(FW.BASE + st.url, { cache: 'force-cache' }).then((x) => (x.ok ? x.json() : null)) : null)), new Promise((ok) => setTimeout(() => ok(null), 7000))]) : null)).catch(() => null);
-    const [r, tile] = await Promise.all([api(FW.API + '?action=city&slug=' + encodeURIComponent(slug)), tileIndex().then((ix) => (ix.includes(slug) ? fetch(FW.BASE + 'world/tiles/' + encodeURIComponent(slug) + '.json', { cache: 'force-cache' }).then((x) => (x.ok ? x.json() : null)) : null)).catch(() => null)]);
+    const [r, tile] = await Promise.all([api(FW.API + '?action=city&slug=' + encodeURIComponent(slug)), tileIndex().then((ix) => (ix.includes(slug) ? early(slug) || fetch(FW.BASE + 'world/tiles/' + encodeURIComponent(slug) + '.json', { cache: 'force-cache' }).then((x) => (x.ok ? x.json() : null)) : null)).catch(() => null)]);
     const c = r.city, old = S.city, px = S.me.x, pz = S.me.z; c.tile = tile; if (tile) tile.detail = await detailP;
     // v4: a big OpenStreetMap tile (≥ 1 km radius) opens the whole town up to walking and driving (max 1.2 km out)
     { const RB = tile && tile.radius >= 1000 ? Math.min(tile.radius - 80, 1200) : 0; Object.assign(BOUND, RB ? { x0: -RB, x1: RB, z0: -RB, z1: RB } : { x0: -195, x1: 195, z0: -150, z1: 140 }); }
@@ -272,10 +280,24 @@ function perfSample(ms) {
   api(FW.API, { action: 'perf', device, os, browser, gpu, cores: navigator.hardwareConcurrency || 0, memory_gb: navigator.deviceMemory || 0,
     quality: S.tier, fps_median: (1000 / at(0.5)).toFixed(1), fps_low: (1000 / at(0.95)).toFixed(1), seconds: Math.max(10, Math.round((now - PERF.t0 - PERF.w[0]) / 1000)) }).catch(() => {});
 }
+/* v15.30 frame pace. The screen asks for 60 to 144 pictures a second; drawing every one kept phones hot and laptop fans
+   loud. Phones draw 30 a second and computers up to 60; after 6 s with nobody touching anything it is 15 and 24, and full
+   pace returns with the first touch. */
+const PACE = { touched: performance.now(), idle: false, gap: 0, shadow: 0, near: 0 };
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'touchmove'].forEach((ev) => addEventListener(ev, () => { PACE.touched = performance.now(); }, { passive: true, capture: true }));
+function pace(now) {
+  const busy = S.cine || S.walkTo || S.me.mv || (S.goto && S.goto.auto) || (FW.drive && FW.drive.on) || (FW.cinema && FW.cinema.on) || S.joy.x || S.joy.y;
+  if (busy) PACE.touched = now;
+  PACE.idle = now - PACE.touched > 6000; const gap = PACE.idle ? (TOUCH ? 1000 / 15 : 1000 / 24) : TOUCH ? 1000 / 30 : 1000 / 60;
+  if (gap !== PACE.gap) { PACE.gap = gap; fpsAcc = 0; fpsN = 0; lowStreak = 0; }
+  return gap;
+}
+function loop(now) { requestAnimationFrame(loop); if (now - last < pace(now) - 2) return; frame(now); }
+FW.pace = PACE;
 function frame(now) {
-  perfSample(now - last);
+  if (!PACE.idle) perfSample(now - last);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; frames++; const t = now / 1000;
-  fpsN++; if (!fpsAcc) fpsAcc = now; if (now - fpsAcc > 3000) { const avg = (now - fpsAcc) / 1000 / fpsN; S.fps = Math.round(1 / avg); if ($('fps')) $('fps').textContent = S.fps + ' fps · ' + S.tier; if (S.quality === 'auto' && !S.autoLow) { lowStreak = avg > 0.034 ? lowStreak + 1 : 0; if (lowStreak >= 2) { lowStreak = 0; if (S.autoTier === 'high') S.autoTier = 'medium'; else S.autoLow = true; setQuality('auto'); toast('Switched to lighter graphics for smoother movement (Menu → Graphics).'); } } fpsAcc = now; fpsN = 0; }
+  fpsN++; if (!fpsAcc) fpsAcc = now; if (now - fpsAcc > 3000) { const avg = (now - fpsAcc) / 1000 / fpsN; S.fps = Math.round(1 / avg); if ($('fps')) $('fps').textContent = S.fps + ' fps · ' + S.tier; if (S.quality === 'auto' && !S.autoLow) { lowStreak = avg > Math.max(0.034, PACE.gap * 0.00135) ? lowStreak + 1 : 0; if (lowStreak >= 2) { lowStreak = 0; if (!S.resK) { S.resK = 0.8; setQuality('auto'); } else { if (S.autoTier === 'high') S.autoTier = 'medium'; else S.autoLow = true; setQuality('auto'); toast('Switched to lighter graphics for smoother movement (Menu → Graphics).'); } } } fpsAcc = now; fpsN = 0; }
   let ix = (S.keys.KeyD || S.keys.ArrowRight ? 1 : 0) - (S.keys.KeyA || S.keys.ArrowLeft ? 1 : 0) + S.joy.x, iz = (S.keys.KeyS || S.keys.ArrowDown ? 1 : 0) - (S.keys.KeyW || S.keys.ArrowUp ? 1 : 0) + S.joy.y;
   if (S.keys.KeyQ) cam.yaw += dt * 1.6; if (S.keys.KeyE) cam.yaw -= dt * 1.6;
   // v4 driving: the vehicle takes the same inputs; the camera swings round behind it
@@ -324,14 +346,16 @@ function frame(now) {
   rtSend(now); FW.sky.update(dt, S.me); if (FW.live) FW.live.update(now); if (FW.look) FW.look.update(dt); if (FW.stream) FW.stream.update(S.me, camera.far);
   for (const fn of FW.build.anim) fn(t, dt);
   if (S.goto) { beacon.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.2); const d = Math.hypot(S.goto.x - S.me.x, S.goto.z - S.me.z); if (d < 3.5 && !S.goto.auto) { S.goto = null; gotoChanged(); toast('You have arrived.'); } else { $('gotoTxt').textContent = (S.goto.label || 'Destination') + ' · ' + Math.round(d) + ' m'; const ang = Math.atan2(S.goto.x - S.me.x, S.goto.z - S.me.z) - cam.yaw + Math.PI; $('gotoArrow').style.transform = 'rotate(' + (-ang * 180 / Math.PI + 180) + 'deg)'; } }
-  if (frames % 15 === 0) { if (FW.homes) FW.homes.update(); if (FW.build.grandUpdate) FW.build.grandUpdate(); UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? (TOUCH ? '👆 Tap here · ' : 'F · ') + (pk.prompt ? pk.prompt : pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
+  if (frames % 15 === 0 || frames === 1) { if (FW.homes) FW.homes.update(); if (FW.build.grandUpdate) FW.build.grandUpdate(); UI.updateWhere(); const o = nearestPick(), pk = o && o.userData.pick; UI.prompt(pk ? (TOUCH ? '👆 Tap here · ' : 'F · ') + (pk.prompt ? pk.prompt : pk.type === 'trade' ? 'Trade Desk: bulk buying' : pk.type === 'board' ? 'View ad' : pk.data ? 'Browse ' + pk.name : 'Claim or inspect stall') : ''); }
   if (frames % 4 === 0) UI.drawMini();
   if (frames % 10 === 0) drawRoute();
   // honest ad metrics: a billboard counts as viewed after 1.2 s on screen within 60 m
   camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
   for (const b of S.boards) { if (!b.id || b.sent) continue; if (Math.hypot(b.x - S.me.x, b.z - S.me.z) < 60 && frustum.containsPoint(b.g.userData.panel.getWorldPosition(new THREE.Vector3()))) { b.seen += dt; if (b.seen > 1.2) { b.sent = true; api(FW.API, { action: 'ad_event', kind: 'view', id: b.id }).catch(() => {}); } } }
-  if (S.paused3d) { requestAnimationFrame(frame); return; }
-  if (FW.movers) FW.movers.step(dt); if (FW.life) FW.life.update(t, dt); if (post.on) { post.grade.uniforms.uTime.value = t % 10; post.composer.render(dt); if (FW.look) FW.look.afterRender(); } else renderer.render(scene, camera); if (FW.look) FW.look.afterRender(); requestAnimationFrame(frame);
+  if (S.paused3d) return;
+  if (now - PACE.near > 250 || frames < 3) { PACE.near = now; if (FW.build.nearUpdate) FW.build.nearUpdate(); }   // by the clock: on a slow phone 15 pictures can take seconds
+  if (now - PACE.shadow > (S.tier === 'high' ? 50 : 100)) { PACE.shadow = now; renderer.shadowMap.needsUpdate = true; }
+  if (FW.movers) FW.movers.step(dt); if (FW.life) FW.life.update(t, dt); if (post.on) { post.grade.uniforms.uTime.value = t % 10; post.composer.render(dt); if (FW.look) FW.look.afterRender(); } else renderer.render(scene, camera); if (FW.look) FW.look.afterRender();
 }
 
 
@@ -353,7 +377,7 @@ $('chatMin').onclick = () => { const c = $('chat'), m = c.classList.toggle('min'
 if (/[?&]fps\b/.test(location.search)) $('fps').hidden = false;
 
 /* ───────────── wiring ───────────── */
-FW.hooks = Object.assign(FW.hooks, { refreshSession, rebuildMe, previewAvatar: (a) => { const p = Object.assign({}, S.avatar); S.avatar = a; rebuildMe(); S.avatar = p; }, reload: () => loadCity(S.city.slug, true), travel: (slug) => loadCity(slug), stallPos, gotoChanged, emote });
+FW.hooks = Object.assign(FW.hooks, { refreshSession, rebuildMe, warm: (o) => (renderer.compileAsync ? renderer.compileAsync(o, camera, scene) : Promise.resolve()), previewAvatar: (a) => { const p = Object.assign({}, S.avatar); S.avatar = a; rebuildMe(); S.avatar = p; }, reload: () => loadCity(S.city.slug, true), travel: (slug) => loadCity(slug), stallPos, gotoChanged, emote });
 $('chatForm').addEventListener('submit', async (e) => { e.preventDefault(); const i = $('chatIn'), v = i.value.trim(); if (!v) return; if (!S.user) return UI.openLogin('Sign in to chat.'); try { await api(FW.API, { action: 'chat_send', city_id: S.city.id, market_id: S.market || '', body: v }); i.value = ''; } catch (er) { toast(er.message); } });
 $('tabChat').onclick = () => UI.setTab('chat'); $('tabLive').onclick = () => UI.setTab('live');
 $('bAvatar').onclick = UI.openAvatar; $('bMap').onclick = UI.openMap; $('bSearch').onclick = UI.openSearch; $('bShop').onclick = () => UI.openShop(); $('bCam').onclick = toggleCam; $('bAct').onclick = interact;
@@ -369,8 +393,10 @@ addEventListener('hashchange', () => { const [slug, s] = location.hash.slice(1).
 
 async function boot() {
   let q = 'auto'; try { q = localStorage.getItem('fw.q') || 'auto'; } catch (_) {}
-  UI.buildEmotes(); UI.setTab('chat'); const b = await api(FW.API + '?action=bootstrap'); S.csrf = b.csrf_token; S.user = b.user; S.avatar = b.avatar; RT.url = b.rt_url || ''; if (b.chat) S.chatFade = +b.chat.fade; UI.renderAccount();
-  const cs = await api(FW.API + '?action=cities'); S.cities = cs.cities; const sel = $('city'); sel.textContent = '';
+  UI.buildEmotes(); UI.setTab('chat');
+  // v15.30: the city list loads beside the session check, without cookies, so a first visit can't end up with two sessions
+  const csP = fetch(FW.API + '?action=cities', { credentials: 'omit' }).then((x) => x.json()).catch(() => null); const b = await api(FW.API + '?action=bootstrap'); S.csrf = b.csrf_token; S.user = b.user; S.avatar = b.avatar; RT.url = b.rt_url || ''; if (b.chat) S.chatFade = +b.chat.fade; UI.renderAccount();
+  let cs = await csP; if (!cs || !cs.cities) cs = await api(FW.API + '?action=cities'); S.cities = cs.cities; const sel = $('city'); sel.textContent = '';
   const groups = new Map(); for (const c of S.cities) { if (!groups.has(c.country)) groups.set(c.country, h('optgroup', { label: c.country + (c.cc === 'NG' ? ' · 36 states + FCT' : '') })); groups.get(c.country).append(h('option', { value: c.slug }, c.name + (c.region && c.cc === 'NG' ? ' · ' + c.region.replace('Federal Capital Territory', 'FCT') : '') + (+c.stalls ? ' 🟢' : ''))); }
   for (const og of groups.values()) sel.append(og);
   const [want, sid] = (location.hash || '').slice(1).split('/'), pick = S.cities.find((c) => c.slug === want) || S.cities.find((c) => c.slug === 'ibadan') || S.cities[0];
@@ -380,7 +406,7 @@ async function boot() {
       setTimeout(async () => { if (pay === 'paid') { toast('✅ Payment confirmed. Thank you!', 7000); FW.sky.pop(); } else if (pay === 'failed') toast('The payment did not go through. You can try again.', 7000);
         else { toast('Checking your payment…', 4000); try { const r = await api(FW.PAY + '?action=status&check=1&ref=' + encodeURIComponent(ref || '')); toast(r.payment.status === 'paid' ? '✅ Payment confirmed.' : 'Payment not confirmed yet. It will update automatically if it went through.', 7000); } catch (_) {} } }, 1500); } }
   try { S.dataSaver = localStorage.getItem('fw.saver') === '1'; } catch (_) {} if (S.dataSaver) { q = 'low'; $('bSaver').querySelector('b').textContent = 'On'; }
-  rebuildMe(); S.autoTier = guessTier(); setQuality(q); resize(); await loadCity(pick.slug, false, sid ? +sid.replace('s', '') : 0); UI.refreshCart(); requestAnimationFrame(frame); rtConnect(); FW.i18n.apply(); UI.tour();
+  rebuildMe(); S.autoTier = guessTier(); setQuality(q); resize(); await loadCity(pick.slug, false, sid ? +sid.replace('s', '') : 0); UI.refreshCart(); requestAnimationFrame(loop); rtConnect(); FW.i18n.apply(); UI.tour();
   $('loading').classList.add('off'); setTimeout(() => $('loading').remove(), 600);
 }
 { const m = /[?&]hour=([\d.]+)/.exec(location.search); if (m) FW.debugHour = +m[1]; }

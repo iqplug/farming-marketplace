@@ -88,9 +88,10 @@ function laneZ(xc, dir, z0, z1, off) {
 /* ───────────── crowd: instanced figures (5 draw calls for everyone) ───────────── */
 const SKIN = [0x8d5524, 0x6b4423, 0x4a2c17, 0xa0662f, 0x5a3a1e], CLOTH = [0xc0392b, 0x1f7a4d, 0x1f4e9c, 0xe67e22, 0xf1c40f, 0x7d3c98, 0x16a085, 0xecf0f1, 0x2c3e50, 0xd35400, 0x922b21, 0x117864];
 function buildCrowd(W, paths, n, seed) {
-  const r = rng(seed), mk = (g, c) => { const im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), n); im.castShadow = true; im.frustumCulled = false; FW.build.mats.push(im.material); W.add(im); return im; };
-  const torso = mk(new THREE.CylinderGeometry(0.3, 0.38, 1, 10)), head = mk(SPH), legL = mk(new THREE.CylinderGeometry(0.09, 0.08, 1, 6)), legR = mk(new THREE.CylinderGeometry(0.09, 0.08, 1, 6)), load = mk(new THREE.CylinderGeometry(0.42, 0.3, 1, 12));
-  FW.build.geos.push(torso.geometry, legL.geometry, legR.geometry, load.geometry);
+  const r = rng(seed), mk = (g, c) => { const im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), n); im.castShadow = false; im.frustumCulled = false; FW.build.mats.push(im.material); W.add(im); return im; };
+  const torso = mk(new THREE.CylinderGeometry(0.3, 0.38, 1, 10)), head = mk(new THREE.SphereGeometry(1, 8, 6)), legL = mk(new THREE.CylinderGeometry(0.09, 0.08, 1, 6)), legR = mk(new THREE.CylinderGeometry(0.09, 0.08, 1, 6)), load = mk(new THREE.CylinderGeometry(0.42, 0.3, 1, 12));
+  torso.castShadow = true;   // v15.30: one shadow each is enough (legs, head and basin cast one too)
+  FW.build.geos.push(torso.geometry, head.geometry, legL.geometry, legR.geometry, load.geometry);
   const ppl = [];
   for (let i = 0; i < n; i++) { const p = paths[Math.floor(r() * paths.length)], c = CLOTH[Math.floor(r() * CLOTH.length)];
     ppl.push({ p, s: r() * p.len, dir: r() < 0.5 ? 1 : -1, sp: 0.9 + r() * 0.7, ph: r() * 6, lat: (r() - 0.5) * p.w, pause: 0, skirt: r() < 0.5, basin: r() < 0.3, h: 0.9 + r() * 0.2 });
@@ -122,7 +123,7 @@ function nearPeople(C, dt) {
   const names = FW.avatar && FW.avatar.people ? FW.avatar.people() : [];
   if (!names.length || !POOL.W) return;
   // v14.9 lifelike people cost more to draw than the v4 ones, so fewer are shown up close (the rest stay simple figures).
-  const human = names[0] && /^human_/.test(names[0]), max = human ? (S.tier === 'low' ? 4 : S.tier === 'high' ? 16 : 10) : (S.tier === 'low' ? 6 : S.tier === 'high' ? 24 : 14);
+  const human = names[0] && /^human_/.test(names[0]), max = human ? (S.tier === 'low' ? 3 : S.tier === 'high' ? 16 : navigator.maxTouchPoints > 0 && Math.min(innerWidth, innerHeight) < 820 ? 5 : 8) : (S.tier === 'low' ? 6 : S.tier === 'high' ? 24 : 14);
   while (POOL.list.length < max) {
     const i = POOL.list.length, obj = FW.assets.get(names[i % names.length]); if (!obj) break;
     FW.avatar.dress(obj, 1 + (i % 5), (i * 3) % 8);
