@@ -66,7 +66,7 @@ final class SocialLoginService
         return match ($p) {
             'google' => 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query(['client_id' => getenv('GOOGLE_CLIENT_ID'), 'redirect_uri' => $redir, 'response_type' => 'code',
                 'scope' => 'openid email profile', 'state' => $state, 'code_challenge' => $challenge, 'code_challenge_method' => 'S256', 'prompt' => 'select_account']),
-            'facebook' => 'https://www.facebook.com/v19.0/dialog/oauth?' . http_build_query(['client_id' => getenv('FACEBOOK_APP_ID'), 'redirect_uri' => $redir, 'response_type' => 'code',
+            'facebook' => 'https://www.facebook.com/v25.0/dialog/oauth?' . http_build_query(['client_id' => getenv('FACEBOOK_APP_ID'), 'redirect_uri' => $redir, 'response_type' => 'code',
                 'scope' => 'email,public_profile', 'state' => $state]),
             'apple' => 'https://appleid.apple.com/auth/authorize?' . http_build_query(['client_id' => getenv('APPLE_CLIENT_ID'), 'redirect_uri' => $redir, 'response_type' => 'code',
                 'scope' => 'name email', 'response_mode' => 'form_post', 'state' => $state]),
@@ -151,7 +151,7 @@ final class SocialLoginService
                 if ($c !== 200 || !$u) throw new \DomainException('Google sign-in did not finish. Try again.');
                 return ['sub' => (string)($u['sub'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'email_verified' => !empty($u['email_verified']), 'name' => (string)($u['name'] ?? '')];
             case 'facebook':
-                [$c, $t] = self::http('GET', 'https://graph.facebook.com/v19.0/oauth/access_token?' . http_build_query(['client_id' => getenv('FACEBOOK_APP_ID'),
+                [$c, $t] = self::http('GET', 'https://graph.facebook.com/v25.0/oauth/access_token?' . http_build_query(['client_id' => getenv('FACEBOOK_APP_ID'),
                     'client_secret' => getenv('FACEBOOK_APP_SECRET'), 'redirect_uri' => $redir, 'code' => $code]), [], null);
                 if ($c !== 200 || empty($t['access_token'])) throw new \DomainException('Facebook sign-in did not finish. Try again.');
                 $proof = hash_hmac('sha256', (string)$t['access_token'], (string)getenv('FACEBOOK_APP_SECRET'));
