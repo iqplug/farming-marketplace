@@ -80,6 +80,77 @@ const postJsonEndpoint = async (endpoint, data, retried) => {
     }
     return { res, text, data: parsed };
 };
+// ── v15.24 uploads: photos are shrunk on the phone first (often 5–10× smaller, and under the server's 5 MB limit), then
+// sent with a real progress bar; if the connection drops, the upload tries again by itself, and a "Try again"
+// button is offered if it still fails. One small bar at the bottom of the screen serves every upload in the app.
+const shrinkImage = async (file, max = 1600, quality = 0.82) => {
+    if (!file || !/^image\/(jpeg|jpg|png|webp|heic|heif)$/i.test(file.type || "")) return file;
+    if (file.size < 350 * 1024) return file;                        // already small
+    try {
+        const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+        const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+        const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        c.getContext("2d").drawImage(bmp, 0, 0, w, h); bmp.close && bmp.close();
+        const blob = await new Promise((res) => c.toBlob(res, "image/webp", quality));
+        const out = blob && blob.type === "image/webp" ? blob : await new Promise((res) => c.toBlob(res, "image/jpeg", quality));
+        if (!out || out.size >= file.size) return file;            // never send a bigger file
+        const ext = out.type === "image/webp" ? "webp" : "jpg";
+        return new File([out], (file.name || "photo").replace(/\.[^.]+$/, "") + "." + ext, { type: out.type, lastModified: Date.now() });
+    } catch (_) { return file; }                                    // an old browser sends the original
+};
+const UploadUI = (() => {
+    let el = null;
+    const make = () => {
+        if (el) return el;
+        el = document.createElement("div"); el.className = "upbar"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
+        el.innerHTML = '<div class="upbar-t"></div><div class="upbar-b"><i></i></div><button type="button" class="upbar-x" hidden>Try again</button>';
+        document.body.appendChild(el); return el;
+    };
+    return {
+        show(text, frac) { const e = make(); e.hidden = false; e.classList.remove("done", "fail"); e.querySelector(".upbar-t").textContent = text; e.querySelector(".upbar-b i").style.width = Math.round((frac || 0) * 100) + "%"; e.querySelector(".upbar-x").hidden = true; },
+        done(text) { const e = make(); e.classList.add("done"); e.querySelector(".upbar-t").textContent = text; e.querySelector(".upbar-b i").style.width = "100%"; setTimeout(() => { if (e.classList.contains("done")) e.hidden = true; }, 1600); },
+        fail(text, again) { const e = make(); e.hidden = false; e.classList.add("fail"); e.querySelector(".upbar-t").textContent = text; const b = e.querySelector(".upbar-x"); b.hidden = !again; b.onclick = () => { b.hidden = true; again(); }; },
+        hide() { if (el) el.hidden = true; },
+    };
+})();
+const __xhrPost = (url, fd, onProgress) => new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", url); x.withCredentials = true; x.timeout = 120000;
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => { let data = null; try { data = JSON.parse(x.responseText); } catch (_) {} resolve({ status: x.status, ok: x.status >= 200 && x.status < 300, data, text: x.responseText }); };
+    x.onerror = () => reject(new Error("network")); x.ontimeout = () => reject(new Error("timeout"));
+    x.send(fd);
+});
+// sendUpload(url, formData, { label }) → { ok, status, data }: same answer shape as fetch + json, used by every upload form
+const sendUpload = async (url, fd, opts = {}, csrfRetried) => {
+    const label = opts.label || "photo";
+    const files = [...fd.entries()].filter(([, v]) => v instanceof File && v.size);
+    if (files.some(([, f]) => /^image\//.test(f.type))) UploadUI.show(`Getting your ${label} ready…`, 0);
+    for (const [k, f] of files) {                                    // shrink every photo in the form, keep other files as they are
+        const small = await shrinkImage(f);
+        if (small !== f) { const all = fd.getAll(k); fd.delete(k); all.forEach((v) => fd.append(k, v === f ? small : v)); }
+    }
+    if (!fd.get("csrf_token")) { const t = getCsrfToken(); if (t) fd.append("csrf_token", t); }
+    const total = files.length ? files.reduce((n, [k]) => n + fd.getAll(k).reduce((m, v) => m + (v.size || 0), 0), 0) : 0;
+    const kb = total ? ` (${total > 1048576 ? (total / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(total / 1024)) + " KB"})` : "";
+    const tries = 3;
+    for (let i = 1; i <= tries; i++) {
+        try {
+            if (files.length) UploadUI.show(`Uploading ${label}${kb}…`, 0);
+            const r = await __xhrPost(url, fd, (f) => files.length && UploadUI.show(`Uploading ${label}${kb}… ${Math.round(f * 100)}%`, f));
+            if (r.status === 403 && !csrfRetried && r.data && /csrf|session expired/i.test(r.data.message || "")) {
+                try { const me = await (await fetch("api/auth.php?action=me", { credentials: "same-origin" })).json(); if (me && me.csrf_token) { setCsrfToken(me.csrf_token); fd.set("csrf_token", me.csrf_token); return sendUpload(url, fd, opts, true); } } catch (_) {}
+            }
+            if (files.length) { if (r.ok && r.data && r.data.success !== false) UploadUI.done(`Uploaded ✓`); else UploadUI.hide(); }
+            return r;
+        } catch (e) {
+            if (i < tries) { UploadUI.show(`Connection lost. Trying again (${i + 1} of ${tries})…`, 0); await new Promise((res) => setTimeout(res, 1500 * i)); continue; }
+            return await new Promise((resolve) => UploadUI.fail(navigator.onLine === false ? "You are offline. Check your connection." : "The upload didn't go through.",
+                () => sendUpload(url, fd, opts, csrfRetried).then(resolve)));
+        }
+    }
+};
 const startOrderPayment = async (orderRef, gateway, currency) => {
     const { data } = await postJsonEndpoint("api/pay.php", { action: "start", purpose: "order", order_ref: orderRef, gateway: gateway, currency: currency || "NGN", return_to: "/orders/" + encodeURIComponent(orderRef) });
     if (data && data.redirect) { window.location.href = data.redirect; return { redirected: true }; }

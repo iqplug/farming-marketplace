@@ -230,8 +230,9 @@ const MessagesPage = ({ user, setNav }) => {
             const fd = new FormData();
             fd.append("action", "send"); fd.append("thread_id", active); fd.append("body", text); fd.append("csrf_token", getCsrfToken());
             if (file) fd.append("media", file);
-            const res = await fetch("/api/messages.php", { method: "POST", body: fd, credentials: "same-origin" });
-            const j = await res.json();
+            const r = file ? await sendUpload("/api/messages.php", fd, { label: /^video\//.test(file.type) ? "video" : "photo" })
+                           : await fetch("/api/messages.php", { method: "POST", body: fd, credentials: "same-origin" }).then(async (x) => ({ data: await x.json() }));
+            const j = r.data;
             if (j && j.success) { setText(""); setFile(null); loadThread(active, false); loadThreads(); }
             else window.__iqpToast((j && j.message) || "Could not send", "warn");
         } catch (_) { window.__iqpToast("Network error", "warn"); } finally { setSending(false); }

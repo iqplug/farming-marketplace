@@ -152,3 +152,24 @@ header a,nav a,.bottom-bar a,a.btn{min-height:44px!important;display:inline-flex
 .back-btn{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:8px 14px 8px 10px;margin:0 0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card,#fff);color:var(--ink);font:600 15px/1 inherit;font-family:inherit;cursor:pointer}
 .back-btn:hover{border-color:var(--green,#12633A);color:var(--green,#12633A)}
 .back-btn:focus-visible{outline:3px solid var(--green,#12633A);outline-offset:2px}
+
+/* v15.24 password strength */
+.pwm{margin:0 0 14px}
+.pwm-bar{height:6px;border-radius:99px;background:var(--line,#e5e2d8);overflow:hidden}
+.pwm-bar i{display:block;height:100%;border-radius:99px;transition:width .25s ease,background .25s ease}
+.pwm-row{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:13px}
+.pwm-sug{background:none;border:0;color:var(--green);font:inherit;font-weight:600;cursor:pointer;padding:4px 0}
+.pwm-warn{margin-top:6px;font-size:13px;color:var(--pepper)}
+.pwm-rules{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--ink-3)}
+.pwm-rules li.ok{color:var(--green)}
+@media (prefers-reduced-motion:reduce){.pwm-bar i{transition:none}}
+
+/* v15.24 upload progress: one bar at the bottom of the screen for every upload */
+.upbar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;width:min(420px,calc(100% - 28px));background:var(--ink,#1b2a1f);color:#fff;border-radius:14px;padding:10px 14px 12px;box-shadow:0 8px 28px rgba(0,0,0,.25);font-size:14px}
+.upbar[hidden]{display:none}
+.upbar-b{height:5px;margin-top:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+.upbar-b i{display:block;height:100%;width:0;background:var(--green,#3a8f4c);border-radius:99px;transition:width .2s linear}
+.upbar.done .upbar-b i{background:#7cd992}
+.upbar.fail .upbar-b i{background:var(--pepper,#c0392b)}
+.upbar-x{margin-top:10px;background:#fff;color:var(--ink,#1b2a1f);border:0;border-radius:99px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.upbar-b i{transition:none}}

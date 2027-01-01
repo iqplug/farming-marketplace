@@ -80,7 +80,15 @@ const Motion = (() => {
         document.addEventListener("pointerleave", () => { if (tiltEl) tiltReset(tiltEl); tiltEl = null; }, true);
     }
     // Add to cart: a copy of the product picture flies into the cart button, which then bounces.
-    function flyToCart(fromEl) {
+    // v15.24: the button you pressed says "Added ✓" for a moment (a class, so React keeps its own text), and the count
+    // on the cart pops when it changes. Both still happen with reduced motion, without the movement.
+    function addedState(btn) {
+        if (!btn || !btn.classList) return;
+        btn.classList.add("is-added"); btn.setAttribute("aria-live", "polite");
+        clearTimeout(btn.__added); btn.__added = setTimeout(() => btn.classList.remove("is-added"), 1500);
+    }
+    function flyToCart(fromEl, btn) {
+        addedState(btn);
         const target = Array.from(document.querySelectorAll('[aria-label^="Cart"]')).find((b) => b.offsetParent !== null);
         if (!target) return;
         target.classList.remove("cart-bump"); void target.offsetWidth; target.classList.add("cart-bump");
@@ -158,7 +166,7 @@ const Motion = (() => {
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
     }
 
-    return { navigate, reduce, flyToCart };
+    return { navigate, reduce, flyToCart, addedState };
 })();
 window.IQPMotion = Motion;
 

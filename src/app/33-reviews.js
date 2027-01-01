@@ -15,8 +15,8 @@ const ReviewForm = ({ item, onDone }) => {
         const photo = fd.get("photo"); if (photo && !photo.name) fd.delete("photo");
         setBusy(true); setErr("");
         try {
-            const res = await fetch("api/reviews.php", { method: "POST", body: fd, credentials: "same-origin" });
-            const j = await res.json().catch(() => ({ success: false, message: "Something went wrong. Please try again." }));
+            const r = await sendUpload("api/reviews.php", fd, { label: "photo" });
+            const j = r.data || { success: false, message: "Something went wrong. Please try again." };
             if (j.success) onDone(j.message); else setErr(j.message || "Could not send the review.");
         } catch (_) { setErr("No connection. Check your internet and try again."); }
         setBusy(false);

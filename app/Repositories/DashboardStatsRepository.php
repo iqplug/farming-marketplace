@@ -129,4 +129,43 @@ final class DashboardStatsRepository
             'phase18' => $phase18,
         ];
     }
+
+    /**
+     * v15.24: day-by-day figures for the dashboard's KPI tiles and sales chart: the last 60 days (this period of
+     * $days and the one before, for the change), plus today's paid sales by hour. Sales count paid orders that
+     * were not cancelled or refunded, the same rule as "Sales (paid)". Each query is guarded on its own.
+     */
+    public function trend(int $days = 30): array
+    {
+        $n = $days * 2;
+        $tz = new \DateTimeZone(date_default_timezone_get());
+        $start = (new \DateTimeImmutable('today', $tz))->modify('-' . ($n - 1) . ' days');
+        $keys = [];
+        for ($i = 0; $i < $n; $i++) $keys[] = $start->modify("+$i days")->format('Y-m-d');
+        $zero = array_fill_keys($keys, 0.0);
+        $fill = static function (string $sql, array $args) use ($zero): array {
+            $out = $zero;
+            try {
+                foreach (\DB::fetchAll($sql, $args) as $r) if (isset($out[$r['d']])) $out[$r['d']] = (float)$r['v'];
+            } catch (\Throwable $e) { error_log('dashboard trend: ' . $e->getMessage()); }
+            return array_values($out);
+        };
+        $from = $start->format('Y-m-d 00:00:00');
+        $sales = $fill('SELECT DATE(created_at) AS d, SUM(total) AS v FROM orders WHERE created_at >= ? AND status NOT IN ("cancelled","refunded") AND payment_status = "paid" GROUP BY DATE(created_at)', [$from]);
+        $orders = $fill('SELECT DATE(created_at) AS d, COUNT(*) AS v FROM orders WHERE created_at >= ? GROUP BY DATE(created_at)', [$from]);
+        $signups = $fill('SELECT DATE(created_at) AS d, COUNT(*) AS v FROM users WHERE created_at >= ? GROUP BY DATE(created_at)', [$from]);
+        $views = $fill('SELECT DATE(viewed_at) AS d, COUNT(*) AS v FROM product_views WHERE viewed_at >= ? GROUP BY DATE(viewed_at)', [$from]);
+        $hours = array_fill(0, 24, 0.0);
+        try {
+            foreach (\DB::fetchAll('SELECT HOUR(created_at) AS h, SUM(total) AS v FROM orders WHERE created_at >= ? AND status NOT IN ("cancelled","refunded") AND payment_status = "paid" GROUP BY HOUR(created_at)', [(new \DateTimeImmutable('today', $tz))->format('Y-m-d 00:00:00')]) as $r) $hours[(int)$r['h']] = (float)$r['v'];
+        } catch (\Throwable $e) { error_log('dashboard hours: ' . $e->getMessage()); }
+        $labels = array_map(static fn($k) => (new \DateTimeImmutable($k))->format('j M'), array_slice($keys, $days));
+        $pack = static function (array $all) use ($days): array {
+            $now = array_slice($all, $days); $before = array_slice($all, 0, $days);
+            $a = array_sum($now); $b = array_sum($before);
+            return ['series' => $now, 'total' => $a, 'before' => $b, 'change' => $b > 0 ? round(($a - $b) / $b * 100, 1) : null];
+        };
+        return ['days' => $days, 'labels' => $labels, 'sales' => $pack($sales), 'orders' => $pack($orders),
+                'signups' => $pack($signups), 'views' => $pack($views), 'hours' => $hours, 'hour_now' => (int)date('G')];
+    }
 }

@@ -216,3 +216,12 @@ body::before{animation:field-drift 38s ease-in-out infinite alternate}
   body::before,.hero-words .hw,.hero-sign,.hero-sign::after,.price-board,.price-board::before,.pb-row{animation:none}
   .rv{opacity:1;transform:none}
 }
+
+/* v15.24 add to cart: the pressed button reads "Added ✓", and the cart count pops when it changes */
+.is-added{position:relative;color:transparent!important;background:var(--green,#2f7d3e)!important;transition:background .2s}
+.is-added>*{visibility:hidden}
+.is-added::after{content:"Added \2713";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;animation:addedIn .35s var(--ease-spring,ease-out)}
+@keyframes addedIn{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+.nbadge{animation:badgePop .45s var(--ease-spring,ease-out) .6s both}
+@keyframes badgePop{0%{transform:scale(.4)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){.is-added::after,.nbadge{animation:none}.is-added{transition:none}}

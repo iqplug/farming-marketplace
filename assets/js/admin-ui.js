@@ -23,6 +23,16 @@
     var row = t.closest && t.closest('tr[data-href]');
     if (row && !t.closest('a,button,input,select,textarea,label')) { window.location = row.getAttribute('data-href'); }
   }, true);
+  // v15.24 dashboard: the Sales / Orders switch on the 30-day chart
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-gk-trend]'); if (!b || typeof Chart === 'undefined') return;
+    var ch = Chart.getChart('chTrend'), k = +b.getAttribute('data-gk-trend'); if (!ch) return;
+    ch.data.datasets.forEach(function (d, i) { d.hidden = i !== k; });
+    ch.options.scales.y.ticks.callback = function (v) { return (k === 0 ? '₦' : '') + Number(v).toLocaleString(); };
+    ch.update();
+    b.parentNode.querySelectorAll('button').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    var t = document.getElementById('gkTrendTitle'); if (t) t.textContent = k === 0 ? 'Sales' : 'Orders';
+  });
   document.addEventListener('submit', function (e) {
     var f = e.target;
     if (f.hasAttribute && f.hasAttribute('data-confirm') && !window.confirm(f.getAttribute('data-confirm'))) { e.preventDefault(); return; }
@@ -71,6 +81,9 @@
         Object.keys(d).forEach(function (id) {
           var cfg = d[id], y = cfg.options && cfg.options.scales && cfg.options.scales.y;
           if (y && y.ticks && y.ticks.naira) { delete y.ticks.naira; y.ticks.callback = function (v) { return '₦' + Number(v).toLocaleString(); }; }
+          if (id === 'chTrend') {   // v15.24: money for Sales, whole numbers for Orders, in the axis and the hover label
+            cfg.options.plugins.tooltip = { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + (c.datasetIndex === 0 ? '₦' : '') + Number(c.parsed.y).toLocaleString(); } } };
+          }
           var el = document.getElementById(id); if (el) new Chart(el, cfg);
         });
       };
