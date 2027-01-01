@@ -6,6 +6,11 @@ DirectoryIndex index.php
 RewriteEngine On
 RewriteBase /admin/
 
+# v15.27: the admin opens only at iqpbox.com. This folder's rules replace the site's own, so without this the rider
+# subdomain (which shares these files) also served the admin sign-in at rider.iqpbox.com/admin/.
+RewriteCond %{HTTP_HOST} ^rider\. [NC]
+RewriteRule ^(.*)$ https://iqpbox.com/admin/$1 [R=301,L]
+
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]

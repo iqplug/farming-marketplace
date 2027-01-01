@@ -1,5 +1,19 @@
 # Changelog
 
+## v15.27 · Fixes from the 1 January check of all five sites
+
+- **The admin opens only at iqpbox.com.** The admin folder's own rewrite rules replaced the site's, so the rider
+  subdomain also served the admin sign-in at rider.iqpbox.com/admin/. It now sends every /admin link there to
+  iqpbox.com/admin/.
+- **The daily prices reach HQ and the Prices page.** The World Bank and WFP prices went only to the home-page board;
+  the /prices page and HQ's price watch (Bisi, Wednesdays) read the per-product checked prices alone. Both now also get
+  the imported prices for crops with no checked price: on /prices in their own group, "Nigeria market averages",
+  dated by month and linked to each dataset, with the World Bank figures called estimates; in the Partner API with the
+  plain crop name ("Eggs", "Palm oil") and the unit on its own, so HQ can match them with listings.
+- **The price ticker says what it shows.** "LIVE · Farm-gate prices · admin-verified" became "TODAY · Market prices ·
+  World Bank, WFP and IQP checks"; crop names were dark on the dark strip and are now light; each price shows its unit
+  and an unchanged price no longer shows "— 0". The public price list's top-level source is now "per price".
+
 ## v15.26 · Market prices fill in by themselves
 
 - **Prices from official sources, every day.** A daily job reads the World Bank's Real-Time Food Prices for

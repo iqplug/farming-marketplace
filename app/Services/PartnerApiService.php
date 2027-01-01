@@ -73,9 +73,18 @@ final class PartnerApiService
 
     public static function prices(): array
     {
-        return array_map(fn($r) => ['product' => $r['name'], 'price' => (float)$r['market_price'], 'currency' => 'NGN', 'unit' => $r['unit'],
+        $checked = array_map(fn($r) => ['product' => $r['name'], 'price' => (float)$r['market_price'], 'currency' => 'NGN', 'unit' => $r['unit'],
             'confidence' => $r['confidence'], 'basis' => $r['basis'], 'region' => $r['region'], 'source' => $r['source_title'], 'source_url' => $r['source_url'], 'source_date' => $r['source_date']],
             PriceRecordService::latest(false));
+        // v15.27: then the daily World Bank / WFP prices (per kg, crate or litre) for crops with no checked price
+        $have = array_map(fn($r) => mb_strtolower((string)$r['product']), $checked);
+        foreach (\IqpBox\Services\MarketPriceFeed::officialRows() as $o) {
+            if (in_array(mb_strtolower(trim((string)preg_replace('/\s*\((crate of \d+|per litre)\)/i', '', $o['crop']))), $have, true)) continue;
+            $checked[] = ['product' => trim((string)preg_replace('/\s*\((crate of \d+|per litre)\)/i', '', $o['crop'])),   // the unit travels on its own
+                 'price' => $o['price'], 'currency' => 'NGN', 'unit' => $o['per'], 'confidence' => 'quoted',
+                'basis' => $o['basis'], 'region' => $o['region'], 'source' => $o['source'], 'source_url' => $o['url'], 'source_date' => $o['date']];
+        }
+        return $checked;
     }
 
     /**

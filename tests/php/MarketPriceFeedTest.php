@@ -102,4 +102,21 @@ return [
             t_equal(F::lastRun()['at'], $r['at'], 'the admin page can show the last check');
         } finally { F::$http = null; $clean(); }
     },
+    'v15.27: the imported prices reach the /prices page and the Partner API (HQ price watch), labelled by source' => function () use ($clean) {
+        $clean();
+        try {
+            F::publish('Beans', 851.18, null, 'World Bank RTFP · Dec 2026 · national average, 73 markets');
+            F::publish('Palm oil (per litre)', 2975.0, null, 'WFP · Nov 2026 · median of 14 markets in Borno, Yobe');
+            F::publish('Yam', 1500.0, null, 'Bodija market, staff visit');   // a staff price is not an import
+            $rows = array_column(F::officialRows(), null, 'crop');
+            t_equal(array_keys($rows), ['Beans', 'Palm oil (per litre)'], 'only crops whose newest price is imported');
+            t_equal([$rows['Beans']['date'], $rows['Beans']['per'], $rows['Beans']['url']], ['2026-12-01', 'kg', F::WB_PAGE], 'month, unit, link');
+            t_assert(str_contains($rows['Beans']['source'], 'estimates'), 'the World Bank figures are called estimates');
+            t_equal([$rows['Palm oil (per litre)']['per'], $rows['Palm oil (per litre)']['region']], ['litre', 'North-East (Borno, Yobe)'], 'WFP says where');
+            $partner = array_column(\IqpBox\Services\PartnerApiService::prices(), null, 'product');
+            t_equal([$partner['Beans']['price'], $partner['Beans']['unit'], $partner['Beans']['source_date']], [851.18, 'kg', '2026-12-01'], 'HQ gets the price per kg with its month');
+            t_equal([$partner['Palm oil']['unit'] ?? null, isset($partner['Palm oil (per litre)'])], ['litre', false], 'HQ gets the plain name; the unit says litre');
+            t_assert(!isset($partner['Yam']) || $partner['Yam']['source'] !== 'World Bank monthly food price estimates', 'a staff price is not passed off as an import');
+        } finally { $clean(); }
+    },
 ];
