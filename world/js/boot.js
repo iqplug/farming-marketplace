@@ -7,7 +7,7 @@ try {
   const X = await import('../vendor/gltf-r187.module.js');
   Object.assign(window.THREE, { GLTFLoader: X.GLTFLoader, SkeletonUtils: X.SkeletonUtils, MeshoptDecoder: X.MeshoptDecoder, EXRLoader: X.EXRLoader });
 } catch (e) { console.warn('3D model loader unavailable, using built-in models', e); }
-const V = '28';   // bump whenever world/js changes, so browsers and LiteSpeed fetch the new files (and in index.html's preloads)
+const V = '29';   // bump whenever world/js changes, so browsers and LiteSpeed fetch the new files (and in index.html's preloads)
 const before = ['core', 'assets', 'i18n', 'tex', 'sky', 'bldg', 'build', 'stream', 'life', 'avatar', 'ui', 'extras', 'drive', 'cinema', 'live', 'look', 'trade', 'v13', 'homes', 'movers'], after = ['main', 'places', 'guide'];
 // v15.30: these used to load one after another, a full round trip each (about 6 s on a phone network). async = false
 // downloads them side by side and still runs them in this order.
