@@ -1,5 +1,16 @@
 # Changelog
 
+## v15.28 · Monthly prices stay current until the next month is out
+
+- **Price age.** The price strip and board went by the day a price last changed, so correct monthly prices would have
+  read "DELAYED · prices may be outdated" after a day and been greyed out after a week. An imported price now counts as
+  current for about 100 days from the 1st of its month (staff prices: 7 days, as before), and the strip goes by when
+  the source was last checked: "UP TO DATE" within 30 hours.
+- **"Don't use" is remembered.** A refused price came back for approval every day; only a revised price does now.
+- **WFP downloads are retried.** A file that failed to download was marked as read and skipped until WFP's next update;
+  it is now tried again the next day, and Admin → Market Prices says "WFP did not answer".
+- **The 90-day clean-up keeps each crop's newest price**, which it would have deleted if the price hadn't changed.
+
 ## v15.27 · Fixes from the 1 January check of all five sites
 
 - **The admin opens only at iqpbox.com.** The admin folder's own rewrite rules replaced the site's, so the rider

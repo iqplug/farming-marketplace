@@ -102,8 +102,8 @@ final class MarketPriceFeed
         $res = null;
         foreach ((array)($j['result']['resources'] ?? []) as $r) if (($r['name'] ?? '') === 'Nigeria - Food Prices') { $res = $r; break; }
         if (!$res || empty($res['url'])) return [];
-        $seenNow = (string)($res['last_modified'] ?? '');
-        if ($lastSeen !== null && $seenNow !== '' && $seenNow === $lastSeen) return [];
+        $modified = (string)($res['last_modified'] ?? '');
+        if ($lastSeen !== null && $modified !== '' && $modified === $lastSeen) { $seenNow = $modified; return []; }
         $csv = self::get((string)$res['url'], 120);
         if (!$csv) return [];
         $lines = preg_split('/\r?\n/', $csv); $head = str_getcsv((string)array_shift($lines));
@@ -123,6 +123,7 @@ final class MarketPriceFeed
             $bucket[$crop][] = $p / $u[0]; $states[(string)$f[$ix['admin1']]] = true; $bucket['__m'][(string)$f[$ix['market']]] = true;
         }
         if (!$latest) return [];
+        $seenNow = $modified;   // v15.28: only once the file was read, so a failed download is tried again tomorrow
         $markets = count($bucket['__m'] ?? []); unset($bucket['__m']);
         $where = implode(', ', array_slice(array_keys($states), 0, 4));
         $label = (new \DateTimeImmutable($latest))->format('M Y');
@@ -216,6 +217,9 @@ final class MarketPriceFeed
             }
             if ($last && $imported && (string)$last['source'] === $src && abs($price - $prev) <= max(0.5, $prev * 0.005)) { $r['unchanged']++; continue; }
             if (\DB::fetch("SELECT id FROM market_price_held WHERE crop = ? AND source = ? AND status = 'held' LIMIT 1", [$crop, $src])) { $r['unchanged']++; continue; }
+            // v15.28: a price staff refused ("Don't use") doesn't come back every day; a revised one is asked about again
+            $no = \DB::fetch("SELECT price FROM market_price_held WHERE crop = ? AND source = ? AND status = 'rejected' ORDER BY id DESC LIMIT 1", [$crop, $src]);
+            if ($no && abs($price - (float)$no['price']) <= max(0.5, $price * 0.005)) { $r['unchanged']++; continue; }
             $pct = $prev ? ($price - $prev) / $prev * 100 : null;
             $why = null;
             if ($pct !== null && abs($pct) > self::HOLD_PCT) $why = sprintf('moved %s%.0f%% from ₦%s', $pct > 0 ? '+' : '', $pct, number_format($prev, 2));
@@ -264,12 +268,35 @@ final class MarketPriceFeed
         $seen = null;
         try { $wfp = self::fromWfp($state['wfp_seen'] ?? null, $seen); foreach ($wfp as $k => $v) if (!isset($all[$k])) $all[$k] = $v; $out['wfp'] = count($wfp); }
         catch (\Throwable $e) { $out['errors'][] = 'WFP: ' . $e->getMessage(); }
+        if (!$seen && !preg_grep('/^WFP/', $out['errors'])) $out['errors'][] = 'WFP did not answer';
         $res = $all ? self::apply($all) : ['published' => 0, 'held' => 0, 'unchanged' => 0, 'kept_manual' => 0, 'lines' => []];
         $out += $res;
-        $save = ['wfp_seen' => $seen ?: ($state['wfp_seen'] ?? null), 'last' => array_merge($out, ['lines' => array_slice($res['lines'], 0, 40)])];
+        $save = ['wfp_seen' => $seen ?: ($state['wfp_seen'] ?? null), 'ok_at' => !empty($wb) ? $out['at'] : ($state['ok_at'] ?? null), 'last' => array_merge($out, ['lines' => array_slice($res['lines'], 0, 40)])];
         \DB::run('INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)',
             ['market_feed_state', json_encode($save, JSON_UNESCAPED_UNICODE)]);
         return $out;
+    }
+
+    /**
+     * v15.28: is a price too old to show as current? A staff price: after 7 days. An imported one is a monthly figure
+     * that stays right until the next month is out, so it goes by its month: about 100 days from that month's 1st.
+     */
+    public static function isStale(?string $source, ?string $recordedAt, ?int $now = null): bool
+    {
+        $now = $now ?? time();
+        if (preg_match('/^(?:World Bank|WFP) .*?· (\w{3} \d{4}) ·/u', (string)$source, $m) && ($t = strtotime('1 ' . $m[1]))) return $now - $t > 100 * 86400;
+        $t = strtotime((string)$recordedAt);
+        return !$t || $now - $t > 7 * 86400;
+    }
+
+    /** When the World Bank last answered (a price that didn't change was still checked), or null. */
+    public static function lastChecked(): ?int
+    {
+        try {
+            $s = json_decode((string)(\DB::fetch("SELECT setting_value FROM app_settings WHERE setting_key = 'market_feed_state'")['setting_value'] ?? ''), true);
+            $at = $s['ok_at'] ?? (!empty($s['last']['world_bank']) ? $s['last']['at'] : null);
+            return $at ? (strtotime((string)$at) ?: null) : null;
+        } catch (\Throwable $e) { return null; }
     }
 
     public static function lastRun(): ?array

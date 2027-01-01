@@ -12,12 +12,14 @@ if (php_sapi_name() !== 'cli' && ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1'
 require_once dirname(__DIR__) . '/config/database.php';
 require_once dirname(__DIR__) . '/config/helpers.php'; // dbTableExists(), notifyAdmin() used by the reconciliation step below
 
-// ── Prune market_prices older than 90 days (keeps history light) ──
+// ── Prune market_prices older than 90 days (keeps history light; v15.28: never a crop's newest price) ──
 try {
     \DB::run(
         'DELETE mp FROM market_prices mp
          INNER JOIN (SELECT id FROM market_prices WHERE recorded_at < DATE_SUB(NOW(), INTERVAL 90 DAY)) old
-         ON mp.id = old.id'
+         ON mp.id = old.id
+         LEFT JOIN (SELECT MAX(id) AS id FROM market_prices GROUP BY crop) newest ON newest.id = mp.id
+         WHERE newest.id IS NULL'
     );
     echo "[" . date('Y-m-d H:i:s') . "] Old market rows pruned.\n";
 } catch (\Throwable $e) { error_log('cron prune: ' . $e->getMessage()); }
