@@ -3,7 +3,7 @@
 ## v15.31 · Farm World is sharp on phones
 
 - The phone picture was drawn at 1.25x, which looks blurred on a phone's dense screen, with jagged edges. It is now 1.75x
-  (1.25x on Low graphics) with smoothed edges. Phones still draw 30 pictures a second, and Auto still lowers the
+  (1.25x on Low graphics), with smoothed edges on dense screens (2x and up). Phones still draw 30 pictures a second, and Auto still lowers the
   sharpness first if a phone struggles.
 
 ## v15.30 · Farm World runs cool and opens faster; link previews

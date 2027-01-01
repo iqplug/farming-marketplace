@@ -6,7 +6,7 @@ const FW = window.FW, S = FW.S, $ = FW.$, h = FW.h, api = FW.api, toast = FW.toa
 const TOUCH = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && Math.min(innerWidth, innerHeight) < 820);
 if (typeof THREE === 'undefined') { $('nogl').style.display = 'grid'; return; }
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true /* v15.31: on phones too; their chips smooth edges almost for free */, powerPreference: 'default' /* v15.30: not the laptop's hot gaming chip */ }); } catch (e) { $('nogl').style.display = 'grid'; return; }
+try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH || devicePixelRatio >= 2 /* v15.31: smooth edges on phones with a dense screen too, not on basic touch devices */, powerPreference: 'default' /* v15.30: not the laptop's hot gaming chip */ }); } catch (e) { $('nogl').style.display = 'grid'; return; }
 FW.renderer = renderer;
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
