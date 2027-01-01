@@ -73,7 +73,29 @@ final class MarketplaceController
         if (!$product) {
             JsonResponse::failure('Product not found.', 404, [], ApiErrorCode::NOT_FOUND);
         }
+        self::recordView((int)($product['id'] ?? 0));
         JsonResponse::success(['product' => $product]);
+    }
+
+    /**
+     * v15.25 (31 Dec audit): a product page view is counted, for the admin dashboard, reports and HQ. Nothing wrote
+     * product_views before, so "Product views" was always 0. One view per visitor and product every 30 minutes;
+     * search engines and other bots are not counted; the address is stored hashed with APP_KEY, never in the clear.
+     * A failure here never stops the page.
+     */
+    public static function recordView(int $productId): void
+    {
+        if ($productId <= 0 || PHP_SAPI === 'cli') return;
+        $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+        if ($ua === '' || preg_match('/bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|headless|lighthouse|curl|wget|python/i', $ua)) return;
+        try {
+            $uid = isLoggedIn() ? (int)(auth()['id'] ?? 0) : 0;
+            $who = substr(hash_hmac('sha256', \IqpBox\Security\ClientIp::get() . '|' . $ua, (string)getenv('APP_KEY')), 0, 64);
+            $seen = \DB::fetch('SELECT id FROM product_views WHERE product_id = ? AND ip = ? AND viewed_at >= NOW() - INTERVAL 30 MINUTE LIMIT 1', [$productId, $who]);
+            if (!$seen) \DB::run('INSERT INTO product_views (product_id, user_id, ip) VALUES (?, ?, ?)', [$productId, $uid ?: null, $who]);
+        } catch (\Throwable $e) {
+            error_log('product view: ' . $e->getMessage());
+        }
     }
 
     private function cart(): void

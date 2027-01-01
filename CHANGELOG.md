@@ -1,5 +1,16 @@
 # Changelog
 
+## v15.25 · Fixes from the 31 December check of all five sites
+
+- **Product views are counted.** Nothing wrote `product_views`, so "Product views" on the admin dashboard, in reports
+  and on HQ was always 0. Opening a product page now counts one view per visitor and product every 30 minutes;
+  search engines and other bots are skipped; the visitor's address is kept only as a keyed hash.
+- **Admin top bar on narrow screens.** Under 760 px "IQP Farms Limited" ran into "Dashboard" and "Sign out" was pushed
+  off the screen; there the logo now stands alone and every link fits.
+- **Admin scripts are versioned by file date** (admin-fit.js, admin-motion.js), so a new copy reaches browsers at once.
+  Neither file had been uploaded with v15.12: admin-motion.js was missing on the live site (the admin's glass press
+  effects and page glides never ran) and admin-fit.js was the older copy. Both are in this upload.
+
 ## v15.24 · Password strength, faster photo uploads, add-to-cart feedback, a new admin dashboard (31 December 2026)
 
 - **Passwords:** a live strength meter under the password box on sign-up and password reset (Too weak → Strong), with

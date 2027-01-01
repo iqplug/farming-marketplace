@@ -14,6 +14,6 @@ $__u = function_exists('auth') ? auth() : null;
     <a href="/">Back to the site</a>
   <?php endif; ?>
 </header>
-<script src="/assets/js/admin-fit.js?v=2" defer></script>
-<script src="/assets/js/admin-motion.js?v=1" defer></script>
+<script src="/assets/js/admin-fit.js?v=<?= @filemtime(dirname(__DIR__, 2) . '/assets/js/admin-fit.js') ?>" defer></script>
+<script src="/assets/js/admin-motion.js?v=<?= @filemtime(dirname(__DIR__, 2) . '/assets/js/admin-motion.js') ?>" defer></script>
 <script src="/assets/js/admin-ui.js?v=<?= @filemtime(dirname(__DIR__, 2) . '/assets/js/admin-ui.js') ?>" defer></script>
