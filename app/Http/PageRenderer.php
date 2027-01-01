@@ -452,6 +452,15 @@ final class PageRenderer
             $data[] = ['name' => $r['name'], 'slug' => $r['slug'], 'live' => $r['status'] === 'active', 'category' => $r['category'], 'price' => (float)$r['market_price'],
                        'unit' => $r['unit'], 'confidence' => $r['confidence'], 'basis' => $r['basis'], 'source' => $r['source_title'], 'url' => $r['source_url'], 'date' => $r['source_date']];
         }
+        // v15.27: the daily World Bank and WFP prices, in their own group and labelled for what they are
+        try { $feed = \IqpBox\Services\MarketPriceFeed::officialRows(); } catch (\Throwable $e) { $feed = []; }
+        foreach ($feed as $o) {
+            $date = $o['date'] ? date('M Y', strtotime($o['date'])) : '';
+            $tr .= '<tr><td>' . $this->e($o['crop']) . '</td><td>₦' . $this->num($o['price']) . ' per ' . $this->e($o['per']) . '</td><td><a href="' . $this->e($o['url'])
+                . '" rel="nofollow noopener" target="_blank">' . $this->e($o['source']) . '</a>' . ($date ? ' (' . $this->e($date) . ')' : '') . ' · ' . $this->e($o['basis']) . '</td></tr>';
+            $data[] = ['name' => $o['crop'], 'slug' => 'market-' . preg_replace('/[^a-z0-9]+/', '-', strtolower($o['crop'])), 'live' => false, 'category' => 'Nigeria market averages',
+                       'price' => $o['price'], 'unit' => $o['per'], 'confidence' => 'quoted', 'basis' => $o['basis'], 'source' => $o['source'], 'url' => $o['url'], 'date' => $o['date']];
+        }
         $html = '<section class="ssr"><h1>Farm produce prices in Nigeria</h1>'
             . '<p>Market prices we checked for each product, with where each price came from and when. Prices move every week; this is a guide, not an offer.</p>'
             . ($tr ? '<table><thead><tr><th>Product</th><th>Market price</th><th>Source</th></tr></thead><tbody>' . $tr . '</tbody></table>' : '<p>No prices recorded yet.</p>')

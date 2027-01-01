@@ -1,5 +1,6 @@
 // Market prices (v12 Next): researched Nigerian prices with their source and date, from the server page /prices
-// (app/Http/PageRenderer.php::prices). Estimates are never shown here.
+// (app/Http/PageRenderer.php::prices). IQP's own estimates are never shown here. v15.27: the group "Nigeria market
+// averages" holds the daily World Bank (monthly estimates, labelled as such) and WFP prices, dated by month.
 const PRICE_HOW = { quoted: "as published", derived: "worked out from a bag or tonne price", listing: "seller listing", checked: "checked by IQP staff" };
 const PricesPage = ({ setNav }) => {
     const rows = (window.__iqpData && Array.isArray(window.__iqpData.prices)) ? window.__iqpData.prices : [];
@@ -24,6 +25,6 @@ const PricesPage = ({ setNav }) => {
                     React.createElement("td", { style: { padding: "8px", borderBottom: "1px solid var(--line)", whiteSpace: "nowrap", fontWeight: 600 } }, "₦" + Number(r.price).toLocaleString("en-NG") + " per " + r.unit),
                     React.createElement("td", { style: { padding: "8px", borderBottom: "1px solid var(--line)", color: "var(--muted)" } },
                         r.url ? React.createElement("a", { href: r.url, target: "_blank", rel: "nofollow noopener" }, r.source || "source") : (r.source || ""),
-                        r.date ? " (" + date(r.date) + ")" : "", " · ", PRICE_HOW[r.confidence] || r.confidence,
+                        r.date ? " (" + (String(r.slug).startsWith("market-") ? new Date(r.date + "T12:00:00").toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : date(r.date)) + ")" : "", " · ", PRICE_HOW[r.confidence] || r.confidence,
                         r.basis ? React.createElement("div", { style: { fontSize: 13, marginTop: 2 } }, r.basis) : null))))))));
 };

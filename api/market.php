@@ -45,7 +45,7 @@ if ($action === 'latest') {
             'newest_at' => $newest ? date('c', $newest) : null,
             'fresh'     => $ageHours !== null && $ageHours < 0.25,   // < 15 min
             'stale'     => $ageHours !== null && $ageHours > 24,     // > 24 h
-            'source'    => 'admin-verified',
+            'source'    => 'per price',   // v15.27: each row names its own source (World Bank, WFP or IQP staff)
         ]);
     } catch (\Throwable $e) {
         error_log('market api: ' . $e->getMessage());

@@ -242,13 +242,13 @@ const LiveMarketTicker = () => {
     const fmt = (n) => "₦" + Number(n).toLocaleString();
     const doubled = rows.concat(rows); // seamless loop
     const dotClass = meta.fresh ? "mkt-live" : "mkt-delayed";
-    const label = meta.fresh ? "LIVE" : (meta.stale ? "DELAYED" : "RECENT");
+    const label = meta.fresh ? "TODAY" : (meta.stale ? "DELAYED" : "RECENT");   // v15.27: monthly figures checked daily are not "live"
     const when = meta.newest_at ? new Date(meta.newest_at).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
     return React.createElement("div", null,
         React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, padding: "6px 20px 0", fontSize: 14, color: "var(--muted)" } },
             React.createElement("span", { className: "mkt-dot " + dotClass }),
             React.createElement("span", { style: { fontWeight: 700, color: meta.fresh ? "var(--green)" : "var(--plantain-ink)" } }, label),
-            React.createElement("span", null, "Farm-gate prices · admin-verified" + (when ? " · updated " + when : "")),
+            React.createElement("span", null, "Market prices · World Bank, WFP and IQP checks" + (when ? " · checked " + when : "")),
             meta.stale && React.createElement("span", { style: { color: "var(--plantain-ink)" } }, "· prices may be outdated")),
         React.createElement("div", { className: "mkt-ticker" },
             React.createElement("div", { className: "mkt-track" },
@@ -256,9 +256,9 @@ const LiveMarketTicker = () => {
                     const cls = r.trend === "up" ? "mkt-up" : r.trend === "down" ? "mkt-down" : "mkt-flat";
                     const arrow = r.trend === "up" ? "▲" : r.trend === "down" ? "▼" : "―";
                     return React.createElement("span", { key: i, className: "mkt-item" },
-                        React.createElement("strong", { style: { color: "var(--ink)" } }, r.crop),
-                        React.createElement("span", null, fmt(r.price)),
-                        React.createElement("span", { className: cls }, arrow + " " + (r.change ? fmt(Math.abs(r.change)) : "0")),
+                        React.createElement("strong", { style: { color: "var(--board-ink)" } }, r.crop),
+                        React.createElement("span", null, fmt(r.price) + "/" + (r.per || "kg")),
+                        r.change ? React.createElement("span", { className: cls }, arrow + " " + fmt(Math.abs(r.change))) : null,
                         r.volume ? React.createElement("span", { style: { color: "var(--muted)", fontSize: 14 } }, "· " + r.volume) : null);
                 }))));
 };

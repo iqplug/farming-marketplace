@@ -147,6 +147,34 @@ final class MarketPriceFeed
         return $n % 2 ? $v[intdiv($n, 2)] : ($v[$n / 2 - 1] + $v[$n / 2]) / 2;
     }
 
+    public const WB_PAGE = 'https://microdata.worldbank.org/catalog/4483';
+    public const WFP_PAGE = 'https://data.humdata.org/dataset/wfp-food-prices-for-nigeria';
+
+    /**
+     * v15.27: the imported prices as they show now, for the /prices page and the Partner API (HQ's price watch). Only
+     * crops whose newest price came from the feed (a staff price, or one still held, is left out).
+     * @return list<array{crop:string, price:float, per:string, source:string, url:string, date:?string, region:string, basis:string}>
+     */
+    public static function officialRows(): array
+    {
+        try {
+            $rows = \DB::fetchAll("SELECT m.crop, m.price, m.source FROM market_prices m
+                JOIN (SELECT crop, MAX(id) id FROM market_prices GROUP BY crop) x ON x.id = m.id
+                WHERE m.source LIKE 'World Bank %' OR m.source LIKE 'WFP %' ORDER BY m.crop");
+        } catch (\Throwable $e) { return []; }
+        $out = [];
+        foreach ($rows as $r) {
+            $src = (string)$r['source']; $wb = str_starts_with($src, 'World Bank');
+            $date = preg_match('/· (\w{3} \d{4}) ·/u', $src, $m) ? date('Y-m-01', strtotime('1 ' . $m[1])) : null;
+            $out[] = ['crop' => (string)$r['crop'], 'price' => (float)$r['price'], 'per' => self::per((string)$r['crop']),
+                'source' => $wb ? 'World Bank monthly food price estimates' : 'WFP market prices',
+                'url' => $wb ? self::WB_PAGE : self::WFP_PAGE, 'date' => $date,
+                'region' => $wb ? 'Nigeria (national average)' : 'North-East (Borno, Yobe)',
+                'basis' => $wb ? 'World Bank estimate for the month, national average of 73 markets' : (string)preg_replace('/^WFP · \w{3} \d{4} · /u', '', $src)];
+        }
+        return $out;
+    }
+
     /** The unit each crop's price is for: crate for eggs, litre for oils, else kg. */
     public static function per(string $crop): string
     {
