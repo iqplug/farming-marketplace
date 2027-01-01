@@ -207,7 +207,8 @@ const HomeStats = ({ setNav }) => {
     return React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 16, marginBottom: 28 } },
         tiles.map(t => React.createElement(Stat, { key: t.l, icon: t.icon, value: Number(t.v).toLocaleString(), label: t.l })));
 };
-// The price board shows the latest prices IQP staff entered (with date and source), never invented ones.
+// The price board shows the latest checked prices (staff-entered, or imported from the World Bank and WFP), each with
+// its date and source, never invented ones. v15.26: per kg (or crate, litre), and what the crop sells for on IQP now.
 const PriceBoard = () => {
     const [rows, setRows] = useState(null);
     useEffect(() => { let on = true; getLatestPrices().then(r => { const d = r && r.data; if (on) setRows((d && (d.data || d.prices)) || []); }).catch(() => on && setRows([])); return () => { on = false; }; }, []);
@@ -217,8 +218,8 @@ const PriceBoard = () => {
         React.createElement("div", null, React.createElement("h2", { id: "pb-h", style: { fontSize: 20, color: "var(--plantain)", marginBottom: 12 } }, "Market prices this week"),
             rows === null ? React.createElement("p", { style: { color: "#C9D1C5" } }, "Loading prices…")
             : list.length ? list.map((r, i) => React.createElement("div", { key: r.crop, className: "pb-row" + (r.stale ? " stale" : ""), "data-i": i, style: { display: "flex", justifyContent: "space-between", gap: 12, borderBottom: "1px dashed rgba(255,255,255,.25)", padding: "9px 0", fontSize: 16, opacity: r.stale ? .6 : 1 } },
-                React.createElement("span", null, r.crop, r.stale ? React.createElement("small", { style: { display: "block", fontSize: 13, color: "#B9C2B6" } }, "last updated " + day(r.recorded_at) + (r.source ? " · " + r.source : "")) : null), React.createElement("b", { style: { fontFamily: "var(--display)", fontWeight: 400, whiteSpace: "nowrap" } }, "₦" + Number(r.price).toLocaleString())))
-            : React.createElement("p", { style: { color: "#C9D1C5", fontSize: 15 } }, "Prices appear here when IQP staff add them from market visits.")),
+                React.createElement("span", null, r.crop, r.stale ? React.createElement("small", { style: { display: "block", fontSize: 13, color: "#B9C2B6" } }, "last updated " + day(r.recorded_at) + (r.source ? " · " + r.source : "")) : null), React.createElement("span", { style: { textAlign: "right" } }, React.createElement("b", { style: { fontFamily: "var(--display)", fontWeight: 400, whiteSpace: "nowrap" } }, "₦" + Number(r.price).toLocaleString(), React.createElement("small", { style: { fontFamily: "var(--body)", fontSize: 13, color: "#C9D1C5" } }, " /" + (r.per || "kg"))), r.iqp_now ? React.createElement("small", { style: { display: "block", fontSize: 13, color: "var(--plantain)" } }, "On IQP now ₦" + Math.round(r.iqp_now).toLocaleString()) : null)))
+            : React.createElement("p", { style: { color: "#C9D1C5", fontSize: 15 } }, "Prices appear here once the daily check brings them in from the World Bank and WFP, or IQP staff add them.")),
         list.length && !list[0].stale ? React.createElement("p", { style: { color: "#B9C2B6", fontSize: 14, marginTop: 10 } }, "Updated " + day(list[0].recorded_at) + (list[0].source ? " · " + list[0].source : "")) : null);
 };
 const HomePage = ({ setNav, onAddCart, products, setGlobalSearch }) => {

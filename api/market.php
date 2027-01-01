@@ -19,6 +19,7 @@ if ($action === 'latest') {
         );
         $out = [];
         $newest = null;
+        $iqpNow = \IqpBox\Services\MarketPriceFeed::listingMedians(array_column($rows, 'crop'));   // v15.26
         foreach ($rows as $r) {
             $ts = strtotime($r['recorded_at']);
             if ($newest === null || $ts > $newest) { $newest = $ts; }
@@ -32,6 +33,8 @@ if ($action === 'latest') {
                 'age_hours' => $ts ? round((time() - $ts) / 3600, 1) : null,
                 'source'    => $r['source'] ?? null,                       // where the admin got this price
                 'stale'     => $ts ? (time() - $ts) > 7 * 86400 : true,     // older than 7 days
+                'per'       => \IqpBox\Services\MarketPriceFeed::per((string)$r['crop']),   // kg, crate or litre
+                'iqp_now'   => $iqpNow[$r['crop']] ?? null,                 // median of 3+ live IQP listings by the kg
             ];
         }
         $ageHours = $newest ? (time() - $newest) / 3600 : null;

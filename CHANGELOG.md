@@ -1,5 +1,28 @@
 # Changelog
 
+## v15.26 · Market prices fill in by themselves
+
+- **Prices from official sources, every day.** A daily job reads the World Bank's Real-Time Food Prices for
+  Nigeria (the national average of 73 markets, monthly, revised weekly) and WFP's food prices on HDX (for tomatoes,
+  palm and vegetable oil, cowpeas, sugar and fruit, which the World Bank doesn't carry; WFP's recent figures come from
+  Borno and Yobe markets, and the source line says so). No keys are needed. Each price is turned into ₦ per kg
+  (per crate of 30 for eggs, per litre for oils) from the unit the source gives, and carries its source and month.
+- **Nothing odd goes live by itself.** A price that moved more than 30% from the one showing, or sits more than 3
+  times away from the median of 3 or more live IQP listings of that crop, waits in Admin → Market Prices with the
+  reason; staff choose "Use it" or "Don't use" (both are in the audit log). The owner is notified when prices wait.
+- **Staff prices win.** A price typed in by staff in the last 14 days is never replaced by an import, and the same
+  price is never stored twice.
+- **"Check prices now"** in Admin → Market Prices runs the check at once and shows the last run, including any
+  source that didn't answer. The price table now shows each price's source.
+- **The home-page price board** shows each price per kg (crate, litre) and, where 3 or more sellers list that crop by
+  the kg, "On IQP now" with their median price.
+- Database: `053_market_price_feed.sql` adds `market_price_held`.
+- The public price list (`api/market.php`) now carries `per` (kg, crate, litre) and `iqp_now`, so the home-page board
+  shows eggs per crate. In Admin the Change column shows "—" for no change instead of "▼ ₦0.00".
+- A stray "}" after the end of the admin page showed at the bottom of every admin screen; removed.
+- Sources: World Bank Real-Time Food Prices (free for commercial use with credit; no endorsement implied) and WFP via
+  HDX (CC BY-IGO).
+
 ## v15.25 · Fixes from the 31 December check of all five sites
 
 - **Product views are counted.** Nothing wrote `product_views`, so "Product views" on the admin dashboard, in reports
