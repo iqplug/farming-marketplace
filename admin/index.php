@@ -1098,4 +1098,3 @@ $adminNav = [
 <!-- v15.13: the product photo upload lives in assets/js/admin-ui.js (data-upload-photo) -->
 </body>
 </html>
-}
