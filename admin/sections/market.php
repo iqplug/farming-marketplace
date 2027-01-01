@@ -54,7 +54,7 @@
             <tr>
               <td style="font-weight:700;color:#1B1D1A"><?=h($m['crop'])?></td>
               <td style="font-weight:700;color:#12633A">₦<?=number_format($m['price'],2)?></td>
-              <td><span class="<?=$up?'up':'down'?>" style="font-weight:700"><?=$up?'▲':'▼'?> ₦<?=number_format(abs($m['change_amt']),2)?></span></td>
+              <td><?php if ((float)$m['change_amt'] == 0): ?><span style="color:#5E655C">—</span><?php else: ?><span class="<?=$up?'up':'down'?>" style="font-weight:700"><?=$up?'▲':'▼'?> ₦<?=number_format(abs($m['change_amt']),2)?></span><?php endif; ?></td>
               <td><span class="badge <?=$up?'badge-green':($m['trend']==='down'?'badge-red':'badge-gray')?>"><?=ucfirst($m['trend'])?></span></td>
               <td style="color:#5E655C;font-size:13px"><?=h($m['source'] ?: ($m['volume'] ?? ''))?></td>
               <td style="color:#5E655C;font-size:13px;white-space:nowrap"><?=date('d M Y H:i',strtotime($m['recorded_at']))?></td>

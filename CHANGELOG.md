@@ -17,6 +17,8 @@
 - **The home-page price board** shows each price per kg (crate, litre) and, where 3 or more sellers list that crop by
   the kg, "On IQP now" with their median price.
 - Database: `053_market_price_feed.sql` adds `market_price_held`.
+- The public price list (`api/market.php`) now carries `per` (kg, crate, litre) and `iqp_now`, so the home-page board
+  shows eggs per crate. In Admin the Change column shows "—" for no change instead of "▼ ₦0.00".
 - A stray "}" after the end of the admin page showed at the bottom of every admin screen; removed.
 - Sources: World Bank Real-Time Food Prices (free for commercial use with credit; no endorsement implied) and WFP via
   HDX (CC BY-IGO).

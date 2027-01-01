@@ -147,6 +147,29 @@ final class MarketPriceFeed
         return $n % 2 ? $v[intdiv($n, 2)] : ($v[$n / 2 - 1] + $v[$n / 2]) / 2;
     }
 
+    /** The unit each crop's price is for: crate for eggs, litre for oils, else kg. */
+    public static function per(string $crop): string
+    {
+        return preg_match('/crate/i', $crop) ? 'crate' : (preg_match('/litre/i', $crop) ? 'litre' : 'kg');
+    }
+
+    /** listingMedian for many crops with one query (the public price list). @return array<string, ?float> */
+    public static function listingMedians(array $crops): array
+    {
+        $out = array_fill_keys($crops, null);
+        try {
+            $rows = \DB::fetchAll("SELECT name, price FROM products WHERE status='active' AND price > 0 AND LOWER(unit) IN ('kg','1kg','per kg') LIMIT 5000");
+        } catch (\Throwable $e) { return $out; }
+        foreach ($crops as $crop) {
+            $word = mb_strtolower((string)preg_replace('/\s*\(.*$/', '', $crop));
+            $v = [];
+            foreach ($rows as $r) if (str_starts_with(mb_strtolower((string)$r['name']), $word)) $v[] = (float)$r['price'];
+            sort($v); $n = count($v);
+            if ($n >= 3) $out[$crop] = $n % 2 ? $v[intdiv($n, 2)] : ($v[$n / 2 - 1] + $v[$n / 2]) / 2;
+        }
+        return $out;
+    }
+
     /**
      * Publish or hold each imported price. Returns counts and one line per crop for the admin page.
      * @param array<string, array{price: float, source: string}> $prices

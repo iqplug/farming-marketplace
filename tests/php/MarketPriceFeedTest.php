@@ -87,6 +87,8 @@ return [
         foreach ([1000, 1100, 1200] as $i => $pr) \DB::run("INSERT INTO products (seller_id, name, slug, price, unit, status) VALUES (?, 'Garri white', ?, ?, 'kg', 'active')", [$seller, 'feed-garri-' . $i, $pr]);
         try {
             t_equal(F::listingMedian('Garri'), 1100.0, 'median of the live listings');
+            t_equal(F::listingMedians(['Garri', 'Yam']), ['Garri' => 1100.0, 'Yam' => null], 'the same for many crops in one query');
+            t_equal([F::per('Eggs (crate of 30)'), F::per('Palm oil (per litre)'), F::per('Beans')], ['crate', 'litre', 'kg'], 'units');
             t_equal(F::apply(['Garri' => ['price' => 150.0, 'source' => 'WFP · Nov 2026 · median of 2 markets in Borno']])['held'], 1, '₦150 against ₦1,100 on IQP waits');
             t_equal(F::apply(['Garri' => ['price' => 900.0, 'source' => 'WFP · Dec 2026 · median of 2 markets in Borno']])['published'], 1, '₦900 publishes');
         } finally { \DB::run("DELETE FROM products WHERE slug LIKE 'feed-garri-%'"); $clean(); }

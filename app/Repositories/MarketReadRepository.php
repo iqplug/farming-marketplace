@@ -45,7 +45,7 @@ final class MarketReadRepository
             $r['stale'] = strtotime((string)$r['recorded_at']) < $cut;
             // v15.26: what the crop sells for on IQP right now (median of 3+ live listings sold by the kg), beside the market price
             $r['iqp_now'] = \IqpBox\Services\MarketPriceFeed::listingMedian((string)$r['crop']);
-            $r['per'] = preg_match('/crate/i', (string)$r['crop']) ? 'crate' : (preg_match('/litre/i', (string)$r['crop']) ? 'litre' : 'kg');
+            $r['per'] = \IqpBox\Services\MarketPriceFeed::per((string)$r['crop']);
         }
         return $rows;
     }
