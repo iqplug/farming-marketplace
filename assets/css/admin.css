@@ -335,3 +335,13 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(18,99,58,.14)}
 @media (max-width:1100px){.gk-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.gk-pair{grid-template-columns:1fr}}
 @media (max-width:560px){.gk-tiles{grid-template-columns:1fr}.gk-num{font-size:24px}}
 @media (prefers-reduced-motion:reduce){.gk-live i{animation:none}}
+
+/* v15.25 (31 Dec audit): under 760 px the top bar showed "IQP Farms Limited" against "Dashboard" and pushed
+   "Sign out" off the screen. There the logo stands alone (its link keeps the name for screen readers). */
+@media (max-width:760px){
+  .admin-top{gap:4px;padding:8px 10px}
+  .admin-top .brand{font-size:0;gap:0;margin-right:auto}
+  .admin-top .brand img{width:36px;height:32px}
+  .admin-top .brand small{display:none}
+  .admin-top a,.admin-top button{padding:0 8px;font-size:13.5px}
+}
