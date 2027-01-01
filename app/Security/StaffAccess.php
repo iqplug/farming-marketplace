@@ -42,7 +42,7 @@ final class StaffAccess
         'crypto_resolve' => 'crypto', 'fx_rate' => 'currencies', 'price_check' => 'offers', 'offer_status' => 'offers',
         'review_visibility' => 'reviews', 'order_status' => 'orders', 'payment_status' => 'orders',
         'user_status' => 'users', 'user_role' => 'users', 'staff_role' => 'users',
-        'delete_enquiry' => 'enquiries', 'mark_enquiry_read' => 'enquiries', 'update_market' => 'market',
+        'delete_enquiry' => 'enquiries', 'mark_enquiry_read' => 'enquiries', 'update_market' => 'market', 'market_feed_run' => 'market', 'market_feed_decide' => 'market',
         'blog_save' => 'blog', 'blog_delete' => 'blog', 'add_category' => 'categories', 'toggle_category' => 'categories',
         'newsletter_export' => 'newsletter', 'send_newsletter' => 'newsletter', 'delete_alert' => 'alerts',
         'quote_status' => 'rfqs', 'dispute_status' => 'disputes', 'verification_level' => 'verifications',

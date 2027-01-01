@@ -79,4 +79,15 @@ try {
     }
 } catch (\Throwable $e) { error_log('cron ai prune: ' . $e->getMessage()); }
 
+// v15.26: market prices from the World Bank and WFP (publishes, or holds what looks wrong for Admin → Market Prices)
+try {
+    if (dbTableExists('market_price_held')) {
+        $mf = \IqpBox\Services\MarketPriceFeed::run();
+        \IqpBox\Repositories\MarketReadRepository::bustCache();
+        echo "[" . date('Y-m-d H:i:s') . "] Market prices: {$mf['published']} published, {$mf['held']} held, {$mf['unchanged']} unchanged"
+           . ($mf['errors'] ? ' (' . implode('; ', $mf['errors']) . ')' : '') . "\n";
+        if (!empty($mf['held']) && function_exists('notifyAdmin')) notifyAdmin('Market prices waiting for you', "{$mf['held']} imported price(s) moved a lot. Check them in Admin → Market Prices.");
+    }
+} catch (\Throwable $e) { error_log('cron market feed: ' . $e->getMessage()); }
+
 cronMark('daily');

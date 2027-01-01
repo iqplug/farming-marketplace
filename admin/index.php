@@ -527,6 +527,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/?section=market');
     }
 
+    // v15.26: the automatic price feed (World Bank, WFP) run now, and held prices approved or rejected
+    if ($act === 'market_feed_run') {
+        $r = \IqpBox\Services\MarketPriceFeed::run();
+        \IqpBox\Repositories\MarketReadRepository::bustCache();
+        logActivity('admin_market_feed', json_encode(['published' => $r['published'] ?? 0, 'held' => $r['held'] ?? 0]));
+        if (!empty($r['errors']) && empty($r['published']) && empty($r['held']) && empty($r['unchanged'])) flash('error', 'The price sources did not answer: ' . implode('; ', $r['errors']) . '. Try again later.');
+        else flash('success', sprintf('Prices checked: %d published, %d held for you, %d unchanged, %d kept as staff entered them.', $r['published'] ?? 0, $r['held'] ?? 0, $r['unchanged'] ?? 0, $r['kept_manual'] ?? 0));
+        redirect('/admin/?section=market');
+    }
+    if ($act === 'market_feed_decide') {
+        $id = (int)($_POST['id'] ?? 0); $ok = ($_POST['decision'] ?? '') === 'approve';
+        $held = \DB::fetch('SELECT crop, price, prev_price, source FROM market_price_held WHERE id = ?', [$id]);
+        if ($held && \IqpBox\Services\MarketPriceFeed::decide($id, $ok, (int)(auth()['id'] ?? 0))) {
+            audit($ok ? 'price.feed_approve' : 'price.feed_reject', 'market_price', (string)$held['crop'], ['price' => $held['prev_price']], ['price' => $held['price'], 'source' => $held['source']]);
+            \IqpBox\Repositories\MarketReadRepository::bustCache();
+            flash('success', $ok ? "{$held['crop']} is now ₦" . number_format((float)$held['price'], 2) . '.' : "The new price for {$held['crop']} was not used.");
+        } else flash('error', 'That price was already decided.');
+        redirect('/admin/?section=market');
+    }
+
     if ($act === 'blog_save' || $act === 'blog_delete') {
         $bid = (int)($_POST['blog_id'] ?? 0);
         if ($act === 'blog_delete') {
