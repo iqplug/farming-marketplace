@@ -38,6 +38,13 @@ RewriteCond %{HTTP:X-Forwarded-Proto} !https
 RewriteCond %{HTTP_HOST} !^((.+\.)?localhost|127\.0\.0\.1)(:[0-9]+)?$
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+# v15.32: one address for every page. www.iqpbox.com served a second copy, and Bing's robot kept reading only that one.
+# (API calls and form posts are left alone.)
+RewriteCond %{HTTP_HOST} ^www\.iqpbox\.com$ [NC]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{REQUEST_URI} !^/(api|\.well-known)/
+RewriteRule ^ https://iqpbox.com%{REQUEST_URI} [L,R=301]
+
 # Block known scanner user agents
 RewriteCond %{HTTP_USER_AGENT} (libwww-perl|nikto|zgrab) [NC]
 RewriteRule ^ - [F,L]
