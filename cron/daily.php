@@ -92,4 +92,10 @@ try {
     }
 } catch (\Throwable $e) { error_log('cron market feed: ' . $e->getMessage()); }
 
+// v15.32: tell Bing and the search engines that use it about new and changed pages
+try {
+    $in = \IqpBox\Services\IndexNowService::run(SITE_URL);
+    echo "[" . date('Y-m-d H:i:s') . "] IndexNow: {$in['sent']} page(s) sent, answer {$in['status']}\n";
+} catch (\Throwable $e) { error_log('cron indexnow: ' . $e->getMessage()); }
+
 cronMark('daily');

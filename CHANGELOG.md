@@ -1,5 +1,12 @@
 # Changelog
 
+## v15.32 · Found on Bing, DuckDuckGo and Yahoo
+
+- www.iqpbox.com served a second copy of every page, and Bing's robot read only that one. It now leads to iqpbox.com.
+- The daily job tells Bing and Yandex about new and changed pages (IndexNow, free, no account). DuckDuckGo, Yahoo and
+  Ecosia take most of their results from Bing. `app/Services/SitemapService.php` now lists the pages for both this and
+  `/sitemap.xml`, which is unchanged.
+
 ## v15.31 · Farm World is sharp on phones
 
 - The phone picture was drawn at 1.25x, which looks blurred on a phone's dense screen, with jagged edges. It is now 1.75x
