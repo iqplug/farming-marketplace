@@ -6,7 +6,7 @@ const FW = window.FW, S = FW.S, $ = FW.$, h = FW.h, api = FW.api, toast = FW.toa
 const TOUCH = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && Math.min(innerWidth, innerHeight) < 820);
 if (typeof THREE === 'undefined') { $('nogl').style.display = 'grid'; return; }
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH /* v15.23: as IQP HQ, no antialias on phones */, powerPreference: 'default' /* v15.30: not the laptop's hot gaming chip */ }); } catch (e) { $('nogl').style.display = 'grid'; return; }
+try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH || devicePixelRatio >= 2 /* v15.31: smooth edges on phones with a dense screen too, not on basic touch devices */, powerPreference: 'default' /* v15.30: not the laptop's hot gaming chip */ }); } catch (e) { $('nogl').style.display = 'grid'; return; }
 FW.renderer = renderer;
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -53,7 +53,9 @@ function tier() { return S.quality === 'auto' ? (S.autoLow ? 'low' : S.autoTier 
 function setQuality(q) {
   S.quality = q; try { localStorage.setItem('fw.q', q); } catch (_) {}
   const t = tier(), low = t === 'low', high = t === 'high'; S.tier = t;
-  dpr = (low ? 1 : Math.min(devicePixelRatio || 1, high ? 2 : 1.25)) * (q === 'auto' && S.resK || 1); renderer.setPixelRatio(dpr); resize();
+  // v15.31: a phone packs 2 to 3 pixels where a laptop has one, so 1.25x looked blurred there (owner's report, 1 Jan 2027).
+  // 1.75x costs no more than before v15.30 because phones now draw 30 pictures a second, not 60.
+  dpr = Math.min(devicePixelRatio || 1, high ? 2 : TOUCH ? (low ? 1.25 : 1.75) : low ? 1 : 1.25) * (q === 'auto' && S.resK || 1); renderer.setPixelRatio(dpr); resize();
   // v15.30: rebuild the shaders only when shadows really go on or off (it froze the page for seconds on every change)
   if (renderer.shadowMap.enabled === low) { renderer.shadowMap.enabled = !low; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
   FW.sky.sun.castShadow = !low; renderer.shadowMap.needsUpdate = true;

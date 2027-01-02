@@ -1,5 +1,11 @@
 # Changelog
 
+## v15.31 · Farm World is sharp on phones
+
+- The phone picture was drawn at 1.25x, which looks blurred on a phone's dense screen, with jagged edges. It is now 1.75x
+  (1.25x on Low graphics), with smoothed edges on dense screens (2x and up). Phones still draw 30 pictures a second, and Auto still lowers the
+  sharpness first if a phone struggles.
+
 ## v15.30 · Farm World runs cool and opens faster; link previews
 
 - **Farm World drew far more than it needed** (owner's report, 1 Jan 2027: slow to load, laptop laggy, phone hot).
@@ -17,6 +23,7 @@
   (`og-world.jpg`), and every page now gives the picture's size, type and description, which apps need to show it on
   the first share.
 - Tests: `tests/world_pace.py`; `tests/php/LinkPreviewTest.php`.
+
 ## v15.29 · Meta API version for WhatsApp and Facebook sign-in
 
 - WhatsApp order updates called Meta's Graph API v21.0, which Meta removes on 21 January 2027, and Facebook sign-in
